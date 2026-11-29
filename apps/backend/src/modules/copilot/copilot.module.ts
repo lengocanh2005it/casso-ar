@@ -31,27 +31,30 @@ import { ReopenCopilotDraftUseCase } from './application/reopen-copilot-draft.us
 import {
   DraftReminderEmailTool,
   MAX_BODY_HTML_LENGTH,
-  MAX_SUBJECT_LENGTH,
+  MAX_SUBJECT_LENGTH
 } from './application/tools/draft-reminder-email.tool';
 import {
   FIND_OVERDUE_RECEIVABLES_SCHEMA,
-  FindOverdueReceivablesTool,
+  FindOverdueReceivablesTool
 } from './application/tools/find-overdue-receivables.tool';
-import { GetCashFlowSnapshotTool } from './application/tools/get-cash-flow-snapshot.tool';
+import {
+  CASH_FLOW_SNAPSHOT_SCHEMA,
+  GetCashFlowSnapshotTool
+} from './application/tools/get-cash-flow-snapshot.tool';
 import { GetCollectionActivityTimelineTool } from './application/tools/get-collection-activity-timeline.tool';
 import {
   GET_EXCEPTION_QUEUE_ITEMS_SCHEMA,
-  GetExceptionQueueItemsTool,
+  GetExceptionQueueItemsTool
 } from './application/tools/get-exception-queue-items.tool';
 import { GetPaymentHistoryTool } from './application/tools/get-payment-history.tool';
 import {
   GET_RECEIVABLE_COMBINATION_SUGGESTIONS_SCHEMA,
-  GetReceivableCombinationSuggestionsTool,
+  GetReceivableCombinationSuggestionsTool
 } from './application/tools/get-receivable-combination-suggestions.tool';
 import { GetReceivableSummaryTool } from './application/tools/get-receivable-summary.tool';
 import {
   RANK_RECEIVABLES_BY_RISK_SCHEMA,
-  RankReceivablesByRiskTool,
+  RankReceivablesByRiskTool
 } from './application/tools/rank-receivables-by-risk.tool';
 import { SendReminderEmailTool } from './application/tools/send-reminder-email.tool';
 import { UpdateCopilotDraftUseCase } from './application/update-copilot-draft.usecase';
@@ -74,9 +77,9 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     inputSchema: {
       type: 'object',
       properties: { customerId: { type: 'string' } },
-      required: ['customerId'],
+      required: ['customerId']
     },
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: GetCollectionActivityTimelineTool.NAME,
@@ -85,11 +88,11 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
       type: 'object',
       properties: {
         customerId: { type: 'string' },
-        limit: { type: 'integer', minimum: 1, maximum: 50 },
+        limit: { type: 'integer', minimum: 1, maximum: 50 }
       },
-      required: ['customerId'],
+      required: ['customerId']
     },
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: GetPaymentHistoryTool.NAME,
@@ -98,32 +101,32 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
       type: 'object',
       properties: {
         customerId: { type: 'string' },
-        limit: { type: 'integer', minimum: 1, maximum: 50 },
+        limit: { type: 'integer', minimum: 1, maximum: 50 }
       },
-      required: ['customerId'],
+      required: ['customerId']
     },
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: FindOverdueReceivablesTool.NAME,
     description:
       'Search overdue receivables for the current organization. Use it for lists, totals and rankings (largest debt, most overdue) as well as for picking a reminder target. Returns receivableId, customerId, customer name, invoice number, remaining amount and due date per item.',
     inputSchema: FIND_OVERDUE_RECEIVABLES_SCHEMA,
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: RankReceivablesByRiskTool.NAME,
     description:
       'Rank overdue and soon-due receivables by risk. Use for questions about which receivables are about to become overdue, which are risky, or which to chase first. Returns riskScore (0-100), riskBand and Vietnamese reasons per item.',
     inputSchema: RANK_RECEIVABLES_BY_RISK_SCHEMA,
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: GetCashFlowSnapshotTool.NAME,
     description:
-      'Get a cash-flow snapshot: dashboard totals, overdue forecast, aging buckets and 6-month collection trend. Use for questions about cash flow, outstanding totals, aging, forecast or collection trend. Never recompute or invent numbers from this data.',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
+      'Read a cash-flow snapshot or explain recorded receipt movements. Omit comparison for dashboard, aging and 6-month trend; SALES_REP receives only assigned receivable aging and overdue customers. Set comparison to {} for month-to-date versus the same elapsed period last month, or supply custom inclusive local dates. Comparison returns exact totals, deltas, percentage and bounded customer contributions; unavailable for SALES_REP. Never recompute or invent figures or business causes.',
+    inputSchema: CASH_FLOW_SNAPSHOT_SCHEMA,
+    requiresReminderPermission: false
   });
   registry.register({
     name: GetExceptionQueueItemsTool.NAME,
@@ -131,7 +134,7 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
       'Read the Exception Queue: received transfers that matching did not settle, either needing a choice among candidates (Ambiguous match) or having no matching candidate. Use it for questions about the Exception Queue. Returns amount, date, transfer content, actionable status, candidate summary, AI matching recommendation reason, and payer details per item.',
     inputSchema: GET_EXCEPTION_QUEUE_ITEMS_SCHEMA,
     requiresReminderPermission: false,
-    requiresPaymentAllocatePermission: true,
+    requiresPaymentAllocatePermission: true
   });
   registry.register({
     name: GetReceivableCombinationSuggestionsTool.NAME,
@@ -139,7 +142,7 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
       'Find Exact-sum receivable groups for one actionable transfer in the Exception Queue: two or more open receivables of one customer whose remaining balances add up exactly to the transfer amount. Use for questions about which receivables could be combined. Returns invoice number, amount and remaining balance per receivable. This is a suggestion only — never allocates or changes status.',
     inputSchema: GET_RECEIVABLE_COMBINATION_SUGGESTIONS_SCHEMA,
     requiresReminderPermission: false,
-    requiresPaymentAllocatePermission: true,
+    requiresPaymentAllocatePermission: true
   });
   registry.register({
     name: DraftReminderEmailTool.NAME,
@@ -150,11 +153,11 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
       properties: {
         receivableId: { type: 'string' },
         subject: { type: 'string', maxLength: MAX_SUBJECT_LENGTH },
-        bodyHtml: { type: 'string', maxLength: MAX_BODY_HTML_LENGTH },
+        bodyHtml: { type: 'string', maxLength: MAX_BODY_HTML_LENGTH }
       },
-      required: ['receivableId', 'subject', 'bodyHtml'],
+      required: ['receivableId', 'subject', 'bodyHtml']
     },
-    requiresReminderPermission: true,
+    requiresReminderPermission: true
   });
   registry.register({
     name: SendReminderEmailTool.NAME,
@@ -163,11 +166,11 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
       type: 'object',
       properties: {
         draftId: { type: 'string' },
-        receivableId: { type: 'string' },
+        receivableId: { type: 'string' }
       },
-      required: ['draftId', 'receivableId'],
+      required: ['draftId', 'receivableId']
     },
-    requiresReminderPermission: true,
+    requiresReminderPermission: true
   });
   return registry;
 }
@@ -179,7 +182,7 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
       CopilotMessageOrmEntity,
       CopilotPendingActionOrmEntity,
       CopilotDraftOrmEntity,
-      AIUsageLogOrmEntity,
+      AIUsageLogOrmEntity
     ]),
     AIProviderModule,
     CommonTokensModule,
@@ -194,21 +197,21 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     RemindersModule,
     BillingModule,
     ReportingModule,
-    ExceptionQueueModule,
+    ExceptionQueueModule
   ],
   controllers: [CopilotController],
   providers: [
     {
       provide: COPILOT_CONVERSATION_REPOSITORY,
-      useClass: TypeOrmCopilotConversationRepository,
+      useClass: TypeOrmCopilotConversationRepository
     },
     {
       provide: COPILOT_PENDING_ACTION_REPOSITORY,
-      useClass: TypeOrmCopilotPendingActionRepository,
+      useClass: TypeOrmCopilotPendingActionRepository
     },
     {
       provide: COPILOT_DRAFT_REPOSITORY,
-      useClass: TypeOrmCopilotDraftRepository,
+      useClass: TypeOrmCopilotDraftRepository
     },
     { provide: AI_USAGE_LOG_REPOSITORY, useClass: TypeOrmAIUsageLogRepository },
     { provide: CopilotToolRegistry, useFactory: copilotToolRegistryFactory },
@@ -231,8 +234,8 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     ListCopilotDraftsUseCase,
     ReopenCopilotDraftUseCase,
     UpdateCopilotDraftUseCase,
-    DeleteCopilotDraftUseCase,
+    DeleteCopilotDraftUseCase
   ],
-  exports: [AI_USAGE_LOG_REPOSITORY],
+  exports: [AI_USAGE_LOG_REPOSITORY]
 })
 export class CopilotModule {}

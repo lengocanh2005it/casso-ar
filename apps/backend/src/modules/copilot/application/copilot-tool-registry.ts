@@ -4,6 +4,7 @@ import { ErrorCode } from '../../../common/errors/error-code';
 
 export interface CopilotJsonSchema {
   type: 'object';
+  additionalProperties?: boolean;
   properties: Record<string, unknown>;
   required: string[];
 }

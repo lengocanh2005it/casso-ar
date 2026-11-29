@@ -143,6 +143,27 @@ transition, so it does not emit ordinary audit, collection, or notification even
 `DRAFT` remains a declared but currently unused receivable status; its future
 transition into `OPEN` must be defined explicitly when a real draft workflow exists.
 
+## Recorded receipt comparisons
+
+Copilot explains changes in **tiền thu đã ghi nhận**: gross `Payment.totalAmount`
+by `receivedAt`, including unallocated credit. Bank transfers without a Payment are
+excluded; refunds are not deducted. Allocation and undo do not change this metric.
+Late recognition uses the original receipt time, so earlier reports can change.
+
+Comparison periods use `Asia/Ho_Chi_Minh`, within the current calendar month plus
+five preceding months. Default comparison is month-to-date through the query instant
+versus the same local day and time of the previous month, clamped for a shorter month.
+Custom date ranges are inclusive, equal in calendar-day count, and non-overlapping;
+a range ending today uses the same partial-day clock cutoff in both periods.
+
+Reporting supplies exact totals, deltas, percentages and bounded customer contributions.
+These are arithmetic explanations, not evidence of business causes. Unknown-customer
+receipts remain separate. Current aging does not establish historical causes.
+
+`SALES_REP` cannot compare receipts: receivable assignment does not authorize all of a
+customer's payments. Their ordinary Copilot snapshot exposes only assigned receivable
+aging and overdue customers, never organization-wide totals or collection trends.
+
 ## AR Ledger
 
 The **AR Ledger** is the append-only stream of every `LedgerEvent` for an organization —

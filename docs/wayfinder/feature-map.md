@@ -823,6 +823,8 @@ Success = a single document a new developer can read and know exactly what to pi
 
 ## Frontier
 
+- #514 — Copilot: explain cash-flow movements. **Status: in-progress (started 2026-11-29). Blockers: Docker unavailable for final integration verification.** Approved [design](../superpowers/specs/2026-11-29-copilot-cash-flow-movements-design.md), [plan](../superpowers/plans/2026-11-29-copilot-cash-flow-movements.md). Exact-range recognized receipts grouped by customer; SALES_REP comparison is unavailable and ordinary snapshots omit organization-wide aggregates. Implementation branch: `feat/copilot-cash-flow-movements`. Final `pnpm verify` exited 0: backend 1,879 tests, frontend 1,133 tests and shared-types 14 tests passed. Backend type-check and scoped Biome checks also passed. See the plan for integration limitations; no PR or shipped status is claimed.
+
 - #513 — Copilot exact-sum receivable groups in Exception Queue. **Status: in-progress (started 2026-11-26).** Add a read-only Copilot tool that finds two or more open receivables of one customer whose remaining balances sum exactly to an actionable transfer amount. Copilot explains the groups in Vietnamese; allocation stays a separate user-confirmed action in the Exception Queue UI.
 - #503 — Suggest same-customer receivable combinations for one transfer. **Status: done. Shipped: 2026-10-20 — PR #504 (open for review).** Implement bounded exact-sum suggestions in the Exception Queue, requiring one customer scope and operator confirmation through the existing split flow.
 

@@ -1,6 +1,6 @@
 import {
   COPILOT_NO_INVOICE_LABEL,
-  COPILOT_RECEIVABLE_FIELDS,
+  COPILOT_RECEIVABLE_FIELDS
 } from '@casso-ar/shared-types';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { Role } from '../../organizations/domain/membership';
@@ -14,63 +14,63 @@ function buildRegistry(): CopilotToolRegistry {
     name: 'getReceivableSummary',
     description: 'summary',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: 'getCollectionActivityTimeline',
     description: 'timeline',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: 'getPaymentHistory',
     description: 'payments',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: 'findOverdueReceivables',
     description: 'overdue',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: RankReceivablesByRiskTool.NAME,
     description: 'risk ranking',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: 'getCashFlowSnapshot',
     description: 'cash flow',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
+    requiresReminderPermission: false
   });
   registry.register({
     name: 'getExceptionQueueItems',
     description: 'exception queue',
     inputSchema: { type: 'object', properties: {}, required: [] },
     requiresReminderPermission: false,
-    requiresPaymentAllocatePermission: true,
+    requiresPaymentAllocatePermission: true
   });
   registry.register({
     name: 'getReceivableCombinationSuggestions',
     description: 'exact-sum groups',
     inputSchema: { type: 'object', properties: {}, required: [] },
     requiresReminderPermission: false,
-    requiresPaymentAllocatePermission: true,
+    requiresPaymentAllocatePermission: true
   });
   registry.register({
     name: 'draftReminderEmail',
     description: 'draft',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: true,
+    requiresReminderPermission: true
   });
   registry.register({
     name: 'sendReminderEmail',
     description: 'send proposal',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: true,
+    requiresReminderPermission: true
   });
   return registry;
 }
@@ -91,9 +91,9 @@ function buildDeps(overrides: Record<string, unknown> = {}) {
         Promise.resolve({
           id: 'message-1',
           organizationId: 'org-1',
-          ...message,
-        }),
-      ),
+          ...message
+        })
+      )
     },
     pendingActionRepo: { create: jest.fn() },
     receivableRepo: { findById: jest.fn().mockResolvedValue(null) },
@@ -102,16 +102,16 @@ function buildDeps(overrides: Record<string, unknown> = {}) {
     usageLogRepo: { log: jest.fn() },
     planLimitService: { enforceCopilotChatLimit: jest.fn() },
     dataSource: {
-      transaction: jest.fn().mockImplementation((callback) => callback({})),
+      transaction: jest.fn().mockImplementation((callback) => callback({}))
     },
     tenantContext: {
       getCurrentUser: jest.fn().mockReturnValue({
         userId: 'user-1',
         organizationId: 'org-1',
-        role: Role.FINANCE_MANAGER,
-      }),
+        role: Role.FINANCE_MANAGER
+      })
     },
-    ...overrides,
+    ...overrides
   };
 }
 
@@ -156,11 +156,11 @@ describe('CopilotChatUseCase', () => {
       conversationRepo: {
         findOrCreate: jest.fn().mockResolvedValue({
           id: 'conversation-1',
-          userId: 'user-2',
+          userId: 'user-2'
         }),
         listMessages: jest.fn(),
-        appendMessage: jest.fn(),
-      },
+        appendMessage: jest.fn()
+      }
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -175,11 +175,11 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await expect(
-      useCase.execute({ conversationId: 'conversation-1', userMessage: 'hi' }),
+      useCase.execute({ conversationId: 'conversation-1', userMessage: 'hi' })
     ).rejects.toMatchObject({ errorCode: ErrorCode.FORBIDDEN });
     expect(deps.conversationRepo.listMessages).not.toHaveBeenCalled();
     expect(deps.conversationRepo.appendMessage).not.toHaveBeenCalled();
@@ -195,11 +195,11 @@ describe('CopilotChatUseCase', () => {
           {
             id: 'tool-1',
             name: 'getReceivableSummary',
-            arguments: { customerId: 'cust-1' },
-          },
+            arguments: { customerId: 'cust-1' }
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: null,
@@ -207,17 +207,17 @@ describe('CopilotChatUseCase', () => {
           {
             id: 'tool-2',
             name: 'getCollectionActivityTimeline',
-            arguments: { customerId: 'cust-1', limit: 10 },
-          },
+            arguments: { customerId: 'cust-1', limit: 10 }
+          }
         ],
         inputTokens: 20,
-        outputTokens: 8,
+        outputTokens: 8
       })
       .mockResolvedValueOnce({
         content: 'Customer cust-1 has 2 overdue invoices.',
         toolCalls: [],
         inputTokens: 30,
-        outputTokens: 15,
+        outputTokens: 15
       });
     const deps = buildDeps();
     deps.summaryTool.execute.mockResolvedValue({ overdueCount: 2 });
@@ -235,12 +235,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     const result = await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'How is customer cust-1 doing?',
+      userMessage: 'How is customer cust-1 doing?'
     });
 
     expect(result.pendingAction).toBeNull();
@@ -250,16 +250,16 @@ describe('CopilotChatUseCase', () => {
       expect(call[2]).toEqual({ maxOutputTokens: 2048 });
     }
     expect(deps.summaryTool.execute).toHaveBeenCalledWith({
-      customerId: 'cust-1',
+      customerId: 'cust-1'
     });
     expect(deps.timelineTool.execute).toHaveBeenCalledWith({
       customerId: 'cust-1',
-      limit: 10,
+      limit: 10
     });
     expect(deps.pendingActionRepo.create).not.toHaveBeenCalled();
     expect(deps.usageLogRepo.log).toHaveBeenCalledTimes(3);
     expect(deps.planLimitService.enforceCopilotChatLimit).toHaveBeenCalledTimes(
-      1,
+      1
     );
   });
 
@@ -271,11 +271,11 @@ describe('CopilotChatUseCase', () => {
         {
           id: 'tool-3',
           name: 'sendReminderEmail',
-          arguments: { draftId: 'draft-1', receivableId: 'receivable-1' },
-        },
+          arguments: { draftId: 'draft-1', receivableId: 'receivable-1' }
+        }
       ],
       inputTokens: 40,
-      outputTokens: 12,
+      outputTokens: 12
     });
     const deps = buildDeps();
     deps.pendingActionRepo.create.mockResolvedValue({
@@ -287,7 +287,7 @@ describe('CopilotChatUseCase', () => {
       payload: { draftId: 'draft-1', receivableId: 'receivable-1' },
       createdAt: new Date('2026-08-09T10:00:00Z'),
       resolvedAt: null,
-      resolvedByUserId: null,
+      resolvedByUserId: null
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -302,22 +302,22 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     const result = await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Send the reminder for draft-1',
+      userMessage: 'Send the reminder for draft-1'
     });
 
     expect(result.pendingAction).toMatchObject({
       id: 'action-1',
-      status: 'PENDING',
+      status: 'PENDING'
     });
     expect(deps.pendingActionRepo.create).toHaveBeenCalledWith(
       'conversation-1',
       { draftId: 'draft-1', receivableId: 'receivable-1' },
-      expect.anything(),
+      expect.anything()
     );
     expect(aiProvider.createChatCompletion).toHaveBeenCalledTimes(1);
     expect(deps.usageLogRepo.log).toHaveBeenCalledTimes(1);
@@ -331,12 +331,12 @@ describe('CopilotChatUseCase', () => {
           {
             id: 'tool-3',
             name: 'sendReminderEmail',
-            arguments: { draftId: 'draft-1', receivableId: 'receivable-1' },
-          },
+            arguments: { draftId: 'draft-1', receivableId: 'receivable-1' }
+          }
         ],
         inputTokens: 40,
-        outputTokens: 12,
-      }),
+        outputTokens: 12
+      })
     };
     const deps = buildDeps({
       receivableRepo: {
@@ -344,21 +344,21 @@ describe('CopilotChatUseCase', () => {
           id: 'receivable-1',
           organizationId: 'org-1',
           customerId: 'customer-1',
-          invoiceId: 'invoice-1',
-        }),
+          invoiceId: 'invoice-1'
+        })
       },
       customerRepo: {
         findById: jest.fn().mockResolvedValue({
           organizationId: 'org-1',
-          name: 'Công ty An Phát',
-        }),
+          name: 'Công ty An Phát'
+        })
       },
       invoiceRepo: {
         findById: jest.fn().mockResolvedValue({
           organizationId: 'org-1',
-          invoiceNumber: 'INV-2026-001',
-        }),
-      },
+          invoiceNumber: 'INV-2026-001'
+        })
+      }
     });
     deps.pendingActionRepo.create.mockResolvedValue({
       id: 'action-1',
@@ -369,7 +369,7 @@ describe('CopilotChatUseCase', () => {
       payload: { draftId: 'draft-1', receivableId: 'receivable-1' },
       createdAt: new Date('2026-08-09T10:00:00Z'),
       resolvedAt: null,
-      resolvedByUserId: null,
+      resolvedByUserId: null
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -387,12 +387,12 @@ describe('CopilotChatUseCase', () => {
       deps.tenantContext as any,
       deps.receivableRepo as any,
       deps.customerRepo as any,
-      deps.invoiceRepo as any,
+      deps.invoiceRepo as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Gửi email nhắc thanh toán',
+      userMessage: 'Gửi email nhắc thanh toán'
     });
 
     expect(deps.pendingActionRepo.create).toHaveBeenCalledWith(
@@ -401,9 +401,9 @@ describe('CopilotChatUseCase', () => {
         draftId: 'draft-1',
         receivableId: 'receivable-1',
         customerName: 'Công ty An Phát',
-        invoiceNumber: 'INV-2026-001',
+        invoiceNumber: 'INV-2026-001'
       },
-      expect.anything(),
+      expect.anything()
     );
   });
 
@@ -415,16 +415,16 @@ describe('CopilotChatUseCase', () => {
         {
           id: 'tool-1',
           name: 'getReceivableSummary',
-          arguments: { customerId: 'cust-1' },
+          arguments: { customerId: 'cust-1' }
         },
         {
           id: 'tool-3',
           name: 'sendReminderEmail',
-          arguments: { draftId: 'draft-1', receivableId: 'receivable-1' },
-        },
+          arguments: { draftId: 'draft-1', receivableId: 'receivable-1' }
+        }
       ],
       inputTokens: 40,
-      outputTokens: 12,
+      outputTokens: 12
     });
     const deps = buildDeps();
     deps.summaryTool.execute.mockResolvedValue({ overdueCount: 2 });
@@ -437,7 +437,7 @@ describe('CopilotChatUseCase', () => {
       payload: { draftId: 'draft-1', receivableId: 'receivable-1' },
       createdAt: new Date('2026-08-09T10:00:00Z'),
       resolvedAt: null,
-      resolvedByUserId: null,
+      resolvedByUserId: null
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -452,17 +452,17 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     const result = await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'How is cust-1 doing, and send the reminder for draft-1',
+      userMessage: 'How is cust-1 doing, and send the reminder for draft-1'
     });
 
     expect(result.pendingAction).toMatchObject({ id: 'action-1' });
     expect(deps.summaryTool.execute).toHaveBeenCalledWith({
-      customerId: 'cust-1',
+      customerId: 'cust-1'
     });
     expect(aiProvider.createChatCompletion).toHaveBeenCalledTimes(1);
   });
@@ -475,11 +475,11 @@ describe('CopilotChatUseCase', () => {
         {
           id: 'tool-3',
           name: 'sendReminderEmail',
-          arguments: { draftId: 'draft-1', receivableId: 'receivable-1' },
-        },
+          arguments: { draftId: 'draft-1', receivableId: 'receivable-1' }
+        }
       ],
       inputTokens: 40,
-      outputTokens: 12,
+      outputTokens: 12
     });
     const managers: object[] = [];
     const deps = buildDeps({
@@ -488,8 +488,8 @@ describe('CopilotChatUseCase', () => {
           const manager = {};
           managers.push(manager);
           return callback(manager);
-        }),
-      },
+        })
+      }
     });
     deps.pendingActionRepo.create.mockResolvedValue({
       id: 'action-1',
@@ -500,7 +500,7 @@ describe('CopilotChatUseCase', () => {
       payload: { draftId: 'draft-1', receivableId: 'receivable-1' },
       createdAt: new Date('2026-08-09T10:00:00Z'),
       resolvedAt: null,
-      resolvedByUserId: null,
+      resolvedByUserId: null
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -515,18 +515,18 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Send the reminder for draft-1',
+      userMessage: 'Send the reminder for draft-1'
     });
 
     expect(deps.dataSource.transaction).toHaveBeenCalledTimes(2);
     expect(deps.pendingActionRepo.create.mock.calls[0][2]).toBe(managers[1]);
     expect(deps.conversationRepo.appendMessage.mock.calls[1][1]).toBe(
-      managers[1],
+      managers[1]
     );
   });
 
@@ -535,8 +535,8 @@ describe('CopilotChatUseCase', () => {
     const deps = buildDeps();
     deps.planLimitService.enforceCopilotChatLimit.mockRejectedValue(
       Object.assign(new Error('over limit'), {
-        errorCode: 'PLAN_LIMIT_EXCEEDED',
-      }),
+        errorCode: 'PLAN_LIMIT_EXCEEDED'
+      })
     );
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -551,11 +551,11 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await expect(
-      useCase.execute({ conversationId: 'conversation-1', userMessage: 'hi' }),
+      useCase.execute({ conversationId: 'conversation-1', userMessage: 'hi' })
     ).rejects.toMatchObject({ errorCode: 'PLAN_LIMIT_EXCEEDED' });
     expect(aiProvider.createChatCompletion).not.toHaveBeenCalled();
   });
@@ -570,7 +570,7 @@ describe('CopilotChatUseCase', () => {
           content: 'Recovered after timeout.',
           toolCalls: [],
           inputTokens: 3,
-          outputTokens: 4,
+          outputTokens: 4
         });
       const deps = buildDeps();
       const useCase = new CopilotChatUseCase(
@@ -586,12 +586,12 @@ describe('CopilotChatUseCase', () => {
         deps.usageLogRepo as any,
         deps.planLimitService as any,
         deps.dataSource as any,
-        deps.tenantContext as any,
+        deps.tenantContext as any
       );
 
       const resultPromise = useCase.execute({
         conversationId: 'conversation-1',
-        userMessage: 'hi',
+        userMessage: 'hi'
       });
 
       // MODEL_CALL_TIMEOUT_MS
@@ -607,10 +607,10 @@ describe('CopilotChatUseCase', () => {
       expect(aiProvider.createChatCompletion).toHaveBeenCalledTimes(2);
       expect(deps.usageLogRepo.log).toHaveBeenCalledTimes(2);
       expect(deps.usageLogRepo.log.mock.calls[0][0]).toMatchObject({
-        isError: true,
+        isError: true
       });
       expect(deps.usageLogRepo.log.mock.calls[1][0]).toMatchObject({
-        isError: false,
+        isError: false
       });
     } finally {
       jest.useRealTimers();
@@ -620,7 +620,7 @@ describe('CopilotChatUseCase', () => {
   it('does not retry a non-timeout provider error and logs a single attempt', async () => {
     const aiProvider = { createChatCompletion: jest.fn() };
     aiProvider.createChatCompletion.mockRejectedValueOnce(
-      new Error('invalid request'),
+      new Error('invalid request')
     );
     const deps = buildDeps();
     const useCase = new CopilotChatUseCase(
@@ -636,11 +636,11 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await expect(
-      useCase.execute({ conversationId: 'conversation-1', userMessage: 'hi' }),
+      useCase.execute({ conversationId: 'conversation-1', userMessage: 'hi' })
     ).rejects.toThrow('invalid request');
     expect(aiProvider.createChatCompletion).toHaveBeenCalledTimes(1);
     expect(deps.usageLogRepo.log).toHaveBeenCalledTimes(1);
@@ -654,11 +654,11 @@ describe('CopilotChatUseCase', () => {
         {
           id: 'tool-x',
           name: 'writeOffReceivable',
-          arguments: { receivableId: 'rec-1' },
-        },
+          arguments: { receivableId: 'rec-1' }
+        }
       ],
       inputTokens: 5,
-      outputTokens: 2,
+      outputTokens: 2
     });
     const deps = buildDeps();
     const useCase = new CopilotChatUseCase(
@@ -674,23 +674,23 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     // The model repeats the same invalid tool call every iteration, so the
     // turn exhausts MAX_TOOL_ITERATIONS instead of aborting on the first
     // failure — proving the error was fed back rather than thrown.
     await expect(
-      useCase.execute({ conversationId: 'conversation-1', userMessage: 'hi' }),
+      useCase.execute({ conversationId: 'conversation-1', userMessage: 'hi' })
     ).rejects.toMatchObject({ errorCode: ErrorCode.INTERNAL_SERVER_ERROR });
 
     const secondCallMessages = aiProvider.createChatCompletion.mock.calls[1][0];
     const toolMessage = secondCallMessages.find(
-      (message: { role: string }) => message.role === 'tool',
+      (message: { role: string }) => message.role === 'tool'
     );
     expect(JSON.parse(toolMessage.content)).toMatchObject({
       error: expect.stringContaining('Tool Copilot không xác định'),
-      errorCode: ErrorCode.VALIDATION_ERROR,
+      errorCode: ErrorCode.VALIDATION_ERROR
     });
   });
 
@@ -700,16 +700,16 @@ describe('CopilotChatUseCase', () => {
       .mockResolvedValueOnce({
         content: null,
         toolCalls: [
-          { id: 'tool-1', name: 'getReceivableSummary', arguments: {} },
+          { id: 'tool-1', name: 'getReceivableSummary', arguments: {} }
         ],
         inputTokens: 5,
-        outputTokens: 2,
+        outputTokens: 2
       })
       .mockResolvedValueOnce({
         content: 'Customer cust-1 has 2 overdue invoices.',
         toolCalls: [],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       });
     const deps = buildDeps();
     const useCase = new CopilotChatUseCase(
@@ -725,12 +725,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     const result = await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'How is customer cust-1 doing?',
+      userMessage: 'How is customer cust-1 doing?'
     });
 
     expect(result.message.content).toContain('overdue');
@@ -744,8 +744,8 @@ describe('CopilotChatUseCase', () => {
         content: 'Chào bạn',
         toolCalls: [],
         inputTokens: 1,
-        outputTokens: 1,
-      }),
+        outputTokens: 1
+      })
     };
     const deps = buildDeps();
     const useCase = new CopilotChatUseCase(
@@ -761,19 +761,19 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Công nợ khách ABC còn bao nhiêu?',
+      userMessage: 'Công nợ khách ABC còn bao nhiêu?'
     });
 
     expect(deps.conversationRepo.findOrCreate).toHaveBeenCalledWith(
       'conversation-1',
       'user-1',
       'Công nợ khách ABC còn bao nhiêu?',
-      expect.anything(),
+      expect.anything()
     );
   });
 
@@ -786,11 +786,11 @@ describe('CopilotChatUseCase', () => {
         {
           id: 'tool-3',
           name: 'sendReminderEmail',
-          arguments: { draftId: 'draft-1', receivableId: 'receivable-1' },
-        },
+          arguments: { draftId: 'draft-1', receivableId: 'receivable-1' }
+        }
       ],
       inputTokens: 40,
-      outputTokens: 12,
+      outputTokens: 12
     });
     const deps = buildDeps();
     deps.pendingActionRepo.create.mockResolvedValue({
@@ -802,7 +802,7 @@ describe('CopilotChatUseCase', () => {
       payload: { draftId: 'draft-1', receivableId: 'receivable-1' },
       createdAt: new Date('2026-08-09T10:00:00Z'),
       resolvedAt: null,
-      resolvedByUserId: null,
+      resolvedByUserId: null
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -817,12 +817,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     const result = await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'How is cust-1 doing, and send the reminder for draft-1',
+      userMessage: 'How is cust-1 doing, and send the reminder for draft-1'
     });
 
     expect(result.pendingAction).toMatchObject({ id: 'action-1' });
@@ -840,18 +840,18 @@ describe('CopilotChatUseCase', () => {
             arguments: {
               receivableId: 'rec-1',
               subject: 'Nhắc thanh toán',
-              bodyHtml: '<p>Nội dung</p>',
-            },
-          },
+              bodyHtml: '<p>Nội dung</p>'
+            }
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: 'Đã tạo bản nháp cho bạn.',
         toolCalls: [],
         inputTokens: 5,
-        outputTokens: 5,
+        outputTokens: 5
       });
     const deps = buildDeps();
     deps.draftTool.execute.mockResolvedValue({
@@ -859,7 +859,7 @@ describe('CopilotChatUseCase', () => {
       receivableId: 'rec-1',
       recipientEmail: 'ap@abc.vn',
       subject: 'Nhắc thanh toán',
-      bodyHtml: '<p>Nội dung</p>',
+      bodyHtml: '<p>Nội dung</p>'
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -874,12 +874,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     const result = await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Draft a reminder for rec-1',
+      userMessage: 'Draft a reminder for rec-1'
     });
 
     expect(result.pendingAction).toBeNull();
@@ -887,8 +887,8 @@ describe('CopilotChatUseCase', () => {
       expect.objectContaining({
         id: 'tool-1',
         name: 'draftReminderEmail',
-        output: expect.objectContaining({ draftId: 'draft-1' }),
-      }),
+        output: expect.objectContaining({ draftId: 'draft-1' })
+      })
     ]);
   });
 
@@ -904,12 +904,12 @@ describe('CopilotChatUseCase', () => {
             arguments: {
               receivableId: 'rec-1',
               subject: 'Nhắc thanh toán',
-              bodyHtml: '<p>Nội dung</p>',
-            },
-          },
+              bodyHtml: '<p>Nội dung</p>'
+            }
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: 'Đề xuất gửi.',
@@ -917,11 +917,11 @@ describe('CopilotChatUseCase', () => {
           {
             id: 'tool-2',
             name: 'sendReminderEmail',
-            arguments: { draftId: 'draft-1', receivableId: 'rec-1' },
-          },
+            arguments: { draftId: 'draft-1', receivableId: 'rec-1' }
+          }
         ],
         inputTokens: 20,
-        outputTokens: 8,
+        outputTokens: 8
       });
     const deps = buildDeps();
     deps.draftTool.execute.mockResolvedValue({
@@ -929,7 +929,7 @@ describe('CopilotChatUseCase', () => {
       receivableId: 'rec-1',
       recipientEmail: 'ap@abc.vn',
       subject: 'Nhắc thanh toán',
-      bodyHtml: '<p>Nội dung</p>',
+      bodyHtml: '<p>Nội dung</p>'
     });
     deps.pendingActionRepo.create.mockResolvedValue({
       id: 'action-1',
@@ -940,7 +940,7 @@ describe('CopilotChatUseCase', () => {
       payload: { draftId: 'draft-1', receivableId: 'rec-1' },
       createdAt: new Date('2026-08-21T10:00:00Z'),
       resolvedAt: null,
-      resolvedByUserId: null,
+      resolvedByUserId: null
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -955,12 +955,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     const result = await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Draft then send for rec-1',
+      userMessage: 'Draft then send for rec-1'
     });
 
     expect(result.pendingAction).toMatchObject({ id: 'action-1' });
@@ -969,17 +969,17 @@ describe('CopilotChatUseCase', () => {
         expect.objectContaining({
           id: 'tool-1',
           name: 'draftReminderEmail',
-          output: expect.objectContaining({ draftId: 'draft-1' }),
+          output: expect.objectContaining({ draftId: 'draft-1' })
         }),
-        expect.objectContaining({ id: 'tool-2', name: 'sendReminderEmail' }),
-      ]),
+        expect.objectContaining({ id: 'tool-2', name: 'sendReminderEmail' })
+      ])
     );
   });
 
   it('dispatches findOverdueReceivables with search, limit, and continuation cursor', async () => {
     const cursor = {
       dueDate: '2026-09-01T00:00:00.000Z',
-      receivableId: 'rcv-10',
+      receivableId: 'rcv-10'
     };
     const aiProvider = { createChatCompletion: jest.fn() };
     aiProvider.createChatCompletion
@@ -989,17 +989,17 @@ describe('CopilotChatUseCase', () => {
           {
             id: 'tool-od',
             name: 'findOverdueReceivables',
-            arguments: { search: 'Alpha', limit: 5, cursor },
-          },
+            arguments: { search: 'Alpha', limit: 5, cursor }
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: 'Tìm thấy 1 hóa đơn quá hạn cho Alpha.',
         toolCalls: [],
         inputTokens: 20,
-        outputTokens: 10,
+        outputTokens: 10
       });
     const deps = buildDeps();
     deps.findOverdueReceivablesTool.execute.mockResolvedValue({
@@ -1009,9 +1009,9 @@ describe('CopilotChatUseCase', () => {
           customerName: 'Alpha Corp',
           invoiceNumber: 'INV-100',
           remainingAmount: 5_000_000,
-          dueDate: '2026-08-01T00:00:00.000Z',
-        },
-      ],
+          dueDate: '2026-08-01T00:00:00.000Z'
+        }
+      ]
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -1026,18 +1026,18 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     const result = await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Tìm hóa đơn quá hạn của Alpha',
+      userMessage: 'Tìm hóa đơn quá hạn của Alpha'
     });
 
     expect(deps.findOverdueReceivablesTool.execute).toHaveBeenCalledWith({
       search: 'Alpha',
       limit: 5,
-      cursor,
+      cursor
     });
     expect(result.message.content).toContain('Alpha');
   });
@@ -1045,7 +1045,7 @@ describe('CopilotChatUseCase', () => {
   it('persists the overdue tool result so a later turn can continue from its cursor', async () => {
     const nextCursor = {
       dueDate: '2026-08-01T00:00:00.000Z',
-      receivableId: 'rec-1',
+      receivableId: 'rec-1'
     };
     const aiProvider = { createChatCompletion: jest.fn() };
     aiProvider.createChatCompletion
@@ -1055,17 +1055,17 @@ describe('CopilotChatUseCase', () => {
           {
             id: 'tool-1',
             name: 'findOverdueReceivables',
-            arguments: { limit: 10 },
-          },
+            arguments: { limit: 10 }
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: 'Có thêm khoản khác, nói "xem tiếp" để xem tiếp.',
         toolCalls: [],
         inputTokens: 20,
-        outputTokens: 10,
+        outputTokens: 10
       });
     // Simulate a real database: every appended message is readable afterwards.
     const persisted: unknown[] = [];
@@ -1080,10 +1080,10 @@ describe('CopilotChatUseCase', () => {
           return {
             id: 'message-1',
             organizationId: 'org-1',
-            ...message,
+            ...message
           };
-        }),
-      },
+        })
+      }
     });
     deps.findOverdueReceivablesTool.execute.mockResolvedValue({
       items: [
@@ -1092,11 +1092,11 @@ describe('CopilotChatUseCase', () => {
           customerName: 'Alpha Corp',
           invoiceNumber: 'INV-100',
           remainingAmount: 5_000_000,
-          dueDate: '2026-08-01T00:00:00.000Z',
-        },
+          dueDate: '2026-08-01T00:00:00.000Z'
+        }
       ],
       hasMore: true,
-      nextCursor,
+      nextCursor
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -1111,12 +1111,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Khách hàng nào có công nợ quá hạn?',
+      userMessage: 'Khách hàng nào có công nợ quá hạn?'
     });
 
     expect(persisted).toEqual(
@@ -1126,11 +1126,11 @@ describe('CopilotChatUseCase', () => {
           toolCalls: expect.arrayContaining([
             expect.objectContaining({
               name: 'findOverdueReceivables',
-              output: expect.objectContaining({ nextCursor }),
-            }),
-          ]),
-        }),
-      ]),
+              output: expect.objectContaining({ nextCursor })
+            })
+          ])
+        })
+      ])
     );
   });
 
@@ -1146,19 +1146,19 @@ describe('CopilotChatUseCase', () => {
             arguments: {
               cursor: {
                 dueDate: '2026-08-01T00:00:00.000Z',
-                receivableId: 'rec-1',
-              },
-            },
-          },
+                receivableId: 'rec-1'
+              }
+            }
+          }
         ],
         inputTokens: 5,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: 'Không còn khoản quá hạn nào nữa.',
         toolCalls: [],
         inputTokens: 5,
-        outputTokens: 5,
+        outputTokens: 5
       });
     const deps = buildDeps({
       conversationRepo: {
@@ -1173,7 +1173,7 @@ describe('CopilotChatUseCase', () => {
             role: 'USER',
             content: 'Khách hàng nào có công nợ quá hạn?',
             toolCalls: null,
-            createdAt: new Date(),
+            createdAt: new Date()
           },
           {
             id: 'message-1',
@@ -1191,27 +1191,27 @@ describe('CopilotChatUseCase', () => {
                   hasMore: true,
                   nextCursor: {
                     dueDate: '2026-08-01T00:00:00.000Z',
-                    receivableId: 'rec-1',
-                  },
-                },
-              },
+                    receivableId: 'rec-1'
+                  }
+                }
+              }
             ],
-            createdAt: new Date(),
-          },
+            createdAt: new Date()
+          }
         ]),
         appendMessage: jest.fn().mockImplementation((message) =>
           Promise.resolve({
             id: 'message-2',
             organizationId: 'org-1',
-            ...message,
-          }),
-        ),
-      },
+            ...message
+          })
+        )
+      }
     });
     deps.findOverdueReceivablesTool.execute.mockResolvedValue({
       items: [],
       hasMore: false,
-      nextCursor: null,
+      nextCursor: null
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -1226,12 +1226,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'xem tiếp',
+      userMessage: 'xem tiếp'
     });
 
     // The replayed history must hand the model the previous tool result, so it
@@ -1242,9 +1242,9 @@ describe('CopilotChatUseCase', () => {
         expect.objectContaining({
           role: 'tool',
           toolCallId: 'tool-1',
-          content: expect.stringContaining('"nextCursor"'),
-        }),
-      ]),
+          content: expect.stringContaining('"nextCursor"')
+        })
+      ])
     );
   });
 
@@ -1254,7 +1254,7 @@ describe('CopilotChatUseCase', () => {
       content: 'Đã hết khoản quá hạn nào nữa.',
       toolCalls: [],
       inputTokens: 5,
-      outputTokens: 5,
+      outputTokens: 5
     });
     const deps = buildDeps({
       conversationRepo: {
@@ -1269,7 +1269,7 @@ describe('CopilotChatUseCase', () => {
             role: 'USER',
             content: 'Ai đang có công nợ cao nhất?',
             toolCalls: null,
-            createdAt: new Date(),
+            createdAt: new Date()
           },
           {
             id: 'message-1',
@@ -1282,26 +1282,26 @@ describe('CopilotChatUseCase', () => {
                 id: 'tool-1',
                 name: 'getReceivableSummary',
                 input: { customerId: 'cust-1' },
-                output: { totalOutstanding: 9_000_000 },
+                output: { totalOutstanding: 9_000_000 }
               },
               {
                 id: 'tool-2',
                 name: 'getPaymentTimeline',
                 input: { customerId: 'cust-1' },
-                output: { payments: [] },
-              },
+                output: { payments: [] }
+              }
             ],
-            createdAt: new Date(),
-          },
+            createdAt: new Date()
+          }
         ]),
         appendMessage: jest.fn().mockImplementation((message) =>
           Promise.resolve({
             id: 'message-2',
             organizationId: 'org-1',
-            ...message,
-          }),
-        ),
-      },
+            ...message
+          })
+        )
+      }
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -1316,12 +1316,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Còn khoản nào nữa không?',
+      userMessage: 'Còn khoản nào nữa không?'
     });
 
     // OpenAI rejects a request whose assistant tool_calls are not each followed
@@ -1338,7 +1338,7 @@ describe('CopilotChatUseCase', () => {
       'user',
       'assistant',
       'tool',
-      'tool',
+      'tool'
     ]);
     expect(replayedHistory[2].toolCallId).toBe('tool-1');
     expect(replayedHistory[3].toolCallId).toBe('tool-2');
@@ -1349,13 +1349,13 @@ describe('CopilotChatUseCase', () => {
     { search: 'Alpha', limit: 11 },
     {
       search: 'Alpha',
-      cursor: { dueDate: 'not-a-date', receivableId: 'rcv-10' },
+      cursor: { dueDate: 'not-a-date', receivableId: 'rcv-10' }
     },
     { search: 'Alpha', cursor: { dueDate: '2026-09-01T00:00:00.000Z' } },
     {
       search: 'Alpha',
-      cursor: { dueDate: '2026-09-01T00:00:00.000Z', receivableId: 10 },
-    },
+      cursor: { dueDate: '2026-09-01T00:00:00.000Z', receivableId: 10 }
+    }
   ])(
     'feeds back a validation error for malformed overdue tool arguments %#',
     async (toolArguments) => {
@@ -1366,11 +1366,11 @@ describe('CopilotChatUseCase', () => {
           {
             id: 'tool-od-err',
             name: 'findOverdueReceivables',
-            arguments: toolArguments,
-          },
+            arguments: toolArguments
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       });
       const deps = buildDeps();
       const useCase = new CopilotChatUseCase(
@@ -1386,28 +1386,28 @@ describe('CopilotChatUseCase', () => {
         deps.usageLogRepo as any,
         deps.planLimitService as any,
         deps.dataSource as any,
-        deps.tenantContext as any,
+        deps.tenantContext as any
       );
 
       await expect(
         useCase.execute({
           conversationId: 'conversation-1',
-          userMessage: 'hi',
-        }),
+          userMessage: 'hi'
+        })
       ).rejects.toMatchObject({ errorCode: ErrorCode.INTERNAL_SERVER_ERROR });
 
       const secondCallMessages =
         aiProvider.createChatCompletion.mock.calls[1][0];
       const toolMessage = secondCallMessages.find(
-        (message: { role: string }) => message.role === 'tool',
+        (message: { role: string }) => message.role === 'tool'
       );
       expect(typeof toolMessage?.content).toBe('string');
       if (typeof toolMessage?.content !== 'string') return;
       expect(JSON.parse(toolMessage.content)).toMatchObject({
-        errorCode: ErrorCode.VALIDATION_ERROR,
+        errorCode: ErrorCode.VALIDATION_ERROR
       });
       expect(deps.findOverdueReceivablesTool.execute).not.toHaveBeenCalled();
-    },
+    }
   );
 
   it('includes Casso AR identity and Vietnamese-default language policy in the system message', async () => {
@@ -1416,8 +1416,8 @@ describe('CopilotChatUseCase', () => {
         content: 'Xin chào!',
         toolCalls: [],
         inputTokens: 10,
-        outputTokens: 5,
-      }),
+        outputTokens: 5
+      })
     };
     const deps = buildDeps();
     const useCase = new CopilotChatUseCase(
@@ -1433,12 +1433,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'hi',
+      userMessage: 'hi'
     });
 
     const greetingMessages = aiProvider.createChatCompletion.mock
@@ -1447,27 +1447,27 @@ describe('CopilotChatUseCase', () => {
       content: string | null;
     }>;
     const greetingSystemMessage = greetingMessages.find(
-      (message) => message.role === 'system',
+      (message) => message.role === 'system'
     );
 
     expect(greetingSystemMessage?.content).toContain('Casso AR Copilot');
     expect(greetingSystemMessage?.content).toContain('greeting');
     expect(greetingSystemMessage?.content).toContain('tra cứu khoản phải thu');
     expect(greetingSystemMessage?.content).toContain(
-      'theo dõi công nợ quá hạn',
+      'theo dõi công nợ quá hạn'
     );
     expect(greetingSystemMessage?.content).toContain('xem lịch sử thanh toán');
     expect(greetingSystemMessage?.content).toContain(
-      'soạn email nhắc thanh toán',
+      'soạn email nhắc thanh toán'
     );
     expect(greetingSystemMessage?.content).toContain('Vietnamese');
     expect(greetingSystemMessage?.content).toContain(
-      'only when the user explicitly asks',
+      'only when the user explicitly asks'
     );
 
     await useCase.execute({
       conversationId: 'conversation-2',
-      userMessage: 'Please answer in English',
+      userMessage: 'Please answer in English'
     });
 
     const explicitEnglishMessages = aiProvider.createChatCompletion.mock
@@ -1476,11 +1476,11 @@ describe('CopilotChatUseCase', () => {
       content: string | null;
     }>;
     const explicitEnglishSystemMessage = explicitEnglishMessages.find(
-      (message) => message.role === 'system',
+      (message) => message.role === 'system'
     );
 
     expect(explicitEnglishSystemMessage?.content).toContain(
-      'only when the user explicitly asks for English',
+      'only when the user explicitly asks for English'
     );
   });
 
@@ -1490,8 +1490,8 @@ describe('CopilotChatUseCase', () => {
         content: 'Chào bạn',
         toolCalls: [],
         inputTokens: 10,
-        outputTokens: 5,
-      }),
+        outputTokens: 5
+      })
     };
     const deps = buildDeps();
     const useCase = new CopilotChatUseCase(
@@ -1507,12 +1507,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Tổng quan công nợ',
+      userMessage: 'Tổng quan công nợ'
     });
 
     const messages = aiProvider.createChatCompletion.mock.calls[0][0] as Array<{
@@ -1522,7 +1522,7 @@ describe('CopilotChatUseCase', () => {
     const systemMessage = messages.find((message) => message.role === 'system');
 
     expect(systemMessage?.content).toContain(
-      'professional, neutral enterprise tone',
+      'professional, neutral enterprise tone'
     );
     expect(systemMessage?.content).toContain('concise');
     expect(systemMessage?.content).toContain('action-oriented');
@@ -1548,16 +1548,16 @@ describe('CopilotChatUseCase', () => {
     // "xem tiếp" by re-printing rows that are already in the conversation.
     expect(systemMessage?.content).toContain('Paging is mandatory');
     expect(systemMessage?.content).toContain(
-      'you MUST call findOverdueReceivables again',
+      'you MUST call findOverdueReceivables again'
     );
     expect(systemMessage?.content).toContain(
-      'from the most recent tool result',
+      'from the most recent tool result'
     );
     expect(systemMessage?.content).toContain(
-      'Never answer a continuation request by repeating',
+      'Never answer a continuation request by repeating'
     );
     expect(systemMessage?.content).toContain(
-      'Never show the cursor or internal IDs',
+      'Never show the cursor or internal IDs'
     );
   });
 
@@ -1567,8 +1567,8 @@ describe('CopilotChatUseCase', () => {
         content: 'Vui lòng cung cấp tên khách hàng hoặc số hóa đơn.',
         toolCalls: [],
         inputTokens: 10,
-        outputTokens: 10,
-      }),
+        outputTokens: 10
+      })
     };
     const deps = buildDeps();
     const useCase = new CopilotChatUseCase(
@@ -1584,12 +1584,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Soạn email nhắc nợ',
+      userMessage: 'Soạn email nhắc nợ'
     });
 
     const messages = aiProvider.createChatCompletion.mock.calls[0][0] as Array<{
@@ -1599,12 +1599,12 @@ describe('CopilotChatUseCase', () => {
     const systemMessage = messages.find((message) => message.role === 'system');
 
     expect(systemMessage?.content).toContain(
-      'ask in Vietnamese for the customer name or invoice number',
+      'ask in Vietnamese for the customer name or invoice number'
     );
     expect(systemMessage?.content).toContain('do not guess');
     expect(systemMessage?.content).toContain('create a draft');
     expect(systemMessage?.content).toContain(
-      'in Vietnamese unless the user explicitly requests English',
+      'in Vietnamese unless the user explicitly requests English'
     );
   });
 
@@ -1623,17 +1623,17 @@ describe('CopilotChatUseCase', () => {
           {
             id: 'tool-risk',
             name: RankReceivablesByRiskTool.NAME,
-            arguments: { limit: 3, search: 'Alpha' },
-          },
+            arguments: { limit: 3, search: 'Alpha' }
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: 'Có 3 khoản cần ưu tiên.',
         toolCalls: [],
         inputTokens: 20,
-        outputTokens: 10,
+        outputTokens: 10
       });
     const deps = buildDeps();
     const rankTool = { execute: jest.fn().mockResolvedValue({ items: [] }) };
@@ -1654,17 +1654,17 @@ describe('CopilotChatUseCase', () => {
       undefined,
       undefined,
       undefined,
-      rankTool as any,
+      rankTool as any
     );
 
     const result = await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Khoản nào sắp trễ nợ, nhắc trước cái nào?',
+      userMessage: 'Khoản nào sắp trễ nợ, nhắc trước cái nào?'
     });
 
     expect(rankTool.execute).toHaveBeenCalledWith({
       limit: 3,
-      search: 'Alpha',
+      search: 'Alpha'
     });
     expect(result.message.content).toContain('3 khoản');
   });
@@ -1678,17 +1678,17 @@ describe('CopilotChatUseCase', () => {
           {
             id: 'tool-risk',
             name: RankReceivablesByRiskTool.NAME,
-            arguments: { limit: 11 },
-          },
+            arguments: { limit: 11 }
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: 'Xin lỗi, không thể xếp hạng.',
         toolCalls: [],
         inputTokens: 20,
-        outputTokens: 10,
+        outputTokens: 10
       });
     const deps = buildDeps();
     const rankTool = { execute: jest.fn() };
@@ -1709,12 +1709,12 @@ describe('CopilotChatUseCase', () => {
       undefined,
       undefined,
       undefined,
-      rankTool as any,
+      rankTool as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Xếp hạng rủi ro',
+      userMessage: 'Xếp hạng rủi ro'
     });
 
     expect(rankTool.execute).not.toHaveBeenCalled();
@@ -1734,63 +1734,107 @@ describe('CopilotChatUseCase', () => {
     expect(SYSTEM_PROMPT).toContain('Never show customerId or bucket codes');
   });
 
-  it('routes getCashFlowSnapshot tool calls to the tool', async () => {
-    const aiProvider = { createChatCompletion: jest.fn() };
-    aiProvider.createChatCompletion
-      .mockResolvedValueOnce({
-        content: null,
-        toolCalls: [
-          {
-            id: 'tool-cf',
-            name: 'getCashFlowSnapshot',
-            arguments: {},
-          },
-        ],
-        inputTokens: 10,
-        outputTokens: 5,
-      })
-      .mockResolvedValueOnce({
-        content: 'Tổng công nợ là 1.000.000 VNĐ.',
-        toolCalls: [],
-        inputTokens: 20,
-        outputTokens: 10,
+  it.each([
+    [{}, undefined, false],
+    [{ comparison: {} }, {}, false],
+    [
+      { comparison: { from: '2026-11-01', to: '2026-11-03' } },
+      { from: '2026-11-01', to: '2026-11-03' },
+      false
+    ],
+    [{ from: '2026-11-01', to: '2026-11-03' }, undefined, true],
+    [{ comparison: {}, unexpected: true }, undefined, true],
+    [null, undefined, true],
+    [[], undefined, true]
+  ])(
+    'routes or rejects getCashFlowSnapshot arguments %j',
+    async (argumentsInput, comparison, invalid) => {
+      const aiProvider = { createChatCompletion: jest.fn() };
+      aiProvider.createChatCompletion
+        .mockResolvedValueOnce({
+          content: null,
+          toolCalls: [
+            {
+              id: 'tool-cf',
+              name: 'getCashFlowSnapshot',
+              arguments: argumentsInput
+            }
+          ],
+          inputTokens: 10,
+          outputTokens: 5
+        })
+        .mockResolvedValueOnce({
+          content: 'Tổng công nợ là 1.000.000 VNĐ.',
+          toolCalls: [],
+          inputTokens: 20,
+          outputTokens: 10
+        });
+      const deps = buildDeps();
+      const cashFlowTool = {
+        execute: jest.fn().mockResolvedValue({
+          dashboard: {},
+          aging: [],
+          trend: { months: 6, items: [] }
+        })
+      };
+      const useCase = new CopilotChatUseCase(
+        aiProvider as any,
+        buildRegistry(),
+        deps.summaryTool as any,
+        deps.timelineTool as any,
+        deps.paymentHistoryTool as any,
+        deps.findOverdueReceivablesTool as any,
+        deps.draftTool as any,
+        deps.conversationRepo as any,
+        deps.pendingActionRepo as any,
+        deps.usageLogRepo as any,
+        deps.planLimitService as any,
+        deps.dataSource as any,
+        deps.tenantContext as any,
+        deps.receivableRepo as any,
+        deps.customerRepo as any,
+        deps.invoiceRepo as any,
+        undefined, // no rank tool in this test
+        cashFlowTool as any
+      );
+
+      const result = await useCase.execute({
+        conversationId: 'conversation-1',
+        userMessage: 'Tổng công nợ và aging thế nào?'
       });
-    const deps = buildDeps();
-    const cashFlowTool = {
-      execute: jest.fn().mockResolvedValue({
-        dashboard: {},
-        aging: [],
-        trend: { months: 6, items: [] },
-      }),
-    };
-    const useCase = new CopilotChatUseCase(
-      aiProvider as any,
-      buildRegistry(),
-      deps.summaryTool as any,
-      deps.timelineTool as any,
-      deps.paymentHistoryTool as any,
-      deps.findOverdueReceivablesTool as any,
-      deps.draftTool as any,
-      deps.conversationRepo as any,
-      deps.pendingActionRepo as any,
-      deps.usageLogRepo as any,
-      deps.planLimitService as any,
-      deps.dataSource as any,
-      deps.tenantContext as any,
-      deps.receivableRepo as any,
-      deps.customerRepo as any,
-      deps.invoiceRepo as any,
-      undefined, // no rank tool in this test
-      cashFlowTool as any,
-    );
 
-    const result = await useCase.execute({
-      conversationId: 'conversation-1',
-      userMessage: 'Tổng công nợ và aging thế nào?',
-    });
+      if (invalid) {
+        expect(cashFlowTool.execute).not.toHaveBeenCalled();
+        const toolMessage =
+          aiProvider.createChatCompletion.mock.calls[1][0].find(
+            (message: { role: string }) => message.role === 'tool'
+          );
+        expect(toolMessage?.content).toContain('VALIDATION_ERROR');
+        return;
+      }
+      expect(cashFlowTool.execute).toHaveBeenCalledTimes(1);
+      if (comparison === undefined)
+        expect(cashFlowTool.execute).toHaveBeenCalledWith();
+      else expect(cashFlowTool.execute).toHaveBeenCalledWith(comparison);
+      expect(result.message.content).toContain('1.000.000');
+    }
+  );
 
-    expect(cashFlowTool.execute).toHaveBeenCalledTimes(1);
-    expect(result.message.content).toContain('1.000.000');
+  it('requires grounded receipt comparisons and separates unsupported scope from unavailable data', () => {
+    for (const instruction of [
+      'comparison: {}',
+      'tiền thu đã ghi nhận',
+      'percentageChange',
+      'unknownCustomer',
+      'otherIncreases',
+      'otherDecreases',
+      'SALES_REP',
+      'Không xác định được từ dữ liệu hiện có',
+      'integer VND',
+      'arithmetic contributions, not business causes',
+      'same local clock time'
+    ])
+      expect(SYSTEM_PROMPT).toContain(instruction);
   });
 
   it('guides the model to read the Exception Queue and continue with page + 1', () => {
@@ -1828,26 +1872,26 @@ describe('CopilotChatUseCase', () => {
               page: 2,
               limit: 5,
               search: 'HD-1',
-              status: 'UNMATCHED',
-            },
-          },
+              status: 'UNMATCHED'
+            }
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: 'Có 1 khoản không có ứng viên.',
         toolCalls: [],
         inputTokens: 20,
-        outputTokens: 10,
+        outputTokens: 10
       });
     const deps = buildDeps();
     const queueTool = {
       execute: jest.fn().mockResolvedValue({
         items: [],
         page: 2,
-        hasMore: true,
-      }),
+        hasMore: true
+      })
     };
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -1868,19 +1912,19 @@ describe('CopilotChatUseCase', () => {
       undefined,
       undefined,
       undefined,
-      queueTool as any,
+      queueTool as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Exception Queue có gì?',
+      userMessage: 'Exception Queue có gì?'
     });
 
     expect(queueTool.execute).toHaveBeenCalledWith({
       page: 2,
       limit: 5,
       search: 'HD-1',
-      status: 'UNMATCHED',
+      status: 'UNMATCHED'
     });
   });
 
@@ -1890,17 +1934,17 @@ describe('CopilotChatUseCase', () => {
         content: 'Xin chào',
         toolCalls: [],
         inputTokens: 1,
-        outputTokens: 1,
-      }),
+        outputTokens: 1
+      })
     };
     const deps = buildDeps({
       tenantContext: {
         getCurrentUser: jest.fn().mockReturnValue({
           userId: 'user-1',
           organizationId: 'org-1',
-          role: Role.VIEWER,
-        }),
-      },
+          role: Role.VIEWER
+        })
+      }
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -1915,12 +1959,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Exception Queue có gì?',
+      userMessage: 'Exception Queue có gì?'
     });
 
     const toolNames = (
@@ -1941,33 +1985,33 @@ describe('CopilotChatUseCase', () => {
           {
             id: 'tool-queue',
             name: 'getExceptionQueueItems',
-            arguments: { page: 1 },
-          },
+            arguments: { page: 1 }
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: 'Không thể truy cập Exception Queue.',
         toolCalls: [],
         inputTokens: 20,
-        outputTokens: 10,
+        outputTokens: 10
       });
     const deps = buildDeps({
       tenantContext: {
         getCurrentUser: jest.fn().mockReturnValue({
           userId: 'user-1',
           organizationId: 'org-1',
-          role: Role.VIEWER,
-        }),
-      },
+          role: Role.VIEWER
+        })
+      }
     });
     const queueTool = {
       execute: jest.fn().mockResolvedValue({
         items: [{ transferContent: 'SECRET-TRANSFER' }],
         page: 1,
-        hasMore: false,
-      }),
+        hasMore: false
+      })
     };
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -1988,17 +2032,17 @@ describe('CopilotChatUseCase', () => {
       undefined,
       undefined,
       undefined,
-      queueTool as any,
+      queueTool as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Exception Queue có gì?',
+      userMessage: 'Exception Queue có gì?'
     });
 
     expect(queueTool.execute).not.toHaveBeenCalled();
     expect(
-      JSON.stringify(deps.conversationRepo.appendMessage.mock.calls),
+      JSON.stringify(deps.conversationRepo.appendMessage.mock.calls)
     ).not.toContain('SECRET-TRANSFER');
     const followUpMessages = aiProvider.createChatCompletion.mock
       .calls[1][0] as Array<{
@@ -2006,10 +2050,10 @@ describe('CopilotChatUseCase', () => {
       content: string | null;
     }>;
     const toolMessage = followUpMessages.find(
-      (message) => message.role === 'tool',
+      (message) => message.role === 'tool'
     );
     expect(JSON.parse(toolMessage?.content ?? '{}')).toMatchObject({
-      errorCode: ErrorCode.VALIDATION_ERROR,
+      errorCode: ErrorCode.VALIDATION_ERROR
     });
   });
 
@@ -2019,8 +2063,8 @@ describe('CopilotChatUseCase', () => {
         content: 'Xin chào',
         toolCalls: [],
         inputTokens: 1,
-        outputTokens: 1,
-      }),
+        outputTokens: 1
+      })
     };
     const deps = buildDeps();
     const useCase = new CopilotChatUseCase(
@@ -2036,12 +2080,12 @@ describe('CopilotChatUseCase', () => {
       deps.usageLogRepo as any,
       deps.planLimitService as any,
       deps.dataSource as any,
-      deps.tenantContext as any,
+      deps.tenantContext as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Exception Queue có gì?',
+      userMessage: 'Exception Queue có gì?'
     });
 
     const toolNames = (
@@ -2063,22 +2107,22 @@ describe('CopilotChatUseCase', () => {
             name: 'getReceivableCombinationSuggestions',
             arguments: {
               bankTransactionId: 'bt-1',
-              customerName: 'Công ty Alpha',
-            },
-          },
+              customerName: 'Công ty Alpha'
+            }
+          }
         ],
         inputTokens: 10,
-        outputTokens: 5,
+        outputTokens: 5
       })
       .mockResolvedValueOnce({
         content: 'Đây là gợi ý, không phải phân bổ.',
         toolCalls: [],
         inputTokens: 20,
-        outputTokens: 10,
+        outputTokens: 10
       });
     const deps = buildDeps();
     const comboTool = {
-      execute: jest.fn().mockResolvedValue({ status: 'complete', groups: [] }),
+      execute: jest.fn().mockResolvedValue({ status: 'complete', groups: [] })
     };
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -2100,24 +2144,24 @@ describe('CopilotChatUseCase', () => {
       undefined,
       undefined,
       undefined,
-      comboTool as any,
+      comboTool as any
     );
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'Gợi ý nhóm khoản phải thu khớp giao dịch?',
+      userMessage: 'Gợi ý nhóm khoản phải thu khớp giao dịch?'
     });
 
     expect(comboTool.execute).toHaveBeenCalledWith({
       bankTransactionId: 'bt-1',
-      customerName: 'Công ty Alpha',
+      customerName: 'Công ty Alpha'
     });
     expect(aiProvider.createChatCompletion.mock.calls[0][1]).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          name: 'getReceivableCombinationSuggestions',
-        }),
-      ]),
+          name: 'getReceivableCombinationSuggestions'
+        })
+      ])
     );
   });
 });

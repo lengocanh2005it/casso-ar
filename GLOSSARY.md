@@ -52,6 +52,16 @@ _Avoid_: Unmatched transactions list
 **Customer credit**:
 Received money that has not been allocated to a receivable and is held for an accountant to allocate intentionally later.
 
+## Receipt reporting
+
+**Recorded receipts (tiền thu đã ghi nhận)**:
+Gross incoming money recorded as payments, measured by the original receipt time. Includes unallocated customer credit, excludes transfers still awaiting recognition, and does not deduct refunds. It is not net cash flow. Late reconciliation can change an earlier period's reported amount.
+_Avoid_: Net cash flow, allocated receipts
+
+**Receipt movement contribution**:
+A customer's recorded receipts in one period minus their recorded receipts in the comparison period. Increases and decreases explain the arithmetic change, not the business reasons for it. Receipts without an identified customer remain a separate unknown group.
+_Avoid_: Cause of collection changes
+
 ## Collections
 
 **Collection activity**:

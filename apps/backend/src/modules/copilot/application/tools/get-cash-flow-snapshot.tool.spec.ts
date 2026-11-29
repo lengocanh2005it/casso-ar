@@ -8,7 +8,7 @@ const dashboardSummary = {
   cashForecast: {
     forecast7d: '10',
     forecast14d: '20',
-    forecast30d: '30',
+    forecast30d: '30'
   },
   autoMatchRate: 0.8,
   manualHandlingRate: 0.2,
@@ -17,37 +17,43 @@ const dashboardSummary = {
     {
       customerId: 'cust-1',
       customerName: 'Alpha',
-      totalOverdue: '200000',
-    },
-  ],
+      totalOverdue: '200000'
+    }
+  ]
 };
 
 const agingBuckets = [
-  { bucket: 'OVERDUE_8_30', count: 2, totalRemaining: '9' },
+  { bucket: 'OVERDUE_8_30', count: 2, totalRemaining: '9' }
 ];
 
 const trendReport = {
   months: 6,
-  items: [{ month: '2026-11', outstanding: '5', collected: '7' }],
+  items: [{ month: '2026-11', outstanding: '5', collected: '7' }]
 };
 
 function buildServices(overrides: Record<string, unknown> = {}) {
   return {
     dashboard: {
       getSummary: jest.fn().mockResolvedValue(dashboardSummary),
+      getTopOverdueCustomers: jest
+        .fn()
+        .mockResolvedValue(dashboardSummary.topOverdueCustomers)
     },
     aging: {
-      getAgingBuckets: jest.fn().mockResolvedValue(agingBuckets),
+      getAgingBuckets: jest.fn().mockResolvedValue(agingBuckets)
     },
     trend: {
-      getTrend: jest.fn().mockResolvedValue(trendReport),
+      getTrend: jest.fn().mockResolvedValue(trendReport)
     },
     tenantContext: {
       getCurrentUser: jest
         .fn()
-        .mockReturnValue({ role: Role.FINANCE_MANAGER, userId: 'user-1' }),
+        .mockReturnValue({ role: Role.FINANCE_MANAGER, userId: 'user-1' })
     },
-    ...overrides,
+    comparison: {
+      compare: jest.fn().mockResolvedValue({ total: { delta: '50' } })
+    },
+    ...overrides
   };
 }
 
@@ -59,6 +65,7 @@ describe('GetCashFlowSnapshotTool', () => {
       services.aging as any,
       services.trend as any,
       services.tenantContext as any,
+      services.comparison as any
     );
 
     const result = await tool.execute();
@@ -69,10 +76,10 @@ describe('GetCashFlowSnapshotTool', () => {
     expect(result).toEqual({
       dashboard: dashboardSummary,
       aging: agingBuckets,
-      trend: trendReport,
+      trend: trendReport
     });
     // The reported month count is the service's own, not a second claim.
-    expect(result.trend.months).toBe(trendReport.months);
+    expect(result.trend?.months).toBe(trendReport.months);
   });
 
   it('passes the user id to aging only for SALES_REP', async () => {
@@ -80,14 +87,15 @@ describe('GetCashFlowSnapshotTool', () => {
       tenantContext: {
         getCurrentUser: jest
           .fn()
-          .mockReturnValue({ role: Role.SALES_REP, userId: 'sales-1' }),
-      },
+          .mockReturnValue({ role: Role.SALES_REP, userId: 'sales-1' })
+      }
     });
     const tool = new GetCashFlowSnapshotTool(
       services.dashboard as any,
       services.aging as any,
       services.trend as any,
       services.tenantContext as any,
+      services.comparison as any
     );
 
     await tool.execute();
@@ -102,6 +110,7 @@ describe('GetCashFlowSnapshotTool', () => {
       services.aging as any,
       services.trend as any,
       services.tenantContext as any,
+      services.comparison as any
     );
 
     await tool.execute();
@@ -120,6 +129,7 @@ describe('GetCashFlowSnapshotTool', () => {
       services.aging as any,
       services.trend as any,
       services.tenantContext as any,
+      services.comparison as any
     ).execute();
 
     expect(dashboardSummary).toEqual(dashboardBefore);
@@ -127,20 +137,21 @@ describe('GetCashFlowSnapshotTool', () => {
     expect(trendReport).toEqual(trendBefore);
     expect(snapshot.dashboard).toEqual(dashboardBefore);
     expect(snapshot.aging).toEqual(agingBefore);
-    expect(snapshot.trend.items).toEqual(trendBefore.items);
+    expect(snapshot.trend?.items).toEqual(trendBefore.items);
   });
 
   it('rejects when a query service fails, without a partial snapshot', async () => {
     const services = buildServices({
       dashboard: {
-        getSummary: jest.fn().mockRejectedValue(new Error('db down')),
-      },
+        getSummary: jest.fn().mockRejectedValue(new Error('db down'))
+      }
     });
     const tool = new GetCashFlowSnapshotTool(
       services.dashboard as any,
       services.aging as any,
       services.trend as any,
       services.tenantContext as any,
+      services.comparison as any
     );
 
     let snapshot: unknown;
@@ -164,19 +175,99 @@ describe('GetCashFlowSnapshotTool', () => {
     // rather than restating its own request as a second source of truth.
     const services = buildServices({
       trend: {
-        getTrend: jest.fn().mockResolvedValue({ months: 3, items: [] }),
-      },
+        getTrend: jest.fn().mockResolvedValue({ months: 3, items: [] })
+      }
     });
     const tool = new GetCashFlowSnapshotTool(
       services.dashboard as any,
       services.aging as any,
       services.trend as any,
       services.tenantContext as any,
+      services.comparison as any
     );
 
     const result = await tool.execute();
 
     expect(services.trend.getTrend).toHaveBeenCalledWith(6);
-    expect(result.trend.months).toBe(3);
+    expect(result.trend?.months).toBe(3);
+  });
+  it('returns only assigned receivable data to SALES_REP and never loads organization aggregates', async () => {
+    const services = buildServices();
+    services.tenantContext.getCurrentUser.mockReturnValue({
+      role: Role.SALES_REP,
+      userId: 'sales-1'
+    });
+    const result = await new GetCashFlowSnapshotTool(
+      services.dashboard as any,
+      services.aging as any,
+      services.trend as any,
+      services.tenantContext as any,
+      services.comparison as any
+    ).execute();
+    expect(result).toEqual({
+      scope: 'assigned_receivables',
+      dashboard: { topOverdueCustomers: dashboardSummary.topOverdueCustomers },
+      aging: agingBuckets
+    });
+    expect(services.dashboard.getSummary).not.toHaveBeenCalled();
+    expect(services.trend.getTrend).not.toHaveBeenCalled();
+    expect(services.dashboard.getTopOverdueCustomers).toHaveBeenCalledTimes(1);
+    expect(services.aging.getAgingBuckets).toHaveBeenCalledWith('sales-1');
+  });
+
+  it('relays comparison without running the unrelated snapshot queries', async () => {
+    const services = buildServices();
+    const input = { from: '2026-11-01', to: '2026-11-03' };
+    const result = await new GetCashFlowSnapshotTool(
+      services.dashboard as any,
+      services.aging as any,
+      services.trend as any,
+      services.tenantContext as any,
+      services.comparison as any
+    ).execute(input);
+    expect(result).toEqual({ comparison: { total: { delta: '50' } } });
+    expect(services.comparison.compare).toHaveBeenCalledWith(input);
+    expect(services.dashboard.getSummary).not.toHaveBeenCalled();
+    expect(services.trend.getTrend).not.toHaveBeenCalled();
+    expect(services.aging.getAgingBuckets).not.toHaveBeenCalled();
+  });
+
+  it('blocks SALES_REP comparison before reading reporting data', async () => {
+    const services = buildServices();
+    services.tenantContext.getCurrentUser.mockReturnValue({
+      role: Role.SALES_REP,
+      userId: 'sales-1'
+    });
+    const tool = new GetCashFlowSnapshotTool(
+      services.dashboard as any,
+      services.aging as any,
+      services.trend as any,
+      services.tenantContext as any,
+      services.comparison as any
+    );
+    await expect(tool.execute({})).rejects.toHaveProperty(
+      'errorCode',
+      'FORBIDDEN'
+    );
+    expect(services.comparison.compare).not.toHaveBeenCalled();
+    expect(services.dashboard.getSummary).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when user identity is missing', async () => {
+    const services = buildServices();
+    services.tenantContext.getCurrentUser.mockReturnValue(undefined as any);
+    const tool = new GetCashFlowSnapshotTool(
+      services.dashboard as any,
+      services.aging as any,
+      services.trend as any,
+      services.tenantContext as any,
+      services.comparison as any
+    );
+    await expect(tool.execute()).rejects.toHaveProperty(
+      'errorCode',
+      'UNAUTHORIZED'
+    );
+    expect(services.dashboard.getSummary).not.toHaveBeenCalled();
+    expect(services.trend.getTrend).not.toHaveBeenCalled();
   });
 });
