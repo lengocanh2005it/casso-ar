@@ -6,7 +6,7 @@ import {
   DASHBOARD_SUMMARY_REPOSITORY,
   type DashboardPeriod,
   type DashboardSummary,
-  type IDashboardSummaryRepository,
+  type IDashboardSummaryRepository
 } from './dashboard-summary.repository.port';
 
 const REPORTING_TIMEZONE = 'Asia/Ho_Chi_Minh';
@@ -21,7 +21,7 @@ function currentMonthPeriod(now = new Date()): DashboardPeriod {
 
   return {
     from: fromZonedTime(`${month}-01T00:00:00`, REPORTING_TIMEZONE),
-    to: fromZonedTime(`${nextMonth}-01T00:00:00`, REPORTING_TIMEZONE),
+    to: fromZonedTime(`${nextMonth}-01T00:00:00`, REPORTING_TIMEZONE)
   };
 }
 
@@ -30,20 +30,24 @@ export class DashboardSummaryQueryService {
   constructor(
     @Inject(DASHBOARD_SUMMARY_REPOSITORY)
     private readonly dashboardSummaryRepo: IDashboardSummaryRepository,
-    private readonly tenantContext: TenantContextService,
+    private readonly tenantContext: TenantContextService
   ) {}
+
+  getTopOverdueCustomers(): Promise<DashboardSummary['topOverdueCustomers']> {
+    const organizationId = this.tenantContext.getOrganizationId();
+    const user = this.tenantContext.getCurrentUser();
+    return user?.role === Role.SALES_REP
+      ? this.dashboardSummaryRepo.getTopOverdueCustomers(
+          organizationId,
+          user.userId
+        )
+      : this.dashboardSummaryRepo.getTopOverdueCustomers(organizationId);
+  }
 
   async getSummary(period?: DashboardPeriod): Promise<DashboardSummary> {
     const organizationId = this.tenantContext.getOrganizationId();
-    const user = this.tenantContext.getCurrentUser();
     const effectivePeriod = period ?? currentMonthPeriod();
-    const topOverdueCustomersPromise =
-      user?.role === Role.SALES_REP
-        ? this.dashboardSummaryRepo.getTopOverdueCustomers(
-            organizationId,
-            user.userId,
-          )
-        : this.dashboardSummaryRepo.getTopOverdueCustomers(organizationId);
+    const topOverdueCustomersPromise = this.getTopOverdueCustomers();
     const [outstanding, forecast, topOverdueCustomers, autoMatch, reminder] =
       await Promise.all([
         this.dashboardSummaryRepo.getOutstandingSummary(organizationId),
@@ -51,12 +55,12 @@ export class DashboardSummaryQueryService {
         topOverdueCustomersPromise,
         this.dashboardSummaryRepo.getAutoMatchStats(
           organizationId,
-          effectivePeriod,
+          effectivePeriod
         ),
         this.dashboardSummaryRepo.getReminderEffectivenessStats(
           organizationId,
-          effectivePeriod,
-        ),
+          effectivePeriod
+        )
       ]);
 
     const autoMatchRate =
@@ -83,7 +87,7 @@ export class DashboardSummaryQueryService {
       topOverdueCustomers,
       autoMatchRate,
       manualHandlingRate: autoMatchRate === null ? null : 1 - autoMatchRate,
-      reminderEffectiveness,
+      reminderEffectiveness
     };
   }
 }

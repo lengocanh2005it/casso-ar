@@ -2,7 +2,7 @@ import {
   COPILOT_NO_INVOICE_LABEL,
   COPILOT_RECEIVABLE_FIELDS,
   Permission,
-  ROLE_PERMISSIONS,
+  ROLE_PERMISSIONS
 } from '@casso-ar/shared-types';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -12,7 +12,7 @@ import {
   type AIChatCompletionResult,
   type AIChatMessage,
   type AIToolCall,
-  type IAIChatProvider,
+  type IAIChatProvider
 } from '../../../common/ai/ai-chat-provider.port';
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
@@ -20,24 +20,24 @@ import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import { PlanLimitService } from '../../billing/application/plan-limit.service';
 import {
   CUSTOMER_REPOSITORY,
-  type ICustomerRepository,
+  type ICustomerRepository
 } from '../../customers/application/customer-repository.port';
 import {
   type IInvoiceRepository,
-  INVOICE_REPOSITORY,
+  INVOICE_REPOSITORY
 } from '../../invoices/application/invoice-repository.port';
 import {
   type IReceivableRepository,
-  RECEIVABLE_REPOSITORY,
+  RECEIVABLE_REPOSITORY
 } from '../../receivables/application/receivable-repository.port';
 import {
   AI_USAGE_LOG_REPOSITORY,
-  type IAIUsageLogRepository,
+  type IAIUsageLogRepository
 } from './ai-usage-log-repository.port';
 import {
   COPILOT_CONVERSATION_REPOSITORY,
   type CopilotMessageRecord,
-  type ICopilotConversationRepository,
+  type ICopilotConversationRepository
 } from './conversation-repository.port';
 import { CopilotToolRegistry } from './copilot-tool-registry';
 import { deriveConversationTitle } from './derive-conversation-title';
@@ -45,12 +45,12 @@ import {
   COPILOT_PENDING_ACTION_REPOSITORY,
   type CopilotPendingAction,
   enrichSendReminderEmailPayload,
-  type ICopilotPendingActionRepository,
+  type ICopilotPendingActionRepository
 } from './pending-action-repository.port';
 import { validateSearchAndLimit } from './tools/copilot-tool-input';
 import {
   type DraftReminderEmailResult,
-  DraftReminderEmailTool,
+  DraftReminderEmailTool
 } from './tools/draft-reminder-email.tool';
 import { FindOverdueReceivablesTool } from './tools/find-overdue-receivables.tool';
 import { GetCashFlowSnapshotTool } from './tools/get-cash-flow-snapshot.tool';
@@ -62,7 +62,7 @@ import { GetReceivableSummaryTool } from './tools/get-receivable-summary.tool';
 import { RankReceivablesByRiskTool } from './tools/rank-receivables-by-risk.tool';
 import { SendReminderEmailTool } from './tools/send-reminder-email.tool';
 
-const PROMPT_VERSION = 'copilot-v7';
+const PROMPT_VERSION = 'copilot-v8';
 const MODEL_CALL_TIMEOUT_MS = 15_000;
 const MODEL_CALL_RETRY_BACKOFF_MS = 500;
 const MAX_OUTPUT_TOKENS = 2048;
@@ -77,6 +77,9 @@ export const SYSTEM_PROMPT = [
   'findOverdueReceivables returns customerId on every item. Pass that customerId to getReceivableSummary, getPaymentHistory and getCollectionActivityTimeline to follow up on one customer. Never show a customerId or receivableId to the user.',
   'For questions about which receivables are risky, about to become overdue ("sắp trễ nợ"), or should be chased first, call rankReceivablesByRisk. Report only the riskScore, riskBand and reasons the tool returns; never compute a score yourself or invent a reason. Explain HIGH as rủi ro cao, MEDIUM as rủi ro trung bình, and LOW as rủi ro thấp — in Vietnamese without the English band names.',
   'For cash-flow, outstanding totals, aging buckets, overdue forecast or collection-trend questions, call getCashFlowSnapshot and report only the numbers it returns — never recompute a rate or invent an amount. Do not use it for questions about one specific receivable or customer; the receivable tools cover those. Never show customerId or bucket codes; use Vietnamese bucket names (Chưa đến hạn, Quá hạn 1-7 ngày, 8-30 ngày, 31-60 ngày, trên 60 ngày).',
+  'For explanations of cash-flow movements, call getCashFlowSnapshot with comparison: {} by default. Name the metric "tiền thu đã ghi nhận": gross recorded receipts including unallocated credit, not net cash flow, pending bank transfers or refunds. Custom from/to and optional compareFrom/compareTo are inclusive local YYYY-MM-DD dates in Asia/Ho_Chi_Minh, within the current calendar month plus the preceding five months, with no future dates. Both custom periods must be disjoint with equal calendar-day counts; omitted comparison dates select the preceding equal-length period. If a period ends today, both final days use the same local clock time. Default month-to-date comparison clamps to the previous month end when shorter; disclose the actual returned bounds, including exclusive end times.',
+  'Explain only arithmetic contributions, not business causes. Start with returned previous and current totals and delta, then percentageChange only when non-null; never calculate amounts or percentages. Format exact integer VND strings with Vietnamese thousands separators, never round monetary amounts or convert them through floating point. List increases and decreases separately, up to three customers each, with each previous amount, current amount and delta. Keep same-name customers separate. Show otherIncreases and otherDecreases separately when nonzero and always show unknownCustomer separately; never infer a customer for unknown receipts. If attribution is partial, explain the proven contributions and disclose that the unknown group cannot be attributed. Do not use current aging to claim a historical cause. State the returned as-of time and late-reconciliation caveat: old periods can change after late reconciliation, pending transfers without payments are excluded and refunds are not deducted.',
+  'Cash-flow comparison errors override the general receivable-answerability guidance: say "Không xác định được từ dữ liệu hiện có" when reporting fails or data is incomplete, never substitute zero or invent a cause. A successful zero total is valid data. Invalid dates require corrected dates, not fabricated figures. For SALES_REP, explicitly say receipt comparison is not supported for this role; never infer organization totals from other tools. A snapshot with scope assigned_receivables contains only assigned receivable aging and overdue customers, not organization-wide totals or trend; disclose that limited scope and do not invent missing fields.',
   'If the user asks to prepare a reminder without identifying a customer or receivable, ask in Vietnamese for the customer name or invoice number; do not guess, select an arbitrary receivable, or create a draft.',
   'For questions about transfers in the Exception Queue — received money that matching did not settle, whether it needs a candidate choice (Ambiguous match) or has no matching candidate — call getExceptionQueueItems. Answer in Vietnamese from its result only: for each transfer state the amount, date, transfer content, and its matching state in Vietnamese, picking exactly one of three labels from the fields returned: status PENDING_REVIEW with isAmbiguousMatch true means it needs a candidate choice ("cần chọn giữa các ứng viên"); status PENDING_REVIEW with isAmbiguousMatch false and hasMatchingCandidate true means one candidate awaits confirmation ("có một ứng viên cần xác nhận"); status UNMATCHED or hasMatchingCandidate false means there is no matching candidate ("không có ứng viên phù hợp"). Explain using only the candidate summary (customer name, invoice number, remaining amount), the advisory AI matching recommendation reason when present, and payer name with linked customers. The bankTransactionId returned per item is routing metadata for your next tool call only: never show it to the user or write it into any answer. Never present raw scores, internal UUIDs, model or failure codes, field names, or invented reasons, and use Exception Queue terminology rather than the old unmatched wording.',
   'getExceptionQueueItems pages through the Exception Queue. When the user asks to continue ("xem tiếp", "tiếp", "xem thêm", or any equivalent) after a result with hasMore true, call getExceptionQueueItems again with page + 1 and the same search and status values. Never answer a continuation request by repeating, summarizing, or reformatting rows already in the conversation — a reply without a fresh tool call is always wrong for a continuation request.',
@@ -88,7 +91,7 @@ export const SYSTEM_PROMPT = [
   `When looking up overdue receivables with findOverdueReceivables: if 0 items are returned, explain in Vietnamese that no matching overdue receivable was found and do not call draftReminderEmail; if exactly 1 item is returned and hasMore is false, you may proceed to draft the reminder email; if multiple items are returned, present only the returned items so the user can choose. Write each receivable on exactly ONE line: the 1-based position, then the customer name, then these labels with their values in this order, separated by " - ": "${COPILOT_RECEIVABLE_FIELDS.invoice}", "${COPILOT_RECEIVABLE_FIELDS.amount}", "${COPILOT_RECEIVABLE_FIELDS.due}". Never split a receivable across lines, never rename or drop those labels, and never copy the label words themselves into the output. Example: "1. Công ty TNHH Dược phẩm Tâm An - ${COPILOT_RECEIVABLE_FIELDS.invoice} HD-2026-0037 - ${COPILOT_RECEIVABLE_FIELDS.amount} 13000000 VNĐ - ${COPILOT_RECEIVABLE_FIELDS.due} 29/04/2026". Use "${COPILOT_NO_INVOICE_LABEL}" when the invoice number is null. List at most the returned 10 overdue receivables. If hasMore is true, say more results are available and invite the user to say "xem tiếp"; do not state an exact total.`,
   'Paging is mandatory: when the user asks to continue ("xem tiếp", "tiếp", "xem thêm", or any equivalent) after a findOverdueReceivables result with hasMore true, you MUST call findOverdueReceivables again, passing the nextCursor from the most recent tool result. Never answer a continuation request by repeating, summarizing, or reformatting rows that are already in the conversation — a reply without a fresh tool call is always wrong for a continuation request. If the user does not ask to continue, answer from the data already available and do not call the tool again.',
   'If hasMore is true, do not infer that the visible rows are the only matches or draft/send a reminder until the user selects one. Never show the cursor or internal IDs. Never display internal UUIDs (like receivableId or customerId) in user-facing text.',
-  'You have neither permission nor tools to write off receivables, allocate payments, or handle disputes — if the user asks, direct them to the standard interface. Reading the Exception Queue is not allocating money; never propose a match, allocation, skip or prepaid action from Copilot.',
+  'You have neither permission nor tools to write off receivables, allocate payments, or handle disputes — if the user asks, direct them to the standard interface. Reading the Exception Queue is not allocating money; never propose a match, allocation, skip or prepaid action from Copilot.'
 ].join(' ');
 
 export interface CopilotChatInput {
@@ -126,7 +129,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(
       () => reject(new CopilotModelTimeoutError()),
-      timeoutMs,
+      timeoutMs
     );
     promise.then(
       (value) => {
@@ -136,7 +139,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
       (error: unknown) => {
         clearTimeout(timer);
         reject(error);
-      },
+      }
     );
   });
 }
@@ -161,14 +164,14 @@ function requiredString(input: Record<string, unknown>, key: string): string {
   if (typeof value !== 'string' || value.length === 0) {
     throw new AppError(
       ErrorCode.VALIDATION_ERROR,
-      `Thiếu tham số ${key} trong lời gọi tool Copilot.`,
+      `Thiếu tham số ${key} trong lời gọi tool Copilot.`
     );
   }
   return value;
 }
 
 function isValidOverdueCursor(
-  value: unknown,
+  value: unknown
 ): value is { dueDate: string; receivableId: string } {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
@@ -185,7 +188,7 @@ function isValidOverdueCursor(
 
 function isDraftReminderEmailResult(
   name: string,
-  result: unknown,
+  result: unknown
 ): result is DraftReminderEmailResult {
   return (
     name === DraftReminderEmailTool.NAME &&
@@ -228,26 +231,26 @@ export class CopilotChatUseCase {
     private readonly rankReceivablesByRiskTool?: RankReceivablesByRiskTool,
     private readonly getCashFlowSnapshotTool?: GetCashFlowSnapshotTool,
     private readonly getExceptionQueueItemsTool?: GetExceptionQueueItemsTool,
-    private readonly getReceivableCombinationSuggestionsTool?: GetReceivableCombinationSuggestionsTool,
+    private readonly getReceivableCombinationSuggestionsTool?: GetReceivableCombinationSuggestionsTool
   ) {}
 
   private enrichPendingActionPayload(
     draftId: string,
     receivableId: string,
-    organizationId: string,
+    organizationId: string
   ) {
     return enrichSendReminderEmailPayload(
       { draftId, receivableId },
       organizationId,
       this.receivableRepo,
       this.customerRepo,
-      this.invoiceRepo,
+      this.invoiceRepo
     );
   }
 
   async persistUserMessage(
     input: CopilotChatInput,
-    user: { userId: string; organizationId: string },
+    user: { userId: string; organizationId: string }
   ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       await this.planLimitService.enforceCopilotChatLimit(manager);
@@ -256,12 +259,12 @@ export class CopilotChatUseCase {
         input.conversationId,
         user.userId,
         title,
-        manager,
+        manager
       );
       if (conversation.userId !== user.userId) {
         throw new AppError(
           ErrorCode.FORBIDDEN,
-          'Bạn không có quyền truy cập cuộc hội thoại này.',
+          'Bạn không có quyền truy cập cuộc hội thoại này.'
         );
       }
       await this.conversationRepo.appendMessage(
@@ -270,9 +273,9 @@ export class CopilotChatUseCase {
           role: 'USER',
           content: input.userMessage,
           toolCalls: null,
-          createdAt: new Date(),
+          createdAt: new Date()
         },
-        manager,
+        manager
       );
     });
   }
@@ -280,7 +283,7 @@ export class CopilotChatUseCase {
   private async callModel(
     messages: AIChatMessage[],
     tools: ReturnType<CopilotToolRegistry['getTools']>,
-    conversationId: string,
+    conversationId: string
   ): Promise<AIChatCompletionResult> {
     const startedAt = Date.now();
     try {
@@ -290,11 +293,11 @@ export class CopilotChatUseCase {
           tools.map((tool) => ({
             name: tool.function.name,
             description: tool.function.description,
-            parameters: { ...tool.function.parameters },
+            parameters: { ...tool.function.parameters }
           })),
-          { maxOutputTokens: MAX_OUTPUT_TOKENS },
+          { maxOutputTokens: MAX_OUTPUT_TOKENS }
         ),
-        MODEL_CALL_TIMEOUT_MS,
+        MODEL_CALL_TIMEOUT_MS
       );
       await this.usageLogRepo.log({
         conversationId,
@@ -304,7 +307,7 @@ export class CopilotChatUseCase {
         outputTokens: response.outputTokens,
         latencyMs: Date.now() - startedAt,
         toolCallsCount: response.toolCalls.length,
-        isError: false,
+        isError: false
       });
       return response;
     } catch (error) {
@@ -316,7 +319,7 @@ export class CopilotChatUseCase {
         outputTokens: null,
         latencyMs: Date.now() - startedAt,
         toolCallsCount: 0,
-        isError: true,
+        isError: true
       });
       throw error;
     }
@@ -325,7 +328,7 @@ export class CopilotChatUseCase {
   private async callModelWithRetry(
     messages: AIChatMessage[],
     tools: ReturnType<CopilotToolRegistry['getTools']>,
-    conversationId: string,
+    conversationId: string
   ): Promise<AIChatCompletionResult> {
     try {
       return await this.callModel(messages, tools, conversationId);
@@ -341,30 +344,30 @@ export class CopilotChatUseCase {
     input: Record<string, unknown>,
     organizationId: string,
     userId: string,
-    allowedToolNames: ReadonlySet<string>,
+    allowedToolNames: ReadonlySet<string>
   ): Promise<unknown> {
     // A provider can echo a function name that was never advertised for this
     // role; refusing here keeps the gate in getTools authoritative.
     if (!allowedToolNames.has(name)) {
       throw new AppError(
         ErrorCode.VALIDATION_ERROR,
-        `Tool Copilot không xác định: "${name}".`,
+        `Tool Copilot không xác định: "${name}".`
       );
     }
     switch (name) {
       case GetReceivableSummaryTool.NAME:
         return this.getReceivableSummaryTool.execute({
-          customerId: requiredString(input, 'customerId'),
+          customerId: requiredString(input, 'customerId')
         });
       case GetCollectionActivityTimelineTool.NAME:
         return this.getCollectionActivityTimelineTool.execute({
           customerId: requiredString(input, 'customerId'),
-          limit: typeof input.limit === 'number' ? input.limit : undefined,
+          limit: typeof input.limit === 'number' ? input.limit : undefined
         });
       case GetPaymentHistoryTool.NAME:
         return this.getPaymentHistoryTool.execute({
           customerId: requiredString(input, 'customerId'),
-          limit: typeof input.limit === 'number' ? input.limit : undefined,
+          limit: typeof input.limit === 'number' ? input.limit : undefined
         });
       case FindOverdueReceivablesTool.NAME: {
         const { search, limit } = validateSearchAndLimit(input);
@@ -372,7 +375,7 @@ export class CopilotChatUseCase {
         if (cursor !== undefined && !isValidOverdueCursor(cursor)) {
           throw new AppError(
             ErrorCode.VALIDATION_ERROR,
-            'Cursor không hợp lệ.',
+            'Cursor không hợp lệ.'
           );
         }
         const sortBy = input.sortBy;
@@ -383,55 +386,68 @@ export class CopilotChatUseCase {
         ) {
           throw new AppError(
             ErrorCode.VALIDATION_ERROR,
-            'Tham số sortBy chỉ nhận "due_date_asc" hoặc "amount_desc".',
+            'Tham số sortBy chỉ nhận "due_date_asc" hoặc "amount_desc".'
           );
         }
         return this.findOverdueReceivablesTool.execute({
           search,
           limit,
           cursor,
-          sortBy,
+          sortBy
         });
       }
       case RankReceivablesByRiskTool.NAME: {
         if (!this.rankReceivablesByRiskTool) {
           throw new AppError(
             ErrorCode.INTERNAL_SERVER_ERROR,
-            'Công cụ xếp hạng rủi ro không khả dụng.',
+            'Công cụ xếp hạng rủi ro không khả dụng.'
           );
         }
         const { search, limit } = validateSearchAndLimit(input);
         return this.rankReceivablesByRiskTool.execute({
           search,
-          limit,
+          limit
         });
       }
       case GetCashFlowSnapshotTool.NAME:
+        if (
+          !input ||
+          typeof input !== 'object' ||
+          Array.isArray(input) ||
+          Object.keys(input).some((key) => key !== 'comparison')
+        ) {
+          throw new AppError(
+            ErrorCode.VALIDATION_ERROR,
+            'Tham số snapshot không hợp lệ.'
+          );
+        }
         if (!this.getCashFlowSnapshotTool) {
           throw new AppError(
             ErrorCode.INTERNAL_SERVER_ERROR,
-            'Công cụ snapshot dòng tiền không khả dụng.',
+            'Công cụ snapshot dòng tiền không khả dụng.'
           );
         }
-        return this.getCashFlowSnapshotTool.execute();
+        return input.comparison === undefined
+          ? this.getCashFlowSnapshotTool.execute()
+          : this.getCashFlowSnapshotTool.execute(input.comparison);
       case GetExceptionQueueItemsTool.NAME:
         if (!this.getExceptionQueueItemsTool) {
           throw new AppError(
             ErrorCode.INTERNAL_SERVER_ERROR,
-            'Công cụ Exception Queue không khả dụng.',
+            'Công cụ Exception Queue không khả dụng.'
           );
         }
         return this.getExceptionQueueItemsTool.execute({
           page: input.page,
           limit: input.limit,
           search: input.search,
-          status: input.status,
+          status: input.status
         });
       case GetReceivableCombinationSuggestionsTool.NAME:
         if (!this.getReceivableCombinationSuggestionsTool) {
           throw new AppError(
             ErrorCode.INTERNAL_SERVER_ERROR,
-            'Công cụ nhóm khoản phải thu không khả dụng.',
+            'Công cụ nhóm khoản phải thu không khả dụng.'
           );
         }
         return this.getReceivableCombinationSuggestionsTool.execute({
@@ -439,27 +455,27 @@ export class CopilotChatUseCase {
           customerName:
             typeof input.customerName === 'string'
               ? input.customerName
-              : undefined,
+              : undefined
         });
       case DraftReminderEmailTool.NAME:
         return this.draftReminderEmailTool.execute(
           {
             receivableId: requiredString(input, 'receivableId'),
             subject: requiredString(input, 'subject'),
-            bodyHtml: requiredString(input, 'bodyHtml'),
+            bodyHtml: requiredString(input, 'bodyHtml')
           },
           organizationId,
-          userId,
+          userId
         );
       case SendReminderEmailTool.NAME:
         throw new AppError(
           ErrorCode.VALIDATION_ERROR,
-          'sendReminderEmail phải được chặn trước khi thực thi.',
+          'sendReminderEmail phải được chặn trước khi thực thi.'
         );
       default:
         throw new AppError(
           ErrorCode.VALIDATION_ERROR,
-          `Tool Copilot không xác định: "${name}".`,
+          `Tool Copilot không xác định: "${name}".`
         );
     }
   }
@@ -472,7 +488,7 @@ export class CopilotChatUseCase {
     calls: AIToolCall[],
     organizationId: string,
     userId: string,
-    allowedToolNames: ReadonlySet<string>,
+    allowedToolNames: ReadonlySet<string>
   ): Promise<Map<string, unknown>> {
     const batchedResults = await Promise.all(
       calls
@@ -484,9 +500,9 @@ export class CopilotChatUseCase {
             call.arguments,
             organizationId,
             userId,
-            allowedToolNames,
-          ).catch(() => null),
-        })),
+            allowedToolNames
+          ).catch(() => null)
+        }))
     );
     return new Map(batchedResults.map(({ call, result }) => [call.id, result]));
   }
@@ -497,7 +513,7 @@ export class CopilotChatUseCase {
   private buildToolCallRecords(
     draftToolCalls: ToolCallRecord[],
     calls: AIToolCall[],
-    outputByCallId: Map<string, unknown>,
+    outputByCallId: Map<string, unknown>
   ): ToolCallRecord[] {
     return [
       ...draftToolCalls,
@@ -505,8 +521,8 @@ export class CopilotChatUseCase {
         id: call.id,
         name: call.name,
         input: call.arguments,
-        output: outputByCallId.get(call.id) ?? null,
-      })),
+        output: outputByCallId.get(call.id) ?? null
+      }))
     ];
   }
 
@@ -516,7 +532,7 @@ export class CopilotChatUseCase {
   private trackDraftToolCalls(
     calls: AIToolCall[],
     toolResults: Array<{ id: string; result: unknown }>,
-    draftToolCalls: ToolCallRecord[],
+    draftToolCalls: ToolCallRecord[]
   ): void {
     for (const call of calls) {
       const toolResult = toolResults.find((r) => r.id === call.id);
@@ -528,7 +544,7 @@ export class CopilotChatUseCase {
           id: call.id,
           name: call.name,
           input: call.arguments,
-          output: toolResult.result,
+          output: toolResult.result
         });
       }
     }
@@ -541,7 +557,7 @@ export class CopilotChatUseCase {
   private trackReadToolCalls(
     calls: AIToolCall[],
     toolResults: Array<{ id: string; result: unknown }>,
-    readToolCalls: ToolCallRecord[],
+    readToolCalls: ToolCallRecord[]
   ): void {
     for (const call of calls) {
       if (
@@ -555,7 +571,7 @@ export class CopilotChatUseCase {
         id: call.id,
         name: call.name,
         input: call.arguments,
-        output: toolResult?.result ?? null,
+        output: toolResult?.result ?? null
       });
     }
   }
@@ -570,8 +586,8 @@ export class CopilotChatUseCase {
           {
             role: 'tool',
             content: message.content,
-            toolCallId: message.toolCalls?.[0]?.id,
-          },
+            toolCallId: message.toolCalls?.[0]?.id
+          }
         ];
       }
       const toolCalls = message.toolCalls ?? [];
@@ -581,8 +597,8 @@ export class CopilotChatUseCase {
         toolCalls: toolCalls.map((call) => ({
           id: call.id,
           name: call.name,
-          arguments: asArguments(call.input),
-        })),
+          arguments: asArguments(call.input)
+        }))
       };
       return [
         assistant,
@@ -590,9 +606,9 @@ export class CopilotChatUseCase {
           (call): AIChatMessage => ({
             role: 'tool',
             content: JSON.stringify(call.output ?? null),
-            toolCallId: call.id,
-          }),
-        ),
+            toolCallId: call.id
+          })
+        )
       ];
     });
   }
@@ -603,10 +619,10 @@ export class CopilotChatUseCase {
       throw new AppError(ErrorCode.UNAUTHORIZED, 'Yêu cầu đăng nhập.');
     }
     const canSendReminders = ROLE_PERMISSIONS[user.role].includes(
-      Permission.REMINDER_SEND_MANUAL,
+      Permission.REMINDER_SEND_MANUAL
     );
     const canAllocatePayments = ROLE_PERMISSIONS[user.role].includes(
-      Permission.PAYMENT_ALLOCATE,
+      Permission.PAYMENT_ALLOCATE
     );
 
     await this.persistUserMessage(input, user);
@@ -614,12 +630,12 @@ export class CopilotChatUseCase {
     const messages: AIChatMessage[] = [
       { role: 'system', content: SYSTEM_PROMPT },
       ...this.toAiHistory(
-        await this.conversationRepo.listMessages(input.conversationId),
-      ),
+        await this.conversationRepo.listMessages(input.conversationId)
+      )
     ];
     const tools = this.toolRegistry.getTools(
       canSendReminders,
-      canAllocatePayments,
+      canAllocatePayments
     );
     const allowedToolNames = new Set(tools.map((tool) => tool.function.name));
     const draftToolCalls: ToolCallRecord[] = [];
@@ -633,10 +649,10 @@ export class CopilotChatUseCase {
       const response = await this.callModelWithRetry(
         messages,
         tools,
-        input.conversationId,
+        input.conversationId
       );
       const sendCall = response.toolCalls.find(
-        (call) => call.name === SendReminderEmailTool.NAME,
+        (call) => call.name === SendReminderEmailTool.NAME
       );
 
       if (sendCall) {
@@ -646,19 +662,19 @@ export class CopilotChatUseCase {
           response.toolCalls,
           user.organizationId,
           user.userId,
-          allowedToolNames,
+          allowedToolNames
         );
         const payload = await this.enrichPendingActionPayload(
           draftId,
           receivableId,
-          user.organizationId,
+          user.organizationId
         );
         const { pendingAction, saved } = await this.dataSource.transaction(
           async (manager) => {
             const action = await this.pendingActionRepo.create(
               input.conversationId,
               payload,
-              manager,
+              manager
             );
             const message = await this.conversationRepo.appendMessage(
               {
@@ -668,14 +684,14 @@ export class CopilotChatUseCase {
                 toolCalls: this.buildToolCallRecords(
                   draftToolCalls,
                   response.toolCalls,
-                  outputByCallId,
+                  outputByCallId
                 ),
-                createdAt: new Date(),
+                createdAt: new Date()
               },
-              manager,
+              manager
             );
             return { pendingAction: action, saved: message };
-          },
+          }
         );
         return { message: saved, pendingAction };
       }
@@ -689,7 +705,7 @@ export class CopilotChatUseCase {
             draftToolCalls.length + readToolCalls.length > 0
               ? [...readToolCalls, ...draftToolCalls]
               : null,
-          createdAt: new Date(),
+          createdAt: new Date()
         });
         return { message: saved, pendingAction: null };
       }
@@ -702,38 +718,38 @@ export class CopilotChatUseCase {
             call.arguments,
             user.organizationId,
             user.userId,
-            allowedToolNames,
+            allowedToolNames
           ).catch((error: unknown) => {
             this.logger.error({
               message: 'Copilot tool call failed',
               toolName: call.name,
               organizationId: user.organizationId,
               userId: user.userId,
-              error: error instanceof Error ? error.stack : String(error),
+              error: error instanceof Error ? error.stack : String(error)
             });
             return toToolErrorPayload(error);
-          }),
-        })),
+          })
+        }))
       );
       this.trackDraftToolCalls(response.toolCalls, toolResults, draftToolCalls);
       this.trackReadToolCalls(response.toolCalls, toolResults, readToolCalls);
       messages.push({
         role: 'assistant',
         content: response.content,
-        toolCalls: response.toolCalls,
+        toolCalls: response.toolCalls
       });
       for (const toolResult of toolResults) {
         messages.push({
           role: 'tool',
           content: JSON.stringify(toolResult.result),
-          toolCallId: toolResult.id,
+          toolCallId: toolResult.id
         });
       }
     }
 
     throw new AppError(
       ErrorCode.INTERNAL_SERVER_ERROR,
-      'Copilot đã vượt quá số vòng xử lý cho một lượt chat.',
+      'Copilot đã vượt quá số vòng xử lý cho một lượt chat.'
     );
   }
 
@@ -745,7 +761,7 @@ export class CopilotChatUseCase {
   // planLimitService inside persistUserMessage before this runs at all.
   async *executeStreaming(
     input: CopilotChatInput,
-    isAborted: () => boolean,
+    isAborted: () => boolean
   ): AsyncGenerator<CopilotStreamEvent> {
     try {
       const user = this.tenantContext.getCurrentUser();
@@ -753,31 +769,31 @@ export class CopilotChatUseCase {
         yield {
           type: 'error',
           errorCode: ErrorCode.UNAUTHORIZED,
-          message: 'Yêu cầu đăng nhập.',
+          message: 'Yêu cầu đăng nhập.'
         };
         return;
       }
       const canSendReminders = ROLE_PERMISSIONS[user.role].includes(
-        Permission.REMINDER_SEND_MANUAL,
+        Permission.REMINDER_SEND_MANUAL
       );
       const canAllocatePayments = ROLE_PERMISSIONS[user.role].includes(
-        Permission.PAYMENT_ALLOCATE,
+        Permission.PAYMENT_ALLOCATE
       );
 
       const messages: AIChatMessage[] = [
         { role: 'system', content: SYSTEM_PROMPT },
         ...this.toAiHistory(
-          await this.conversationRepo.listMessages(input.conversationId),
-        ),
+          await this.conversationRepo.listMessages(input.conversationId)
+        )
       ];
       const tools = this.toolRegistry.getTools(
         canSendReminders,
-        canAllocatePayments,
+        canAllocatePayments
       );
       const toolSpecs = tools.map((tool) => ({
         name: tool.function.name,
         description: tool.function.description,
-        parameters: { ...tool.function.parameters },
+        parameters: { ...tool.function.parameters }
       }));
       const allowedToolNames = new Set(tools.map((tool) => tool.function.name));
       const draftToolCalls: ToolCallRecord[] = [];
@@ -795,7 +811,7 @@ export class CopilotChatUseCase {
         for await (const chunk of this.aiProvider.streamChatCompletion(
           messages,
           toolSpecs,
-          { maxOutputTokens: MAX_OUTPUT_TOKENS },
+          { maxOutputTokens: MAX_OUTPUT_TOKENS }
         )) {
           if (isAborted()) break;
           if (chunk.contentDelta) {
@@ -815,7 +831,7 @@ export class CopilotChatUseCase {
               content,
               toolCalls: null,
               createdAt: new Date(),
-              isPartial: true,
+              isPartial: true
             });
             yield { type: 'done', message: saved, pendingAction: null };
           }
@@ -823,31 +839,31 @@ export class CopilotChatUseCase {
         }
 
         const sendCall = toolCalls.find(
-          (call) => call.name === SendReminderEmailTool.NAME,
+          (call) => call.name === SendReminderEmailTool.NAME
         );
         if (sendCall) {
           const draftId = requiredString(sendCall.arguments, 'draftId');
           const receivableId = requiredString(
             sendCall.arguments,
-            'receivableId',
+            'receivableId'
           );
           const outputByCallId = await this.runNonSendToolCalls(
             toolCalls,
             user.organizationId,
             user.userId,
-            allowedToolNames,
+            allowedToolNames
           );
           const payload = await this.enrichPendingActionPayload(
             draftId,
             receivableId,
-            user.organizationId,
+            user.organizationId
           );
           const { pendingAction, saved } = await this.dataSource.transaction(
             async (manager) => {
               const action = await this.pendingActionRepo.create(
                 input.conversationId,
                 payload,
-                manager,
+                manager
               );
               const message = await this.conversationRepo.appendMessage(
                 {
@@ -857,14 +873,14 @@ export class CopilotChatUseCase {
                   toolCalls: this.buildToolCallRecords(
                     draftToolCalls,
                     toolCalls,
-                    outputByCallId,
+                    outputByCallId
                   ),
-                  createdAt: new Date(),
+                  createdAt: new Date()
                 },
-                manager,
+                manager
               );
               return { pendingAction: action, saved: message };
-            },
+            }
           );
           yield { type: 'done', message: saved, pendingAction };
           return;
@@ -879,7 +895,7 @@ export class CopilotChatUseCase {
               draftToolCalls.length + readToolCalls.length > 0
                 ? [...readToolCalls, ...draftToolCalls]
                 : null,
-            createdAt: new Date(),
+            createdAt: new Date()
           });
           yield { type: 'done', message: saved, pendingAction: null };
           return;
@@ -893,31 +909,31 @@ export class CopilotChatUseCase {
               call.arguments,
               user.organizationId,
               user.userId,
-              allowedToolNames,
+              allowedToolNames
             ).catch((error: unknown) => {
               this.logger.error({
                 message: 'Copilot tool call failed',
                 toolName: call.name,
                 organizationId: user.organizationId,
                 userId: user.userId,
-                error: error instanceof Error ? error.stack : String(error),
+                error: error instanceof Error ? error.stack : String(error)
               });
               return toToolErrorPayload(error);
-            }),
-          })),
+            })
+          }))
         );
         this.trackDraftToolCalls(toolCalls, toolResults, draftToolCalls);
         this.trackReadToolCalls(toolCalls, toolResults, readToolCalls);
         messages.push({
           role: 'assistant',
           content: content || null,
-          toolCalls,
+          toolCalls
         });
         for (const toolResult of toolResults) {
           messages.push({
             role: 'tool',
             content: JSON.stringify(toolResult.result),
-            toolCallId: toolResult.id,
+            toolCallId: toolResult.id
           });
         }
       }
@@ -926,7 +942,7 @@ export class CopilotChatUseCase {
         yield {
           type: 'error',
           errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
-          message: 'Copilot đã vượt quá số vòng xử lý cho một lượt chat.',
+          message: 'Copilot đã vượt quá số vòng xử lý cho một lượt chat.'
         };
       }
     } catch (error) {
@@ -934,14 +950,14 @@ export class CopilotChatUseCase {
         yield {
           type: 'error',
           errorCode: error.errorCode,
-          message: error.message,
+          message: error.message
         };
         return;
       }
       yield {
         type: 'error',
         errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
-        message: 'Copilot gặp lỗi không xác định.',
+        message: 'Copilot gặp lỗi không xác định.'
       };
     }
   }

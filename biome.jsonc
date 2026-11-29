@@ -26,6 +26,21 @@
   },
   "overrides": [
     {
+      // Honor the local no-trailing-comma convention in this change without
+      // reformatting unrelated files across the workspace.
+      "includes": [
+        "**/cash-flow-comparison*.ts",
+        "**/typeorm-cash-flow-comparison*.ts",
+        "**/get-cash-flow-snapshot.tool*.ts",
+        "apps/backend/src/modules/copilot/application/copilot-chat.usecase.ts",
+        "apps/backend/src/modules/copilot/application/copilot-chat.usecase.spec.ts",
+        "**/dashboard-summary-query.service*.ts",
+        "apps/backend/src/modules/copilot/copilot.module.ts",
+        "apps/backend/src/modules/reporting/reporting.module.ts"
+      ],
+      "javascript": { "formatter": { "trailingCommas": "none" } }
+    },
+    {
       "includes": ["**/*.spec.ts", "**/*.test.ts"],
       "linter": {
         "rules": {
