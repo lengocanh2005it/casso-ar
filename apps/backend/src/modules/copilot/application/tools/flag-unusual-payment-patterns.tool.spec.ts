@@ -172,6 +172,54 @@ describe('FlagUnusualPaymentPatternsTool', () => {
         }),
       ],
     );
+    const firstAllocation = allocation({
+      allocatedAmount: 4_000_000,
+      receivableId: 'receivable-1',
+    });
+    const secondAllocation = allocation({
+      id: 'allocation-2',
+      paymentId: 'payment-2',
+      allocatedAmount: 4_000_000,
+      receivableId: 'receivable-2',
+    });
+    deps.paymentRepository.findReceivedBetween.mockResolvedValue([
+      payment({ totalAmount: 4_000_000, allocatedAmount: 4_000_000 }),
+      payment({
+        id: 'payment-2',
+        bankTransactionId: 'transaction-2',
+        totalAmount: 4_000_000,
+        allocatedAmount: 4_000_000,
+      }),
+    ]);
+    deps.allocationRepository.findActiveByPaymentIds.mockResolvedValue([
+      firstAllocation,
+      secondAllocation,
+    ]);
+    deps.allocationRepository.findActiveByReceivableIds.mockResolvedValue(
+      new Map([
+        ['receivable-1', [firstAllocation]],
+        ['receivable-2', [secondAllocation]],
+      ]),
+    );
+    deps.receivableRepository.findByIds.mockResolvedValue(
+      new Map([
+        [
+          'receivable-1',
+          receivable({ originalAmount: 4_000_000, paidAmount: 4_000_000 }),
+        ],
+        [
+          'receivable-2',
+          receivable({
+            id: 'receivable-2',
+            originalAmount: 4_000_000,
+            paidAmount: 4_000_000,
+          }),
+        ],
+      ]),
+    );
+    deps.customerRepository.findByIds.mockResolvedValue(
+      new Map([['customer-1', { name: 'Công ty Alpha' }]]),
+    );
 
     const result = await deps.tenantContext.run(
       { userId: 'user-1', organizationId: 'org-1', role: Role.ACCOUNTANT },
@@ -181,10 +229,33 @@ describe('FlagUnusualPaymentPatternsTool', () => {
     expect(result.items).toContainEqual(
       expect.objectContaining({
         kind: 'NEAR_DUPLICATE',
+        customerName: 'Công ty Alpha',
         first: expect.objectContaining({ amount: 4_000_000 }),
         second: expect.objectContaining({ amount: 4_000_000 }),
       }),
     );
+  });
+
+  it('warns and drops a near-duplicate pair without customer or receivable identity', async () => {
+    const deps = buildTool();
+    deps.bankTransactionRepository.findManyForPatternDetection.mockResolvedValue(
+      [
+        bankTransaction(),
+        bankTransaction({
+          id: 'transaction-2',
+          providerTransactionId: 'provider-2',
+          transactionDateTime: new Date('2026-11-24T10:00:00.000Z'),
+        }),
+      ],
+    );
+
+    const result = await deps.tenantContext.run(
+      { userId: 'user-1', organizationId: 'org-1', role: Role.ACCOUNTANT },
+      () => deps.tool.execute({}, new Date('2026-11-25T00:00:00.000Z')),
+    );
+
+    expect(result.items).toEqual([]);
+    expect(result.dataWarnings).toContain('CUSTOMER_DATA_UNAVAILABLE');
   });
 
   it('reports a latest payment that is materially later than the customer history', async () => {

@@ -192,6 +192,10 @@ function normalizeTransferContent(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+function hasRelatedIdentity(record: RelatedRecord): boolean {
+  return record.customerName !== null || record.invoiceNumber !== null;
+}
+
 async function readWithWarning<T>(
   operation: Promise<T>,
   fallback: T,
@@ -398,6 +402,7 @@ export class FlagUnusualPaymentPatternsTool {
         eligibleReceivables,
         customers,
         invoices,
+        warnings,
       ),
       ...this.findHistoricalLatePayments(
         payments,
@@ -407,6 +412,7 @@ export class FlagUnusualPaymentPatternsTool {
         eligibleReceivables,
         customers,
         invoices,
+        warnings,
       ),
       ...this.findNearDuplicates(
         transactions,
@@ -416,6 +422,7 @@ export class FlagUnusualPaymentPatternsTool {
         customers,
         invoices,
         salesRepresentativeId !== undefined,
+        warnings,
       ),
     ];
 
@@ -433,6 +440,7 @@ export class FlagUnusualPaymentPatternsTool {
     receivables: Map<string, Receivable>,
     customers: ReadonlyMap<string, { name: string }>,
     invoices: ReadonlyMap<string, { invoiceNumber: string }>,
+    warnings: UnusualPaymentDataWarning[],
   ): PaymentShortfallFinding[] {
     const findings: PaymentShortfallFinding[] = [];
     for (const payment of payments) {
@@ -457,12 +465,18 @@ export class FlagUnusualPaymentPatternsTool {
       ) {
         continue;
       }
+      const customerName = customers.get(receivable.customerId)?.name ?? null;
+      const invoiceNumber = receivable.invoiceId
+        ? (invoices.get(receivable.invoiceId)?.invoiceNumber ?? null)
+        : null;
+      if (customerName === null && invoiceNumber === null) {
+        warnings.push('CUSTOMER_DATA_UNAVAILABLE');
+        continue;
+      }
       findings.push({
         kind: 'SHORTFALL',
-        customerName: customers.get(receivable.customerId)?.name ?? null,
-        invoiceNumber: receivable.invoiceId
-          ? (invoices.get(receivable.invoiceId)?.invoiceNumber ?? null)
-          : null,
+        customerName,
+        invoiceNumber,
         paymentAmount: payment.totalAmount,
         expectedAmount: receivable.originalAmount,
         shortfallAmount,
@@ -482,6 +496,7 @@ export class FlagUnusualPaymentPatternsTool {
     receivables: Map<string, Receivable>,
     customers: ReadonlyMap<string, { name: string }>,
     invoices: ReadonlyMap<string, { invoiceNumber: string }>,
+    warnings: UnusualPaymentDataWarning[],
   ): HistoricalLatePaymentFinding[] {
     const latestByCustomer = new Map<
       string,
@@ -545,12 +560,18 @@ export class FlagUnusualPaymentPatternsTool {
       ) {
         continue;
       }
+      const customerName = customers.get(customerId)?.name ?? null;
+      const invoiceNumber = latest.receivable.invoiceId
+        ? (invoices.get(latest.receivable.invoiceId)?.invoiceNumber ?? null)
+        : null;
+      if (customerName === null && invoiceNumber === null) {
+        warnings.push('CUSTOMER_DATA_UNAVAILABLE');
+        continue;
+      }
       findings.push({
         kind: 'HISTORICAL_LATE',
-        customerName: customers.get(customerId)?.name ?? null,
-        invoiceNumber: latest.receivable.invoiceId
-          ? (invoices.get(latest.receivable.invoiceId)?.invoiceNumber ?? null)
-          : null,
+        customerName,
+        invoiceNumber,
         latestPaymentDate: latest.payment.receivedAt.toISOString(),
         dueDate: latest.receivable.dueDate.toISOString(),
         latestDelayDays,
@@ -569,6 +590,7 @@ export class FlagUnusualPaymentPatternsTool {
     customers: ReadonlyMap<string, { name: string }>,
     invoices: ReadonlyMap<string, { invoiceNumber: string }>,
     restrictToAssigned: boolean,
+    warnings: UnusualPaymentDataWarning[],
   ): NearDuplicateFinding[] {
     const paymentsByTransaction = new Map(
       payments
@@ -623,6 +645,13 @@ export class FlagUnusualPaymentPatternsTool {
             restrictToAssigned &&
             (leftRecord.receivable === null || rightRecord.receivable === null)
           ) {
+            continue;
+          }
+          if (
+            !hasRelatedIdentity(leftRecord) &&
+            !hasRelatedIdentity(rightRecord)
+          ) {
+            warnings.push('CUSTOMER_DATA_UNAVAILABLE');
             continue;
           }
           findings.push({
