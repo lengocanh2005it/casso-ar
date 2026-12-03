@@ -188,64 +188,48 @@ describe('CopilotPage', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
-  it.each(['pending'])(
-    'disables card prompts while blocked by %s',
-    async (blocker) => {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockResolvedValue(
-          sseResponse([
-            {
-              event: 'done',
-              data: {
-                message: {
-                  id: 'blocked-card',
-                  role: 'ASSISTANT',
-                  content: 'Kết quả.',
-                  createdAt: INSIGHT_CARD.recordedAt,
-                  insightCards: [INSIGHT_CARD],
-                },
-                pendingAction:
-                  blocker === 'pending'
-                    ? {
-                        id: 'pa1',
-                        actionType: 'SEND_REMINDER_EMAIL',
-                        status: 'PENDING',
-                        payload: { draftId: 'd1', receivableId: 'r1' },
-                        createdAt: new Date().toISOString(),
-                        resolvedAt: null,
-                        receivableLabel: 'HD-001 — An Phát',
-                      }
-                    : null,
+  it('disables card prompts while a confirmation is pending', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        sseResponse([
+          {
+            event: 'done',
+            data: {
+              message: {
+                id: 'blocked-card',
+                role: 'ASSISTANT',
+                content: 'Kết quả.',
+                createdAt: INSIGHT_CARD.recordedAt,
+                insightCards: [INSIGHT_CARD],
+              },
+              pendingAction: {
+                id: 'pa1',
+                actionType: 'SEND_REMINDER_EMAIL',
+                status: 'PENDING',
+                payload: { draftId: 'd1', receivableId: 'r1' },
+                createdAt: new Date().toISOString(),
+                resolvedAt: null,
+                receivableLabel: 'HD-001 — An Phát',
               },
             },
-          ]),
-        ),
-      );
-      let used = false;
-      apiRequest.mockImplementation((config) => {
-        if (config.url.endsWith('/usage'))
-          return Promise.resolve({
-            ...USAGE,
-            turnsUsed: used && blocker === 'quota' ? 50 : 0,
-          });
-        return routeApiRequest(config);
-      });
-      renderPage();
-      await screen.findByText(/bạn muốn xử lý công nợ nào/i);
-      fireEvent.change(screen.getByLabelText('Nhập câu hỏi'), {
-        target: { value: 'Công nợ' },
-      });
-      used = true;
-      fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
-      const prompt = await screen.findByRole('button', {
-        name: 'Xem lịch sử thanh toán',
-      });
-      await waitFor(() => expect(prompt).toBeDisabled());
-      fireEvent.click(prompt);
-      expect(screen.getByLabelText('Nhập câu hỏi')).toHaveValue('');
-    },
-  );
+          },
+        ]),
+      ),
+    );
+    renderPage();
+    await screen.findByText(/bạn muốn xử lý công nợ nào/i);
+    fireEvent.change(screen.getByLabelText('Nhập câu hỏi'), {
+      target: { value: 'Công nợ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+    const prompt = await screen.findByRole('button', {
+      name: 'Xem lịch sử thanh toán',
+    });
+    await waitFor(() => expect(prompt).toBeDisabled());
+    fireEvent.click(prompt);
+    expect(screen.getByLabelText('Nhập câu hỏi')).toHaveValue('');
+  });
   it('keeps historical card prompts disabled after a quota rejection', async () => {
     apiRequest.mockImplementation((config) => {
       if (/\/copilot\/conversations\/[^/]+\/messages$/.test(config.url))
@@ -325,6 +309,125 @@ describe('CopilotPage', () => {
     expect(composer).toHaveValue(INSIGHT_PROMPT);
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  });
+  it('keeps follow-ups in the selected history and introduces cards only on stream completion', async () => {
+    const oldMessage = {
+      id: 'old-card',
+      role: 'ASSISTANT',
+      content: 'Kết quả cũ.',
+      createdAt: INSIGHT_CARD.recordedAt,
+      insightCards: [INSIGHT_CARD],
+    };
+    let releaseHistory: () => void = () => {};
+    let firstHistoryLoad = true;
+    apiRequest.mockImplementation((config) => {
+      if (config.url === '/api/v1/copilot/conversations')
+        return Promise.resolve({
+          items: ['a', 'b'].map((id) => ({
+            id: `history-${id}`,
+            title: `Lịch sử ${id}`,
+            createdAt: INSIGHT_CARD.recordedAt,
+            lastMessageAt: INSIGHT_CARD.recordedAt,
+          })),
+          total: 2,
+        });
+      if (config.url === '/api/v1/copilot/conversations/history-a/messages') {
+        if (!firstHistoryLoad) return Promise.resolve({ items: [oldMessage] });
+        firstHistoryLoad = false;
+        return new Promise((resolve) => {
+          releaseHistory = () => resolve({ items: [oldMessage] });
+        });
+      }
+      if (config.url === '/api/v1/copilot/conversations/history-b/messages')
+        return Promise.resolve({
+          items: [
+            {
+              id: 'legacy',
+              role: 'ASSISTANT',
+              content: 'Hội thoại khác.',
+              createdAt: INSIGHT_CARD.recordedAt,
+            },
+          ],
+        });
+      return routeApiRequest(config);
+    });
+    let emit: (event: string, data: unknown) => void = () => {};
+    let finish: () => void = () => {};
+    const stream = new ReadableStream({
+      start(controller) {
+        emit = (event, data) =>
+          controller.enqueue(
+            new TextEncoder().encode(
+              `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+            ),
+          );
+        finish = () => controller.close();
+      },
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(stream, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    await screen.findByText(/bạn muốn xử lý công nợ nào/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lịch sử chat' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lịch sử a' }));
+    await waitFor(() =>
+      expect(apiRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: '/api/v1/copilot/conversations/history-a/messages',
+        }),
+      ),
+    );
+    expect(
+      screen.queryByRole('region', { name: 'Thông tin công nợ' }),
+    ).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(async () => releaseHistory());
+    const prompt = await screen.findByRole('button', {
+      name: 'Xem lịch sử thanh toán',
+    });
+    fireEvent.click(prompt);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/history-a/messages/stream'),
+        expect.any(Object),
+      ),
+    );
+    await act(async () => emit('delta', { text: 'Đang phân tích công nợ.' }));
+    expect(screen.getByText('Đang phân tích công nợ.')).toBeVisible();
+    expect(
+      screen.getAllByRole('region', { name: 'Thông tin công nợ' }),
+    ).toHaveLength(1);
+    expect(prompt).toBeDisabled();
+    fireEvent.click(prompt);
+    expect(screen.getByLabelText('Nhập câu hỏi')).toHaveValue('');
+    await act(async () => {
+      emit('done', {
+        message: { ...oldMessage, id: 'new-card', content: 'Kết quả mới.' },
+        pendingAction: null,
+      });
+      finish();
+    });
+    await screen.findByText('Kết quả mới.');
+    expect(
+      screen.getAllByRole('region', { name: 'Thông tin công nợ' }),
+    ).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lịch sử chat' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lịch sử b' }));
+    await screen.findByText('Hội thoại khác.');
+    expect(
+      screen.queryByRole('region', { name: 'Thông tin công nợ' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lịch sử chat' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lịch sử a' }));
+    await screen.findByText('Kết quả cũ.');
+    expect(
+      screen.getAllByRole('region', { name: 'Thông tin công nợ' }),
+    ).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   beforeEach(() => {
     apiRequest.mockReset();

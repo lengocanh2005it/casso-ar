@@ -140,3 +140,24 @@ it('renders insight cards together with prose, draft and partial feedback', () =
   expect(screen.getByText('Nhắc thanh toán')).toBeVisible();
   expect(screen.getByText('Đã dừng')).toBeVisible();
 });
+it('keeps legacy prose usable when historical card metadata is not an array', () => {
+  render(
+    <MessageList
+      messages={JSON.parse(
+        JSON.stringify([
+          {
+            id: 'm1',
+            role: 'ASSISTANT',
+            content: 'Kết quả cũ.',
+            createdAt: '2026-12-03T10:00:00Z',
+            insightCards: { kind: 'OVERDUE' },
+          },
+        ]),
+      )}
+    />,
+  );
+  expect(screen.getByText('Kết quả cũ.')).toBeVisible();
+  expect(
+    screen.queryByRole('region', { name: 'Thông tin công nợ' }),
+  ).not.toBeInTheDocument();
+});

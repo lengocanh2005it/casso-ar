@@ -39,7 +39,8 @@ export function MessageList({
               message={message}
               hasStructuredOverdueCard={
                 message.role === 'ASSISTANT' &&
-                message.insightCards?.some((card) => card?.kind === 'OVERDUE')
+                Array.isArray(message.insightCards) &&
+                message.insightCards.some((card) => card?.kind === 'OVERDUE')
               }
             />
             {message.role === 'ASSISTANT' && message.insightCards && (

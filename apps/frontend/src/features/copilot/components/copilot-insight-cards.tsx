@@ -163,6 +163,18 @@ function InsightCard({
 }: Omit<CopilotInsightCardsProps, 'cards'> & { card: CopilotInsightCard }) {
   const [expanded, setExpanded] = useState(false);
   const rowsId = useId();
+  const items: (
+    | CopilotOverdueInsightItem
+    | CopilotRiskInsightItem
+    | CopilotUnusualInsightItem
+  )[] = card.items;
+  const snapshot = Number.isFinite(Date.parse(card.recordedAt))
+    ? new Intl.DateTimeFormat('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        dateStyle: 'short',
+        timeStyle: 'short',
+      }).format(new Date(card.recordedAt))
+    : '';
   const actions = (prompts: CopilotInsightPrompt[]) => (
     <div className="flex min-w-0 flex-wrap gap-2">
       {prompts
@@ -187,13 +199,12 @@ function InsightCard({
         <CardTitle className="break-words text-sm">{card.title}</CardTitle>
         <p className="text-xs text-muted-foreground">
           {card.items.length} kết quả trả về
-          {date(card.recordedAt) &&
-            ` · Dữ liệu tại thời điểm trả lời: ${date(card.recordedAt)}`}
+          {snapshot && ` · Dữ liệu tại thời điểm trả lời: ${snapshot}`}
         </p>
       </CardHeader>
       <CardContent className="min-w-0 space-y-3 px-4">
         <div id={rowsId} className="min-w-0 space-y-3">
-          {(expanded ? card.items : card.items.slice(0, 3)).map((item, row) => (
+          {(expanded ? items : items.slice(0, 3)).map((item, row) => (
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: Snapshot row order is immutable and business labels may repeat.
               key={`${card.kind}-${row}`}
@@ -242,7 +253,20 @@ function InsightCard({
                   </ul>
                 </>
               )}
-              {'description' in item && <p>{item.description}</p>}
+              {'description' in item && (
+                <>
+                  <Badge variant="outline">
+                    {
+                      {
+                        SHORTFALL: 'Thanh toán thiếu',
+                        NEAR_DUPLICATE: 'Giao dịch gần trùng',
+                        HISTORICAL_LATE: 'Thanh toán chậm hơn lịch sử',
+                      }[item.kind]
+                    }
+                  </Badge>
+                  <p>{item.description}</p>
+                </>
+              )}
               {actions(item.prompts)}
             </div>
           ))}

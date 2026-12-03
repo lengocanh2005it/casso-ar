@@ -353,3 +353,13 @@ it('suppresses a successful empty unusual result', () => {
     ),
   ).toEqual([]);
 });
+it('ignores non-string risk bands without breaking valid siblings', () => {
+  const risk = { ...row, riskScore: 75, riskBand: 'HIGH', reasons: [] };
+  expect(
+    toCopilotInsightCards(
+      toolMessage('rankReceivablesByRisk', {
+        items: [{ ...risk, riskBand: { toString: null } }, risk],
+      }),
+    )[0],
+  ).toMatchObject({ kind: 'RISK', items: [{ riskBand: 'HIGH' }] });
+});

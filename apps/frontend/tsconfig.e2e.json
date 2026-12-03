@@ -16,6 +16,7 @@
   "include": [
     "e2e",
     "playwright.config.ts",
+    "src/features/copilot/types.ts",
     "src/features/customers/types.ts",
     "src/features/exceptions/types.ts",
     "src/features/receivables/types.ts",

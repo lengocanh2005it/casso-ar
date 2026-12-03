@@ -240,7 +240,6 @@ export function toCopilotInsightCards(
           !object(row) ||
           !money(row.riskScore) ||
           row.riskScore > 100 ||
-          !['HIGH', 'MEDIUM', 'LOW'].includes(String(row.riskBand)) ||
           !Array.isArray(row.reasons)
         )
           continue;

@@ -600,3 +600,86 @@ describe('CopilotController', () => {
     });
   });
 });
+
+it('projects identical cards for regular, SSE completion and persisted history responses', async () => {
+  const deps = buildController();
+  const record = {
+    id: 'insight-message',
+    organizationId: 'org-1',
+    conversationId: 'c1',
+    role: 'ASSISTANT',
+    content: 'Kết quả.',
+    createdAt: new Date('2026-12-03T10:00:00Z'),
+    toolCalls: [
+      {
+        id: 'read-call',
+        name: 'findOverdueReceivables',
+        input: {},
+        output: {
+          items: [
+            {
+              receivableId: 'private-receivable',
+              customerId: 'private-customer',
+              customerName: 'An Phát',
+              invoiceNumber: 'HD-001',
+              remainingAmount: 1000000,
+              dueDate: '2026-12-01T00:00:00Z',
+            },
+          ],
+          hasMore: false,
+          nextCursor: null,
+        },
+      },
+    ],
+  };
+  deps.copilotChatUseCase.execute.mockResolvedValue({
+    message: record,
+    pendingAction: null,
+  });
+  deps.getCopilotConversationMessagesUseCase.execute.mockResolvedValue([
+    record,
+  ]);
+  deps.copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+  deps.copilotChatUseCase.executeStreaming.mockReturnValue(
+    (async function* () {
+      yield { type: 'delta', text: 'Kết quả.' };
+      yield { type: 'done', message: record, pendingAction: null };
+    })(),
+  );
+  const regular = await deps.controller.postMessage(
+    'c1',
+    { content: 'Công nợ' },
+    'regular-key',
+  );
+  const history = await deps.controller.getConversationMessages('c1');
+  const writes: string[] = [];
+  await deps.controller.streamMessage(
+    'c1',
+    { content: 'Công nợ' },
+    'stream-key',
+    {
+      on: jest.fn(),
+      user: {
+        userId: 'user-1',
+        organizationId: 'org-1',
+        role: Role.FINANCE_MANAGER,
+      },
+    } as any,
+    {
+      setHeader: jest.fn(),
+      flushHeaders: jest.fn(),
+      write: (chunk: string) => writes.push(chunk),
+      end: jest.fn(),
+    } as any,
+  );
+  const done = writes
+    .join('')
+    .split('\n\n')
+    .find((event) => event.startsWith('event: done'));
+  const streamed = JSON.parse(done?.split('data: ')[1] ?? '{}');
+  expect(regular.message.insightCards).toHaveLength(1);
+  expect(history.items[0].insightCards).toEqual(regular.message.insightCards);
+  expect(streamed.message.insightCards).toEqual(regular.message.insightCards);
+  expect(JSON.stringify(regular.message)).not.toContain('private-receivable');
+  expect(JSON.stringify(regular.message)).not.toContain('private-customer');
+});

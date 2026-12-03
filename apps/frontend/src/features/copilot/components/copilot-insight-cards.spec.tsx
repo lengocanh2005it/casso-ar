@@ -204,3 +204,37 @@ it('disables contextual actions while preserving local expansion', () => {
   expect(select).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Xem thêm' })).toBeEnabled();
 });
+it('shows the snapshot time in Ho Chi Minh time', () => {
+  render(<CopilotInsightCards cards={[card]} />);
+  expect(screen.getByText(/Dữ liệu tại thời điểm trả lời/)).toHaveTextContent(
+    '17:00',
+  );
+});
+it.each([
+  ['SHORTFALL', 'Thanh toán thiếu'],
+  ['NEAR_DUPLICATE', 'Giao dịch gần trùng'],
+  ['HISTORICAL_LATE', 'Thanh toán chậm hơn lịch sử'],
+] as const)('labels the %s finding in business language', (kind, label) => {
+  render(
+    <CopilotInsightCards
+      cards={[
+        {
+          kind: 'UNUSUAL_PAYMENT',
+          title: 'Thanh toán bất thường',
+          recordedAt: card.recordedAt,
+          warnings: [],
+          items: [
+            {
+              kind,
+              customerName: 'An Phát',
+              invoiceNumber: null,
+              description: 'Kết quả được ghi nhận.',
+              prompts: [],
+            },
+          ],
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByText(label)).toBeVisible();
+});
