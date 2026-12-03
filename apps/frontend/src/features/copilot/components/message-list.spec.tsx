@@ -92,3 +92,51 @@ describe('MessageList', () => {
     expect(log).not.toHaveTextContent('Copilot đang trả lời…');
   });
 });
+it('renders insight cards together with prose, draft and partial feedback', () => {
+  render(
+    <MessageList
+      messages={[
+        {
+          id: 'm1',
+          role: 'ASSISTANT',
+          content: 'Kết quả công nợ.',
+          createdAt: '2026-12-03T10:00:00Z',
+          isPartial: true,
+          insightCards: [
+            {
+              kind: 'OVERDUE',
+              title: 'Công nợ quá hạn',
+              recordedAt: '2026-12-03T10:00:00Z',
+              continuationPrompt: null,
+              items: [
+                {
+                  customerName: 'An Phát',
+                  invoiceNumber: 'HD-001',
+                  remainingAmount: 1000000,
+                  dueDate: '2026-12-01T00:00:00Z',
+                  overdueDays: 2,
+                  prompts: [],
+                },
+              ],
+            },
+          ],
+          drafts: [
+            {
+              draftId: 'd1',
+              receivableId: 'r1',
+              recipientEmail: 'ap@example.test',
+              subject: 'Nhắc thanh toán',
+              bodyHtml: '<p>Nội dung</p>',
+            },
+          ],
+        },
+      ]}
+    />,
+  );
+  expect(
+    screen.getByRole('region', { name: 'Thông tin công nợ' }),
+  ).toBeVisible();
+  expect(screen.getByText('Kết quả công nợ.')).toBeVisible();
+  expect(screen.getByText('Nhắc thanh toán')).toBeVisible();
+  expect(screen.getByText('Đã dừng')).toBeVisible();
+});

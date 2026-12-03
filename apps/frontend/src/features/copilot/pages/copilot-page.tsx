@@ -138,6 +138,18 @@ export function CopilotPage() {
     });
   }
 
+  function selectInsightPrompt(prompt: string) {
+    if (
+      isSending ||
+      isLoadingHistory ||
+      blockedByPendingAction ||
+      quotaExceededMessage
+    )
+      return;
+    setDraft((current) => (current.trim() ? current + ' ' + prompt : prompt));
+    composerRef.current?.focus();
+  }
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     const content = draft.trim();
@@ -413,6 +425,14 @@ export function CopilotPage() {
                   streamingContent={streamingContent}
                   isWaitingForResponse={isWaitingForResponse}
                   isSending={isSending}
+                  onPromptSelect={selectInsightPrompt}
+                  promptsDisabled={
+                    isSending ||
+                    isLoadingHistory ||
+                    blockedByPendingAction ||
+                    !!quotaExceededMessage
+                  }
+                  canSendManual={canSendManual}
                 />
               )}
               {pendingAction && canSendManual && (

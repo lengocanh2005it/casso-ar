@@ -98,7 +98,234 @@ function renderPage({ withLocationProbe = false } = {}) {
   };
 }
 
+const INSIGHT_PROMPT =
+  'Xem lịch sử thanh toán của khách hàng "An Phát", hóa đơn "HD-001".';
+const INSIGHT_CARD = {
+  kind: 'OVERDUE' as const,
+  title: 'Công nợ quá hạn',
+  recordedAt: '2026-12-03T10:00:00Z',
+  continuationPrompt: null,
+  items: [
+    {
+      customerName: 'An Phát',
+      invoiceNumber: 'HD-001',
+      remainingAmount: 1000000,
+      dueDate: '2026-12-01T00:00:00Z',
+      overdueDays: 2,
+      prompts: [
+        {
+          intent: 'PAYMENT_HISTORY' as const,
+          label: 'Xem lịch sử thanh toán',
+          prompt: INSIGHT_PROMPT,
+        },
+        {
+          intent: 'DRAFT_REMINDER' as const,
+          label: 'Soạn email nhắc',
+          prompt: 'Soạn email nhắc cho An Phát.',
+        },
+      ],
+    },
+  ],
+};
 describe('CopilotPage', () => {
+  it.each(['FINANCE_MANAGER', 'SALES_REP'])(
+    'loads historical cards and applies reminder permissions for %s',
+    async (role) => {
+      mockUseAuth.mockReturnValue({
+        user: { role, subscriptionPlan: 'STARTER' },
+      });
+      apiRequest.mockImplementation((config) => {
+        if (config.url === '/api/v1/copilot/conversations')
+          return Promise.resolve({
+            items: [
+              {
+                id: 'history-insights',
+                title: 'Lịch sử công nợ',
+                createdAt: INSIGHT_CARD.recordedAt,
+                lastMessageAt: INSIGHT_CARD.recordedAt,
+              },
+            ],
+            total: 1,
+          });
+        if (
+          config.url ===
+          '/api/v1/copilot/conversations/history-insights/messages'
+        )
+          return Promise.resolve({
+            items: [
+              {
+                id: 'old-card',
+                role: 'ASSISTANT',
+                content: 'Kết quả cũ.',
+                createdAt: INSIGHT_CARD.recordedAt,
+                insightCards: [INSIGHT_CARD],
+                isPartial: true,
+              },
+            ],
+          });
+        return routeApiRequest(config);
+      });
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      renderPage();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Mở lịch sử chat' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Lịch sử công nợ' }),
+      );
+      const prompt = await screen.findByRole('button', {
+        name: 'Xem lịch sử thanh toán',
+      });
+      expect(screen.getByText('Đã dừng')).toBeVisible();
+      expect(!!screen.queryByRole('button', { name: 'Soạn email nhắc' })).toBe(
+        role === 'FINANCE_MANAGER',
+      );
+      fireEvent.click(prompt);
+      expect(screen.getByRole('textbox', { name: 'Nhập câu hỏi' })).toHaveValue(
+        INSIGHT_PROMPT,
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+  it.each(['pending'])(
+    'disables card prompts while blocked by %s',
+    async (blocker) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          sseResponse([
+            {
+              event: 'done',
+              data: {
+                message: {
+                  id: 'blocked-card',
+                  role: 'ASSISTANT',
+                  content: 'Kết quả.',
+                  createdAt: INSIGHT_CARD.recordedAt,
+                  insightCards: [INSIGHT_CARD],
+                },
+                pendingAction:
+                  blocker === 'pending'
+                    ? {
+                        id: 'pa1',
+                        actionType: 'SEND_REMINDER_EMAIL',
+                        status: 'PENDING',
+                        payload: { draftId: 'd1', receivableId: 'r1' },
+                        createdAt: new Date().toISOString(),
+                        resolvedAt: null,
+                        receivableLabel: 'HD-001 — An Phát',
+                      }
+                    : null,
+              },
+            },
+          ]),
+        ),
+      );
+      let used = false;
+      apiRequest.mockImplementation((config) => {
+        if (config.url.endsWith('/usage'))
+          return Promise.resolve({
+            ...USAGE,
+            turnsUsed: used && blocker === 'quota' ? 50 : 0,
+          });
+        return routeApiRequest(config);
+      });
+      renderPage();
+      await screen.findByText(/bạn muốn xử lý công nợ nào/i);
+      fireEvent.change(screen.getByLabelText('Nhập câu hỏi'), {
+        target: { value: 'Công nợ' },
+      });
+      used = true;
+      fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+      const prompt = await screen.findByRole('button', {
+        name: 'Xem lịch sử thanh toán',
+      });
+      await waitFor(() => expect(prompt).toBeDisabled());
+      fireEvent.click(prompt);
+      expect(screen.getByLabelText('Nhập câu hỏi')).toHaveValue('');
+    },
+  );
+  it('keeps historical card prompts disabled after a quota rejection', async () => {
+    apiRequest.mockImplementation((config) => {
+      if (/\/copilot\/conversations\/[^/]+\/messages$/.test(config.url))
+        return Promise.resolve({
+          items: [
+            {
+              id: 'old',
+              role: 'ASSISTANT',
+              content: 'Lịch sử.',
+              createdAt: INSIGHT_CARD.recordedAt,
+              insightCards: [INSIGHT_CARD],
+            },
+          ],
+        });
+      return routeApiRequest(config);
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            statusCode: 402,
+            errorCode: 'PLAN_LIMIT_EXCEEDED',
+            message: 'Đã đạt giới hạn gói.',
+          }),
+          { status: 402 },
+        ),
+      ),
+    );
+    renderPage();
+    await screen.findByRole('button', { name: 'Xem lịch sử thanh toán' });
+    fireEvent.change(screen.getByLabelText('Nhập câu hỏi'), {
+      target: { value: 'Công nợ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+    await screen.findByText('Đã đạt giới hạn gói.');
+    expect(
+      screen.getByRole('button', { name: 'Xem lịch sử thanh toán' }),
+    ).toBeDisabled();
+  });
+  it('appends a completed SSE card prompt to the composer without sending, then submits explicitly', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      sseResponse([
+        { event: 'delta', data: { text: 'Kết quả.' } },
+        {
+          event: 'done',
+          data: {
+            message: {
+              id: 'm-insight',
+              role: 'ASSISTANT',
+              content: 'Kết quả.',
+              createdAt: INSIGHT_CARD.recordedAt,
+              insightCards: [INSIGHT_CARD],
+            },
+            pendingAction: null,
+          },
+        },
+      ]),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    const composer = screen.getByRole('textbox', { name: 'Nhập câu hỏi' });
+    fireEvent.change(composer, { target: { value: 'Xem công nợ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+    const promptButton = await screen.findByRole('button', {
+      name: 'Xem lịch sử thanh toán',
+    });
+    await waitFor(() => expect(promptButton).toBeEnabled());
+    fetchMock.mockClear();
+    fireEvent.change(composer, { target: { value: 'Ghi chú đang viết' } });
+    fireEvent.click(promptButton);
+    expect(composer).toHaveValue('Ghi chú đang viết ' + INSIGHT_PROMPT);
+    expect(composer).toHaveFocus();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.change(composer, { target: { value: '' } });
+    fireEvent.click(promptButton);
+    expect(composer).toHaveValue(INSIGHT_PROMPT);
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  });
   beforeEach(() => {
     apiRequest.mockReset();
     apiRequest.mockImplementation(routeApiRequest);
