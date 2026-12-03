@@ -804,6 +804,7 @@ Success = a single document a new developer can read and know exactly what to pi
 #### Plan: Copilot risk ranking tool (spec 2026-11-22)
 - **Type**: task
 - **Status**: in-progress
+- **PR**: #520
 - **Spec**: `specs/2026-11-22-copilot-risk-ranking-design.md`
 - **Plan**: `plans/2026-11-22-copilot-risk-ranking.md`
 - **Blockers**: none
