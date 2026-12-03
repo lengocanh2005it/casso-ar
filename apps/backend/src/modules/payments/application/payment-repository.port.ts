@@ -3,6 +3,7 @@ import type { Payment } from '../domain/payment';
 
 export interface IPaymentRepository {
   findByIds(ids: string[]): Promise<Map<string, Payment>>;
+  findReceivedBetween(start: Date, end: Date): Promise<Payment[]>;
   findByIdForUpdate(
     id: string,
     manager: EntityManager,

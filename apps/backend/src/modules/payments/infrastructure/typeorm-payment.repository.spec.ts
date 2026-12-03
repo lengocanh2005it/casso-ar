@@ -159,4 +159,30 @@ describe('TypeOrmPaymentRepository', () => {
       'pay-3',
     ]);
   });
+
+  it('loads recent payments with the current tenant and received-time bounds', async () => {
+    const ormRepo = {
+      find: jest.fn().mockResolvedValue([{ ...PROPS }]),
+    };
+    const tenantContext = new TenantContextService();
+    const repo = new TypeOrmPaymentRepository(ormRepo as any, tenantContext);
+    const start = new Date('2026-08-01T00:00:00.000Z');
+    const end = new Date('2026-11-01T00:00:00.000Z');
+
+    const rows = await tenantContext.run(
+      { userId: 'u1', organizationId: 'org-1', role: Role.OWNER },
+      () => repo.findReceivedBetween(start, end),
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(ormRepo.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          organizationId: 'org-1',
+          receivedAt: expect.anything(),
+        }),
+        order: { receivedAt: 'DESC', id: 'DESC' },
+      }),
+    );
+  });
 });

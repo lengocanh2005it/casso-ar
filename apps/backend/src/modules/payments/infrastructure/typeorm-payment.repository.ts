@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, FindOptionsSelect, Repository } from 'typeorm';
-import { In, Raw } from 'typeorm';
+import { Between, In, Raw } from 'typeorm';
 import { BaseRepository } from '../../../common/tenancy/base.repository';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import type {
@@ -83,6 +83,14 @@ export class TypeOrmPaymentRepository
       { select: PAYMENT_SELECT },
     );
     return new Map(rows.map((row) => [row.id, fromOrm(row)]));
+  }
+
+  async findReceivedBetween(start: Date, end: Date): Promise<Payment[]> {
+    const rows = await this.scopedFindMany(
+      { receivedAt: Between(start, end) },
+      { select: PAYMENT_SELECT, order: { receivedAt: 'DESC', id: 'DESC' } },
+    );
+    return rows.map(fromOrm);
   }
 
   async findUnallocatedByCustomerId(

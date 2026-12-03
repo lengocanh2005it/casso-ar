@@ -53,6 +53,7 @@ import {
   DraftReminderEmailTool
 } from './tools/draft-reminder-email.tool';
 import { FindOverdueReceivablesTool } from './tools/find-overdue-receivables.tool';
+import { FlagUnusualPaymentPatternsTool } from './tools/flag-unusual-payment-patterns.tool';
 import { GetCashFlowSnapshotTool } from './tools/get-cash-flow-snapshot.tool';
 import { GetCollectionActivityTimelineTool } from './tools/get-collection-activity-timeline.tool';
 import { GetExceptionQueueItemsTool } from './tools/get-exception-queue-items.tool';
@@ -76,6 +77,7 @@ export const SYSTEM_PROMPT = [
   'Every question about receivables is answerable with your tools — never reply that you "cannot find", "cannot search", or lack the information. If a question asks who owes the most, who is most overdue, or what the total is, call findOverdueReceivables with sortBy "amount_desc" and answer from the result; if you have not called a read tool yet this turn, call it before answering. A ranking page cannot be continued, so do not offer "xem tiếp" for it.',
   'findOverdueReceivables returns customerId on every item. Pass that customerId to getReceivableSummary, getPaymentHistory and getCollectionActivityTimeline to follow up on one customer. Never show a customerId or receivableId to the user.',
   'For questions about which receivables are risky, about to become overdue ("sắp trễ nợ"), or should be chased first, call rankReceivablesByRisk. Report only the riskScore, riskBand and reasons the tool returns; never compute a score yourself or invent a reason. Explain HIGH as rủi ro cao, MEDIUM as rủi ro trung bình, and LOW as rủi ro thấp — in Vietnamese without the English band names.',
+  'For questions such as "which payments look unusual" or "thanh toán nào bất thường", call flagUnusualPaymentPatterns. Describe the returned thanh toán bất thường findings with their concrete figures and affected customer or receivable. Explain only the returned shortfall, near-duplicate and historical-late findings. If dataWarnings are present, disclose the unavailable category. If items is empty and dataWarnings is non-empty, say "Không xác định được từ dữ liệu hiện có"; if both are empty, say "Không phát hiện khoản thanh toán bất thường nào". Never invent a finding, threshold, customer, receivable, or cause, and never expose internal UUIDs or tool field names.',
   'For cash-flow, outstanding totals, aging buckets, overdue forecast or collection-trend questions, call getCashFlowSnapshot and report only the numbers it returns — never recompute a rate or invent an amount. Do not use it for questions about one specific receivable or customer; the receivable tools cover those. Never show customerId or bucket codes; use Vietnamese bucket names (Chưa đến hạn, Quá hạn 1-7 ngày, 8-30 ngày, 31-60 ngày, trên 60 ngày).',
   'For explanations of cash-flow movements, call getCashFlowSnapshot with comparison: {} by default. Name the metric "tiền thu đã ghi nhận": gross recorded receipts including unallocated credit, not net cash flow, pending bank transfers or refunds. Custom from/to and optional compareFrom/compareTo are inclusive local YYYY-MM-DD dates in Asia/Ho_Chi_Minh, within the current calendar month plus the preceding five months, with no future dates. Both custom periods must be disjoint with equal calendar-day counts; omitted comparison dates select the preceding equal-length period. If a period ends today, both final days use the same local clock time. Default month-to-date comparison clamps to the previous month end when shorter; disclose the actual returned bounds, including exclusive end times.',
   'Explain only arithmetic contributions, not business causes. Start with returned previous and current totals and delta, then percentageChange only when non-null; never calculate amounts or percentages. Format exact integer VND strings with Vietnamese thousands separators, never round monetary amounts or convert them through floating point. List increases and decreases separately, up to three customers each, with each previous amount, current amount and delta. Keep same-name customers separate. Show otherIncreases and otherDecreases separately when nonzero and always show unknownCustomer separately; never infer a customer for unknown receipts. If attribution is partial, explain the proven contributions and disclose that the unknown group cannot be attributed. Do not use current aging to claim a historical cause. State the returned as-of time and late-reconciliation caveat: old periods can change after late reconciliation, pending transfers without payments are excluded and refunds are not deducted.',
@@ -231,7 +233,8 @@ export class CopilotChatUseCase {
     private readonly rankReceivablesByRiskTool?: RankReceivablesByRiskTool,
     private readonly getCashFlowSnapshotTool?: GetCashFlowSnapshotTool,
     private readonly getExceptionQueueItemsTool?: GetExceptionQueueItemsTool,
-    private readonly getReceivableCombinationSuggestionsTool?: GetReceivableCombinationSuggestionsTool
+    private readonly getReceivableCombinationSuggestionsTool?: GetReceivableCombinationSuggestionsTool,
+    private readonly flagUnusualPaymentPatternsTool?: FlagUnusualPaymentPatternsTool
   ) {}
 
   private enrichPendingActionPayload(
@@ -457,6 +460,28 @@ export class CopilotChatUseCase {
               ? input.customerName
               : undefined
         });
+      case FlagUnusualPaymentPatternsTool.NAME: {
+        if (!this.flagUnusualPaymentPatternsTool) {
+          throw new AppError(
+            ErrorCode.INTERNAL_SERVER_ERROR,
+            'Công cụ phát hiện thanh toán bất thường không khả dụng.'
+          );
+        }
+        const limit = input.limit;
+        if (
+          limit !== undefined &&
+          (typeof limit !== 'number' ||
+            !Number.isInteger(limit) ||
+            limit < 1 ||
+            limit > 10)
+        ) {
+          throw new AppError(
+            ErrorCode.VALIDATION_ERROR,
+            'Tham số limit phải là số nguyên từ 1 đến 10.'
+          );
+        }
+        return this.flagUnusualPaymentPatternsTool.execute({ limit });
+      }
       case DraftReminderEmailTool.NAME:
         return this.draftReminderEmailTool.execute(
           {

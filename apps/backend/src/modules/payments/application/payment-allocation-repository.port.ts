@@ -8,6 +8,10 @@ export interface IPaymentAllocationRepository {
   ): Promise<PaymentAllocation | null>;
   save(allocation: PaymentAllocation, manager: EntityManager): Promise<void>;
   findByReceivableId(receivableId: string): Promise<PaymentAllocation[]>;
+  findActiveByPaymentIds(paymentIds: string[]): Promise<PaymentAllocation[]>;
+  findActiveByReceivableIds(
+    receivableIds: string[],
+  ): Promise<Map<string, PaymentAllocation[]>>;
   findByCustomerId(
     customerId: string,
     limit: number,

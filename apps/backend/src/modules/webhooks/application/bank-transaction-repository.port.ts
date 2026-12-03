@@ -11,6 +11,10 @@ export interface IBankTransactionRepository {
     id: string,
     manager: EntityManager,
   ): Promise<BankTransaction | null>;
+  findManyForPatternDetection(
+    start: Date,
+    end: Date,
+  ): Promise<BankTransaction[]>;
   findManyByStatus(
     status: BankTransactionStatus[],
     options?: { skip?: number; take?: number; search?: string },

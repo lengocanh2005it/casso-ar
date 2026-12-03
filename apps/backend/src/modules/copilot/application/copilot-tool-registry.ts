@@ -34,6 +34,7 @@ export class CopilotToolRegistry {
     'getPaymentHistory',
     'findOverdueReceivables',
     'rankReceivablesByRisk',
+    'flagUnusualPaymentPatterns',
     'getCashFlowSnapshot',
     'getExceptionQueueItems',
     'getReceivableCombinationSuggestions',
