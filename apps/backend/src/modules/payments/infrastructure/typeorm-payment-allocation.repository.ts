@@ -1,11 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
-import { IsNull } from 'typeorm';
+import type { EntityManager, FindOptionsSelect, Repository } from 'typeorm';
+import { In, IsNull } from 'typeorm';
+import { BaseRepository } from '../../../common/tenancy/base.repository';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import type { IPaymentAllocationRepository } from '../application/payment-allocation-repository.port';
 import { PaymentAllocation } from '../domain/payment-allocation';
 import { PaymentAllocationOrmEntity } from './payment-allocation.orm-entity';
+
+const PAYMENT_ALLOCATION_SELECT = {
+  id: true,
+  organizationId: true,
+  paymentId: true,
+  receivableId: true,
+  allocatedAmount: true,
+  allocatedAt: true,
+  allocatedByUserId: true,
+  deletedAt: true,
+  deletedByUserId: true,
+  undoReason: true,
+  createdAt: true,
+} satisfies FindOptionsSelect<PaymentAllocationOrmEntity>;
 
 // Explicit domain → ORM translation: the compiler checks every field, so a
 // drift between the two shapes fails here instead of being cast away.
@@ -39,13 +54,16 @@ function fromOrm(row: PaymentAllocationOrmEntity): PaymentAllocation {
 
 @Injectable()
 export class TypeOrmPaymentAllocationRepository
+  extends BaseRepository<PaymentAllocationOrmEntity>
   implements IPaymentAllocationRepository
 {
   constructor(
     @InjectRepository(PaymentAllocationOrmEntity)
-    private readonly ormRepo: Repository<PaymentAllocationOrmEntity>,
-    private readonly tenantContext: TenantContextService,
-  ) {}
+    repo: Repository<PaymentAllocationOrmEntity>,
+    tenantContext: TenantContextService,
+  ) {
+    super(repo, tenantContext);
+  }
 
   async findByIdForUpdate(
     id: string,
@@ -77,6 +95,40 @@ export class TypeOrmPaymentAllocationRepository
       order: { allocatedAt: 'ASC' },
     });
     return rows.map(fromOrm);
+  }
+
+  async findActiveByPaymentIds(
+    paymentIds: string[],
+  ): Promise<PaymentAllocation[]> {
+    if (paymentIds.length === 0) return [];
+    const rows = await this.scopedFindMany(
+      { paymentId: In(paymentIds), deletedAt: IsNull() },
+      {
+        select: PAYMENT_ALLOCATION_SELECT,
+        order: { allocatedAt: 'ASC', id: 'ASC' },
+      },
+    );
+    return rows.map(fromOrm);
+  }
+
+  async findActiveByReceivableIds(
+    receivableIds: string[],
+  ): Promise<Map<string, PaymentAllocation[]>> {
+    const grouped = new Map<string, PaymentAllocation[]>();
+    if (receivableIds.length === 0) return grouped;
+    const rows = await this.scopedFindMany(
+      { receivableId: In(receivableIds), deletedAt: IsNull() },
+      {
+        select: PAYMENT_ALLOCATION_SELECT,
+        order: { allocatedAt: 'ASC', id: 'ASC' },
+      },
+    );
+    for (const row of rows) {
+      const bucket = grouped.get(row.receivableId) ?? [];
+      bucket.push(fromOrm(row));
+      grouped.set(row.receivableId, bucket);
+    }
+    return grouped;
   }
 
   async findByCustomerId(

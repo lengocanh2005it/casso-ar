@@ -6,6 +6,7 @@ import { ErrorCode } from '../../../common/errors/error-code';
 import { Role } from '../../organizations/domain/membership';
 import { CopilotChatUseCase, SYSTEM_PROMPT } from './copilot-chat.usecase';
 import { CopilotToolRegistry } from './copilot-tool-registry';
+import { FlagUnusualPaymentPatternsTool } from './tools/flag-unusual-payment-patterns.tool';
 import { RankReceivablesByRiskTool } from './tools/rank-receivables-by-risk.tool';
 
 function buildRegistry(): CopilotToolRegistry {
@@ -37,6 +38,12 @@ function buildRegistry(): CopilotToolRegistry {
   registry.register({
     name: RankReceivablesByRiskTool.NAME,
     description: 'risk ranking',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    requiresReminderPermission: false
+  });
+  registry.register({
+    name: FlagUnusualPaymentPatternsTool.NAME,
+    description: 'unusual payment patterns',
     inputSchema: { type: 'object', properties: {}, required: [] },
     requiresReminderPermission: false
   });
@@ -1667,6 +1674,133 @@ describe('CopilotChatUseCase', () => {
       search: 'Alpha'
     });
     expect(result.message.content).toContain('3 khoản');
+  });
+
+  it('guides the model to use unusual payment patterns for anomaly questions', () => {
+    expect(SYSTEM_PROMPT).toContain(FlagUnusualPaymentPatternsTool.NAME);
+    expect(SYSTEM_PROMPT).toContain('thanh toán bất thường');
+    expect(SYSTEM_PROMPT).toContain('Không xác định được từ dữ liệu hiện có');
+  });
+
+  it('dispatches flagUnusualPaymentPatterns with a bounded limit', async () => {
+    const aiProvider = { createChatCompletion: jest.fn() };
+    aiProvider.createChatCompletion
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-unusual',
+            name: FlagUnusualPaymentPatternsTool.NAME,
+            arguments: { limit: 4 }
+          }
+        ],
+        inputTokens: 10,
+        outputTokens: 5
+      })
+      .mockResolvedValueOnce({
+        content: 'Có 4 khoản thanh toán bất thường.',
+        toolCalls: [],
+        inputTokens: 20,
+        outputTokens: 10
+      });
+    const deps = buildDeps();
+    const unusualTool = {
+      execute: jest.fn().mockResolvedValue({ items: [], dataWarnings: [] })
+    };
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      unusualTool as any
+    );
+
+    const result = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'Khoản thanh toán nào bất thường?'
+    });
+
+    expect(unusualTool.execute).toHaveBeenCalledWith({ limit: 4 });
+    expect(result.message.content).toContain('4 khoản');
+  });
+
+  it('uses the standard unavailable-data response for empty unusual-pattern data', async () => {
+    const aiProvider = { createChatCompletion: jest.fn() };
+    aiProvider.createChatCompletion
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-unusual-unavailable',
+            name: FlagUnusualPaymentPatternsTool.NAME,
+            arguments: {}
+          }
+        ],
+        inputTokens: 10,
+        outputTokens: 5
+      })
+      .mockResolvedValueOnce({
+        content: 'Không xác định được từ dữ liệu hiện có.',
+        toolCalls: [],
+        inputTokens: 20,
+        outputTokens: 10
+      });
+    const deps = buildDeps();
+    const unusualTool = {
+      execute: jest.fn().mockResolvedValue({
+        items: [],
+        dataWarnings: ['PAYMENT_DATA_UNAVAILABLE']
+      })
+    };
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      unusualTool as any
+    );
+
+    const result = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'Khoản thanh toán nào bất thường?'
+    });
+
+    expect(unusualTool.execute).toHaveBeenCalledWith({ limit: undefined });
+    expect(result.message.content).toContain(
+      'Không xác định được từ dữ liệu hiện có'
+    );
   });
 
   it('rejects an out-of-range limit before calling the risk ranking tool', async () => {

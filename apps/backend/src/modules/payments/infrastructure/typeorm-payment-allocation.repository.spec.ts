@@ -65,6 +65,63 @@ describe('TypeOrmPaymentAllocationRepository.findByCustomerId', () => {
   });
 });
 
+describe('TypeOrmPaymentAllocationRepository.pattern reads', () => {
+  const row = {
+    id: 'allocation-1',
+    organizationId: 'org-1',
+    paymentId: 'payment-1',
+    receivableId: 'receivable-1',
+    allocatedAmount: '1000000',
+    allocatedAt: new Date('2026-08-03'),
+    allocatedByUserId: null,
+    deletedAt: null,
+    deletedByUserId: null,
+    undoReason: null,
+    createdAt: new Date('2026-08-03'),
+  };
+
+  it('scopes active payment allocations by tenant', async () => {
+    const ormRepo = { find: jest.fn().mockResolvedValue([row]) };
+    const tenantContext = new TenantContextService();
+    const repository = new TypeOrmPaymentAllocationRepository(
+      ormRepo as any,
+      tenantContext,
+    );
+
+    await tenantContext.run(
+      { userId: 'user-1', organizationId: 'org-1', role: Role.OWNER },
+      () => repository.findActiveByPaymentIds(['payment-1']),
+    );
+
+    expect(ormRepo.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ organizationId: 'org-1' }),
+      }),
+    );
+  });
+
+  it('groups active receivable allocations in one tenant-scoped read', async () => {
+    const ormRepo = { find: jest.fn().mockResolvedValue([row]) };
+    const tenantContext = new TenantContextService();
+    const repository = new TypeOrmPaymentAllocationRepository(
+      ormRepo as any,
+      tenantContext,
+    );
+
+    const result = await tenantContext.run(
+      { userId: 'user-1', organizationId: 'org-1', role: Role.OWNER },
+      () => repository.findActiveByReceivableIds(['receivable-1']),
+    );
+
+    expect(result.get('receivable-1')?.[0].allocatedAmount).toBe(1_000_000);
+    expect(ormRepo.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ organizationId: 'org-1' }),
+      }),
+    );
+  });
+});
+
 describe('TypeOrmPaymentAllocationRepository.findByIdForUpdate', () => {
   it('coerces the bigint allocatedAmount column from a string to a number', async () => {
     const manager = {

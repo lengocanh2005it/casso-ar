@@ -132,3 +132,17 @@ _Avoid_: Webhook replay, retry
 **AR reconciliation finding**:
 A finding that identifies one failed comparison of a receivable or payment balance against its supporting records.
 _Avoid_: Reconciliation status
+
+## Unusual payment patterns
+
+**Payment shortfall finding**:
+A finding for a payment linked to exactly one receivable, where it is the only payment for that receivable and its amount is at least 1,000,000 VND and 10% below the receivable's original amount. Ordinary partial payments outside both thresholds are not shortfall findings.
+
+**Near-duplicate bank transactions**:
+Two distinct positive bank transactions received within 24 hours that share the same non-empty counterparty account, amount, and non-empty transfer content. Transactions with the same provider transaction ID are webhook delivery duplicates, not near-duplicate findings. Ignored transactions and refunds are outside this concept.
+
+**Historical-late payment finding**:
+A finding where a customer's latest payment with exactly one active allocation is at least 3 days and 30% later than the median non-negative delay of at least three earlier payments, measured from each receivable's due date to the payment's received time. Customers without three earlier payments do not produce this finding.
+
+**Unusual payment finding**:
+A read-only finding that explains one payment shortfall, near-duplicate bank transaction pair, or historical-late payment using the affected customer or receivable and concrete figures.

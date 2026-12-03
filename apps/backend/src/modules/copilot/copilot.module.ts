@@ -14,6 +14,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { ReceivablesModule } from '../receivables/receivables.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import { ReportingModule } from '../reporting/reporting.module';
+import { WebhooksModule } from '../webhooks/webhooks.module';
 import { AI_USAGE_LOG_REPOSITORY } from './application/ai-usage-log-repository.port';
 import { CancelPendingActionUseCase } from './application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from './application/confirm-pending-action.usecase';
@@ -37,6 +38,10 @@ import {
   FIND_OVERDUE_RECEIVABLES_SCHEMA,
   FindOverdueReceivablesTool
 } from './application/tools/find-overdue-receivables.tool';
+import {
+  FLAG_UNUSUAL_PAYMENT_PATTERNS_SCHEMA,
+  FlagUnusualPaymentPatternsTool
+} from './application/tools/flag-unusual-payment-patterns.tool';
 import {
   CASH_FLOW_SNAPSHOT_SCHEMA,
   GetCashFlowSnapshotTool
@@ -122,6 +127,13 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     requiresReminderPermission: false
   });
   registry.register({
+    name: FlagUnusualPaymentPatternsTool.NAME,
+    description:
+      'Find unusual payment patterns in the current organization, including material shortfalls, near-duplicate bank transactions and payments materially later than a customer historical norm. Returns bounded Vietnamese-grounded findings and data warnings.',
+    inputSchema: FLAG_UNUSUAL_PAYMENT_PATTERNS_SCHEMA,
+    requiresReminderPermission: false
+  });
+  registry.register({
     name: GetCashFlowSnapshotTool.NAME,
     description:
       'Read a cash-flow snapshot or explain recorded receipt movements. Omit comparison for dashboard, aging and 6-month trend; SALES_REP receives only assigned receivable aging and overdue customers. Set comparison to {} for month-to-date versus the same elapsed period last month, or supply custom inclusive local dates. Comparison returns exact totals, deltas, percentage and bounded customer contributions; unavailable for SALES_REP. Never recompute or invent figures or business causes.',
@@ -197,7 +209,8 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     RemindersModule,
     BillingModule,
     ReportingModule,
-    ExceptionQueueModule
+    ExceptionQueueModule,
+    WebhooksModule
   ],
   controllers: [CopilotController],
   providers: [
@@ -220,6 +233,7 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     GetPaymentHistoryTool,
     FindOverdueReceivablesTool,
     RankReceivablesByRiskTool,
+    FlagUnusualPaymentPatternsTool,
     GetCashFlowSnapshotTool,
     GetExceptionQueueItemsTool,
     GetReceivableCombinationSuggestionsTool,

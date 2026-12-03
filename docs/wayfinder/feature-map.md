@@ -804,6 +804,7 @@ Success = a single document a new developer can read and know exactly what to pi
 #### Plan: Copilot risk ranking tool (spec 2026-11-22)
 - **Type**: task
 - **Status**: in-progress
+- **PR**: #520
 - **Spec**: `specs/2026-11-22-copilot-risk-ranking-design.md`
 - **Plan**: `plans/2026-11-22-copilot-risk-ranking.md`
 - **Blockers**: none
@@ -818,6 +819,13 @@ Success = a single document a new developer can read and know exactly what to pi
 - **Blockers**: none
 - **Key rules**: read-only tool that relays dashboard/aging/trend numbers from `reporting/` query services; no metric recomputation; no endpoint, migration, or ML.
 - **Creates**: `getCashFlowSnapshot` tool, `ReportingModule` exports, one allowlist entry, one dispatch case, one system-prompt line.
+
+#### Issue #515: Copilot unusual payment patterns
+- **Type**: issue
+- **Status**: in-progress
+- **Blockers**: none
+- **Key rules**: read-only bounded findings for material shortfalls, near-duplicate bank transactions and customer historical-late payments; tenant and `SALES_REP` scoped; no migration or endpoint.
+- **Creates**: `flagUnusualPaymentPatterns` tool, tenant-scoped read queries, registry entry, dispatch case, system-prompt guidance and unit coverage.
 
 ---
 

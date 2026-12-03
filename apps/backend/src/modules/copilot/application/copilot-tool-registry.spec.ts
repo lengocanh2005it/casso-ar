@@ -2,6 +2,7 @@ import {
   type CopilotToolDefinition,
   CopilotToolRegistry,
 } from './copilot-tool-registry';
+import { FlagUnusualPaymentPatternsTool } from './tools/flag-unusual-payment-patterns.tool';
 import { RankReceivablesByRiskTool } from './tools/rank-receivables-by-risk.tool';
 
 function fakeTool(
@@ -24,6 +25,7 @@ function registerAll(registry: CopilotToolRegistry): void {
   registry.register(fakeTool('getPaymentHistory'));
   registry.register(fakeTool('findOverdueReceivables'));
   registry.register(fakeTool(RankReceivablesByRiskTool.NAME));
+  registry.register(fakeTool(FlagUnusualPaymentPatternsTool.NAME));
   registry.register(fakeTool('getCashFlowSnapshot'));
   registry.register(fakeTool('getExceptionQueueItems', false, true));
   registry.register(
@@ -45,6 +47,7 @@ describe('CopilotToolRegistry', () => {
     expect(names.sort()).toEqual([
       'draftReminderEmail',
       'findOverdueReceivables',
+      FlagUnusualPaymentPatternsTool.NAME,
       'getCashFlowSnapshot',
       'getCollectionActivityTimeline',
       'getExceptionQueueItems',
@@ -79,6 +82,7 @@ describe('CopilotToolRegistry', () => {
       'getPaymentHistory',
       'findOverdueReceivables',
       RankReceivablesByRiskTool.NAME,
+      FlagUnusualPaymentPatternsTool.NAME,
       'getCashFlowSnapshot',
       'getExceptionQueueItems',
       'getReceivableCombinationSuggestions',
@@ -103,7 +107,7 @@ describe('CopilotToolRegistry', () => {
       ).not.toContain(gated);
     }
     // The reminder gate alone must not expose the allocate-gated tools.
-    expect(names).toHaveLength(8);
+    expect(names).toHaveLength(9);
   });
 
   it('keeps every existing tool visible regardless of the allocate gate', () => {

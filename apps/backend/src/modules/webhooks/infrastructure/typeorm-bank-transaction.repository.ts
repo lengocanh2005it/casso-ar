@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, FindOptionsWhere, Repository } from 'typeorm';
-import { ILike, In } from 'typeorm';
+import type {
+  EntityManager,
+  FindOptionsSelect,
+  FindOptionsWhere,
+  Repository,
+} from 'typeorm';
+import { Between, ILike, In, MoreThan, Not } from 'typeorm';
 import { toLikePattern } from '../../../common/database/like-pattern';
 import { BaseRepository } from '../../../common/tenancy/base.repository';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
@@ -38,7 +43,7 @@ function toDomain(row: BankTransactionOrmEntity): BankTransaction {
     bankConnectionId: row.bankConnectionId,
     webhookInboxId: row.webhookInboxId,
     providerTransactionId: row.providerTransactionId,
-    amount: row.amount,
+    amount: Number(row.amount),
     transactionDateTime: row.transactionDateTime,
     counterpartyAccountNumber: row.counterpartyAccountNumber,
     counterpartyName: row.counterpartyName,
@@ -49,6 +54,23 @@ function toDomain(row: BankTransactionOrmEntity): BankTransaction {
     aiRecommendation: row.aiRecommendation,
   });
 }
+
+const BANK_TRANSACTION_SELECT = {
+  id: true,
+  organizationId: true,
+  bankConnectionId: true,
+  webhookInboxId: true,
+  providerTransactionId: true,
+  amount: true,
+  transactionDateTime: true,
+  counterpartyAccountNumber: true,
+  counterpartyName: true,
+  transferContent: true,
+  status: true,
+  aiRecommendation: true,
+  version: true,
+  createdAt: true,
+} satisfies FindOptionsSelect<BankTransactionOrmEntity>;
 
 @Injectable()
 export class TypeOrmBankTransactionRepository
@@ -85,6 +107,24 @@ export class TypeOrmBankTransactionRepository
       lock: { mode: 'pessimistic_write' },
     });
     return row ? toDomain(row) : null;
+  }
+
+  async findManyForPatternDetection(
+    start: Date,
+    end: Date,
+  ): Promise<BankTransaction[]> {
+    const rows = await this.scopedFindMany(
+      {
+        transactionDateTime: Between(start, end),
+        amount: MoreThan(0),
+        status: Not('IGNORED'),
+      },
+      {
+        select: BANK_TRANSACTION_SELECT,
+        order: { transactionDateTime: 'DESC', id: 'DESC' },
+      },
+    );
+    return rows.map(toDomain);
   }
 
   async findManyByStatus(
