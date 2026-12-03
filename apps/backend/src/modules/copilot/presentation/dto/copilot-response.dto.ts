@@ -14,6 +14,8 @@ import { toCopilotInsightCards } from '../copilot-insight-card.mapper';
 import {
   type CopilotInsightCardDto,
   CopilotOverdueInsightCardDto,
+  CopilotRiskInsightCardDto,
+  CopilotUnusualInsightCardDto,
 } from './copilot-insight-card.dto';
 
 export class CopilotMessageDraftDto {
@@ -38,7 +40,11 @@ function isDraftReminderEmailOutput(
   );
 }
 
-@ApiExtraModels(CopilotOverdueInsightCardDto)
+@ApiExtraModels(
+  CopilotOverdueInsightCardDto,
+  CopilotRiskInsightCardDto,
+  CopilotUnusualInsightCardDto,
+)
 export class CopilotMessageDto {
   id: string;
   role: 'USER' | 'ASSISTANT';
@@ -49,7 +55,11 @@ export class CopilotMessageDto {
   @ApiPropertyOptional({
     type: 'array',
     items: {
-      oneOf: [{ $ref: getSchemaPath(CopilotOverdueInsightCardDto) }],
+      oneOf: [
+        CopilotOverdueInsightCardDto,
+        CopilotRiskInsightCardDto,
+        CopilotUnusualInsightCardDto,
+      ].map((model) => ({ $ref: getSchemaPath(model) })),
       discriminator: { propertyName: 'kind' },
     },
   })

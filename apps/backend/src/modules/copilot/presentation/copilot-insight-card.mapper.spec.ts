@@ -59,7 +59,7 @@ it.each(['USER', 'TOOL'] as const)('ignores %s role', (role) =>
 it('ignores null calls and unsupported tools', () => {
   expect(toCopilotInsightCards({ ...message(), toolCalls: null })).toEqual([]);
   const record = message();
-  record.toolCalls![0].name = 'unknown';
+  if (record.toolCalls) record.toolCalls[0].name = 'unknown';
   expect(toCopilotInsightCards(record)).toEqual([]);
 });
 it.each([NaN, Infinity, -1, 1.2, Number.MAX_SAFE_INTEGER + 1, '1200'])(
@@ -140,4 +140,216 @@ it('only continues due-date pages with a usable cursor and sanitized human searc
   expect(
     toCopilotInsightCards(message({ ...output, nextCursor: null }))[0],
   ).toHaveProperty('continuationPrompt', null);
+});
+function toolMessage(name: string, output: unknown): CopilotMessageRecord {
+  return {
+    ...message(),
+    toolCalls: [{ id: 'call-1', name, input: {}, output }],
+  };
+}
+it('projects risk score and reason messages without recomputing', () => {
+  expect(
+    toCopilotInsightCards(
+      toolMessage('rankReceivablesByRisk', {
+        items: [
+          {
+            ...row,
+            riskScore: 75,
+            riskBand: 'HIGH',
+            reasons: [
+              { code: 'OPEN_DISPUTE', message: 'Có tranh chấp đang mở' },
+            ],
+          },
+        ],
+      }),
+    )[0],
+  ).toMatchObject({
+    kind: 'RISK',
+    items: [
+      { riskScore: 75, riskBand: 'HIGH', reasons: ['Có tranh chấp đang mở'] },
+    ],
+  });
+});
+
+it('projects grounded shortfall amounts in Vietnamese', () => {
+  const [card] = toCopilotInsightCards(
+    toolMessage('flagUnusualPaymentPatterns', {
+      items: [
+        {
+          kind: 'SHORTFALL',
+          customerName: row.customerName,
+          invoiceNumber: row.invoiceNumber,
+          paymentAmount: 9000000,
+          expectedAmount: 10000000,
+          shortfallAmount: 1000000,
+        },
+      ],
+      dataWarnings: [],
+    }),
+  );
+  expect(card).toMatchObject({
+    kind: 'UNUSUAL_PAYMENT',
+    items: [
+      {
+        description:
+          'Đã thanh toán 9.000.000 VNĐ, số tiền dự kiến 10.000.000 VNĐ, còn thiếu 1.000.000 VNĐ.',
+      },
+    ],
+  });
+});
+it('projects both near-duplicate amounts and dates', () => {
+  expect(
+    toCopilotInsightCards(
+      toolMessage('flagUnusualPaymentPatterns', {
+        items: [
+          {
+            kind: 'NEAR_DUPLICATE',
+            customerName: null,
+            invoiceNumber: null,
+            first: { amount: 1000000, date: '2026-12-01T00:00:00Z' },
+            second: { amount: 1000001, date: '2026-12-02T00:00:00Z' },
+          },
+        ],
+        dataWarnings: [],
+      }),
+    )[0],
+  ).toMatchObject({
+    items: [
+      {
+        description:
+          'Hai giao dịch gần trùng: 1.000.000 VNĐ ngày 01/12/2026 và 1.000.001 VNĐ ngày 02/12/2026.',
+        prompts: [],
+      },
+    ],
+  });
+});
+it('retains grounded fractional historical delays', () => {
+  expect(
+    toCopilotInsightCards(
+      toolMessage('flagUnusualPaymentPatterns', {
+        items: [
+          {
+            kind: 'HISTORICAL_LATE',
+            customerName: 'An Phát',
+            invoiceNumber: null,
+            latestDelayDays: 8.5,
+            historicalMedianDelayDays: 2.5,
+            excessDelayDays: 6,
+          },
+        ],
+        dataWarnings: [],
+      }),
+    )[0],
+  ).toMatchObject({
+    items: [
+      {
+        description:
+          'Lần thanh toán gần nhất chậm 8,5 ngày, trung vị lịch sử 2,5 ngày, chậm hơn 6 ngày.',
+        prompts: [{ intent: 'PAYMENT_HISTORY' }],
+      },
+    ],
+  });
+});
+it.each([
+  ['PAYMENT_DATA_UNAVAILABLE', 'Chưa đọc được dữ liệu thanh toán.'],
+  ['ALLOCATION_DATA_UNAVAILABLE', 'Chưa đọc được dữ liệu phân bổ thanh toán.'],
+  [
+    'BANK_TRANSACTION_DATA_UNAVAILABLE',
+    'Chưa đọc được dữ liệu giao dịch ngân hàng.',
+  ],
+  ['HISTORY_DATA_UNAVAILABLE', 'Chưa đọc được lịch sử thanh toán.'],
+  ['RECEIVABLE_DATA_UNAVAILABLE', 'Chưa đọc được dữ liệu khoản phải thu.'],
+  ['CUSTOMER_DATA_UNAVAILABLE', 'Chưa đọc được dữ liệu khách hàng.'],
+  ['INVOICE_DATA_UNAVAILABLE', 'Chưa đọc được dữ liệu hóa đơn.'],
+  ['private-warning-id', 'Một phần dữ liệu chưa khả dụng.'],
+])(
+  'maps and deduplicates warning %s without echoing codes',
+  (code, warning) => {
+    expect(
+      toCopilotInsightCards(
+        toolMessage('flagUnusualPaymentPatterns', {
+          items: [],
+          dataWarnings: [code, code],
+        }),
+      )[0],
+    ).toMatchObject({
+      kind: 'UNUSUAL_PAYMENT',
+      items: [],
+      warnings: [warning],
+    });
+  },
+);
+it('skips invalid risk values, retains source order and clamps future days to zero', () => {
+  const risk = {
+    ...row,
+    riskScore: 75,
+    riskBand: 'HIGH',
+    reasons: [{ message: 'Có tranh chấp rec-secret' }],
+    dueDate: '2026-12-04T00:00:00Z',
+  };
+  const [card] = toCopilotInsightCards(
+    toolMessage('rankReceivablesByRisk', {
+      items: [
+        { ...risk, riskScore: 101 },
+        { ...risk, riskBand: 'OTHER' },
+        { ...risk, riskScore: 1.5 },
+        risk,
+        { ...risk, riskScore: 30 },
+      ],
+    }),
+  );
+  expect(card).toMatchObject({
+    items: [
+      { riskScore: 75, overdueDays: 0, reasons: ['Có tranh chấp'] },
+      { riskScore: 30 },
+    ],
+  });
+});
+it('retains separate same-name rows and tool calls and ignores malformed nested findings', () => {
+  const shortfall = {
+    kind: 'SHORTFALL',
+    customerName: 'An Phát 77b1de38-2ace-4b6d-b6b3-cf81d70b1024',
+    invoiceNumber: 'HD-001',
+    paymentAmount: 1,
+    expectedAmount: 2,
+    shortfallAmount: 1,
+  };
+  const unusualCall =
+    toolMessage('flagUnusualPaymentPatterns', {
+      items: [
+        null,
+        {
+          kind: 'NEAR_DUPLICATE',
+          customerName: null,
+          invoiceNumber: null,
+          first: null,
+        },
+        shortfall,
+        shortfall,
+      ],
+      dataWarnings: [],
+    }).toolCalls ?? [];
+  const cards = toCopilotInsightCards({
+    ...message(),
+    toolCalls: [...(message().toolCalls ?? []), ...unusualCall],
+  });
+  expect(cards.map((card) => card.kind)).toEqual([
+    'OVERDUE',
+    'UNUSUAL_PAYMENT',
+  ]);
+  expect(cards[1].items).toHaveLength(2);
+  expect(JSON.stringify(cards[1])).not.toContain('77b1de38');
+  expect(cards[1].items[0].prompts[1].prompt).toContain(
+    'Kiểm tra khoản phải thu hiện tại trước',
+  );
+});
+it('suppresses a successful empty unusual result', () => {
+  expect(
+    toCopilotInsightCards(
+      toolMessage('flagUnusualPaymentPatterns', {
+        items: [],
+        dataWarnings: [],
+      }),
+    ),
+  ).toEqual([]);
 });

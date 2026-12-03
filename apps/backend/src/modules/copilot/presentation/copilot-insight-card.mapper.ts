@@ -4,10 +4,22 @@ import type {
   CopilotInsightCardDto,
   CopilotInsightPromptDto,
   CopilotOverdueInsightItemDto,
+  CopilotRiskInsightItemDto,
+  CopilotUnusualInsightItemDto,
 } from './dto/copilot-insight-card.dto';
 
 const TIMEZONE = 'Asia/Ho_Chi_Minh';
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+const WARNINGS: Record<string, string> = {
+  PAYMENT_DATA_UNAVAILABLE: 'Chưa đọc được dữ liệu thanh toán.',
+  ALLOCATION_DATA_UNAVAILABLE: 'Chưa đọc được dữ liệu phân bổ thanh toán.',
+  BANK_TRANSACTION_DATA_UNAVAILABLE:
+    'Chưa đọc được dữ liệu giao dịch ngân hàng.',
+  HISTORY_DATA_UNAVAILABLE: 'Chưa đọc được lịch sử thanh toán.',
+  RECEIVABLE_DATA_UNAVAILABLE: 'Chưa đọc được dữ liệu khoản phải thu.',
+  CUSTOMER_DATA_UNAVAILABLE: 'Chưa đọc được dữ liệu khách hàng.',
+  INVOICE_DATA_UNAVAILABLE: 'Chưa đọc được dữ liệu hóa đơn.',
+};
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -44,6 +56,10 @@ function clean(value: unknown, ids: Set<string>): string {
 
 function money(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function days(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 function iso(value: unknown): value is string {
@@ -112,6 +128,64 @@ function overdue(
   };
 }
 
+function unusual(
+  value: unknown,
+  ids: Set<string>,
+): CopilotUnusualInsightItemDto | null {
+  if (
+    !object(value) ||
+    !(value.customerName === null || typeof value.customerName === 'string') ||
+    !(value.invoiceNumber === null || typeof value.invoiceNumber === 'string')
+  )
+    return null;
+  const customerName = clean(value.customerName, ids) || null;
+  const invoiceNumber = clean(value.invoiceNumber, ids) || null;
+  let description: string;
+  const vnd = (amount: number) =>
+    `${new Intl.NumberFormat('vi-VN').format(amount)} VNĐ`;
+  if (
+    value.kind === 'SHORTFALL' &&
+    money(value.paymentAmount) &&
+    money(value.expectedAmount) &&
+    money(value.shortfallAmount)
+  ) {
+    description = `Đã thanh toán ${vnd(value.paymentAmount)}, số tiền dự kiến ${vnd(value.expectedAmount)}, còn thiếu ${vnd(value.shortfallAmount)}.`;
+  } else if (
+    value.kind === 'NEAR_DUPLICATE' &&
+    object(value.first) &&
+    object(value.second) &&
+    money(value.first.amount) &&
+    money(value.second.amount) &&
+    iso(value.first.date) &&
+    iso(value.second.date)
+  ) {
+    const date = (input: string) =>
+      formatInTimeZone(input, TIMEZONE, 'dd/MM/yyyy');
+    description = `Hai giao dịch gần trùng: ${vnd(value.first.amount)} ngày ${date(value.first.date)} và ${vnd(value.second.amount)} ngày ${date(value.second.date)}.`;
+  } else if (
+    value.kind === 'HISTORICAL_LATE' &&
+    days(value.latestDelayDays) &&
+    days(value.historicalMedianDelayDays) &&
+    days(value.excessDelayDays)
+  ) {
+    const number = new Intl.NumberFormat('vi-VN', {
+      maximumFractionDigits: 20,
+    });
+    description = `Lần thanh toán gần nhất chậm ${number.format(value.latestDelayDays)} ngày, trung vị lịch sử ${number.format(value.historicalMedianDelayDays)} ngày, chậm hơn ${number.format(value.excessDelayDays)} ngày.`;
+  } else return null;
+  return {
+    kind: value.kind,
+    customerName,
+    invoiceNumber,
+    description,
+    prompts: customerName
+      ? prompts(customerName, invoiceNumber, true).filter(
+          (prompt) => invoiceNumber || prompt.intent === 'PAYMENT_HISTORY',
+        )
+      : [],
+  };
+}
+
 export function toCopilotInsightCards(
   message: CopilotMessageRecord,
 ): CopilotInsightCardDto[] {
@@ -132,7 +206,62 @@ export function toCopilotInsightCards(
     )
       continue;
     const ids = routingValues(call);
-    if (call.name === 'findOverdueReceivables') {
+    if (call.name === 'flagUnusualPaymentPatterns') {
+      const items = call.output.items
+        .map((row) => unusual(row, ids))
+        .filter((row) => row !== null)
+        .slice(0, 10);
+      const warnings = [
+        ...new Set(
+          (Array.isArray(call.output.dataWarnings)
+            ? call.output.dataWarnings
+            : []
+          ).map((code) =>
+            typeof code === 'string' && Object.hasOwn(WARNINGS, code)
+              ? WARNINGS[code]
+              : 'Một phần dữ liệu chưa khả dụng.',
+          ),
+        ),
+      ];
+      if (items.length || warnings.length)
+        cards.push({
+          kind: 'UNUSUAL_PAYMENT',
+          title: 'Thanh toán bất thường',
+          recordedAt,
+          items,
+          warnings,
+        });
+    } else if (call.name === 'rankReceivablesByRisk') {
+      const items: CopilotRiskInsightItemDto[] = [];
+      for (const row of call.output.items) {
+        const base = overdue(row, recordedAt, ids);
+        if (
+          !base ||
+          !object(row) ||
+          !money(row.riskScore) ||
+          row.riskScore > 100 ||
+          !['HIGH', 'MEDIUM', 'LOW'].includes(String(row.riskBand)) ||
+          !Array.isArray(row.reasons)
+        )
+          continue;
+        const riskBand = row.riskBand;
+        if (riskBand !== 'HIGH' && riskBand !== 'MEDIUM' && riskBand !== 'LOW')
+          continue;
+        const reasons = row.reasons
+          .filter(object)
+          .map((reason) => clean(reason.message, ids))
+          .filter(Boolean);
+        items.push({ ...base, riskScore: row.riskScore, riskBand, reasons });
+        if (items.length === 10) break;
+      }
+      if (items.length)
+        cards.push({
+          kind: 'RISK',
+          title: 'Rủi ro công nợ',
+          recordedAt,
+          items,
+        });
+    } else if (call.name === 'findOverdueReceivables') {
       const items = call.output.items
         .map((row) => overdue(row, recordedAt, ids))
         .filter((row) => row !== null)
