@@ -307,9 +307,7 @@ export function toCopilotInsightCards(
         iso(cursor.dueDate) &&
         typeof cursor.receivableId === 'string' &&
         cursor.receivableId.trim() &&
-        (input.sortBy === undefined ||
-          input.sortBy === 'due_date_asc' ||
-          object(input.cursor));
+        (input.sortBy === undefined || input.sortBy === 'due_date_asc');
       cards.push({
         kind: 'OVERDUE',
         title: 'Công nợ quá hạn',

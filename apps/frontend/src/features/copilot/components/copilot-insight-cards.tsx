@@ -224,6 +224,8 @@ function InsightCard({
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Hạn thanh toán {date(item.dueDate)}
+                    {'overdueDays' in item &&
+                      ` · Quá hạn ${item.overdueDays} ngày`}
                   </p>
                 </>
               )}

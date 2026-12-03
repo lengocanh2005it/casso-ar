@@ -137,6 +137,11 @@ it('only continues due-date pages with a usable cursor and sanitized human searc
     toCopilotInsightCards(message(output, { sortBy: 'amount_desc' }))[0],
   ).toHaveProperty('continuationPrompt', null);
   expect(
+    toCopilotInsightCards(
+      message(output, { sortBy: 'amount_desc', cursor: {} }),
+    )[0],
+  ).toHaveProperty('continuationPrompt', null);
+  expect(
     toCopilotInsightCards(message({ ...output, nextCursor: null }))[0],
   ).toHaveProperty('continuationPrompt', null);
 });

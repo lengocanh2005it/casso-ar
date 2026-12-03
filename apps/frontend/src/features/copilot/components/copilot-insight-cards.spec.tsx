@@ -30,6 +30,7 @@ describe('CopilotInsightCards', () => {
     const select = vi.fn();
     render(<CopilotInsightCards cards={[card]} onPromptSelect={select} />);
     expect(screen.getByText('An Phát')).toBeVisible();
+    expect(screen.getByText(/Quá hạn 2 ngày/)).toBeVisible();
     fireEvent.click(
       screen.getByRole('button', { name: 'Xem lịch sử thanh toán' }),
     );

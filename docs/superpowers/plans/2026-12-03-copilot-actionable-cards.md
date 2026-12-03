@@ -48,7 +48,7 @@ All source paths below are relative to the feature worktree.
 | apps/backend/src/modules/copilot/presentation/copilot.controller.spec.ts | Regular, history and SSE response contracts |
 | apps/backend/test/copilot-chat.integration.spec.ts | Persisted tool output through HTTP and history |
 | apps/frontend/src/features/copilot/types.ts | Feature-local HTTP card interfaces |
-| apps/frontend/src/features/copilot/components/copilot-insight-cards.tsx | Card variants, warnings and local expansion |
+| apps/frontend/src/features/copilot/components/copilot-insight-cards.tsx | Card variants, warnings and bounded rows |
 | apps/frontend/src/features/copilot/components/copilot-insight-cards.spec.tsx | Rendering and prompt callbacks |
 | apps/frontend/src/features/copilot/components/message-list.tsx | Place cards below their assistant message |
 | apps/frontend/src/features/copilot/components/message-list.spec.tsx | Cards, prose and draft coexistence |
@@ -213,7 +213,7 @@ expect(card).toMatchObject({
 - [x] Test warning-only results, empty-success results, malformed nested transaction summaries, UUIDs in free-text labels, same-name rows and mixed calls. Keep the mapper pure with zero repository access.
 - [x] Run mapper/DTO tests and backend type-check. Inspect the diff, then commit feat: project risk and unusual payment insight cards.
 
-## Task 3 — Render cards with local expansion and callbacks
+## Task 3 — Render bounded cards with callbacks
 
 ### Files and interfaces
 
@@ -245,7 +245,7 @@ pnpm --filter @casso-ar/frontend exec vitest run src/features/copilot/components
 ~~~
 
 - [x] Implement the three discriminated card branches with existing Card, Badge and Button primitives. Format validated numeric VND directly. Render business strings as React text and dates in Asia/Ho_Chi_Minh. Translate risk bands to Rủi ro cao, Rủi ro trung bình and Rủi ro thấp.
-- [x] Add a failing four-row test, then bound the rendered card to items.slice(0, 3). Only the separate Xem tiếp button invokes the continuation callback.
+- [x] Add a failing four-row test, then bound the rendered card to items.slice(0, 3). Only the separate Xem tiếp button invokes the continuation callback. Overdue rows retain their overdue-day display.
 - [x] Test warning-only output, missing metadata, disabled prompts, unknown runtime kinds and malformed runtime entries. Add small shape guards beside the rendering for consumed arrays and fields. Keep valid fixtures typed. Default canSendManual to false and hide DRAFT_REMINDER prompts unless it is true. Test both roles through the existing canSendManual calculation.
 - [x] Use min-w-0, wrapping text and tabular amounts. Counts describe returned results. Label available pagination Còn kết quả khác. Keep semantic warning markup and existing focus styles.
 - [x] Run focused tests and frontend type-check. Inspect the diff, then commit feat: render actionable Copilot insight cards.
@@ -386,7 +386,7 @@ Implemented in the original feature worktree and branch, without new dependencie
 | --- | --- |
 | Overdue projection and additive message DTO | `a807e162 feat: project overdue Copilot insight cards` |
 | Risk and unusual-payment projection | `3b5179cf feat: project risk and unusual payment insight cards` |
-| Card rendering and local expansion | `cead30eb feat: render actionable Copilot insight cards` |
+| Bounded card rendering and callbacks | `cead30eb feat: render actionable Copilot insight cards` |
 | Composer, history and streaming behavior | `33ada8c6 feat: connect Copilot cards to follow-up prompts` |
 | Pending-action identifier removal | `ee05adfc fix: remove technical identifiers from Copilot confirmation` |
 | Integration, viewport coverage and review fixes | Final commit: `test: verify actionable Copilot card integration` |
