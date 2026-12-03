@@ -919,9 +919,9 @@ Success = a single document a new developer can read and know exactly what to pi
 
 #### Plan: Copilot actionable insight cards (2026-12-03)
 
-- **Status**: done — implementation verified locally; awaiting review and PR.
+- **Status**: in-progress — implementation is under code review.
 - **Spec**: [Approved design](../superpowers/specs/2026-12-03-copilot-actionable-cards-design.md)
 - **Plan**: [Implementation plan](../superpowers/plans/2026-12-03-copilot-actionable-cards.md)
 - **Verified 2026-12-03**: safe additive overdue, risk and unusual-payment DTOs; cards with local expansion and composer-only follow-ups; business-facing confirmation. Backend 413 suites / 1,934 tests, frontend 200 files / 1,154 tests, backend integration 46 suites / 310 passed / 1 existing skip, viewport 414 passed / 1 existing skip, and `pnpm verify` passed. Build, Swagger references and domain rules checked.
 - **Blockers**: none. External AI and email services were mocked; no live-provider validation.
-- **Shipping**: local commits only. Add the actual PR reference and shipped date when published and merged.
+- **Shipping**: local commits only. Add the actual PR reference and shipped date after publication and merge.

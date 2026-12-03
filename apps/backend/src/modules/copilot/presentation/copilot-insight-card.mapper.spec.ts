@@ -29,7 +29,6 @@ it('projects overdue rows without routing identifiers', () => {
   const [card] = toCopilotInsightCards(message());
   expect(card).toMatchObject({
     kind: 'OVERDUE',
-    recordedAt: '2026-12-03T10:00:00.000Z',
     items: [
       { customerName: 'An Phát', remainingAmount: 13000000, overdueDays: 2 },
     ],
@@ -204,7 +203,7 @@ it('projects both near-duplicate amounts and dates', () => {
         items: [
           {
             kind: 'NEAR_DUPLICATE',
-            customerName: null,
+            customerName: 'An Phát',
             invoiceNumber: null,
             first: { amount: 1000000, date: '2026-12-01T00:00:00Z' },
             second: { amount: 1000001, date: '2026-12-02T00:00:00Z' },
@@ -218,7 +217,7 @@ it('projects both near-duplicate amounts and dates', () => {
       {
         description:
           'Hai giao dịch gần trùng: 1.000.000 VNĐ ngày 01/12/2026 và 1.000.001 VNĐ ngày 02/12/2026.',
-        prompts: [],
+        prompts: [{ intent: 'PAYMENT_HISTORY' }],
       },
     ],
   });
@@ -279,7 +278,7 @@ it.each([
     });
   },
 );
-it('skips invalid risk values, retains source order and clamps future days to zero', () => {
+it('skips invalid risk values, retains source order and keeps future due dates', () => {
   const risk = {
     ...row,
     riskScore: 75,
@@ -300,7 +299,11 @@ it('skips invalid risk values, retains source order and clamps future days to ze
   );
   expect(card).toMatchObject({
     items: [
-      { riskScore: 75, overdueDays: 0, reasons: ['Có tranh chấp'] },
+      {
+        riskScore: 75,
+        dueDate: '2026-12-04T00:00:00Z',
+        reasons: ['Có tranh chấp'],
+      },
       { riskScore: 30 },
     ],
   });
@@ -343,6 +346,25 @@ it('retains separate same-name rows and tool calls and ignores malformed nested 
     'Kiểm tra khoản phải thu hiện tại trước',
   );
 });
+it('drops unusual findings without a customer or receivable identity', () => {
+  expect(
+    toCopilotInsightCards(
+      toolMessage('flagUnusualPaymentPatterns', {
+        items: [
+          {
+            kind: 'SHORTFALL',
+            customerName: null,
+            invoiceNumber: null,
+            paymentAmount: 1,
+            expectedAmount: 2,
+            shortfallAmount: 1,
+          },
+        ],
+        dataWarnings: [],
+      }),
+    ),
+  ).toEqual([]);
+});
 it('suppresses a successful empty unusual result', () => {
   expect(
     toCopilotInsightCards(
@@ -353,12 +375,12 @@ it('suppresses a successful empty unusual result', () => {
     ),
   ).toEqual([]);
 });
-it('ignores non-string risk bands without breaking valid siblings', () => {
+it('ignores malformed risk reasons without breaking valid siblings', () => {
   const risk = { ...row, riskScore: 75, riskBand: 'HIGH', reasons: [] };
   expect(
     toCopilotInsightCards(
       toolMessage('rankReceivablesByRisk', {
-        items: [{ ...risk, riskBand: { toString: null } }, risk],
+        items: [{ ...risk, reasons: [{ message: null }] }, risk],
       }),
     )[0],
   ).toMatchObject({ kind: 'RISK', items: [{ riskBand: 'HIGH' }] });

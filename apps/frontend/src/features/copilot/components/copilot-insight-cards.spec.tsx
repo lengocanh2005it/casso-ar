@@ -6,7 +6,6 @@ import { CopilotInsightCards } from './copilot-insight-cards';
 const card: CopilotOverdueInsightCard = {
   kind: 'OVERDUE',
   title: 'Công nợ quá hạn',
-  recordedAt: '2026-12-03T10:00:00Z',
   continuationPrompt: null,
   items: [
     {
@@ -38,7 +37,7 @@ describe('CopilotInsightCards', () => {
   });
 });
 
-it('expands returned rows locally and keeps continuation separate', () => {
+it('bounds returned rows and keeps continuation separate', () => {
   const select = vi.fn();
   const rows = Array.from({ length: 4 }, (_, index) => ({
     ...card.items[0],
@@ -61,14 +60,7 @@ it('expands returned rows locally and keeps continuation separate', () => {
     />,
   );
   expect(screen.queryByText('Khách 4')).not.toBeInTheDocument();
-  const toggle = screen.getByRole('button', { name: 'Xem thêm' });
-  expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(toggle);
-  expect(screen.getByText('Khách 4')).toBeVisible();
-  expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(select).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }));
-  expect(screen.queryByText('Khách 4')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Xem tiếp' }));
   expect(select).toHaveBeenCalledWith('Xem tiếp công nợ quá hạn.');
 });
@@ -98,7 +90,6 @@ it('tolerates missing metadata and malformed prompt arrays', () => {
           {
             ...card,
             title: null,
-            recordedAt: 'bad',
             items: [{ ...card.items[0], prompts: null }],
           },
         ]),
@@ -115,10 +106,13 @@ it('renders risk reasons, unusual descriptions and warning-only results', () => 
         {
           kind: 'RISK',
           title: 'Rủi ro công nợ',
-          recordedAt: card.recordedAt,
           items: [
             {
-              ...card.items[0],
+              customerName: card.items[0].customerName,
+              invoiceNumber: card.items[0].invoiceNumber,
+              remainingAmount: card.items[0].remainingAmount,
+              dueDate: card.items[0].dueDate,
+              prompts: card.items[0].prompts,
               riskScore: 75,
               riskBand: 'HIGH',
               reasons: ['Có tranh chấp đang mở'],
@@ -128,7 +122,6 @@ it('renders risk reasons, unusual descriptions and warning-only results', () => 
         {
           kind: 'UNUSUAL_PAYMENT',
           title: 'Thanh toán bất thường',
-          recordedAt: card.recordedAt,
           items: [
             {
               kind: 'SHORTFALL',
@@ -143,7 +136,6 @@ it('renders risk reasons, unusual descriptions and warning-only results', () => 
         {
           kind: 'UNUSUAL_PAYMENT',
           title: 'Cảnh báo',
-          recordedAt: card.recordedAt,
           items: [],
           warnings: ['Chưa đọc được dữ liệu giao dịch ngân hàng.'],
         },
@@ -187,13 +179,11 @@ it.each([false, true])(
     );
   },
 );
-it('disables contextual actions while preserving local expansion', () => {
+it('disables contextual actions', () => {
   const select = vi.fn();
   render(
     <CopilotInsightCards
-      cards={[
-        { ...card, items: Array.from({ length: 4 }, () => card.items[0]) },
-      ]}
+      cards={[{ ...card }]}
       promptsDisabled
       onPromptSelect={select}
     />,
@@ -202,13 +192,6 @@ it('disables contextual actions while preserving local expansion', () => {
     screen.getAllByRole('button', { name: 'Xem lịch sử thanh toán' })[0],
   );
   expect(select).not.toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Xem thêm' })).toBeEnabled();
-});
-it('shows the snapshot time in Ho Chi Minh time', () => {
-  render(<CopilotInsightCards cards={[card]} />);
-  expect(screen.getByText(/Dữ liệu tại thời điểm trả lời/)).toHaveTextContent(
-    '17:00',
-  );
 });
 it.each([
   ['SHORTFALL', 'Thanh toán thiếu'],
@@ -221,7 +204,6 @@ it.each([
         {
           kind: 'UNUSUAL_PAYMENT',
           title: 'Thanh toán bất thường',
-          recordedAt: card.recordedAt,
           warnings: [],
           items: [
             {

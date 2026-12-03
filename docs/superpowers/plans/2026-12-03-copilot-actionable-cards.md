@@ -26,12 +26,12 @@
 - Overdue output contains remainingAmount and dueDate. Compute displayed overdue calendar days relative to message.createdAt in Asia/Ho_Chi_Minh. Historical cards therefore retain their original day counts.
 - Risk reasons are objects containing code and message. Project the validated message strings and retain the score and band returned by the tool.
 - Historical-late findings supply delays and dates. Their cards display those facts. Monetary fields apply to shortfall and near-duplicate findings.
-- Retain up to ten valid rows per card, initially showing three. Local Xem thêm and Thu gọn controls reveal already-loaded rows. A separate Xem tiếp prompt is available only for overdue results with hasMore, a valid nextCursor and due-date ordering.
+- Retain up to ten valid rows in the response and show the first three in the card. A separate Xem tiếp prompt is available only for overdue results with hasMore, a valid nextCursor and due-date ordering.
 - A warning-only unusual-payment result renders a warning callout. An empty successful result with no warnings renders nothing.
 - Preserve tool-call order and row order. Distinct calls retain separate cards. React keys use each card position within its message.
 - Follow-ups use the business customer name and invoice number when available. Identical labels require the existing chat disambiguation flow.
 - Append a selected prompt to existing composer text with one space and focus the composer. The current composer is a single-line input. Disable prompt buttons while sending, loading history, awaiting confirmation or blocked by quota.
-- Display recordedAt as Dữ liệu tại thời điểm trả lời. A follow-up submission goes through the existing chat/tool flow.
+- A follow-up submission goes through the existing chat/tool flow.
 - Keep legacy message rendering. For a message with a structured overdue card, render the prose with renderAssistantContent without also converting it into a second visual receivable list.
 
 ## File map
@@ -82,7 +82,12 @@ interface CopilotOverdueInsightItem {
   overdueDays: number;
   prompts: CopilotInsightPrompt[];
 }
-interface CopilotRiskInsightItem extends CopilotOverdueInsightItem {
+interface CopilotRiskInsightItem {
+  customerName: string;
+  invoiceNumber: string | null;
+  remainingAmount: number;
+  dueDate: string;
+  prompts: CopilotInsightPrompt[];
   riskScore: number;
   riskBand: 'HIGH' | 'MEDIUM' | 'LOW';
   reasons: string[];
@@ -96,7 +101,6 @@ interface CopilotUnusualInsightItem {
 }
 interface CopilotInsightCardBase {
   title: string;
-  recordedAt: string;
 }
 interface CopilotOverdueInsightCard extends CopilotInsightCardBase {
   kind: 'OVERDUE';
@@ -150,7 +154,7 @@ it('projects overdue rows without routing identifiers', () => {
   };
   const [card] = toCopilotInsightCards(message);
   expect(card).toMatchObject({
-    kind: 'OVERDUE', recordedAt: '2026-12-03T10:00:00.000Z',
+    kind: 'OVERDUE',
     items: [{ customerName: 'An Phát', remainingAmount: 13000000, overdueDays: 2 }],
     continuationPrompt: null,
   });
@@ -173,7 +177,7 @@ insightCards: message.role === 'ASSISTANT'
 
 Validate the root object, arrays, finite safe-integer monetary values, nullable invoice labels and ISO dates. Derive calendar-day numbers from the two Ho Chi Minh calendar dates using the installed timezone library. Bound items to ten. Build prompts with JSON.stringify around business labels so quotes and newlines stay data. Each usable overdue row receives Xem lịch sử thanh toán and Soạn email nhắc prompts.
 
-Project fields explicitly. Remove exact routing values from recognized identifier fields in that call and UUID-shaped substrings from visible strings, then trim. Drop rows whose required business label becomes empty. Skip malformed rows and retain valid siblings. Ignore malformed roots and provider-error objects. Set overdueDays to at least zero for future-due risk rows. Set each prompt intent explicitly to PAYMENT_HISTORY, DRAFT_REMINDER or CONTINUE.
+Project fields explicitly. Remove exact routing values from recognized identifier fields in that call and UUID-shaped substrings from visible strings, then trim. Drop rows whose required business label becomes empty. Skip malformed rows and retain valid siblings. Ignore malformed roots and provider-error objects. Risk rows keep their due date without an overdue-day label because the risk tool includes future-due receivables. Set each prompt intent explicitly to PAYMENT_HISTORY, DRAFT_REMINDER or CONTINUE.
 
 - [x] Add one failing regression at a time for null calls, legacy outputs, USER/TOOL roles, unsupported tools, unsafe amounts, invalid dates, malformed siblings, contaminated labels, ten-row bounds and local midnight. Change the system clock while holding message.createdAt fixed to prove historical overdue days stay stable.
 - [x] Test continuation only with hasMore, a valid cursor and due-date ordering. Amount-ranked results have no continuation. The prompt includes the human search context, while the cursor stays in persisted tool history.
@@ -183,7 +187,7 @@ Project fields explicitly. Remove exact routing values from recognized identifie
 
 ### Files and interfaces
 
-Extend the DTO, mapper and mapper tests from Task 1. Retain the same exported mapper signature and implement RISK and UNUSUAL_PAYMENT branches using the shared contract.
+Extend the DTO, mapper and mapper tests from Task 1. Retain the same exported mapper signature and implement RISK and UNUSUAL_PAYMENT branches using the shared contract. A risk row with malformed reasons or without a customer/receivable identity is skipped.
 
 - [x] Add a failing risk test using rankReceivablesByRisk output with score 75, band HIGH and reasons [{ code: 'OPEN_DISPUTE', message: 'Có tranh chấp đang mở' }]. Assert the score stays 75 and reasons become ['Có tranh chấp đang mở']. Run the Task 1 focused command and observe the missing RISK card failure.
 - [x] Implement risk projection. Validate an integer score from 0 through 100, the three band values and reason message strings. Preserve source order. Generate the two contextual row prompts.
@@ -213,7 +217,7 @@ expect(card).toMatchObject({
 
 ### Files and interfaces
 
-Modify frontend types.ts. Create copilot-insight-cards.tsx and its tests. Add insightCards?: CopilotInsightCard[] to CopilotMessage.
+Modify frontend types.ts. Create copilot-insight-cards.tsx and its tests. Add insightCards?: CopilotInsightCard[] to CopilotMessage. Risk item types do not inherit overdue-only fields.
 
 ~~~ts
 interface CopilotInsightCardsProps {
@@ -241,9 +245,9 @@ pnpm --filter @casso-ar/frontend exec vitest run src/features/copilot/components
 ~~~
 
 - [x] Implement the three discriminated card branches with existing Card, Badge and Button primitives. Format validated numeric VND directly. Render business strings as React text and dates in Asia/Ho_Chi_Minh. Translate risk bands to Rủi ro cao, Rủi ro trung bình and Rủi ro thấp.
-- [x] Add a failing four-row test, then implement local expansion. Initially use items.slice(0, 3). Xem thêm expands returned rows. Thu gọn restores three. Set aria-expanded and aria-controls on the stable toggle. Only the separate Xem tiếp button invokes the continuation callback.
+- [x] Add a failing four-row test, then bound the rendered card to items.slice(0, 3). Only the separate Xem tiếp button invokes the continuation callback.
 - [x] Test warning-only output, missing metadata, disabled prompts, unknown runtime kinds and malformed runtime entries. Add small shape guards beside the rendering for consumed arrays and fields. Keep valid fixtures typed. Default canSendManual to false and hide DRAFT_REMINDER prompts unless it is true. Test both roles through the existing canSendManual calculation.
-- [x] Use min-w-0, wrapping text and tabular amounts. Counts describe returned results. Label available pagination Còn kết quả khác. Render snapshot time. Keep semantic warning markup and existing focus styles.
+- [x] Use min-w-0, wrapping text and tabular amounts. Counts describe returned results. Label available pagination Còn kết quả khác. Keep semantic warning markup and existing focus styles.
 - [x] Run focused tests and frontend type-check. Inspect the diff, then commit feat: render actionable Copilot insight cards.
 
 ## Task 4 — Connect history, streaming and the composer
@@ -320,24 +324,23 @@ pnpm --filter @casso-ar/frontend exec vitest run src/features/copilot/components
 
 ### Files and interfaces
 
-Extend copilot.controller.spec.ts and apps/backend/test/copilot-chat.integration.spec.ts. Create apps/frontend/e2e/copilot-insight-cards.e2e.ts. Reuse stubApi, openRoute, assertNoHorizontalScroll, assertNoHorizontalOverflowIn and assertMinTapTarget from the viewport harness.
+Extend copilot.controller.spec.ts and apps/backend/test/copilot-chat.integration.spec.ts. Create apps/frontend/e2e/copilot-insight-cards.e2e.ts. Reuse stubApi, openRoute, assertNoHorizontalScroll, assertNoHorizontalOverflowIn from the viewport harness.
 
 - [x] Add contract regressions through regular response, SSE done and history conversion. Supply a persisted assistant record with a supported call and assert equal insightCards in each response. Preserve the existing 403 history-ownership check and usable pending-action/draft metadata.
 - [x] Extend the existing integration provider mock to return a real overdue read call followed by prose. Submit through the HTTP chat route, load saved messages and compare cards. Assert cards exclude IDs while persisted tool history retains routing context. Keep RED/GREEN evidence from the message-conversion tests in Task 1 and add integration coverage through the public entry point.
 - [x] Create viewport fixtures covering all three kinds, warnings alone, ten returned rows, 200-character customer names and large safe-integer amounts. Follow copilot-scroll.e2e.ts for session initialization, usage/history stubs and alert routes.
-- [x] Run the new viewport test before fixing any layout failures it exposes. Use the harness for dimension assertions and include the following keyboard checks.
+- [x] Run the new viewport test before fixing any layout failures it exposes. Use the harness for dimension assertions and include keyboard checks for prompt focus and composer focus.
 
 ~~~ts
 await openRoute(page, '/copilot', '[aria-label="Thông tin công nợ"]');
 await assertNoHorizontalScroll(page);
 await assertNoHorizontalOverflowIn(page, '[aria-label="Thông tin công nợ"]');
-await assertMinTapTarget(page.getByRole('button', { name: 'Xem thêm' }).first());
-await page.getByRole('button', { name: 'Xem thêm' }).first().focus();
+await page.getByRole('button', { name: 'Xem lịch sử thanh toán' }).first().focus();
 await page.keyboard.press('Enter');
-await expect(page.getByRole('button', { name: 'Thu gọn' }).first()).toBeFocused();
+await expect(page.getByRole('textbox', { name: 'Nhập câu hỏi' })).toBeFocused();
 ~~~
 
-Use Thông tin công nợ as the semantic cards-region label. Test keyboard access to a prompt, visible focus, composer focus and local expansion without a network call. Exercise the configured reduced-motion setting and both light and dark themes.
+Use Thông tin công nợ as the semantic cards-region label. Test keyboard access to a prompt, visible focus and composer focus without a network call. Exercise the configured reduced-motion setting and both light and dark themes.
 
 - [x] Run these verification commands from the worktree and capture exit codes and test counts.
 

@@ -491,7 +491,9 @@ describe('Copilot chat (integration)', () => {
     const visibleCards = JSON.stringify(response.body.message.insightCards);
     expect(visibleCards).not.toContain(fixture.receivableId);
     expect(visibleCards).not.toContain(fixture.customerId);
-    const history = await request(app!.getHttpServer())
+    const server = app?.getHttpServer();
+    if (!server) throw new Error('Application server was not initialized.');
+    const history = await request(server)
       .get(`/api/v1/copilot/conversations/${fixture.conversationId}/messages`)
       .set('Authorization', `Bearer ${fixture.token}`);
     expect(history.status).toBe(200);

@@ -29,7 +29,12 @@ export interface CopilotOverdueInsightItem {
   overdueDays: number;
   prompts: CopilotInsightPrompt[];
 }
-export interface CopilotRiskInsightItem extends CopilotOverdueInsightItem {
+export interface CopilotRiskInsightItem {
+  customerName: string;
+  invoiceNumber: string | null;
+  remainingAmount: number;
+  dueDate: string;
+  prompts: CopilotInsightPrompt[];
   riskScore: number;
   riskBand: 'HIGH' | 'MEDIUM' | 'LOW';
   reasons: string[];
@@ -43,7 +48,6 @@ export interface CopilotUnusualInsightItem {
 }
 export interface CopilotInsightCardBase {
   title: string;
-  recordedAt: string;
 }
 export interface CopilotOverdueInsightCard extends CopilotInsightCardBase {
   kind: 'OVERDUE';

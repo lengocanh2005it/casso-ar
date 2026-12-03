@@ -146,7 +146,7 @@ export function CopilotPage() {
       quotaExceededMessage
     )
       return;
-    setDraft((current) => (current.trim() ? current + ' ' + prompt : prompt));
+    setDraft((current) => (current.trim() ? `${current} ${prompt}` : prompt));
     composerRef.current?.focus();
   }
 

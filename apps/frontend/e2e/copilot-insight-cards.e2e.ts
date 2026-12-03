@@ -5,7 +5,6 @@ import type {
 } from '../src/features/copilot/types';
 import { DEFAULT_USER, stubApi } from './fixtures/stub-api';
 import {
-  assertMinTapTarget,
   assertNoHorizontalOverflowIn,
   assertNoHorizontalScroll,
   openRoute,
@@ -38,7 +37,6 @@ const cards: CopilotInsightCard[] = [
   {
     kind: 'OVERDUE',
     title: 'Công nợ quá hạn',
-    recordedAt,
     items: Array.from({ length: 10 }, (_, index) => ({
       ...row,
       invoiceNumber: `HD-${index + 1}`,
@@ -52,7 +50,6 @@ const cards: CopilotInsightCard[] = [
   {
     kind: 'RISK',
     title: 'Rủi ro công nợ',
-    recordedAt,
     items: [
       {
         ...row,
@@ -65,7 +62,6 @@ const cards: CopilotInsightCard[] = [
   {
     kind: 'UNUSUAL_PAYMENT',
     title: 'Thanh toán bất thường',
-    recordedAt,
     items: [
       {
         kind: 'SHORTFALL',
@@ -81,7 +77,6 @@ const cards: CopilotInsightCard[] = [
   {
     kind: 'UNUSUAL_PAYMENT',
     title: 'Dữ liệu chưa khả dụng',
-    recordedAt,
     items: [],
     warnings: ['Chưa đọc được dữ liệu giao dịch ngân hàng.'],
   },
@@ -161,23 +156,15 @@ for (const theme of ['light', 'dark'] as const) {
     page.on('request', (request) => {
       if (request.method() === 'POST') posts++;
     });
-    const toggle = page.getByRole('button', { name: 'Xem thêm', exact: true });
-    await toggle.scrollIntoViewIfNeeded();
-    await assertMinTapTarget(
-      page,
-      '[aria-label="Thông tin công nợ"] button[aria-expanded="false"][aria-controls]',
-      36,
-    );
-    await toggle.focus();
-    await page.keyboard.press('Enter');
-    await expect(
-      page.getByRole('button', { name: 'Thu gọn', exact: true }),
-    ).toBeFocused();
-    await expect(page.getByText('HD-10', { exact: true })).toBeVisible();
+    const cardRegion = page.locator('[aria-label="Thông tin công nợ"]');
     await assertNoHorizontalOverflowIn(
       page,
       '[aria-label="Thông tin công nợ"]',
     );
+    await expect(cardRegion.getByText('HD-3', { exact: true })).toBeVisible();
+    await expect(
+      cardRegion.getByText('HD-10', { exact: true }),
+    ).not.toBeVisible();
     const prompt = page
       .getByRole('button', { name: 'Xem lịch sử thanh toán', exact: true })
       .first();
@@ -187,10 +174,11 @@ for (const theme of ['light', 'dark'] as const) {
     expect(
       await prompt.evaluate((element) => getComputedStyle(element).boxShadow),
     ).not.toBe('none');
+    const postsBeforePrompt = posts;
     await page.keyboard.press('Enter');
     const composer = page.getByRole('textbox', { name: 'Nhập câu hỏi' });
     await expect(composer).toBeFocused();
     await expect(composer).toHaveValue(selectedPrompt);
-    expect(posts).toBe(0);
+    expect(posts).toBe(postsBeforePrompt);
   });
 }

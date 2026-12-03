@@ -140,6 +140,7 @@ function unusual(
     return null;
   const customerName = clean(value.customerName, ids) || null;
   const invoiceNumber = clean(value.invoiceNumber, ids) || null;
+  if (!customerName && !invoiceNumber) return null;
   let description: string;
   const vnd = (amount: number) =>
     `${new Intl.NumberFormat('vi-VN').format(amount)} VNĐ`;
@@ -186,6 +187,32 @@ function unusual(
   };
 }
 
+function riskReceivable(
+  value: unknown,
+  ids: Set<string>,
+): CopilotRiskInsightItemDto | null {
+  if (
+    !object(value) ||
+    !money(value.remainingAmount) ||
+    !iso(value.dueDate) ||
+    !(value.invoiceNumber === null || typeof value.invoiceNumber === 'string')
+  )
+    return null;
+  const customerName = clean(value.customerName, ids);
+  if (!customerName) return null;
+  const invoiceNumber = clean(value.invoiceNumber, ids) || null;
+  return {
+    customerName,
+    invoiceNumber,
+    remainingAmount: value.remainingAmount,
+    dueDate: value.dueDate,
+    prompts: prompts(customerName, invoiceNumber),
+    riskScore: 0,
+    riskBand: 'LOW',
+    reasons: [],
+  };
+}
+
 export function toCopilotInsightCards(
   message: CopilotMessageRecord,
 ): CopilotInsightCardDto[] {
@@ -227,14 +254,13 @@ export function toCopilotInsightCards(
         cards.push({
           kind: 'UNUSUAL_PAYMENT',
           title: 'Thanh toán bất thường',
-          recordedAt,
           items,
           warnings,
         });
     } else if (call.name === 'rankReceivablesByRisk') {
       const items: CopilotRiskInsightItemDto[] = [];
       for (const row of call.output.items) {
-        const base = overdue(row, recordedAt, ids);
+        const base = riskReceivable(row, ids);
         if (
           !base ||
           !object(row) ||
@@ -246,18 +272,24 @@ export function toCopilotInsightCards(
         const riskBand = row.riskBand;
         if (riskBand !== 'HIGH' && riskBand !== 'MEDIUM' && riskBand !== 'LOW')
           continue;
-        const reasons = row.reasons
-          .filter(object)
-          .map((reason) => clean(reason.message, ids))
-          .filter(Boolean);
-        items.push({ ...base, riskScore: row.riskScore, riskBand, reasons });
+        const reasons = row.reasons.map((reason) => {
+          if (!object(reason)) return null;
+          const message = clean(reason.message, ids);
+          return message || null;
+        });
+        if (reasons.some((reason) => reason === null)) continue;
+        items.push({
+          ...base,
+          riskScore: row.riskScore,
+          riskBand,
+          reasons: reasons as string[],
+        });
         if (items.length === 10) break;
       }
       if (items.length)
         cards.push({
           kind: 'RISK',
           title: 'Rủi ro công nợ',
-          recordedAt,
           items,
         });
     } else if (call.name === 'findOverdueReceivables') {
@@ -281,7 +313,6 @@ export function toCopilotInsightCards(
       cards.push({
         kind: 'OVERDUE',
         title: 'Công nợ quá hạn',
-        recordedAt,
         items,
         continuationPrompt: canContinue
           ? {

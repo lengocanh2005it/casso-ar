@@ -100,10 +100,10 @@ function renderPage({ withLocationProbe = false } = {}) {
 
 const INSIGHT_PROMPT =
   'Xem lịch sử thanh toán của khách hàng "An Phát", hóa đơn "HD-001".';
+const INSIGHT_DATE = '2026-12-03T10:00:00Z';
 const INSIGHT_CARD = {
   kind: 'OVERDUE' as const,
   title: 'Công nợ quá hạn',
-  recordedAt: '2026-12-03T10:00:00Z',
   continuationPrompt: null,
   items: [
     {
@@ -141,8 +141,8 @@ describe('CopilotPage', () => {
               {
                 id: 'history-insights',
                 title: 'Lịch sử công nợ',
-                createdAt: INSIGHT_CARD.recordedAt,
-                lastMessageAt: INSIGHT_CARD.recordedAt,
+                createdAt: INSIGHT_DATE,
+                lastMessageAt: INSIGHT_DATE,
               },
             ],
             total: 1,
@@ -157,7 +157,7 @@ describe('CopilotPage', () => {
                 id: 'old-card',
                 role: 'ASSISTANT',
                 content: 'Kết quả cũ.',
-                createdAt: INSIGHT_CARD.recordedAt,
+                createdAt: INSIGHT_DATE,
                 insightCards: [INSIGHT_CARD],
                 isPartial: true,
               },
@@ -200,7 +200,7 @@ describe('CopilotPage', () => {
                 id: 'blocked-card',
                 role: 'ASSISTANT',
                 content: 'Kết quả.',
-                createdAt: INSIGHT_CARD.recordedAt,
+                createdAt: INSIGHT_DATE,
                 insightCards: [INSIGHT_CARD],
               },
               pendingAction: {
@@ -239,7 +239,7 @@ describe('CopilotPage', () => {
               id: 'old',
               role: 'ASSISTANT',
               content: 'Lịch sử.',
-              createdAt: INSIGHT_CARD.recordedAt,
+              createdAt: INSIGHT_DATE,
               insightCards: [INSIGHT_CARD],
             },
           ],
@@ -281,7 +281,7 @@ describe('CopilotPage', () => {
               id: 'm-insight',
               role: 'ASSISTANT',
               content: 'Kết quả.',
-              createdAt: INSIGHT_CARD.recordedAt,
+              createdAt: INSIGHT_DATE,
               insightCards: [INSIGHT_CARD],
             },
             pendingAction: null,
@@ -301,7 +301,7 @@ describe('CopilotPage', () => {
     fetchMock.mockClear();
     fireEvent.change(composer, { target: { value: 'Ghi chú đang viết' } });
     fireEvent.click(promptButton);
-    expect(composer).toHaveValue('Ghi chú đang viết ' + INSIGHT_PROMPT);
+    expect(composer).toHaveValue(`Ghi chú đang viết ${INSIGHT_PROMPT}`);
     expect(composer).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.change(composer, { target: { value: '' } });
@@ -315,7 +315,7 @@ describe('CopilotPage', () => {
       id: 'old-card',
       role: 'ASSISTANT',
       content: 'Kết quả cũ.',
-      createdAt: INSIGHT_CARD.recordedAt,
+      createdAt: INSIGHT_DATE,
       insightCards: [INSIGHT_CARD],
     };
     let releaseHistory: () => void = () => {};
@@ -326,8 +326,8 @@ describe('CopilotPage', () => {
           items: ['a', 'b'].map((id) => ({
             id: `history-${id}`,
             title: `Lịch sử ${id}`,
-            createdAt: INSIGHT_CARD.recordedAt,
-            lastMessageAt: INSIGHT_CARD.recordedAt,
+            createdAt: INSIGHT_DATE,
+            lastMessageAt: INSIGHT_DATE,
           })),
           total: 2,
         });
@@ -345,7 +345,7 @@ describe('CopilotPage', () => {
               id: 'legacy',
               role: 'ASSISTANT',
               content: 'Hội thoại khác.',
-              createdAt: INSIGHT_CARD.recordedAt,
+              createdAt: INSIGHT_DATE,
             },
           ],
         });

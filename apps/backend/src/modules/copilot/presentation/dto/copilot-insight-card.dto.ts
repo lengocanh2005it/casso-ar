@@ -22,14 +22,20 @@ export class CopilotOverdueInsightCardDto {
   @ApiProperty({ enum: ['OVERDUE'] })
   kind: 'OVERDUE';
   title: string;
-  recordedAt: string;
   @ApiProperty({ type: [CopilotOverdueInsightItemDto] })
   items: CopilotOverdueInsightItemDto[];
   @ApiProperty({ type: CopilotInsightPromptDto, nullable: true })
   continuationPrompt: CopilotInsightPromptDto | null;
 }
 
-export class CopilotRiskInsightItemDto extends CopilotOverdueInsightItemDto {
+export class CopilotRiskInsightItemDto {
+  customerName: string;
+  @ApiProperty({ type: String, nullable: true })
+  invoiceNumber: string | null;
+  remainingAmount: number;
+  dueDate: string;
+  @ApiProperty({ type: [CopilotInsightPromptDto] })
+  prompts: CopilotInsightPromptDto[];
   riskScore: number;
   @ApiProperty({ enum: ['HIGH', 'MEDIUM', 'LOW'] })
   riskBand: 'HIGH' | 'MEDIUM' | 'LOW';
@@ -41,7 +47,6 @@ export class CopilotRiskInsightCardDto {
   @ApiProperty({ enum: ['RISK'] })
   kind: 'RISK';
   title: string;
-  recordedAt: string;
   @ApiProperty({ type: [CopilotRiskInsightItemDto] })
   items: CopilotRiskInsightItemDto[];
 }
@@ -62,7 +67,6 @@ export class CopilotUnusualInsightCardDto {
   @ApiProperty({ enum: ['UNUSUAL_PAYMENT'] })
   kind: 'UNUSUAL_PAYMENT';
   title: string;
-  recordedAt: string;
   @ApiProperty({ type: [CopilotUnusualInsightItemDto] })
   items: CopilotUnusualInsightItemDto[];
   @ApiProperty({ type: [String] })

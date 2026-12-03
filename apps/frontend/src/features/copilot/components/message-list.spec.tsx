@@ -106,7 +106,6 @@ it('renders insight cards together with prose, draft and partial feedback', () =
             {
               kind: 'OVERDUE',
               title: 'Công nợ quá hạn',
-              recordedAt: '2026-12-03T10:00:00Z',
               continuationPrompt: null,
               items: [
                 {

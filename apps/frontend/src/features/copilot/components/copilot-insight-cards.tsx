@@ -1,4 +1,3 @@
-import { useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -68,10 +67,15 @@ function readOverdue(value: unknown): CopilotOverdueInsightItem | null {
   };
 }
 function readRisk(value: unknown): CopilotRiskInsightItem | null {
-  const base = readOverdue(value);
   if (
-    !base ||
     !object(value) ||
+    !text(value.customerName) ||
+    !(
+      value.invoiceNumber === null || typeof value.invoiceNumber === 'string'
+    ) ||
+    !nonnegative(value.remainingAmount) ||
+    !text(value.dueDate) ||
+    !date(value.dueDate) ||
     !nonnegative(value.riskScore) ||
     value.riskScore > 100 ||
     !(
@@ -82,7 +86,11 @@ function readRisk(value: unknown): CopilotRiskInsightItem | null {
   )
     return null;
   return {
-    ...base,
+    customerName: value.customerName,
+    invoiceNumber: value.invoiceNumber,
+    remainingAmount: value.remainingAmount,
+    dueDate: value.dueDate,
+    prompts: readPrompts(value.prompts),
     riskScore: value.riskScore,
     riskBand: value.riskBand,
     reasons: strings(value.reasons),
@@ -103,6 +111,7 @@ function readUnusual(value: unknown): CopilotUnusualInsightItem | null {
     !text(value.description)
   )
     return null;
+  if (!text(value.customerName) && !text(value.invoiceNumber)) return null;
   return {
     kind: value.kind,
     customerName: value.customerName,
@@ -115,7 +124,6 @@ function readCard(value: unknown): CopilotInsightCard | null {
   if (!object(value) || !Array.isArray(value.items)) return null;
   const base = {
     title: text(value.title) ? value.title : 'Thông tin công nợ',
-    recordedAt: text(value.recordedAt) ? value.recordedAt : '',
   };
   if (value.kind === 'OVERDUE') {
     const items = value.items
@@ -161,20 +169,11 @@ function InsightCard({
   promptsDisabled = false,
   canSendManual = false,
 }: Omit<CopilotInsightCardsProps, 'cards'> & { card: CopilotInsightCard }) {
-  const [expanded, setExpanded] = useState(false);
-  const rowsId = useId();
   const items: (
     | CopilotOverdueInsightItem
     | CopilotRiskInsightItem
     | CopilotUnusualInsightItem
   )[] = card.items;
-  const snapshot = Number.isFinite(Date.parse(card.recordedAt))
-    ? new Intl.DateTimeFormat('vi-VN', {
-        timeZone: 'Asia/Ho_Chi_Minh',
-        dateStyle: 'short',
-        timeStyle: 'short',
-      }).format(new Date(card.recordedAt))
-    : '';
   const actions = (prompts: CopilotInsightPrompt[]) => (
     <div className="flex min-w-0 flex-wrap gap-2">
       {prompts
@@ -199,12 +198,11 @@ function InsightCard({
         <CardTitle className="break-words text-sm">{card.title}</CardTitle>
         <p className="text-xs text-muted-foreground">
           {card.items.length} kết quả trả về
-          {snapshot && ` · Dữ liệu tại thời điểm trả lời: ${snapshot}`}
         </p>
       </CardHeader>
       <CardContent className="min-w-0 space-y-3 px-4">
-        <div id={rowsId} className="min-w-0 space-y-3">
-          {(expanded ? items : items.slice(0, 3)).map((item, row) => (
+        <div className="min-w-0 space-y-3">
+          {items.slice(0, 3).map((item, row) => (
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: Snapshot row order is immutable and business labels may repeat.
               key={`${card.kind}-${row}`}
@@ -225,8 +223,7 @@ function InsightCard({
                     VNĐ
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Hạn thanh toán {date(item.dueDate)} · Quá hạn{' '}
-                    {item.overdueDays} ngày
+                    Hạn thanh toán {date(item.dueDate)}
                   </p>
                 </>
               )}
@@ -271,18 +268,6 @@ function InsightCard({
             </div>
           ))}
         </div>
-        {card.items.length > 3 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="min-h-9"
-            aria-expanded={expanded}
-            aria-controls={rowsId}
-            onClick={() => setExpanded((current) => !current)}
-          >
-            {expanded ? 'Thu gọn' : 'Xem thêm'}
-          </Button>
-        )}
         {card.kind === 'UNUSUAL_PAYMENT' && card.warnings.length > 0 && (
           <aside
             aria-label="Cảnh báo dữ liệu"
