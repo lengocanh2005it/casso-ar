@@ -1,3 +1,8 @@
+import {
+  ApiExtraModels,
+  ApiPropertyOptional,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import type {
   CopilotConversationSummary,
   CopilotMessageRecord,
@@ -5,6 +10,11 @@ import type {
 import type { CopilotDraftListItem } from '../../application/list-copilot-drafts.usecase';
 import type { CopilotPendingAction } from '../../application/pending-action-repository.port';
 import { DraftReminderEmailTool } from '../../application/tools/draft-reminder-email.tool';
+import { toCopilotInsightCards } from '../copilot-insight-card.mapper';
+import {
+  type CopilotInsightCardDto,
+  CopilotOverdueInsightCardDto,
+} from './copilot-insight-card.dto';
 
 export class CopilotMessageDraftDto {
   draftId: string;
@@ -28,6 +38,7 @@ function isDraftReminderEmailOutput(
   );
 }
 
+@ApiExtraModels(CopilotOverdueInsightCardDto)
 export class CopilotMessageDto {
   id: string;
   role: 'USER' | 'ASSISTANT';
@@ -35,6 +46,14 @@ export class CopilotMessageDto {
   createdAt: string;
   isPartial: boolean;
   drafts: CopilotMessageDraftDto[];
+  @ApiPropertyOptional({
+    type: 'array',
+    items: {
+      oneOf: [{ $ref: getSchemaPath(CopilotOverdueInsightCardDto) }],
+      discriminator: { propertyName: 'kind' },
+    },
+  })
+  insightCards?: CopilotInsightCardDto[];
 }
 
 export class CopilotDraftDto {
@@ -88,8 +107,9 @@ export const toCopilotMessageDto = (
   content: message.content,
   createdAt: message.createdAt.toISOString(),
   isPartial: message.isPartial ?? false,
+  insightCards: toCopilotInsightCards(message),
   drafts: (message.toolCalls ?? [])
-    .filter((call) => call.name === DraftReminderEmailTool.NAME)
+    .filter((call) => call?.name === DraftReminderEmailTool.NAME)
     .map((call) => call.output)
     .filter(isDraftReminderEmailOutput),
 });

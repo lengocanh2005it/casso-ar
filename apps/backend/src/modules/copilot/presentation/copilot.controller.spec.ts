@@ -89,6 +89,7 @@ describe('CopilotController', () => {
         createdAt: '2026-08-09T10:00:00.000Z',
         isPartial: false,
         drafts: [],
+        insightCards: [],
       },
       pendingAction: null,
     });
@@ -356,6 +357,7 @@ describe('CopilotController', () => {
             createdAt: '2026-08-09T00:00:00.000Z',
             isPartial: false,
             drafts: [],
+            insightCards: [],
           },
         ],
       });

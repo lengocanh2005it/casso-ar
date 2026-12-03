@@ -132,3 +132,13 @@ describe('toCopilotPendingActionDto', () => {
     ).toBeNull();
   });
 });
+
+it('adds empty insight cards to legacy records without changing content or partial feedback', () => {
+  const dto = toCopilotMessageDto(buildMessage({ isPartial: true }));
+  expect(dto).toMatchObject({
+    content: 'Đã tạo bản nháp.',
+    isPartial: true,
+    insightCards: [],
+    drafts: [],
+  });
+});
