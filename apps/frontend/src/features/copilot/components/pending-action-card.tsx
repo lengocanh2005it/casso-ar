@@ -1,5 +1,4 @@
 import { CircleAlert, LoaderCircle } from 'lucide-react';
-import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { CopilotPendingAction } from '../types';
@@ -32,9 +31,6 @@ export function PendingActionCard({
         <div>
           <p className="font-medium">
             {action.receivableLabel ?? 'Khoản phải thu'}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Mã kỹ thuật: <TruncatedCopyId id={action.payload.receivableId} />
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
