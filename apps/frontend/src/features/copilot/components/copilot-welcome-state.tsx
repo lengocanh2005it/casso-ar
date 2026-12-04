@@ -30,7 +30,7 @@ export function CopilotWelcomeState({
   onSuggestionClick: (text: string) => void;
 }) {
   return (
-    <div className="relative isolate flex max-h-full flex-1 flex-col justify-center gap-4 overflow-y-auto rounded-lg border border-primary/10 bg-gradient-to-br from-primary/5 via-background to-secondary/60 px-4 py-5 sm:px-6">
+    <div className="relative isolate flex max-h-full flex-1 flex-col justify-start gap-4 overflow-y-auto rounded-lg border border-primary/10 bg-gradient-to-br from-primary/5 via-background to-secondary/60 px-4 py-5 sm:justify-center sm:px-6">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-lg"
@@ -57,7 +57,7 @@ export function CopilotWelcomeState({
         <p className="mb-3 text-center text-xs font-medium text-muted-foreground">
           Gợi ý câu hỏi
         </p>
-        <div className="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
           {SUGGESTIONS.map(({ question, detail, icon: Icon }) => (
             <button
               key={question}
