@@ -22,7 +22,7 @@ export function OverdueDonutChart({
         icon={PieChart}
         title="Chưa có công nợ"
         description="Tỷ lệ quá hạn sẽ hiển thị khi có khoản phải thu còn lại."
-        className="h-72"
+        className="h-64"
       />
     );
   }
