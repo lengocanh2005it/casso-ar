@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { QueryError } from '@/components/ui/query-error';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useReceivables } from '@/features/receivables/api/use-receivables';
 import { getReceivableDisplayName } from '@/features/receivables/receivable-label';
 import { formatDate, formatDateTime, formatVND } from '@/lib/format';
@@ -41,9 +42,22 @@ export function CustomerDetailPage() {
 
   if (customerQuery.isPending) {
     return (
-      <p role="status" aria-live="polite">
-        Đang tải thông tin khách hàng…
-      </p>
+      <div
+        role="status"
+        aria-label="Đang tải thông tin khách hàng"
+        className="space-y-5"
+      >
+        <Skeleton className="h-5 w-24" />
+        <Skeleton className="h-10 w-72 max-w-full" />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+        <div className="grid gap-4 xl:grid-cols-3">
+          <Skeleton className="h-56 w-full xl:col-span-2" />
+          <Skeleton className="h-56 w-full" />
+        </div>
+      </div>
     );
   }
 
@@ -71,11 +85,7 @@ export function CustomerDetailPage() {
         </div>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        {creditsQuery.isPending && (
-          <p role="status" aria-live="polite">
-            Đang tải…
-          </p>
-        )}
+        {creditsQuery.isPending && <Skeleton className="h-24 w-full" />}
         {creditsQuery.isError && (
           <QueryError
             message="Không thể tải số dư tín dụng."
@@ -149,11 +159,7 @@ export function CustomerDetailPage() {
         )}
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        {receivablesQuery.isPending && (
-          <p role="status" aria-live="polite">
-            Đang tải…
-          </p>
-        )}
+        {receivablesQuery.isPending && <Skeleton className="h-24 w-full" />}
         {receivablesQuery.isError && (
           <QueryError
             message="Không thể tải khoản phải thu."
@@ -321,11 +327,7 @@ export function CustomerDetailPage() {
               </div>
             </CardHeader>
             <CardContent>
-              {timelineQuery.isPending && (
-                <p role="status" aria-live="polite">
-                  Đang tải hoạt động…
-                </p>
-              )}
+              {timelineQuery.isPending && <Skeleton className="h-24 w-full" />}
               {timelineQuery.isError && (
                 <QueryError
                   message="Không thể tải lịch sử hoạt động."
