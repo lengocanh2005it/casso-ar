@@ -10,11 +10,15 @@ describe('MobileSidebarWrapper', () => {
       </MobileSidebarWrapper>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mở menu điều hướng' }));
+    const trigger = screen.getByRole('button', { name: 'Mở menu điều hướng' });
+    expect(trigger).toHaveClass('min-h-11', 'min-w-11');
+    fireEvent.click(trigger);
 
     expect(screen.getByRole('dialog')).toHaveClass(
       'w-64',
       'max-w-[calc(100vw-1rem)]',
+      'pt-[env(safe-area-inset-top)]',
+      'pb-[env(safe-area-inset-bottom)]',
     );
   });
 });

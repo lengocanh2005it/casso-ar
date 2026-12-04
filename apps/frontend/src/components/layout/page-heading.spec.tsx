@@ -4,6 +4,19 @@ import { describe, expect, it } from 'vitest';
 import { PageHeading } from './page-heading';
 
 describe('PageHeading', () => {
+  it('allows the heading and action group to wrap within narrow content areas', () => {
+    const { container } = render(
+      <PageHeading
+        eyebrow="CÔNG NỢ"
+        title="Theo dõi công nợ khách hàng"
+        actions={<button type="button">Tạo khoản phải thu</button>}
+      />,
+    );
+    expect(container.firstElementChild).toHaveClass('sm:flex-wrap');
+    expect(screen.getByRole('heading').parentElement).toHaveClass('min-w-0');
+    expect(screen.getByRole('button').parentElement).toHaveClass('max-w-full');
+  });
+
   it('renders no icon when icon is omitted', () => {
     const { container } = render(
       <PageHeading eyebrow="EYEBROW" title="Title" />,

@@ -25,6 +25,10 @@ describe('EmptyState', () => {
       'aria-hidden',
       'true',
     );
+    expect(screen.getByTestId('empty-state')).toHaveClass(
+      'motion-safe:animate-fade-up',
+      'motion-reduce:animate-none',
+    );
 
     rerender(<EmptyState icon={Users} title="Rỗng" density="compact" />);
     expect(screen.getByTestId('empty-state')).toHaveClass('min-h-28');

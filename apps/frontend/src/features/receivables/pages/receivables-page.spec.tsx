@@ -311,5 +311,6 @@ describe('ReceivablesPage', () => {
         'Không thể tải danh sách công nợ. Vui lòng thử lại.',
       ),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
   });
 });

@@ -23,7 +23,7 @@ export function EmptyState({
     <div
       data-testid="empty-state"
       className={cn(
-        'flex flex-col items-center justify-center rounded-xl border border-dashed bg-muted/20 text-center',
+        'motion-safe:animate-fade-up motion-reduce:animate-none flex flex-col items-center justify-center rounded-xl border border-dashed bg-muted/20 text-center',
         density === 'compact' ? 'min-h-28 gap-2 p-4' : 'min-h-40 gap-3 p-6',
         className,
       )}

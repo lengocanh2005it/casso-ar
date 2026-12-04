@@ -138,6 +138,40 @@ describe('ReportsPage', () => {
     expect(screen.getAllByText('Quá hạn 31–60 ngày').length).toBeGreaterThan(0);
   });
 
+  it('uses shaped loading feedback for customer aging and trends', async () => {
+    apiRequest.mockImplementation(({ url }: { url: string }) => {
+      if (url === '/api/v1/reports/dashboard-summary') {
+        return Promise.resolve({
+          totalOutstanding: '0',
+          totalOverdue: '0',
+          overdueRate: 0,
+          cashForecast: { forecast7d: '0', forecast14d: '0', forecast30d: '0' },
+          topOverdueCustomers: [],
+          autoMatchRate: null,
+          manualHandlingRate: null,
+          reminderEffectiveness: null,
+        });
+      }
+      if (url === '/api/v1/reports/aging') {
+        return Promise.resolve({ buckets: [] });
+      }
+      return new Promise(() => {});
+    });
+    renderPage();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('status', { name: 'Đang tải công nợ khách hàng' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('status', { name: 'Đang tải xu hướng' }),
+      ).toBeInTheDocument();
+    });
+    expect(
+      document.querySelectorAll('[data-slot="skeleton"]').length,
+    ).toBeGreaterThan(0);
+  });
+
   it('exports the aging report as CSV', async () => {
     mockReports();
     renderPage();
