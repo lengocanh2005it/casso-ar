@@ -19,6 +19,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { QueryError } from '@/components/ui/query-error';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -76,15 +78,13 @@ export function EmailTemplatesTab() {
         }
       />
       <SectionCard>
-        {templatesQuery.isPending && (
-          <p role="status" aria-live="polite">
-            Đang tải mẫu email…
-          </p>
-        )}
+        {templatesQuery.isPending && <TableSkeleton rows={4} />}
         {templatesQuery.isError && (
-          <p role="alert" aria-live="polite" className="text-destructive">
-            Không thể tải mẫu email.
-          </p>
+          <QueryError
+            message="Không thể tải mẫu email."
+            onRetry={() => void templatesQuery.refetch()}
+            isRetrying={templatesQuery.isFetching}
+          />
         )}
         {templatesQuery.data && templatesQuery.data.length === 0 && (
           <EmptyState

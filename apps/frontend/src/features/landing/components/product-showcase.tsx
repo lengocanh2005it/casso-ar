@@ -1,4 +1,5 @@
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
+import { Pause, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LANDING_SHOWCASE_SCREENS } from '../landing-data';
@@ -38,6 +39,8 @@ function ShowcasePanel({
         <img
           src={screen.image}
           alt={screen.alt}
+          width={screen.imageWidth}
+          height={screen.imageHeight}
           className="w-full"
           loading="lazy"
         />
@@ -53,9 +56,10 @@ export function ProductShowcase() {
   );
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
-    if (reducedMotion || isHovered || isFocused) return;
+    if (reducedMotion || isPaused || isHovered || isFocused) return;
 
     const intervalId = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
@@ -70,7 +74,7 @@ export function ProductShowcase() {
     }, AUTO_ADVANCE_INTERVAL_MS);
 
     return () => window.clearInterval(intervalId);
-  }, [isFocused, isHovered, reducedMotion]);
+  }, [isFocused, isHovered, isPaused, reducedMotion]);
 
   return (
     <section
@@ -111,39 +115,58 @@ export function ProductShowcase() {
             }}
             className="mt-8"
           >
-            <TabsList
-              aria-label="Chọn màn hình Casso AR để xem"
-              className="mx-auto flex h-auto w-fit max-w-full flex-nowrap items-center justify-center gap-1 overflow-visible rounded-full border border-border/70 bg-muted/40 p-1 sm:gap-1.5 sm:p-1.5 group-data-[orientation=horizontal]/tabs:h-auto"
-            >
-              {LANDING_SHOWCASE_SCREENS.map((screen) => {
-                const Icon = screen.icon;
-                return (
-                  <TabsTrigger
-                    key={screen.id}
-                    value={screen.id}
-                    className="group isolate h-auto min-h-11 flex-auto whitespace-nowrap rounded-full px-1 py-2 text-xs font-medium data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary-foreground sm:px-4 sm:text-sm"
-                  >
-                    {activeScreen === screen.id && (
-                      <motion.span
-                        layoutId="showcase-tab-indicator"
-                        data-testid="showcase-tab-indicator"
-                        aria-hidden="true"
-                        className="absolute inset-0 z-0 rounded-full bg-primary shadow-sm"
-                        transition={
-                          reducedMotion
-                            ? { duration: 0 }
-                            : { type: 'spring', stiffness: 460, damping: 38 }
-                        }
-                      />
-                    )}
-                    <span className="relative z-10 inline-flex items-center gap-1 whitespace-nowrap group-data-[state=active]:text-primary-foreground sm:gap-2">
-                      <Icon className="size-4" aria-hidden="true" />
-                      {screen.tabLabel}
-                    </span>
-                  </TabsTrigger>
-                );
-              })}
-            </TabsList>
+            <div className="mx-auto flex max-w-full items-center justify-center gap-2">
+              <TabsList
+                aria-label="Chọn màn hình Casso AR để xem"
+                className="flex h-auto w-fit max-w-full flex-nowrap items-center justify-center gap-1 overflow-visible rounded-full border border-border/70 bg-muted/40 p-1 sm:gap-1.5 sm:p-1.5 group-data-[orientation=horizontal]/tabs:h-auto"
+              >
+                {LANDING_SHOWCASE_SCREENS.map((screen) => {
+                  const Icon = screen.icon;
+                  return (
+                    <TabsTrigger
+                      key={screen.id}
+                      value={screen.id}
+                      className="group isolate h-auto min-h-11 flex-auto whitespace-nowrap rounded-full px-1 py-2 text-xs font-medium data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary-foreground sm:px-4 sm:text-sm"
+                    >
+                      {activeScreen === screen.id && (
+                        <motion.span
+                          layoutId="showcase-tab-indicator"
+                          data-testid="showcase-tab-indicator"
+                          aria-hidden="true"
+                          className="absolute inset-0 z-0 rounded-full bg-primary shadow-sm"
+                          transition={
+                            reducedMotion
+                              ? { duration: 0 }
+                              : { type: 'spring', stiffness: 460, damping: 38 }
+                          }
+                        />
+                      )}
+                      <span className="relative z-10 inline-flex items-center gap-1 whitespace-nowrap group-data-[state=active]:text-primary-foreground sm:gap-2">
+                        <Icon className="size-4" aria-hidden="true" />
+                        {screen.tabLabel}
+                      </span>
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+              <button
+                type="button"
+                aria-label={
+                  isPaused
+                    ? 'Tiếp tục tự động chuyển màn hình'
+                    : 'Tạm dừng tự động chuyển màn hình'
+                }
+                aria-pressed={isPaused}
+                onClick={() => setIsPaused((paused) => !paused)}
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted/40 text-muted-foreground transition-[background-color,color] duration-150 pointer-hover:hover:bg-accent pointer-hover:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+              >
+                {isPaused ? (
+                  <Play aria-hidden="true" className="size-4" />
+                ) : (
+                  <Pause aria-hidden="true" className="size-4" />
+                )}
+              </button>
+            </div>
 
             {LANDING_SHOWCASE_SCREENS.map((screen) => (
               <TabsContent

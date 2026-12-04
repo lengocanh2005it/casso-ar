@@ -48,6 +48,11 @@ describe('AdminLayout', () => {
       'id',
       'admin-main-content',
     );
+    expect(
+      screen.getByRole('navigation', {
+        name: 'Thanh điều hướng quản trị di động',
+      }),
+    ).toHaveClass('pt-[calc(0.75rem+env(safe-area-inset-top))]');
     expect(screen.getByRole('link', { name: 'Tổng quan' })).toHaveClass(
       'pointer-hover:hover:bg-primary/5',
     );

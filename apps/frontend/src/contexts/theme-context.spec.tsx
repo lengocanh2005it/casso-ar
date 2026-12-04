@@ -44,6 +44,7 @@ describe('ThemeProvider', () => {
     localStorage.clear();
     document.documentElement.classList.remove('dark');
     document.documentElement.removeAttribute('data-theme');
+    document.head.innerHTML = '<meta name="theme-color" content="#ffffff" />';
     vi.restoreAllMocks();
   });
 
@@ -89,6 +90,10 @@ describe('ThemeProvider', () => {
     expect(localStorage.getItem('casso-ar:theme')).toBe('dark');
     expect(screen.getByTestId('theme').textContent).toBe('dark');
     expect(screen.getByTestId('resolved').textContent).toBe('dark');
+    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute(
+      'content',
+      '#1a201d',
+    );
   });
 
   it('setTheme light removes the class even when the OS prefers dark', () => {

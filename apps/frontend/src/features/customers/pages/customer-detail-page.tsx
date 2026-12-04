@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { QueryError } from '@/components/ui/query-error';
 import { useReceivables } from '@/features/receivables/api/use-receivables';
 import { getReceivableDisplayName } from '@/features/receivables/receivable-label';
 import { formatDate, formatDateTime, formatVND } from '@/lib/format';
@@ -50,9 +51,11 @@ export function CustomerDetailPage() {
     return (
       <div className="space-y-3">
         <BackLink to="/customers">Khách hàng</BackLink>
-        <p role="alert" aria-live="polite" className="text-destructive">
-          Không thể tải thông tin khách hàng.
-        </p>
+        <QueryError
+          message="Không thể tải thông tin khách hàng."
+          onRetry={() => void customerQuery.refetch()}
+          isRetrying={customerQuery.isFetching}
+        />
       </div>
     );
   }
@@ -74,9 +77,11 @@ export function CustomerDetailPage() {
           </p>
         )}
         {creditsQuery.isError && (
-          <p role="alert" aria-live="polite" className="text-destructive">
-            Không thể tải số dư tín dụng.
-          </p>
+          <QueryError
+            message="Không thể tải số dư tín dụng."
+            onRetry={() => void creditsQuery.refetch()}
+            isRetrying={creditsQuery.isFetching}
+          />
         )}
         {creditsQuery.data && (
           <>
@@ -150,9 +155,11 @@ export function CustomerDetailPage() {
           </p>
         )}
         {receivablesQuery.isError && (
-          <p role="alert" aria-live="polite" className="text-destructive">
-            Không thể tải khoản phải thu.
-          </p>
+          <QueryError
+            message="Không thể tải khoản phải thu."
+            onRetry={() => void receivablesQuery.refetch()}
+            isRetrying={receivablesQuery.isFetching}
+          />
         )}
         {receivablesQuery.data &&
           (receivablesQuery.data.items.length > 0 ? (
@@ -320,9 +327,11 @@ export function CustomerDetailPage() {
                 </p>
               )}
               {timelineQuery.isError && (
-                <p role="alert" aria-live="polite" className="text-destructive">
-                  Không thể tải lịch sử hoạt động.
-                </p>
+                <QueryError
+                  message="Không thể tải lịch sử hoạt động."
+                  onRetry={() => void timelineQuery.refetch()}
+                  isRetrying={timelineQuery.isFetching}
+                />
               )}
               {timelineQuery.data && (
                 <CustomerTimeline items={timelineQuery.data.items} />

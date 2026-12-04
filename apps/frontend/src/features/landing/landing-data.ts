@@ -108,6 +108,8 @@ export const LANDING_SHOWCASE_SCREENS = [
     description:
       'Đặt chính sách một lần, hệ thống tự động gửi email nhắc thanh toán đúng lịch.',
     image: '/showcase-reminders.png',
+    imageWidth: 1890,
+    imageHeight: 892,
     alt: 'Giao diện Lịch nhắc tự động của Casso AR',
     icon: BellRing,
   },
@@ -118,6 +120,8 @@ export const LANDING_SHOWCASE_SCREENS = [
     description:
       'Toàn bộ công nợ, dòng tiền và giao dịch chờ đối soát gói gọn trong một trang tổng quan.',
     image: '/showcase-dashboard.png',
+    imageWidth: 1885,
+    imageHeight: 900,
     alt: 'Giao diện tổng quan công nợ của Casso AR',
     icon: LayoutDashboard,
   },
@@ -128,6 +132,8 @@ export const LANDING_SHOWCASE_SCREENS = [
     description:
       'Hỏi Copilot bằng ngôn ngữ tự nhiên, nhận câu trả lời tức thì từ dữ liệu công nợ thật.',
     image: '/showcase-copilot.png',
+    imageWidth: 1897,
+    imageHeight: 892,
     alt: 'Giao diện Copilot — trợ lý AI thu hồi công nợ của Casso AR',
     icon: Sparkles,
   },

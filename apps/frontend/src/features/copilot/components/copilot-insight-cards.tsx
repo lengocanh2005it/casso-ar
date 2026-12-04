@@ -273,7 +273,7 @@ function InsightCard({
         {card.kind === 'UNUSUAL_PAYMENT' && card.warnings.length > 0 && (
           <aside
             aria-label="Cảnh báo dữ liệu"
-            className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm"
+            className="rounded-md border border-warning/30 bg-warning/10 p-3 text-sm"
           >
             <ul className="space-y-1">
               {card.warnings.map((warning) => (

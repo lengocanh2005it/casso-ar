@@ -16,6 +16,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { QueryError } from '@/components/ui/query-error';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/auth-context';
 import { hasPlanAccess } from '@/lib/plan-access';
 import { hasPermission } from '@/lib/rbac';
@@ -133,9 +135,7 @@ export function SmtpTab() {
     return (
       <div className="space-y-4">
         {heading}
-        <p role="status" aria-live="polite">
-          Đang tải cấu hình SMTP…
-        </p>
+        <Skeleton className="h-32 w-full" />
       </div>
     );
   }
@@ -144,9 +144,11 @@ export function SmtpTab() {
     return (
       <div className="space-y-4">
         {heading}
-        <p role="alert" aria-live="polite" className="text-destructive">
-          Không thể tải cấu hình SMTP.
-        </p>
+        <QueryError
+          message="Không thể tải cấu hình SMTP."
+          onRetry={() => void smtpQuery.refetch()}
+          isRetrying={smtpQuery.isFetching}
+        />
       </div>
     );
   }
