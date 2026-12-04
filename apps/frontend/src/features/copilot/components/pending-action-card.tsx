@@ -59,7 +59,8 @@ export function PendingActionCard({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Đề xuất này hết hạn sau 10 phút nếu chưa được xác nhận.
+          Bạn cần xác nhận trong 10 phút. Sau thời gian này, email sẽ hết hiệu
+          lực.
         </p>
       </CardContent>
     </Card>

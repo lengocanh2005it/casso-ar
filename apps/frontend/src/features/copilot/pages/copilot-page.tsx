@@ -358,7 +358,7 @@ export function CopilotPage() {
             >
               <SheetContent
                 side="left"
-                accessibleTitle="Lịch sử chat"
+                accessibleTitle="Lịch sử trò chuyện"
                 accessibleDescription="Danh sách cuộc trò chuyện Copilot."
                 className="w-[min(90vw,24rem)] max-w-none p-0"
               >
@@ -375,13 +375,13 @@ export function CopilotPage() {
               {isWaitingForResponse ? 'Copilot đang trả lời…' : ''}
             </span>
             <div className="flex min-h-12 items-center justify-between gap-2 px-3 py-2">
-              <TooltipLabel label="Mở lịch sử chat">
+              <TooltipLabel label="Mở lịch sử trò chuyện">
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
                   onClick={() => setActiveDrawer('history')}
-                  aria-label="Mở lịch sử chat"
+                  aria-label="Mở lịch sử trò chuyện"
                 >
                   <PanelLeftOpen aria-hidden="true" className="size-4" />
                 </Button>
@@ -465,7 +465,7 @@ export function CopilotPage() {
                 aria-label="Nhập câu hỏi"
                 placeholder={
                   blockedByPendingAction
-                    ? 'Xác nhận hoặc hủy đề xuất gửi email để tiếp tục…'
+                    ? 'Xác nhận hoặc hủy email đang chờ để tiếp tục…'
                     : 'Hỏi về công nợ…'
                 }
                 value={draft}

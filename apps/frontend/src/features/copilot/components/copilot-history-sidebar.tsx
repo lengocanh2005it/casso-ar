@@ -31,7 +31,7 @@ export function CopilotHistorySidebar({
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-border bg-muted/20 px-3 py-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-          Lịch sử chat
+          Lịch sử trò chuyện
         </span>
         <div className="flex items-center gap-1">
           <TooltipLabel label="Cuộc trò chuyện mới">
@@ -46,13 +46,13 @@ export function CopilotHistorySidebar({
             </Button>
           </TooltipLabel>
           {onClose && (
-            <TooltipLabel label="Đóng lịch sử chat">
+            <TooltipLabel label="Đóng lịch sử trò chuyện">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 onClick={onClose}
-                aria-label="Đóng lịch sử chat"
+                aria-label="Đóng lịch sử trò chuyện"
               >
                 <X aria-hidden="true" className="size-4" />
               </Button>

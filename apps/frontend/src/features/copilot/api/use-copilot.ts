@@ -16,9 +16,10 @@ import {
 export const PENDING_ACTION_TTL_MS = 10 * 60 * 1000;
 // Only the local TTL timer can claim expiry; a server CONFLICT also covers
 // draft mismatch and already-resolved actions, so it gets the neutral wording.
-const PENDING_ACTION_EXPIRED_MESSAGE = 'Đề xuất gửi email đã hết hạn.';
+const PENDING_ACTION_EXPIRED_MESSAGE =
+  'Email nhắc thanh toán đã hết thời gian chờ xác nhận.';
 const PENDING_ACTION_STALE_MESSAGE =
-  'Đề xuất gửi email không còn hiệu lực. Vui lòng kiểm tra lại.';
+  'Email nhắc thanh toán không còn hiệu lực. Vui lòng kiểm tra lại.';
 
 export function useCopilotChat(
   canResolvePendingAction: boolean,
@@ -454,7 +455,7 @@ export function useCopilotChat(
         toast.error(
           kind === 'confirm'
             ? 'Không thể gửi email nhắc thanh toán.'
-            : 'Không thể hủy đề xuất gửi email.',
+            : 'Không thể hủy email đang chờ.',
         );
       }
     } finally {

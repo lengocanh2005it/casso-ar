@@ -711,7 +711,7 @@ test.describe('Copilot viewport layout', () => {
       await openCopilot(page, count, 'light');
       await assertNoHorizontalScroll(page);
 
-      await page.getByRole('button', { name: 'Mở lịch sử chat' }).click();
+      await page.getByRole('button', { name: 'Mở lịch sử trò chuyện' }).click();
       if (count === 0) {
         await expect(page.getByText('Chưa có cuộc trò chuyện')).toBeVisible();
       } else {
@@ -720,7 +720,9 @@ test.describe('Copilot viewport layout', () => {
         ).toBeVisible();
       }
       await assertNoHorizontalScroll(page);
-      await page.getByRole('button', { name: 'Đóng lịch sử chat' }).click();
+      await page
+        .getByRole('button', { name: 'Đóng lịch sử trò chuyện' })
+        .click();
 
       await page.getByRole('button', { name: 'Mở bản nháp email' }).click();
       if (count === 0) {
@@ -731,6 +733,15 @@ test.describe('Copilot viewport layout', () => {
         await expect(
           page.getByText(`Bản nháp ${count}`, { exact: true }),
         ).toBeVisible();
+        await expect
+          .poll(async () => {
+            const box = await page
+              .getByTitle('Xem trước email')
+              .first()
+              .boundingBox();
+            return box?.height ?? 0;
+          })
+          .toBeLessThan(240);
       }
       await assertNoHorizontalScroll(page);
     });

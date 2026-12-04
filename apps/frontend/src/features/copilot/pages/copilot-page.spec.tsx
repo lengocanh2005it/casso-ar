@@ -169,7 +169,7 @@ describe('CopilotPage', () => {
       vi.stubGlobal('fetch', fetchMock);
       renderPage();
       fireEvent.click(
-        await screen.findByRole('button', { name: 'Mở lịch sử chat' }),
+        await screen.findByRole('button', { name: 'Mở lịch sử trò chuyện' }),
       );
       fireEvent.click(
         await screen.findByRole('button', { name: 'Lịch sử công nợ' }),
@@ -370,7 +370,9 @@ describe('CopilotPage', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
     await screen.findByText(/bạn muốn xử lý công nợ nào/i);
-    fireEvent.click(screen.getByRole('button', { name: 'Mở lịch sử chat' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mở lịch sử trò chuyện' }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Lịch sử a' }));
     await waitFor(() =>
       expect(apiRequest).toHaveBeenCalledWith(
@@ -415,13 +417,17 @@ describe('CopilotPage', () => {
     expect(
       screen.getAllByRole('region', { name: 'Thông tin công nợ' }),
     ).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Mở lịch sử chat' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mở lịch sử trò chuyện' }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Lịch sử b' }));
     await screen.findByText('Hội thoại khác.');
     expect(
       screen.queryByRole('region', { name: 'Thông tin công nợ' }),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Mở lịch sử chat' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mở lịch sử trò chuyện' }),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Lịch sử a' }));
     await screen.findByText('Kết quả cũ.');
     expect(
@@ -624,9 +630,11 @@ describe('CopilotPage', () => {
         screen.getByText(/bạn muốn xử lý công nợ nào/i),
       ).toBeInTheDocument(),
     );
-    fireEvent.click(screen.getByRole('button', { name: /mở lịch sử chat/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
+    );
     expect(
-      screen.getByRole('dialog', { name: 'Lịch sử chat' }),
+      screen.getByRole('dialog', { name: 'Lịch sử trò chuyện' }),
     ).toBeInTheDocument();
 
     mockUseAuth.mockReturnValue({
@@ -636,7 +644,7 @@ describe('CopilotPage', () => {
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Lịch sử chat' }),
+        screen.queryByRole('dialog', { name: 'Lịch sử trò chuyện' }),
       ).not.toBeInTheDocument(),
     );
   });
@@ -814,17 +822,25 @@ describe('CopilotPage', () => {
   it('opens chat history as a named drawer and closes it from its header', async () => {
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: /mở lịch sử chat/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
+    );
 
-    let drawer = await screen.findByRole('dialog', { name: 'Lịch sử chat' });
+    let drawer = await screen.findByRole('dialog', {
+      name: 'Lịch sử trò chuyện',
+    });
     expect(drawer).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' });
     await waitFor(() => expect(drawer).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: /mở lịch sử chat/i }));
-    drawer = await screen.findByRole('dialog', { name: 'Lịch sử chat' });
-    fireEvent.click(screen.getByRole('button', { name: /đóng lịch sử chat/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
+    );
+    drawer = await screen.findByRole('dialog', { name: 'Lịch sử trò chuyện' });
+    fireEvent.click(
+      screen.getByRole('button', { name: /đóng lịch sử trò chuyện/i }),
+    );
     await waitFor(() => expect(drawer).not.toBeInTheDocument());
   });
 
@@ -833,8 +849,10 @@ describe('CopilotPage', () => {
     await screen.findByText(/bạn muốn xử lý công nợ nào/i);
 
     await expect(
-      hoverTooltip(screen.getByRole('button', { name: 'Mở lịch sử chat' })),
-    ).resolves.toBe('Mở lịch sử chat');
+      hoverTooltip(
+        screen.getByRole('button', { name: 'Mở lịch sử trò chuyện' }),
+      ),
+    ).resolves.toBe('Mở lịch sử trò chuyện');
   });
 
   it('shows a hover label for the drafts drawer button', async () => {
@@ -1090,7 +1108,9 @@ describe('CopilotPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
     await screen.findByRole('button', { name: 'Dừng' });
 
-    fireEvent.click(screen.getByRole('button', { name: /mở lịch sử chat/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
+    );
     fireEvent.click(
       await screen.findByRole('button', { name: 'Cuộc trò chuyện cũ' }),
     );
@@ -1164,7 +1184,9 @@ describe('CopilotPage', () => {
     );
     await screen.findByRole('button', { name: 'Dừng' });
 
-    fireEvent.click(screen.getByRole('button', { name: /mở lịch sử chat/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
+    );
     fireEvent.click(
       await screen.findByRole('button', { name: 'Cuộc trò chuyện cũ' }),
     );
@@ -1517,7 +1539,7 @@ describe('CopilotPage', () => {
     await waitFor(() =>
       expect(composer).toHaveAttribute(
         'placeholder',
-        'Xác nhận hoặc hủy đề xuất gửi email để tiếp tục…',
+        'Xác nhận hoặc hủy email đang chờ để tiếp tục…',
       ),
     );
     expect(composer).toBeDisabled();
@@ -1802,7 +1824,9 @@ describe('CopilotPage', () => {
       // Only the switched-to conversation's own scroll is under test.
       scrollTo.mockClear();
 
-      fireEvent.click(screen.getByRole('button', { name: /mở lịch sử chat/i }));
+      fireEvent.click(
+        screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
+      );
       fireEvent.click(
         await screen.findByRole('button', { name: 'Cuộc trò chuyện cũ' }),
       );
@@ -1902,7 +1926,9 @@ describe('CopilotPage', () => {
       renderPage();
       await screen.findByText(/bạn muốn xử lý công nợ nào/i);
 
-      fireEvent.click(screen.getByRole('button', { name: /mở lịch sử chat/i }));
+      fireEvent.click(
+        screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
+      );
       fireEvent.click(
         await screen.findByRole('button', { name: 'Cuộc trò chuyện cũ' }),
       );
@@ -2154,7 +2180,9 @@ describe('CopilotPage', () => {
       renderPage();
       await screen.findByText(/bạn muốn xử lý công nợ nào/i);
 
-      fireEvent.click(screen.getByRole('button', { name: /mở lịch sử chat/i }));
+      fireEvent.click(
+        screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
+      );
       fireEvent.click(
         await screen.findByRole('button', { name: 'Cuộc trò chuyện cũ' }),
       );
