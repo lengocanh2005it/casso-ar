@@ -12,6 +12,25 @@ describe('MessageList', () => {
     expect(screen.queryByText(/đang xử lý/i)).not.toBeInTheDocument();
   });
 
+  it('animates each completed message into the conversation', () => {
+    render(
+      <MessageList
+        messages={[
+          {
+            id: 'message-1',
+            role: 'USER',
+            content: 'Tìm công nợ quá hạn',
+            createdAt: '2026-08-21T10:00:00Z',
+          },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByText('Tìm công nợ quá hạn').parentElement?.parentElement,
+    ).toHaveClass('motion-safe:animate-fade-up');
+  });
+
   it('stays presentational: the wait is announced by the page, not the list', () => {
     render(<MessageList messages={[]} isWaitingForResponse isSending />);
 

@@ -1,9 +1,4 @@
-import {
-  CircleAlert,
-  FilePenLine,
-  LoaderCircle,
-  MoreHorizontal,
-} from 'lucide-react';
+import { CircleAlert, FilePenLine, MoreHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -24,6 +19,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   COPILOT_DRAFTS_PAGE_SIZE,
   useConfirmCopilotDraft,
@@ -86,11 +82,32 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
   const loadingState = (
     <div
       aria-label="Đang tải bản nháp email"
-      className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground"
+      className="space-y-3"
       role="status"
     >
-      <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-      Đang tải…
+      {['draft-skeleton-1', 'draft-skeleton-2'].map((skeletonId) => (
+        <div
+          key={skeletonId}
+          className="space-y-3 rounded-xl border border-muted/80 p-3 sm:p-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-5 w-20 rounded-full" />
+          </div>
+          <div className="flex items-start gap-3 rounded-xl border px-3 py-3">
+            <Skeleton className="size-9 shrink-0 rounded-full" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          </div>
+          <Skeleton className="h-40 w-full rounded-lg" />
+          <div className="flex justify-end gap-2 border-t pt-3">
+            <Skeleton className="h-8 w-24" />
+            <Skeleton className="h-8 w-9" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 
