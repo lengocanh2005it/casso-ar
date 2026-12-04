@@ -25,7 +25,11 @@ export function PasswordStrength({ password }: { password: string }) {
     <div className="space-y-1">
       <div className="h-1.5 rounded-full bg-muted">
         <div
-          className={cn('h-full rounded-full transition-all', color, width)}
+          className={cn(
+            'h-full rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none',
+            color,
+            width,
+          )}
         />
       </div>
       <p className="text-xs text-muted-foreground">Độ mạnh: {label}</p>

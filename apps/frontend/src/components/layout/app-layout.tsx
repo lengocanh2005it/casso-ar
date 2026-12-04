@@ -70,7 +70,7 @@ export function AppLayout() {
               {user && !user.bankingLinked && (
                 <div
                   role="status"
-                  className="mb-4 flex flex-col gap-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4 sm:py-3 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
+                  className="mb-4 flex flex-col gap-1 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-strong dark:text-warning sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4 sm:py-3"
                 >
                   {/* On phones this banner used to take ~a quarter of the
                       screen on every page; keep only the headline + action. */}

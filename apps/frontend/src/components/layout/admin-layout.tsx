@@ -24,7 +24,10 @@ export function AdminLayout() {
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex items-center gap-3 border-b border-border px-4 py-3 md:hidden">
+          <nav
+            aria-label="Thanh điều hướng quản trị di động"
+            className="flex items-center gap-3 border-b border-border px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:hidden"
+          >
             <MobileSidebarWrapper>
               <AdminSidebar />
             </MobileSidebarWrapper>
@@ -37,7 +40,7 @@ export function AdminLayout() {
             <div className="ml-auto flex items-center gap-1">
               <ThemeToggle className="pointer-hover:hover:bg-accent" />
             </div>
-          </header>
+          </nav>
 
           <main
             id="admin-main-content"

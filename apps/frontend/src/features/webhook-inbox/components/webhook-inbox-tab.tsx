@@ -3,6 +3,7 @@ import { Webhook } from 'lucide-react';
 import { SectionCard } from '@/components/layout/section-card';
 import { SectionHeading } from '@/components/layout/section-heading';
 import { Button } from '@/components/ui/button';
+import { QueryError } from '@/components/ui/query-error';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/auth-context';
 import { hasPermission } from '@/lib/rbac';
@@ -90,9 +91,11 @@ export function WebhookInboxTab() {
         {inboxQuery.isLoading ? (
           <TableSkeleton rows={5} />
         ) : inboxQuery.isError ? (
-          <p role="alert" aria-live="polite" className="text-destructive">
-            Không thể tải danh sách webhook.
-          </p>
+          <QueryError
+            message="Không thể tải danh sách webhook."
+            onRetry={() => void inboxQuery.refetch()}
+            isRetrying={inboxQuery.isFetching}
+          />
         ) : items.length === 0 ? (
           <WebhookInboxEmpty />
         ) : (

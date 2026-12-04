@@ -31,6 +31,8 @@ describe('ProductShowcase', () => {
     );
     expect(image).toBeInTheDocument();
     expect(image).toHaveAttribute('src', '/showcase-reminders.png');
+    expect(image).toHaveAttribute('width', '1890');
+    expect(image).toHaveAttribute('height', '892');
     expect(screen.getByRole('tab', { name: /lịch nhắc/i })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -235,6 +237,27 @@ describe('ProductShowcase', () => {
 
       fireEvent.blur(copilot, { relatedTarget: document.body });
       act(() => vi.advanceTimersByTime(2500));
+      expect(screen.getByRole('tab', { name: /lịch nhắc/i })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('provides an explicit pause control for automatic cycling', () => {
+    vi.useFakeTimers();
+    const view = render(<ProductShowcase />);
+    const pause = screen.getByRole('button', {
+      name: 'Tạm dừng tự động chuyển màn hình',
+    });
+
+    try {
+      fireEvent.click(pause);
+      expect(pause).toHaveAttribute('aria-pressed', 'true');
+      act(() => vi.advanceTimersByTime(5000));
       expect(screen.getByRole('tab', { name: /lịch nhắc/i })).toHaveAttribute(
         'aria-selected',
         'true',

@@ -3,6 +3,7 @@ import { ScrollText } from 'lucide-react';
 import { SectionCard } from '@/components/layout/section-card';
 import { SectionHeading } from '@/components/layout/section-heading';
 import { AuditLogPagination } from '@/components/shared/audit-log-pagination';
+import { QueryError } from '@/components/ui/query-error';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/auth-context';
 import { useOrganizationMembers } from '@/features/settings/api/use-settings';
@@ -79,9 +80,11 @@ export function AuditLogTab() {
         {logsQuery.isLoading ? (
           <TableSkeleton rows={5} />
         ) : logsQuery.isError ? (
-          <p role="alert" aria-live="polite" className="text-destructive">
-            Không thể tải nhật ký.
-          </p>
+          <QueryError
+            message="Không thể tải nhật ký."
+            onRetry={() => void logsQuery.refetch()}
+            isRetrying={logsQuery.isFetching}
+          />
         ) : items.length === 0 ? (
           <AuditLogEmpty />
         ) : (

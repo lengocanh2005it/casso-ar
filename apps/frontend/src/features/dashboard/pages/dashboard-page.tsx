@@ -17,7 +17,6 @@ import { MetricCard } from '@/components/metric-card';
 import { InitialsAvatar } from '@/components/shared/initials-avatar';
 import { TrendMonthsSelect } from '@/components/shared/trend-months-select';
 import { TruncatedName } from '@/components/shared/truncated-text';
-import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -25,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { QueryError } from '@/components/ui/query-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/auth-context';
 import { useReviewCount } from '@/features/exceptions/api/use-review-count';
@@ -132,9 +132,11 @@ export function DashboardPage() {
       )}
 
       {reviewCountQuery.isError ? (
-        <p role="status" className="text-sm text-destructive">
-          Không thể tải số lượng cần đối soát.
-        </p>
+        <QueryError
+          message="Không thể tải số lượng cần đối soát."
+          onRetry={() => void reviewCountQuery.refetch()}
+          isRetrying={reviewCountQuery.isFetching}
+        />
       ) : (
         <PendingReviewBanner pendingCount={pendingCount} />
       )}
@@ -143,16 +145,11 @@ export function DashboardPage() {
         <SummarySkeleton />
       ) : summaryQuery.isError || !summaryQuery.data ? (
         <div className="flex items-center gap-3">
-          <p role="status" className="text-sm text-destructive">
-            Không thể tải dữ liệu tổng quan.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void summaryQuery.refetch()}
-          >
-            Thử lại
-          </Button>
+          <QueryError
+            message="Không thể tải dữ liệu tổng quan."
+            onRetry={() => void summaryQuery.refetch()}
+            isRetrying={summaryQuery.isFetching}
+          />
         </div>
       ) : (
         <>
@@ -209,9 +206,11 @@ export function DashboardPage() {
                 {trendQuery.isPending ? (
                   <Skeleton className="h-72 w-full" />
                 ) : trendQuery.isError || !trendQuery.data ? (
-                  <p className="text-sm text-muted-foreground">
-                    Không thể tải dữ liệu xu hướng.
-                  </p>
+                  <QueryError
+                    message="Không thể tải dữ liệu xu hướng."
+                    onRetry={() => void trendQuery.refetch()}
+                    isRetrying={trendQuery.isFetching}
+                  />
                 ) : (
                   <ReceivableTrendChart trend={trendQuery.data} />
                 )}
@@ -241,7 +240,7 @@ export function DashboardPage() {
             <Card className="animate-fade-up motion-reduce:animate-none [animation-delay:240ms]">
               <CardHeader>
                 <div className="flex items-center gap-2">
-                  <CreditCard className="size-4 text-violet-500" />
+                  <CreditCard className="size-4 text-info" />
                   <CardTitle>
                     Hoạt động thanh toán {trendMonths} tháng
                   </CardTitle>
@@ -284,18 +283,11 @@ export function DashboardPage() {
                     ))}
                   </div>
                 ) : activityQuery.isError || !activityQuery.data ? (
-                  <div className="flex items-center gap-3">
-                    <p role="status" className="text-sm text-destructive">
-                      Không thể tải hoạt động.
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void activityQuery.refetch()}
-                    >
-                      Thử lại
-                    </Button>
-                  </div>
+                  <QueryError
+                    message="Không thể tải hoạt động."
+                    onRetry={() => void activityQuery.refetch()}
+                    isRetrying={activityQuery.isFetching}
+                  />
                 ) : (
                   <RecentActivityFeed items={activityQuery.data.items} />
                 )}

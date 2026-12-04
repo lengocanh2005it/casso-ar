@@ -27,6 +27,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { QueryError } from '@/components/ui/query-error';
 import {
   Select,
   SelectContent,
@@ -178,18 +179,11 @@ export function AdminOrganizationsPage() {
 
   if (organizationsQuery.isError) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4">
-        <p role="alert" aria-live="polite" className="text-sm text-destructive">
-          Không thể tải danh sách tổ chức. Vui lòng thử lại.
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void organizationsQuery.refetch()}
-        >
-          Thử lại
-        </Button>
-      </div>
+      <QueryError
+        message="Không thể tải danh sách tổ chức. Vui lòng thử lại."
+        onRetry={() => void organizationsQuery.refetch()}
+        isRetrying={organizationsQuery.isFetching}
+      />
     );
   }
 

@@ -16,7 +16,7 @@ const STORAGE_KEY = 'casso-ar:theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 const THEME_COLORS: Record<ResolvedTheme, string> = {
-  light: '#ffffff',
+  light: '#f6fbf8',
   dark: '#1a201d',
 };
 

@@ -133,7 +133,9 @@ describe('AdminAiUsagePage', () => {
 
     renderPage();
 
-    expect(screen.getByText(/chưa có dữ liệu sử dụng/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/chưa có dữ liệu sử dụng/i),
+    ).toBeInTheDocument();
   });
 
   it('gives the filter bar the same lifted card treatment as the enterprise app', () => {

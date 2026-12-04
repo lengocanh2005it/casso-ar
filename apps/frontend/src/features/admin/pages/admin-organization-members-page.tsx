@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { QueryError } from '@/components/ui/query-error';
 import {
   Select,
   SelectContent,
@@ -177,9 +178,11 @@ export function AdminOrganizationMembersPage() {
 
   if (organizationQuery.isError) {
     return (
-      <p role="alert" aria-live="polite" className="text-sm text-destructive">
-        Không thể tải tổ chức. Vui lòng thử lại.
-      </p>
+      <QueryError
+        message="Không thể tải tổ chức. Vui lòng thử lại."
+        onRetry={() => void organizationQuery.refetch()}
+        isRetrying={organizationQuery.isFetching}
+      />
     );
   }
 
@@ -261,22 +264,11 @@ export function AdminOrganizationMembersPage() {
         {membersQuery.isPending ? (
           <TableSkeleton rows={5} />
         ) : membersQuery.isError ? (
-          <div className="flex items-center gap-3">
-            <p
-              role="alert"
-              aria-live="polite"
-              className="text-sm text-destructive"
-            >
-              Không thể tải danh sách thành viên. Vui lòng thử lại.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void membersQuery.refetch()}
-            >
-              Thử lại
-            </Button>
-          </div>
+          <QueryError
+            message="Không thể tải danh sách thành viên. Vui lòng thử lại."
+            onRetry={() => void membersQuery.refetch()}
+            isRetrying={membersQuery.isFetching}
+          />
         ) : (members?.items.length ?? 0) === 0 ? (
           <EmptyState
             density="compact"

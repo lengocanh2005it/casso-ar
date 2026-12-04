@@ -46,5 +46,13 @@ describe('InitialsAvatar', () => {
       'src',
       'https://x.test/a.png',
     );
+    expect(screen.getByRole('img', { name: 'Công ty A' })).toHaveAttribute(
+      'width',
+      '56',
+    );
+    expect(screen.getByRole('img', { name: 'Công ty A' })).toHaveAttribute(
+      'height',
+      '56',
+    );
   });
 });

@@ -13,6 +13,8 @@ const SIZE_CLASSES = {
   lg: 'size-20 text-xl',
 };
 
+const SIZE_PIXELS = { sm: 36, md: 56, lg: 80 } as const;
+
 function getInitials(name: string): string {
   return name
     .trim()
@@ -52,6 +54,8 @@ export function InitialsAvatar({
       <img
         src={avatarUrl}
         alt={name}
+        width={SIZE_PIXELS[size]}
+        height={SIZE_PIXELS[size]}
         className={cn(
           'shrink-0 overflow-hidden rounded-full object-cover',
           SIZE_CLASSES[size],

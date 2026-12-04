@@ -15,7 +15,7 @@ export function AuthStatusCard({
   widthClassName = 'max-w-md lg:w-[28rem]',
 }: AuthStatusCardProps) {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-gradient-to-br from-emerald-50 via-background to-teal-50 p-4 dark:from-emerald-950/20 dark:via-background dark:to-teal-950/20 sm:p-6">
+    <main className="flex min-h-svh items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/30 p-4 sm:p-6">
       <div className="grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
         <AuthPromiseAside />
         <div

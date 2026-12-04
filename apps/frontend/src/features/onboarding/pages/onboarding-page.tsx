@@ -59,8 +59,8 @@ export function OnboardingPage() {
     <AuthStatusCard widthClassName="max-w-lg lg:w-[32rem]">
       <div className="space-y-5 text-left">
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-            <span className="flex size-7 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/60">
+          <div className="flex items-center gap-2 text-sm font-medium text-success">
+            <span className="flex size-7 items-center justify-center rounded-full bg-success/10">
               <ShieldCheck aria-hidden="true" className="size-4" />
             </span>
             Kết nối an toàn

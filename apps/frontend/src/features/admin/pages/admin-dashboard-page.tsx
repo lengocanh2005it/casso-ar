@@ -1,13 +1,13 @@
 import { LayoutDashboard } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { PageHeading } from '@/components/layout/page-heading';
-import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
 } from '@/components/ui/card';
+import { QueryError } from '@/components/ui/query-error';
 import { Spinner } from '@/components/ui/spinner';
 import { useAdminAiUsage, useAdminAiUsageTrend } from '../api/use-admin';
 import { AdminOrganizationSummaryCards } from '../components/admin-organization-summary-cards';
@@ -98,18 +98,11 @@ export function AdminDashboardPage() {
           <Spinner className="size-6" />
         </div>
       ) : error ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4">
-          <p
-            role="alert"
-            aria-live="polite"
-            className="text-sm text-destructive"
-          >
-            Không thể tải dữ liệu usage. Vui lòng thử lại.
-          </p>
-          <Button variant="outline" size="sm" onClick={handleRetry}>
-            Thử lại
-          </Button>
-        </div>
+        <QueryError
+          message="Không thể tải dữ liệu usage. Vui lòng thử lại."
+          onRetry={handleRetry}
+          isRetrying={usageQuery.isFetching || trendQuery.isFetching}
+        />
       ) : (
         <Suspense
           fallback={

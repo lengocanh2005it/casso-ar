@@ -6,6 +6,7 @@ import { HeaderIcon } from '@/components/layout/header-icon';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { QueryError } from '@/components/ui/query-error';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/auth-context';
 import { formatDate, formatDateTime, formatVND } from '@/lib/format';
@@ -29,7 +30,8 @@ export function ReceivableDetailPage() {
     user?.role ?? null,
     Permission.AUDIT_LOG_READ,
   );
-  const { data: receivable, isPending, isError } = useReceivable(id);
+  const receivableQuery = useReceivable(id);
+  const { data: receivable, isPending, isError } = receivableQuery;
   const allowedTabs = canReadAudit
     ? ['payments', 'activity', 'tasks', 'audit']
     : ['payments', 'activity', 'tasks'];
@@ -45,9 +47,11 @@ export function ReceivableDetailPage() {
     );
   if (isError || !receivable) {
     return (
-      <p role="alert" aria-live="polite" className="text-destructive">
-        Không tìm thấy khoản phải thu.
-      </p>
+      <QueryError
+        message="Không thể tải khoản phải thu."
+        onRetry={() => void receivableQuery.refetch()}
+        isRetrying={receivableQuery.isFetching}
+      />
     );
   }
 
