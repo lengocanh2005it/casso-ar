@@ -8,6 +8,7 @@ import { SectionCard } from '@/components/layout/section-card';
 import { CardPagination } from '@/components/shared/card-pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -151,9 +152,7 @@ export function PlanPaymentHistory({
       title="Lịch sử thanh toán gói"
       description="Các khoản thanh toán gói đã được ghi nhận cho tổ chức."
     >
-      {historyQuery.isLoading && (
-        <p role="status">Đang tải lịch sử thanh toán</p>
-      )}
+      {historyQuery.isLoading && <TableSkeleton rows={4} />}
 
       {historyQuery.isError && (
         <div className="flex flex-col items-start gap-3" role="alert">

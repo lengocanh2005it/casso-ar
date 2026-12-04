@@ -22,6 +22,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { QueryError } from '@/components/ui/query-error';
 import {
   Select,
   SelectContent,
@@ -29,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import {
   Table,
@@ -70,18 +72,6 @@ const statusFilterItems = (
     <SelectItem value="ACTIVE">Đang hoạt động</SelectItem>
     <SelectItem value="BLOCKED">Đã chặn</SelectItem>
   </>
-);
-
-const membersLoadingMessage = (
-  <p role="status" aria-live="polite">
-    Đang tải thành viên…
-  </p>
-);
-
-const membersErrorMessage = (
-  <p role="alert" aria-live="polite" className="text-destructive">
-    Không thể tải thành viên.
-  </p>
 );
 
 interface MembersTableProps {
@@ -486,8 +476,14 @@ export function UsersTab() {
             </div>
           }
         >
-          {membersQuery.isPending && membersLoadingMessage}
-          {membersQuery.isError && membersErrorMessage}
+          {membersQuery.isPending && <TableSkeleton rows={5} />}
+          {membersQuery.isError && (
+            <QueryError
+              message="Không thể tải thành viên."
+              onRetry={() => void membersQuery.refetch()}
+              isRetrying={membersQuery.isFetching}
+            />
+          )}
           {membersPageOutOfRange && (
             <p role="status" aria-live="polite">
               Đang cập nhật danh sách thành viên…

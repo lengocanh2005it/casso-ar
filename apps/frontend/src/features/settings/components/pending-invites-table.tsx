@@ -15,6 +15,8 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { QueryError } from '@/components/ui/query-error';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -59,15 +61,13 @@ export function PendingInvitesTable({
       title="Lời mời đang chờ"
       className="[animation-delay:40ms]"
     >
-      {invitesQuery.isPending && (
-        <p role="status" aria-live="polite">
-          Đang tải lời mời…
-        </p>
-      )}
+      {invitesQuery.isPending && <TableSkeleton rows={4} />}
       {invitesQuery.isError && (
-        <p role="alert" aria-live="polite" className="text-destructive">
-          Không thể tải lời mời.
-        </p>
+        <QueryError
+          message="Không thể tải lời mời."
+          onRetry={() => void invitesQuery.refetch()}
+          isRetrying={invitesQuery.isFetching}
+        />
       )}
       {invitesQuery.data?.total === 0 && (
         <EmptyState

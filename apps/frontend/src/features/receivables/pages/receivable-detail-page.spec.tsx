@@ -31,6 +31,17 @@ function renderDetailPage(id = 'r1') {
 }
 
 describe('ReceivableDetailPage', () => {
+  it('keeps the detail layout shape visible during a cold start', () => {
+    useAuthMock.mockReturnValue({ user: { role: 'FINANCE_MANAGER' } } as never);
+    apiRequest.mockReturnValue(new Promise(() => {}));
+    renderDetailPage();
+
+    expect(screen.getByRole('status')).toHaveAccessibleName(
+      'Đang tải khoản phải thu',
+    );
+    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBe(6);
+  });
+
   it('shows remaining amount and allocations', async () => {
     useAuthMock.mockReturnValue({
       user: { role: 'FINANCE_MANAGER' },

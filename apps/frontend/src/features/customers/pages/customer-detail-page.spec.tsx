@@ -22,6 +22,29 @@ describe('CustomerDetailPage', () => {
     postWithIdempotency.mockReset();
   });
 
+  it('keeps the detail layout shape visible during a cold start', () => {
+    apiRequest.mockReturnValue(new Promise(() => {}));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/customers/customer-1']}>
+          <Routes>
+            <Route path="/customers/:id" element={<CustomerDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('status')).toHaveAccessibleName(
+      'Đang tải thông tin khách hàng',
+    );
+    expect(
+      document.querySelectorAll('[data-slot="skeleton"]').length,
+    ).toBeGreaterThanOrEqual(6);
+  });
+
   it('loads the customer profile on a direct detail route', async () => {
     apiRequest
       .mockResolvedValueOnce({

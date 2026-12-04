@@ -126,7 +126,7 @@ describe('PlanPaymentHistory', () => {
     expect(screen.getByText('9007199254740993')).toBeInTheDocument();
   });
 
-  it('announces loading until the history request completes', () => {
+  it('keeps the payment history shape while loading', () => {
     usePlanPaymentHistory.mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -140,9 +140,8 @@ describe('PlanPaymentHistory', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Đang tải lịch sử thanh toán',
-    );
+    expect(screen.getByRole('status')).toHaveAccessibleName('Đang tải dữ liệu');
+    expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(4);
   });
 
   it('shows an empty state when the organization has no received plan payments', () => {

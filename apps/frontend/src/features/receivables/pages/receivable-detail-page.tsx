@@ -2,11 +2,13 @@ import { Permission } from '@casso-ar/shared-types';
 import { CreditCard, Receipt } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { BackLink } from '@/components/layout/back-link';
+import { EmptyState } from '@/components/layout/empty-state';
 import { HeaderIcon } from '@/components/layout/header-icon';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { QueryError } from '@/components/ui/query-error';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/auth-context';
 import { formatDate, formatDateTime, formatVND } from '@/lib/format';
@@ -41,9 +43,20 @@ export function ReceivableDetailPage() {
 
   if (isPending)
     return (
-      <p role="status" aria-live="polite">
-        Đang tải…
-      </p>
+      <div
+        role="status"
+        aria-label="Đang tải khoản phải thu"
+        className="space-y-5"
+      >
+        <Skeleton className="h-5 w-24" />
+        <div className="flex flex-wrap items-center gap-2">
+          <Skeleton className="h-9 w-56 max-w-full" />
+          <Skeleton className="h-6 w-24" />
+          <Skeleton className="h-6 w-24" />
+        </div>
+        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-56 w-full" />
+      </div>
     );
   if (isError || !receivable) {
     return (
@@ -192,16 +205,12 @@ export function ReceivableDetailPage() {
           {receivable.allocations?.length ? (
             <ReceivablePayments receivableId={receivable.id} />
           ) : (
-            <div className="flex min-h-20 flex-col items-center justify-center gap-2 text-center">
-              <CreditCard
-                aria-hidden="true"
-                className="size-5 text-muted-foreground"
-              />
-              <p className="text-sm font-medium">Chưa có khoản thanh toán</p>
-              <p className="text-sm text-muted-foreground">
-                Các khoản thu được khớp vào công nợ sẽ hiển thị tại đây.
-              </p>
-            </div>
+            <EmptyState
+              density="compact"
+              icon={CreditCard}
+              title="Chưa có khoản thanh toán"
+              description="Các khoản thu được khớp vào công nợ sẽ hiển thị tại đây."
+            />
           )}
         </TabsContent>
         <TabsContent
