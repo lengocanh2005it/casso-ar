@@ -752,7 +752,8 @@ test.describe('Copilot viewport layout', () => {
   }) => {
     await openCopilot(page, 1, 'light');
     await page.getByRole('button', { name: 'Mở bản nháp email' }).click();
-    await page.getByRole('button', { name: 'Sửa' }).click();
+    await page.getByRole('button', { name: 'Thao tác với Bản nháp 1' }).click();
+    await page.getByRole('button', { name: 'Sửa bản nháp' }).click();
 
     const editor = page.getByRole('textbox', { name: 'Nội dung email' });
     await expect(editor).toBeVisible();
