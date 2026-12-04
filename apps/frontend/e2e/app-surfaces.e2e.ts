@@ -747,6 +747,25 @@ test.describe('Copilot viewport layout', () => {
     });
   }
 
+  test('email draft editor stays usable within the viewport', async ({
+    page,
+  }) => {
+    await openCopilot(page, 1, 'light');
+    await page.getByRole('button', { name: 'Mở bản nháp email' }).click();
+    await page.getByRole('button', { name: 'Sửa' }).click();
+
+    const editor = page.getByRole('textbox', { name: 'Nội dung email' });
+    await expect(editor).toBeVisible();
+    await expect(editor).toHaveText('Nhắc thanh toán');
+    await editor.fill('Nội dung cần nhấn mạnh');
+    await editor.press('Control+A');
+    await page.getByRole('button', { name: 'In đậm' }).click();
+    await expect(editor.locator('strong, b')).toHaveText(
+      'Nội dung cần nhấn mạnh',
+    );
+    await assertNoHorizontalScroll(page);
+  });
+
   test('dark mode preserves contrast', async ({ page }) => {
     await openCopilot(page, 1, 'dark');
     await assertNoHorizontalScroll(page);
