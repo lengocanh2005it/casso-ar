@@ -40,6 +40,22 @@ describe('EmailDraftPreview', () => {
     expect(screen.getByText('Nhắc thanh toán')).toBeInTheDocument();
   });
 
+  it('uses a quiet paper surface for the rendered email', () => {
+    render(
+      <EmailDraftPreview
+        subject="Nhắc thanh toán"
+        recipientEmail="ap@abc.vn"
+        bodyHtml={bodyHtml}
+      />,
+    );
+
+    expect(screen.getByText('Đến')).toBeInTheDocument();
+    expect(screen.getByTestId('email-preview-surface')).toHaveClass(
+      'bg-white',
+      'shadow-sm',
+    );
+  });
+
   it('keeps the subject and recipient in the compact email preview', () => {
     render(
       <EmailDraftPreview

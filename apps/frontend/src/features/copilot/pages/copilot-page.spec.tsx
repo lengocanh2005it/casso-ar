@@ -983,6 +983,21 @@ describe('CopilotPage', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps the composer input flexible and the form safe on mobile', async () => {
+    renderPage();
+    await screen.findByText(/bạn muốn xử lý công nợ nào/i);
+
+    const composer = screen.getByRole('textbox', { name: 'Nhập câu hỏi' });
+    expect(composer).toHaveClass('min-w-0', 'flex-1');
+    expect(composer.closest('form')).toHaveAttribute(
+      'data-testid',
+      'copilot-composer',
+    );
+    expect(composer.closest('form')).toHaveClass(
+      'pb-[calc(0.625rem+env(safe-area-inset-bottom))]',
+    );
+  });
+
   it('hides the stop icon from assistive technology', async () => {
     vi.stubGlobal(
       'fetch',

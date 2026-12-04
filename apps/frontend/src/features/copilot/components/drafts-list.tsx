@@ -117,7 +117,7 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
     return (
       <div
         aria-label="Không thể tải bản nháp email"
-        className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+        className="motion-safe:animate-fade-up motion-reduce:animate-none flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
         role="alert"
       >
         <span className="flex items-center gap-2">
@@ -156,7 +156,7 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
   if (items.length === 0) {
     return (
       <div
-        className="rounded-lg border border-dashed bg-muted/20 p-4 text-center text-sm text-muted-foreground"
+        className="motion-safe:animate-fade-up motion-reduce:animate-none rounded-lg border border-dashed bg-muted/20 p-4 text-center text-sm text-muted-foreground"
         aria-label="Chưa có bản nháp email nào"
         role="status"
       >
@@ -170,7 +170,7 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="motion-safe:animate-fade-up motion-reduce:animate-none space-y-3">
       {items.map((draft) => {
         const isDeleting = deletingDraftId === draft.id;
 
@@ -193,7 +193,7 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
                 compact
               />
               {canSendManual && (
-                <div className="flex items-center justify-between gap-3 border-t pt-3">
+                <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
                   <div className="flex flex-wrap gap-2">
                     {draft.status === 'PENDING' && draft.pendingActionId && (
                       <Button
