@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as draftsApi from '../api/copilot-drafts-api';
 import { DraftsList } from './drafts-list';
@@ -36,10 +36,35 @@ describe('DraftsList', () => {
     renderWithClient(<DraftsList canSendManual={false} />);
 
     expect(await screen.findByText('Nhắc thanh toán')).toBeInTheDocument();
-    expect(screen.getByText('ap@abc.vn')).toBeInTheDocument();
-    expect(screen.getByText('Chưa gửi đề xuất')).toBeInTheDocument();
+    expect(screen.getByText('Gửi tới ap@abc.vn')).toBeInTheDocument();
+    expect(screen.getByText('Bản nháp')).toBeInTheDocument();
     expect(screen.queryByText('Bản nháp email')).not.toBeInTheDocument();
     expect(screen.getByTitle('Xem trước email')).toBeInTheDocument();
+  });
+
+  it('offers to send a draft for confirmation without sending it immediately', async () => {
+    vi.spyOn(draftsApi, 'reopenCopilotDraft').mockResolvedValue({
+      conversationId: 'conversation-1',
+      pendingAction: {
+        id: 'pending-1',
+        actionType: 'SEND_REMINDER_EMAIL',
+        status: 'PENDING',
+        payload: { draftId: 'draft-1', receivableId: 'rec-1' },
+        createdAt: '2026-08-21T10:00:00Z',
+        receivableLabel: null,
+        resolvedAt: null,
+      },
+    });
+
+    renderWithClient(<DraftsList canSendManual />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Gửi để xác nhận' }),
+    );
+
+    await waitFor(() =>
+      expect(draftsApi.reopenCopilotDraft).toHaveBeenCalledWith('draft-1'),
+    );
   });
 
   it('hides the pager when every draft fits on one page', async () => {

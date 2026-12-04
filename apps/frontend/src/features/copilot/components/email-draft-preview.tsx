@@ -1,4 +1,4 @@
-import { Copy } from 'lucide-react';
+import { Copy, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -34,9 +34,9 @@ export function EmailDraftPreview({
   async function copyHtml() {
     try {
       await navigator.clipboard.writeText(bodyHtml);
-      toast.success('Đã sao chép mã HTML.');
+      toast.success('Đã sao chép nội dung email.');
     } catch {
-      toast.error('Không thể sao chép mã HTML.');
+      toast.error('Không thể sao chép nội dung email.');
     }
   }
 
@@ -50,14 +50,39 @@ export function EmailDraftPreview({
       )}
     >
       {!compact && (
-        <CardHeader className="space-y-1 pb-3">
-          <CardTitle className="break-words text-sm">{subject}</CardTitle>
-          <p className="break-words text-xs text-muted-foreground">
-            {recipientEmail}
-          </p>
+        <CardHeader className="gap-3 pb-3">
+          <CardTitle className="break-words text-base leading-snug">
+            {subject}
+          </CardTitle>
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Mail aria-hidden="true" className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Email nhắc thanh toán</p>
+              <p className="break-all text-xs text-muted-foreground">
+                Gửi tới {recipientEmail}
+              </p>
+            </div>
+          </div>
         </CardHeader>
       )}
       <CardContent className={cn('pt-0', compact && 'p-0')}>
+        {compact && (
+          <div className="mb-3 flex min-w-0 items-start gap-3 rounded-xl border bg-background px-3 py-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Mail aria-hidden="true" className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="break-words text-sm font-semibold leading-snug">
+                {subject}
+              </p>
+              <p className="mt-1 break-all text-xs text-muted-foreground">
+                Gửi tới {recipientEmail}
+              </p>
+            </div>
+          </div>
+        )}
         <Tabs
           value={mode}
           onValueChange={(value) => setMode(value as 'preview' | 'code')}
@@ -65,7 +90,7 @@ export function EmailDraftPreview({
           <div className="flex items-center justify-between gap-2">
             <TabsList>
               <TabsTrigger value="preview">Xem trước</TabsTrigger>
-              <TabsTrigger value="code">Mã HTML</TabsTrigger>
+              <TabsTrigger value="code">Xem mã</TabsTrigger>
             </TabsList>
             {mode === 'code' && (
               <Button
@@ -79,16 +104,18 @@ export function EmailDraftPreview({
               </Button>
             )}
           </div>
-          <TabsContent value="preview">
-            <iframe
-              title="Xem trước email"
-              sandbox=""
-              srcDoc={createEmailPreviewDocument(bodyHtml)}
-              className={cn(
-                'w-full rounded-md border bg-muted',
-                compact ? 'h-72' : 'h-64',
-              )}
-            />
+          <TabsContent value="preview" className="mt-3">
+            <div className="overflow-hidden rounded-xl border border-border/70 bg-muted/50 p-2 sm:p-3">
+              <iframe
+                title="Xem trước email"
+                sandbox=""
+                srcDoc={createEmailPreviewDocument(bodyHtml)}
+                className={cn(
+                  'block w-full rounded-lg border border-border/70 bg-white shadow-sm',
+                  compact ? 'h-56' : 'h-64',
+                )}
+              />
+            </div>
           </TabsContent>
           <TabsContent value="code">
             <pre className="max-h-64 overflow-auto rounded-md border bg-muted p-3 text-xs leading-relaxed">

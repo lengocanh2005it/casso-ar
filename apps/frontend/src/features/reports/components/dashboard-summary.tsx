@@ -33,7 +33,7 @@ export function DashboardSummary({
 }) {
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
         <MetricCard
           label="Tổng công nợ còn lại"
           description="Tất cả công nợ chưa thanh toán"

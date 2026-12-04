@@ -21,9 +21,37 @@ describe('EmailDraftPreview', () => {
       />,
     );
     expect(screen.getByText('Nhắc thanh toán')).toBeInTheDocument();
-    expect(screen.getByText('ap@abc.vn')).toBeInTheDocument();
+    expect(screen.getByText('Gửi tới ap@abc.vn')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Xem trước' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Mã HTML' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Xem mã' })).toBeInTheDocument();
+  });
+
+  it('presents the message as an email addressed to its recipient', () => {
+    render(
+      <EmailDraftPreview
+        subject="Nhắc thanh toán"
+        recipientEmail="ap@abc.vn"
+        bodyHtml={bodyHtml}
+      />,
+    );
+
+    expect(screen.getByText('Email nhắc thanh toán')).toBeInTheDocument();
+    expect(screen.getByText('Gửi tới ap@abc.vn')).toBeInTheDocument();
+    expect(screen.getByText('Nhắc thanh toán')).toBeInTheDocument();
+  });
+
+  it('keeps the subject and recipient in the compact email preview', () => {
+    render(
+      <EmailDraftPreview
+        subject="Nhắc thanh toán"
+        recipientEmail="ap@abc.vn"
+        bodyHtml={bodyHtml}
+        compact
+      />,
+    );
+
+    expect(screen.getByText('Nhắc thanh toán')).toBeInTheDocument();
+    expect(screen.getByText('Gửi tới ap@abc.vn')).toBeInTheDocument();
   });
 
   it('renders the HTML body inside a sandboxed iframe by default', () => {
@@ -51,7 +79,7 @@ describe('EmailDraftPreview', () => {
       />,
     );
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Mã HTML' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Xem mã' }));
 
     expect(screen.queryByTitle('Xem trước email')).not.toBeInTheDocument();
     expect(screen.getByText(/<p>Kính gửi ABC/).textContent).toBe(
@@ -71,7 +99,7 @@ describe('EmailDraftPreview', () => {
       />,
     );
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Mã HTML' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Xem mã' }));
 
     expect(screen.getByText(/Kính gửi/).textContent).toBe(
       'Kính gửi,\nTrân trọng,\nBan Kế toán',
@@ -87,7 +115,7 @@ describe('EmailDraftPreview', () => {
       />,
     );
 
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Mã HTML' }));
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Xem mã' }));
     fireEvent.click(screen.getByRole('button', { name: /sao chép/i }));
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(bodyHtml);

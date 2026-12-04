@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as draftsApi from '../api/copilot-drafts-api';
 import type { CopilotDraft } from '../types';
 import { DraftEditDialog } from './draft-edit-dialog';
 
@@ -27,6 +28,11 @@ function renderDialog() {
 }
 
 describe('DraftEditDialog', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(document, 'execCommand');
+  });
+
   it('announces a validation failure as an alert without a second live region', () => {
     renderDialog();
 
@@ -35,5 +41,92 @@ describe('DraftEditDialog', () => {
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Vui lòng nhập tiêu đề trước khi lưu.');
     expect(alert).not.toHaveAttribute('aria-live');
+  });
+
+  it('does not accept an empty paragraph as email content', () => {
+    renderDialog();
+    fireEvent.change(screen.getByLabelText('Tiêu đề'), {
+      target: { value: 'Nhắc thanh toán' },
+    });
+    const editor = screen.getByRole('textbox', { name: 'Nội dung email' });
+    editor.innerHTML = '<p><br></p>';
+    fireEvent.input(editor);
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Vui lòng nhập nội dung email trước khi lưu.',
+    );
+  });
+
+  it('provides a visual editor and saves its HTML output', async () => {
+    vi.spyOn(draftsApi, 'updateCopilotDraft').mockResolvedValue({
+      ...DRAFT,
+      subject: 'Nhắc thanh toán',
+      bodyHtml: '<p><strong>Nội dung mới</strong></p>',
+    });
+    const onOpenChange = vi.fn();
+    const execCommand = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: execCommand,
+    });
+
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: { queries: { retry: false } },
+          })
+        }
+      >
+        <DraftEditDialog draft={DRAFT} open onOpenChange={onOpenChange} />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      screen.getByRole('textbox', { name: 'Nội dung email' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'In đậm' }));
+    expect(execCommand).toHaveBeenCalledWith('bold', false, undefined);
+
+    fireEvent.change(screen.getByLabelText('Tiêu đề'), {
+      target: { value: 'Nhắc thanh toán' },
+    });
+    const editor = screen.getByRole('textbox', { name: 'Nội dung email' });
+    editor.innerHTML = '<p><strong>Nội dung mới</strong></p>';
+    fireEvent.input(editor);
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() =>
+      expect(draftsApi.updateCopilotDraft).toHaveBeenCalledWith('draft-1', {
+        subject: 'Nhắc thanh toán',
+        bodyHtml: '<p><strong>Nội dung mới</strong></p>',
+      }),
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('allows safe web links and rejects unsupported link schemes', () => {
+    const execCommand = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: execCommand,
+    });
+    const prompt = vi
+      .spyOn(window, 'prompt')
+      .mockReturnValueOnce('https://example.com')
+      .mockReturnValueOnce('javascript:alert(1)');
+
+    renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm liên kết' }));
+    expect(execCommand).toHaveBeenCalledWith(
+      'createLink',
+      false,
+      'https://example.com/',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm liên kết' }));
+    expect(execCommand).toHaveBeenCalledTimes(1);
+    expect(prompt).toHaveBeenCalledTimes(2);
   });
 });

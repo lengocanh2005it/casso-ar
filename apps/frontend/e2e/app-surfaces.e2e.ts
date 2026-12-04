@@ -284,6 +284,57 @@ test.describe('reports viewport layout', () => {
       await expect(
         page.getByRole('heading', { name: 'Báo cáo' }),
       ).toBeVisible();
+
+      const viewportWidth = page.viewportSize()?.width ?? 0;
+      const expectedMetricColumns =
+        viewportWidth >= 1024 ? 3 : viewportWidth >= 640 ? 2 : 1;
+      const metricGrid = page
+        .getByText('Tổng công nợ còn lại', { exact: true })
+        .locator('xpath=ancestor::div[@data-slot="card"][1]/parent::div');
+
+      await expect
+        .poll(() =>
+          metricGrid.evaluate((element) => {
+            const firstCardTop =
+              element.firstElementChild?.getBoundingClientRect().top;
+            return firstCardTop === undefined
+              ? 0
+              : Array.from(element.children).filter(
+                  (child) => child.getBoundingClientRect().top === firstCardTop,
+                ).length;
+          }),
+        )
+        .toBe(expectedMetricColumns);
+      await expect
+        .poll(() =>
+          metricGrid.evaluate(
+            (element) =>
+              new Set(
+                Array.from(element.children, (child) =>
+                  Math.round(child.getBoundingClientRect().top),
+                ),
+              ).size,
+          ),
+        )
+        .toBe(Math.ceil(9 / expectedMetricColumns));
+      if (viewportWidth >= 640 && viewportWidth < 1024) {
+        await expect
+          .poll(async () => {
+            const [grid, lastCard] = await Promise.all([
+              metricGrid.boundingBox(),
+              metricGrid
+                .locator(':scope > [data-slot="card"]')
+                .last()
+                .boundingBox(),
+            ]);
+            return grid && lastCard
+              ? Math.round(grid.x + grid.width / 2) ===
+                  Math.round(lastCard.x + lastCard.width / 2)
+              : false;
+          })
+          .toBe(true);
+      }
+
       if (count === 0) {
         await expect(
           page.getByText('Chưa có khách hàng còn công nợ'),
@@ -660,7 +711,7 @@ test.describe('Copilot viewport layout', () => {
       await openCopilot(page, count, 'light');
       await assertNoHorizontalScroll(page);
 
-      await page.getByRole('button', { name: 'Mở lịch sử chat' }).click();
+      await page.getByRole('button', { name: 'Mở lịch sử trò chuyện' }).click();
       if (count === 0) {
         await expect(page.getByText('Chưa có cuộc trò chuyện')).toBeVisible();
       } else {
@@ -669,7 +720,9 @@ test.describe('Copilot viewport layout', () => {
         ).toBeVisible();
       }
       await assertNoHorizontalScroll(page);
-      await page.getByRole('button', { name: 'Đóng lịch sử chat' }).click();
+      await page
+        .getByRole('button', { name: 'Đóng lịch sử trò chuyện' })
+        .click();
 
       await page.getByRole('button', { name: 'Mở bản nháp email' }).click();
       if (count === 0) {
@@ -680,15 +733,88 @@ test.describe('Copilot viewport layout', () => {
         await expect(
           page.getByText(`Bản nháp ${count}`, { exact: true }),
         ).toBeVisible();
+        await expect
+          .poll(async () => {
+            const box = await page
+              .getByTitle('Xem trước email')
+              .first()
+              .boundingBox();
+            return box?.height ?? 0;
+          })
+          .toBeLessThan(240);
       }
       await assertNoHorizontalScroll(page);
     });
   }
 
+  test('email draft editor stays usable within the viewport', async ({
+    page,
+  }) => {
+    await openCopilot(page, 1, 'light');
+    await page.getByRole('button', { name: 'Mở bản nháp email' }).click();
+    await page.getByRole('button', { name: 'Sửa' }).click();
+
+    const editor = page.getByRole('textbox', { name: 'Nội dung email' });
+    await expect(editor).toBeVisible();
+    await expect(editor).toHaveText('Nhắc thanh toán');
+    await editor.fill('Nội dung cần nhấn mạnh');
+    await editor.press('Control+A');
+    await page.getByRole('button', { name: 'In đậm' }).click();
+    await expect(editor.locator('strong, b')).toHaveText(
+      'Nội dung cần nhấn mạnh',
+    );
+    await assertNoHorizontalScroll(page);
+  });
+
   test('dark mode preserves contrast', async ({ page }) => {
     await openCopilot(page, 1, 'dark');
     await assertNoHorizontalScroll(page);
     await assertDarkModeContrast(page);
+  });
+
+  test('welcome suggestions stay balanced at smaller widths', async ({
+    page,
+  }) => {
+    await openCopilot(page, 0, 'light');
+    const viewportWidth = page.viewportSize()?.width ?? 0;
+    const firstSuggestion = page.getByRole('button', {
+      name: /Khách hàng nào đang có công nợ cao nhất/,
+    });
+    const suggestionGrid = firstSuggestion.locator('xpath=..');
+
+    if (viewportWidth >= 640 && viewportWidth < 1024) {
+      await expect
+        .poll(async () => {
+          const [grid, lastSuggestion] = await Promise.all([
+            suggestionGrid.boundingBox(),
+            suggestionGrid.locator(':scope > button').last().boundingBox(),
+          ]);
+          return grid && lastSuggestion
+            ? Math.round(grid.x + grid.width / 2) ===
+                Math.round(lastSuggestion.x + lastSuggestion.width / 2)
+            : false;
+        })
+        .toBe(true);
+    }
+
+    if (viewportWidth < 640) {
+      const scrollContainer = page.getByTestId('copilot-scroll');
+      const welcomeEyebrow = scrollContainer.getByText('TRỢ LÝ THU HỒI', {
+        exact: true,
+      });
+      await expect
+        .poll(async () => {
+          const [container, eyebrow] = await Promise.all([
+            scrollContainer.boundingBox(),
+            welcomeEyebrow.boundingBox(),
+          ]);
+          return container && eyebrow
+            ? eyebrow.y >= container.y &&
+                eyebrow.y + eyebrow.height <= container.y + container.height
+            : false;
+        })
+        .toBe(true);
+    }
   });
 });
 

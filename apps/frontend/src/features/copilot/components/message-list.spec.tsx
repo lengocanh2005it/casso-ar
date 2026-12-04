@@ -49,7 +49,7 @@ describe('MessageList', () => {
 
     expect(screen.getByText('Đã tạo bản nháp cho bạn.')).toBeInTheDocument();
     expect(screen.getByText('Nhắc thanh toán')).toBeInTheDocument();
-    expect(screen.getByText('ap@abc.vn')).toBeInTheDocument();
+    expect(screen.getByText('Gửi tới ap@abc.vn')).toBeInTheDocument();
   });
 
   it('renders no draft card for a message without drafts', () => {

@@ -481,7 +481,9 @@ describe('useCopilotChat', () => {
 
       expect(result.current.pendingAction).toBeNull();
       expect(result.current.blockedByPendingAction).toBe(false);
-      expect(toast.info).toHaveBeenCalledWith('Đề xuất gửi email đã hết hạn.');
+      expect(toast.info).toHaveBeenCalledWith(
+        'Email nhắc thanh toán đã hết thời gian chờ xác nhận.',
+      );
 
       streamCopilotMessage.mockClear();
       await act(async () => {
@@ -502,7 +504,9 @@ describe('useCopilotChat', () => {
       });
 
       expect(result.current.pendingAction).toBeNull();
-      expect(toast.info).toHaveBeenCalledWith('Đề xuất gửi email đã hết hạn.');
+      expect(toast.info).toHaveBeenCalledWith(
+        'Email nhắc thanh toán đã hết thời gian chờ xác nhận.',
+      );
     });
 
     it('clears the pending action when confirm reports it is no longer pending', async () => {
@@ -512,7 +516,7 @@ describe('useCopilotChat', () => {
           status: 409,
           data: {
             errorCode: 'CONFLICT',
-            message: 'Đề xuất gửi email đã hết hạn.',
+            message: 'Email nhắc thanh toán đã hết thời gian chờ xác nhận.',
           },
         },
       });
@@ -529,7 +533,7 @@ describe('useCopilotChat', () => {
 
       expect(result.current.pendingAction).toBeNull();
       expect(toast.info).toHaveBeenCalledWith(
-        'Đề xuất gửi email không còn hiệu lực. Vui lòng kiểm tra lại.',
+        'Email nhắc thanh toán không còn hiệu lực. Vui lòng kiểm tra lại.',
       );
     });
 
@@ -862,7 +866,7 @@ describe('useCopilotChat', () => {
 
       expect(result.current.pendingAction).toBeNull();
       expect(toast.info).toHaveBeenCalledWith(
-        'Đề xuất gửi email không còn hiệu lực. Vui lòng kiểm tra lại.',
+        'Email nhắc thanh toán không còn hiệu lực. Vui lòng kiểm tra lại.',
       );
     });
 
@@ -898,7 +902,7 @@ describe('useCopilotChat', () => {
 
       expect(result.current.pendingAction).not.toBeNull();
       expect(toast.info).not.toHaveBeenCalledWith(
-        'Đề xuất gửi email đã hết hạn.',
+        'Email nhắc thanh toán đã hết thời gian chờ xác nhận.',
       );
     });
   });

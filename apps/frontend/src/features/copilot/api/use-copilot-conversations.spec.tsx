@@ -53,7 +53,9 @@ describe('useCopilotConversations', () => {
 
     expect(result.current.conversations).toHaveLength(1);
     expect(result.current.isLoading).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith('Không thể tải lịch sử chat.');
+    expect(toast.error).toHaveBeenCalledWith(
+      'Không thể tải lịch sử trò chuyện.',
+    );
   });
 
   it('appends the next page and reports when every conversation is loaded', async () => {

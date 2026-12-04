@@ -54,7 +54,7 @@ export function useCopilotConversations() {
     } catch {
       // A background refresh must not surface as an unhandled rejection, and
       // the list already on screen is still the best one we have.
-      toast.error('Không thể tải lịch sử chat.');
+      toast.error('Không thể tải lịch sử trò chuyện.');
     } finally {
       if (generation === generationRef.current) setIsLoading(false);
     }
@@ -73,7 +73,7 @@ export function useCopilotConversations() {
       setTotal(page.total);
       setLoadedPages((current) => current + 1);
     } catch {
-      toast.error('Không thể tải lịch sử chat.');
+      toast.error('Không thể tải lịch sử trò chuyện.');
     } finally {
       // Always reset: a refresh that bumped the generation mid-flight still
       // leaves this load done, and a stuck flag disables "Xem thêm" forever.

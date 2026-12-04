@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {
   COPILOT_DRAFTS_PAGE_SIZE,
   useConfirmCopilotDraft,
@@ -27,8 +27,8 @@ import { DraftEditDialog } from './draft-edit-dialog';
 import { EmailDraftPreview } from './email-draft-preview';
 
 const STATUS_LABEL: Record<CopilotDraftStatus, string> = {
-  DRAFTED: 'Chưa gửi đề xuất',
-  PENDING: 'Chờ xác nhận',
+  DRAFTED: 'Bản nháp',
+  PENDING: 'Chờ bạn xác nhận',
   CONFIRMED: 'Đã gửi',
   CANCELLED: 'Đã hủy',
   EXPIRED: 'Đã hết hạn',
@@ -147,15 +147,7 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
 
         return (
           <Card key={draft.id} className="gap-3 p-4 shadow-none">
-            <CardHeader className="flex flex-col items-start gap-2 px-0 pb-0">
-              <div className="min-w-0">
-                <CardTitle className="break-words text-base leading-snug">
-                  {draft.subject}
-                </CardTitle>
-                <p className="mt-1 break-all text-sm text-muted-foreground">
-                  {draft.recipientEmail}
-                </p>
-              </div>
+            <CardHeader className="flex items-center justify-end px-0 pb-0">
               <Badge variant="secondary">{STATUS_LABEL[draft.status]}</Badge>
             </CardHeader>
             <CardContent className="space-y-3 px-0 pt-0 text-sm">
@@ -195,12 +187,12 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
                         reopen.mutate(draft.id, {
                           onError: () =>
                             toast.error(
-                              'Không thể mở lại bản nháp này. Vui lòng thử lại.',
+                              'Không thể chuẩn bị email. Vui lòng thử lại.',
                             ),
                         });
                       }}
                     >
-                      Mở lại
+                      Gửi để xác nhận
                     </Button>
                   )}
                   {MUTABLE_STATUSES.includes(draft.status) && (
