@@ -176,7 +176,12 @@ export function CopilotPage() {
     if (!window.matchMedia('(pointer: fine)').matches) return;
 
     const active = document.activeElement;
-    if (active === document.body || active === composerRef.current) {
+    if (
+      active === document.body ||
+      active === composerRef.current ||
+      (active instanceof HTMLElement &&
+        active.getAttribute('aria-hidden') === 'true')
+    ) {
       composerRef.current?.focus();
     }
   }, [isSending, blockedByPendingAction]);
@@ -473,29 +478,44 @@ export function CopilotPage() {
                 className="border-0 bg-transparent shadow-none"
                 disabled={blockedByPendingAction || !!quotaExceededMessage}
               />
-              {isSending ? (
+              <div className="relative min-h-9 min-w-20 shrink-0">
                 <Button
-                  key="stop"
-                  type="button"
-                  variant="outline"
-                  onClick={stop}
-                >
-                  <Square aria-hidden="true" className="size-4" />
-                  Dừng
-                </Button>
-              ) : (
-                <Button
-                  key="send"
                   type="submit"
                   disabled={
+                    isSending ||
                     blockedByPendingAction ||
                     !!quotaExceededMessage ||
                     !draft.trim()
                   }
+                  aria-hidden={isSending}
+                  tabIndex={isSending ? -1 : 0}
+                  className={cn(
+                    'absolute inset-0 w-full transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
+                    isSending
+                      ? 'pointer-events-none translate-y-1 opacity-0'
+                      : 'translate-y-0 opacity-100',
+                  )}
                 >
                   Gửi
                 </Button>
-              )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={stop}
+                  disabled={!isSending}
+                  aria-hidden={!isSending}
+                  tabIndex={isSending ? 0 : -1}
+                  className={cn(
+                    'absolute inset-0 w-full transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
+                    isSending
+                      ? 'translate-y-0 opacity-100'
+                      : 'pointer-events-none translate-y-1 opacity-0',
+                  )}
+                >
+                  <Square aria-hidden="true" className="size-4" />
+                  Dừng
+                </Button>
+              </div>
             </form>
           </div>
 

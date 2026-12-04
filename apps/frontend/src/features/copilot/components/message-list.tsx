@@ -34,7 +34,10 @@ export function MessageList({
         role="log"
       >
         {messages.map((message) => (
-          <div key={message.id} className="space-y-2">
+          <div
+            key={message.id}
+            className="motion-safe:animate-fade-up motion-reduce:animate-none space-y-2"
+          >
             <CopilotMessageBubble
               message={message}
               hasStructuredOverdueCard={

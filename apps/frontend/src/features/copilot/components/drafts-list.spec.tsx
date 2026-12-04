@@ -32,6 +32,23 @@ describe('DraftsList', () => {
     });
   });
 
+  it('shows draft-shaped skeletons while loading', () => {
+    vi.mocked(draftsApi.fetchCopilotDrafts).mockImplementation(
+      () => new Promise(() => {}),
+    );
+
+    const { container } = renderWithClient(
+      <DraftsList canSendManual={false} />,
+    );
+
+    expect(
+      screen.getByRole('status', { name: 'Đang tải bản nháp email' }),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(
+      16,
+    );
+  });
+
   it('shows the subject, recipient, status, and email preview together', async () => {
     renderWithClient(<DraftsList canSendManual={false} />);
 
