@@ -246,6 +246,19 @@ describe('CopilotMessageBubble', () => {
     expect(container.querySelector('p')?.textContent).toBe(content);
   });
 
+  it('keeps prose without a duplicate receivable list when a structured overdue card exists', () => {
+    const content =
+      '1. Công ty An Phát - Số hóa đơn: HD-001 - Số tiền còn lại: 13.000.000 - Hạn thanh toán: 01/12/2026';
+    render(
+      <CopilotMessageBubble
+        message={{ role: 'ASSISTANT', content }}
+        hasStructuredOverdueCard
+      />,
+    );
+    expect(screen.getByRole('paragraph')).toHaveTextContent(content);
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+  });
+
   it('normalises a row whose name or figures arrive with stray Markdown or punctuation', () => {
     const content =
       '1. **Công ty A** - Số hóa đơn: HD-1 - Số tiền còn lại: 1.000.000. - Hạn thanh toán: 2026-04-29';

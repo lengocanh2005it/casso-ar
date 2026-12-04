@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { PendingActionCard } from './pending-action-card';
 
 describe('PendingActionCard', () => {
-  it('uses the business receivable label and keeps the technical ID secondary', () => {
+  it('uses the business label without exposing routing identifiers', () => {
     const receivableId = '77b1de38-2ace-4b6d-b6b3-cf81d70b1024';
 
-    render(
+    const { container } = render(
       <PendingActionCard
         action={{
           id: 'action-1',
@@ -22,10 +22,11 @@ describe('PendingActionCard', () => {
     expect(
       screen.getByText('INV-2026-001 — Công ty An Phát'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Mã kỹ thuật:')).toBeInTheDocument();
+    expect(screen.queryByText('Mã kỹ thuật:')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: `Sao chép mã ${receivableId}` }),
-    ).toHaveTextContent('77b1de38…');
+      screen.queryByRole('button', { name: /Sao chép mã/ }),
+    ).not.toBeInTheDocument();
+    expect(container.innerHTML).not.toContain(receivableId);
     expect(
       screen.getByText('Xác nhận gửi email nhắc thanh toán'),
     ).toBeInTheDocument();

@@ -213,10 +213,12 @@ export function CopilotMessageBubble({
   message,
   isStreaming = false,
   isWaitingForResponse = false,
+  hasStructuredOverdueCard = false,
 }: {
   message: Pick<CopilotMessage, 'role' | 'content' | 'isPartial'>;
   isStreaming?: boolean;
   isWaitingForResponse?: boolean;
+  hasStructuredOverdueCard?: boolean;
 }) {
   if (message.role === 'USER') {
     return (
@@ -263,6 +265,10 @@ export function CopilotMessageBubble({
                   aria-hidden="true"
                   className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-foreground/70 align-middle"
                 />
+              </p>
+            ) : hasStructuredOverdueCard ? (
+              <p className="break-words whitespace-pre-wrap text-sm leading-6">
+                {renderAssistantContent(message.content)}
               </p>
             ) : (
               renderSegments(message.content)

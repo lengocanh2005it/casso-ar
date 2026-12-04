@@ -24,6 +24,7 @@ import {
 } from '../src/common/ai/ai-chat-provider.port';
 import { configureApp } from '../src/configure-app';
 import { SubscriptionOrmEntity } from '../src/modules/billing/infrastructure/subscription.orm-entity';
+import { CopilotMessageOrmEntity } from '../src/modules/copilot/infrastructure/copilot-message.orm-entity';
 import { CopilotRateLimitGuard } from '../src/modules/copilot/presentation/copilot-rate-limit.guard';
 import { CustomerOrmEntity } from '../src/modules/customers/infrastructure/customer.orm-entity';
 import { EMAIL_PROVIDER_ADAPTER } from '../src/modules/notifications/application/email-provider-adapter.port';
@@ -479,6 +480,35 @@ describe('Copilot chat (integration)', () => {
 
     expect(response.status).toBe(201);
     expect(response.body.message.content).toContain('10.000.000 VND');
+    expect(response.body.message.insightCards).toMatchObject([
+      {
+        kind: 'OVERDUE',
+        items: [
+          { customerName: 'Công ty Copilot', remainingAmount: 10_000_000 },
+        ],
+      },
+    ]);
+    const visibleCards = JSON.stringify(response.body.message.insightCards);
+    expect(visibleCards).not.toContain(fixture.receivableId);
+    expect(visibleCards).not.toContain(fixture.customerId);
+    const server = app?.getHttpServer();
+    if (!server) throw new Error('Application server was not initialized.');
+    const history = await request(server)
+      .get(`/api/v1/copilot/conversations/${fixture.conversationId}/messages`)
+      .set('Authorization', `Bearer ${fixture.token}`);
+    expect(history.status).toBe(200);
+    expect(
+      history.body.items.find(
+        (item: { role: string }) => item.role === 'ASSISTANT',
+      ).insightCards,
+    ).toEqual(response.body.message.insightCards);
+    const saved = await dataSource
+      .getRepository(CopilotMessageOrmEntity)
+      .findOneByOrFail({
+        id: response.body.message.id,
+        organizationId: fixture.organizationId,
+      });
+    expect(JSON.stringify(saved.toolCalls)).toContain(fixture.receivableId);
     expect(response.body.pendingAction).toBeNull();
     expect(mockCreateChatCompletion).toHaveBeenCalledTimes(2);
   });

@@ -13,7 +13,60 @@ export interface CopilotMessage {
   createdAt: string;
   isPartial?: boolean;
   drafts?: CopilotMessageDraft[];
+  insightCards?: CopilotInsightCard[];
 }
+
+export interface CopilotInsightPrompt {
+  intent: 'PAYMENT_HISTORY' | 'DRAFT_REMINDER' | 'CONTINUE';
+  label: string;
+  prompt: string;
+}
+export interface CopilotOverdueInsightItem {
+  customerName: string;
+  invoiceNumber: string | null;
+  remainingAmount: number;
+  dueDate: string;
+  overdueDays: number;
+  prompts: CopilotInsightPrompt[];
+}
+export interface CopilotRiskInsightItem {
+  customerName: string;
+  invoiceNumber: string | null;
+  remainingAmount: number;
+  dueDate: string;
+  prompts: CopilotInsightPrompt[];
+  riskScore: number;
+  riskBand: 'HIGH' | 'MEDIUM' | 'LOW';
+  reasons: string[];
+}
+export interface CopilotUnusualInsightItem {
+  kind: 'SHORTFALL' | 'NEAR_DUPLICATE' | 'HISTORICAL_LATE';
+  customerName: string | null;
+  invoiceNumber: string | null;
+  description: string;
+  prompts: CopilotInsightPrompt[];
+}
+export interface CopilotInsightCardBase {
+  title: string;
+}
+export interface CopilotOverdueInsightCard extends CopilotInsightCardBase {
+  kind: 'OVERDUE';
+  items: CopilotOverdueInsightItem[];
+  continuationPrompt: CopilotInsightPrompt | null;
+}
+export interface CopilotRiskInsightCard extends CopilotInsightCardBase {
+  kind: 'RISK';
+  items: CopilotRiskInsightItem[];
+}
+export interface CopilotUnusualInsightCard extends CopilotInsightCardBase {
+  kind: 'UNUSUAL_PAYMENT';
+  items: CopilotUnusualInsightItem[];
+  warnings: string[];
+}
+export type CopilotInsightCard =
+  | CopilotOverdueInsightCard
+  | CopilotRiskInsightCard
+  | CopilotUnusualInsightCard;
 
 export interface CopilotPendingAction {
   id: string;

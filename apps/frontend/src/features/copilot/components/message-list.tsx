@@ -1,4 +1,5 @@
 import type { CopilotMessage } from '../types';
+import { CopilotInsightCards } from './copilot-insight-cards';
 import { CopilotMessageBubble } from './copilot-message-bubble';
 import { EmailDraftPreview } from './email-draft-preview';
 
@@ -7,11 +8,17 @@ export function MessageList({
   streamingContent,
   isWaitingForResponse = false,
   isSending = false,
+  onPromptSelect,
+  promptsDisabled = false,
+  canSendManual = false,
 }: {
   messages: CopilotMessage[];
   streamingContent?: string;
   isWaitingForResponse?: boolean;
   isSending?: boolean;
+  onPromptSelect?: (prompt: string) => void;
+  promptsDisabled?: boolean;
+  canSendManual?: boolean;
 }) {
   return (
     <>
@@ -28,7 +35,22 @@ export function MessageList({
       >
         {messages.map((message) => (
           <div key={message.id} className="space-y-2">
-            <CopilotMessageBubble message={message} />
+            <CopilotMessageBubble
+              message={message}
+              hasStructuredOverdueCard={
+                message.role === 'ASSISTANT' &&
+                Array.isArray(message.insightCards) &&
+                message.insightCards.some((card) => card?.kind === 'OVERDUE')
+              }
+            />
+            {message.role === 'ASSISTANT' && message.insightCards && (
+              <CopilotInsightCards
+                cards={message.insightCards}
+                onPromptSelect={onPromptSelect}
+                promptsDisabled={promptsDisabled}
+                canSendManual={canSendManual}
+              />
+            )}
             {message.drafts?.map((draft) => (
               <EmailDraftPreview
                 key={draft.draftId}
