@@ -43,14 +43,12 @@ export function EmailDraftPreview({
   return (
     <Card
       className={cn(
-        'shadow-none',
-        compact
-          ? 'rounded-none border-0 bg-transparent p-0 shadow-none'
-          : 'border-muted bg-muted/20',
+        'overflow-hidden rounded-xl border-border/70 bg-background shadow-none',
+        compact ? 'border-0 bg-transparent p-0' : 'border-border/70',
       )}
     >
       {!compact && (
-        <CardHeader className="gap-3 pb-3">
+        <CardHeader className="gap-3 border-b border-border/70 bg-muted/20 px-4 py-3 pb-3">
           <CardTitle className="break-words text-base leading-snug">
             {subject}
           </CardTitle>
@@ -60,6 +58,9 @@ export function EmailDraftPreview({
             </span>
             <div className="min-w-0">
               <p className="text-sm font-medium">Email nhắc thanh toán</p>
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Đến
+              </p>
               <p className="break-all text-xs text-muted-foreground">
                 Gửi tới {recipientEmail}
               </p>
@@ -67,19 +68,24 @@ export function EmailDraftPreview({
           </div>
         </CardHeader>
       )}
-      <CardContent className={cn('pt-0', compact && 'p-0')}>
+      <CardContent className={cn('px-4 pb-4 pt-3', compact && 'p-0')}>
         {compact && (
-          <div className="mb-3 flex min-w-0 items-start gap-3 rounded-xl border bg-background px-3 py-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Mail aria-hidden="true" className="size-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="break-words text-sm font-semibold leading-snug">
-                {subject}
-              </p>
-              <p className="mt-1 break-all text-xs text-muted-foreground">
-                Gửi tới {recipientEmail}
-              </p>
+          <div className="mb-3 overflow-hidden rounded-xl border border-border/70 bg-muted/20">
+            <div className="flex min-w-0 items-start gap-3 px-3 py-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Mail aria-hidden="true" className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="break-words text-sm font-semibold leading-snug">
+                  {subject}
+                </p>
+                <p className="mt-1 text-[11px] font-medium text-muted-foreground">
+                  Đến
+                </p>
+                <p className="break-all text-xs text-muted-foreground">
+                  Gửi tới {recipientEmail}
+                </p>
+              </div>
             </div>
           </div>
         )}
@@ -105,14 +111,17 @@ export function EmailDraftPreview({
             )}
           </div>
           <TabsContent value="preview" className="mt-3">
-            <div className="overflow-hidden rounded-xl border border-border/70 bg-muted/50 p-2 sm:p-3">
+            <div
+              data-testid="email-preview-surface"
+              className="overflow-hidden rounded-xl border border-border/70 bg-white p-2 shadow-sm sm:p-3"
+            >
               <iframe
                 title="Xem trước email"
                 sandbox=""
                 srcDoc={createEmailPreviewDocument(bodyHtml)}
                 className={cn(
-                  'block w-full rounded-lg border border-border/70 bg-white shadow-sm',
-                  compact ? 'h-48 sm:h-52' : 'h-72 sm:h-80',
+                  'block w-full rounded-lg border border-border/70 bg-white',
+                  compact ? 'h-44 sm:h-48' : 'h-72 sm:h-80',
                 )}
               />
             </div>

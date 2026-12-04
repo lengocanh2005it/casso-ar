@@ -322,7 +322,7 @@ export function CopilotPage() {
         <TooltipLabel label="Đóng bản nháp email">
           <SheetClose
             aria-label="Đóng bản nháp email"
-            className="inline-flex size-9 items-center justify-center rounded-md text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex size-9 items-center justify-center rounded-md text-foreground/80 transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
           >
             <X aria-hidden="true" className="size-4" />
           </SheetClose>
@@ -461,7 +461,8 @@ export function CopilotPage() {
             )}
             <form
               onSubmit={onSubmit}
-              className="mx-3 mb-3 mt-3 flex gap-2 rounded-2xl border border-border bg-card p-2.5"
+              data-testid="copilot-composer"
+              className="mx-3 mb-3 mt-3 flex gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
             >
               <Input
                 ref={composerRef}
@@ -475,7 +476,7 @@ export function CopilotPage() {
                 }
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                className="border-0 bg-transparent shadow-none"
+                className="min-w-0 flex-1 border-0 bg-transparent shadow-none"
                 disabled={blockedByPendingAction || !!quotaExceededMessage}
               />
               <div className="relative min-h-9 min-w-20 shrink-0">

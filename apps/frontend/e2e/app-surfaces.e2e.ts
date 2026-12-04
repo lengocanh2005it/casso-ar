@@ -711,6 +711,16 @@ test.describe('Copilot viewport layout', () => {
       await openCopilot(page, count, 'light');
       await assertNoHorizontalScroll(page);
 
+      const composer = page.getByTestId('copilot-composer');
+      await expect(composer).toBeVisible();
+      const viewportWidth = page.viewportSize()?.width ?? 0;
+      await expect
+        .poll(async () => {
+          const box = await composer.boundingBox();
+          return box ? box.x + box.width : 0;
+        })
+        .toBeLessThanOrEqual(viewportWidth);
+
       await page.getByRole('button', { name: 'Mở lịch sử trò chuyện' }).click();
       if (count === 0) {
         await expect(page.getByText('Chưa có cuộc trò chuyện')).toBeVisible();

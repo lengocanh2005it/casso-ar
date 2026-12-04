@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { TooltipLabel } from '@/components/shared/tooltip-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import type { CopilotConversationSummary } from '../types';
 
@@ -87,6 +88,7 @@ export function CopilotHistorySidebar({
               size="icon"
               onClick={onNewChat}
               aria-label="Cuộc trò chuyện mới"
+              className="transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out motion-reduce:transition-none"
             >
               <Plus aria-hidden="true" className="size-4" />
             </Button>
@@ -99,6 +101,7 @@ export function CopilotHistorySidebar({
                 size="icon"
                 onClick={onClose}
                 aria-label="Đóng lịch sử trò chuyện"
+                className="transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out motion-reduce:transition-none"
               >
                 <X aria-hidden="true" className="size-4" />
               </Button>
@@ -123,15 +126,32 @@ export function CopilotHistorySidebar({
       </div>
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
         {isLoading && conversations.length === 0 && (
-          <p
+          <div
             role="status"
-            className="px-2 py-4 text-center text-xs text-muted-foreground"
+            aria-label="Đang tải lịch sử trò chuyện"
+            className="space-y-2 p-2"
           >
-            Đang tải…
-          </p>
+            <span className="sr-only">Đang tải…</span>
+            {[
+              'history-skeleton-1',
+              'history-skeleton-2',
+              'history-skeleton-3',
+              'history-skeleton-4',
+            ].map((skeletonId, index) => (
+              <div
+                key={skeletonId}
+                className="flex items-center gap-2 rounded-md border border-transparent px-2.5 py-2.5"
+              >
+                <Skeleton className="size-2 rounded-full" />
+                <Skeleton
+                  className={cn('h-4', index % 2 === 0 ? 'w-4/5' : 'w-3/5')}
+                />
+              </div>
+            ))}
+          </div>
         )}
         {!isLoading && conversations.length === 0 && (
-          <div className="flex h-full items-center justify-center px-4 text-center">
+          <div className="motion-safe:animate-fade-up motion-reduce:animate-none flex h-full items-center justify-center px-4 text-center">
             <div>
               <div className="mx-auto mb-3 flex size-9 items-center justify-center rounded-xl bg-muted text-primary">
                 <MessageSquare aria-hidden="true" className="size-4" />
@@ -148,7 +168,7 @@ export function CopilotHistorySidebar({
         {!isLoading &&
           conversations.length > 0 &&
           groupedConversations.length === 0 && (
-            <p className="px-2 py-8 text-center text-xs text-muted-foreground">
+            <p className="motion-safe:animate-fade-up motion-reduce:animate-none px-2 py-8 text-center text-xs text-muted-foreground">
               Không tìm thấy cuộc trò chuyện phù hợp.
             </p>
           )}
@@ -171,7 +191,7 @@ export function CopilotHistorySidebar({
                     onClick={() => onSelect(conversation.id)}
                     aria-current={isActive ? 'true' : undefined}
                     className={cn(
-                      'block w-full truncate rounded-md border border-transparent px-2.5 py-2.5 text-left text-sm text-foreground/90 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'block w-full truncate rounded-md border border-transparent px-2.5 py-2.5 text-left text-sm text-foreground/90 transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
                       isActive &&
                         'border-border bg-muted font-medium text-foreground',
                     )}

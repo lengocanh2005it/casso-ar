@@ -100,6 +100,9 @@ describe('CopilotHistorySidebar', () => {
     expect(button).toHaveClass('focus-visible:outline-none');
     expect(button).toHaveClass('focus-visible:ring-2');
     expect(button).toHaveClass('focus-visible:ring-ring');
+    expect(button).toHaveClass(
+      'transition-[background-color,border-color,color,box-shadow,transform]',
+    );
   });
 
   it('announces the loading state', () => {
@@ -114,6 +117,22 @@ describe('CopilotHistorySidebar', () => {
     );
 
     expect(screen.getByRole('status')).toHaveTextContent('Đang tải…');
+  });
+
+  it('shows conversation-shaped skeletons while loading', () => {
+    const { container } = render(
+      <CopilotHistorySidebar
+        conversations={[]}
+        activeConversationId="c1"
+        isLoading
+        onSelect={vi.fn()}
+        onNewChat={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(
+      8,
+    );
   });
 
   it('offers a load-more button only while more conversations remain', () => {
