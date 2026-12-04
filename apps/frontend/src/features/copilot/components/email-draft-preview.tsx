@@ -112,7 +112,7 @@ export function EmailDraftPreview({
                 srcDoc={createEmailPreviewDocument(bodyHtml)}
                 className={cn(
                   'block w-full rounded-lg border border-border/70 bg-white shadow-sm',
-                  compact ? 'h-56' : 'h-64',
+                  compact ? 'h-48 sm:h-52' : 'h-72 sm:h-80',
                 )}
               />
             </div>

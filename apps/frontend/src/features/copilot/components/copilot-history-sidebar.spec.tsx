@@ -147,6 +147,60 @@ describe('CopilotHistorySidebar', () => {
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
   });
 
+  it('searches conversations by title', () => {
+    render(
+      <CopilotHistorySidebar
+        conversations={CONVERSATIONS}
+        activeConversationId="c1"
+        isLoading={false}
+        onSelect={vi.fn()}
+        onNewChat={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Tìm trong lịch sử trò chuyện' }),
+      {
+        target: { value: 'email' },
+      },
+    );
+
+    expect(screen.getByText('Soạn email nhắc thanh toán')).toBeInTheDocument();
+    expect(screen.queryByText('Hỏi về công nợ ABC')).not.toBeInTheDocument();
+  });
+
+  it('groups dated conversations by recency', () => {
+    const today = new Date().toISOString();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    render(
+      <CopilotHistorySidebar
+        conversations={[
+          {
+            id: 'today',
+            title: 'Hôm nay',
+            createdAt: today,
+            lastMessageAt: today,
+          },
+          {
+            id: 'yesterday',
+            title: 'Hôm qua',
+            createdAt: yesterday.toISOString(),
+            lastMessageAt: yesterday.toISOString(),
+          },
+        ]}
+        activeConversationId="today"
+        isLoading={false}
+        onSelect={vi.fn()}
+        onNewChat={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('region', { name: 'Hôm nay' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Hôm qua' })).toBeInTheDocument();
+  });
+
   it('shows the load-more button as busy while the next page loads', () => {
     render(
       <CopilotHistorySidebar

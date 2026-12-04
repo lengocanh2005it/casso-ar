@@ -2,6 +2,7 @@ import { Bold, Italic, Link, List } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { TooltipLabel } from '@/components/shared/tooltip-label';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,6 +14,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { useUpdateCopilotDraft } from '../api/use-copilot-drafts';
 import type { CopilotDraft } from '../types';
 
@@ -33,7 +39,15 @@ export function DraftEditDialog({
   >(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
+  const savedSelectionRef = useRef<Range | null>(null);
   const [isBodyEmpty, setIsBodyEmpty] = useState(true);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkHref, setLinkHref] = useState('');
+  const [activeFormats, setActiveFormats] = useState({
+    bold: false,
+    italic: false,
+    insertUnorderedList: false,
+  });
   const update = useUpdateCopilotDraft();
 
   const setEditorNode = useCallback(
@@ -57,7 +71,34 @@ export function DraftEditDialog({
     setIsBodyEmpty(!(parsedBody.body.textContent ?? '').trim());
     setValidationError(null);
     setInvalidField(null);
+    setLinkOpen(false);
+    setLinkHref('');
   }, [open, draft]);
+
+  function saveSelection() {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || !editorRef.current) return;
+    if (editorRef.current.contains(selection.anchorNode)) {
+      savedSelectionRef.current = selection.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function restoreSelection() {
+    const range = savedSelectionRef.current;
+    if (!range) return;
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  }
+
+  function updateToolbarState() {
+    setActiveFormats({
+      bold: document.queryCommandState?.('bold') ?? false,
+      italic: document.queryCommandState?.('italic') ?? false,
+      insertUnorderedList:
+        document.queryCommandState?.('insertUnorderedList') ?? false,
+    });
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,13 +135,15 @@ export function DraftEditDialog({
   function applyFormat(command: 'bold' | 'italic' | 'insertUnorderedList') {
     editorRef.current?.focus();
     document.execCommand?.(command, false, undefined);
+    updateToolbarState();
     const nextBodyHtml = editorRef.current?.innerHTML ?? '';
     setBodyHtml(nextBodyHtml);
     setIsBodyEmpty(!(editorRef.current?.textContent ?? '').trim());
   }
 
-  function insertLink() {
-    const href = window.prompt('Nhập địa chỉ liên kết');
+  function insertLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const href = linkHref;
     if (!href?.trim()) return;
 
     let url: URL;
@@ -116,10 +159,14 @@ export function DraftEditDialog({
     }
 
     editorRef.current?.focus();
+    restoreSelection();
     document.execCommand?.('createLink', false, url.href);
+    setLinkOpen(false);
+    setLinkHref('');
     const nextBodyHtml = editorRef.current?.innerHTML ?? '';
     setBodyHtml(nextBodyHtml);
     setIsBodyEmpty(!(editorRef.current?.textContent ?? '').trim());
+    updateToolbarState();
   }
 
   function handleEditorInput() {
@@ -142,7 +189,7 @@ export function DraftEditDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="overscroll-contain">
+      <DialogContent className="max-h-[90vh] overflow-y-auto overscroll-contain sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Sửa bản nháp email</DialogTitle>
           <DialogDescription>
@@ -178,46 +225,104 @@ export function DraftEditDialog({
                 className="flex flex-wrap items-center gap-1 rounded-t-md border border-b-0 bg-muted/40 p-1"
                 role="toolbar"
               >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="In đậm"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => applyFormat('bold')}
-                >
-                  <Bold aria-hidden="true" className="size-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="In nghiêng"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => applyFormat('italic')}
-                >
-                  <Italic aria-hidden="true" className="size-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Danh sách"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => applyFormat('insertUnorderedList')}
-                >
-                  <List aria-hidden="true" className="size-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Thêm liên kết"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={insertLink}
-                >
-                  <Link aria-hidden="true" className="size-4" />
-                </Button>
+                <TooltipLabel label="In đậm">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="In đậm"
+                    aria-pressed={activeFormats.bold}
+                    className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      saveSelection();
+                    }}
+                    onClick={() => applyFormat('bold')}
+                  >
+                    <Bold aria-hidden="true" className="size-4" />
+                  </Button>
+                </TooltipLabel>
+                <TooltipLabel label="In nghiêng">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="In nghiêng"
+                    aria-pressed={activeFormats.italic}
+                    className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      saveSelection();
+                    }}
+                    onClick={() => applyFormat('italic')}
+                  >
+                    <Italic aria-hidden="true" className="size-4" />
+                  </Button>
+                </TooltipLabel>
+                <TooltipLabel label="Danh sách">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Danh sách"
+                    aria-pressed={activeFormats.insertUnorderedList}
+                    className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      saveSelection();
+                    }}
+                    onClick={() => applyFormat('insertUnorderedList')}
+                  >
+                    <List aria-hidden="true" className="size-4" />
+                  </Button>
+                </TooltipLabel>
+                <Popover open={linkOpen} onOpenChange={setLinkOpen}>
+                  <TooltipLabel label="Thêm liên kết">
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Thêm liên kết"
+                        onMouseDown={(event) => {
+                          event.preventDefault();
+                          saveSelection();
+                        }}
+                      >
+                        <Link aria-hidden="true" className="size-4" />
+                      </Button>
+                    </PopoverTrigger>
+                  </TooltipLabel>
+                  <PopoverContent className="p-3" align="start">
+                    <form className="space-y-3" onSubmit={insertLink}>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="draft-link-url">Địa chỉ liên kết</Label>
+                        <Input
+                          id="draft-link-url"
+                          type="url"
+                          inputMode="url"
+                          placeholder="https://…"
+                          value={linkHref}
+                          onChange={(event) => setLinkHref(event.target.value)}
+                          autoFocus
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setLinkOpen(false)}
+                        >
+                          Hủy
+                        </Button>
+                        <Button type="submit" size="sm">
+                          Thêm liên kết
+                        </Button>
+                      </div>
+                    </form>
+                  </PopoverContent>
+                </Popover>
               </div>
               <div className="relative">
                 {isBodyEmpty && (
@@ -225,12 +330,16 @@ export function DraftEditDialog({
                     Nhập nội dung email…
                   </span>
                 )}
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: contenteditable is the visual email editor */}
                 <div
                   ref={setEditorNode}
-                  contentEditable
                   {...editorAccessibilityProps}
-                  className="min-h-40 rounded-b-md border bg-background px-3 py-3 text-sm leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  contentEditable
+                  className="max-h-[38vh] min-h-48 overflow-y-auto rounded-b-md border bg-background px-3 py-3 text-sm leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onInput={handleEditorInput}
+                  onKeyUp={updateToolbarState}
+                  onMouseUp={updateToolbarState}
+                  onFocus={updateToolbarState}
                   suppressContentEditableWarning
                 />
               </div>

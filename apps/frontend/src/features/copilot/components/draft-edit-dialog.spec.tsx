@@ -112,13 +112,15 @@ describe('DraftEditDialog', () => {
       configurable: true,
       value: execCommand,
     });
-    const prompt = vi
-      .spyOn(window, 'prompt')
-      .mockReturnValueOnce('https://example.com')
-      .mockReturnValueOnce('javascript:alert(1)');
-
     renderDialog();
     fireEvent.click(screen.getByRole('button', { name: 'Thêm liên kết' }));
+    fireEvent.change(screen.getByLabelText('Địa chỉ liên kết'), {
+      target: { value: 'https://example.com' },
+    });
+    const firstLinkButtons = screen.getAllByRole('button', {
+      name: 'Thêm liên kết',
+    });
+    fireEvent.click(firstLinkButtons[firstLinkButtons.length - 1]);
     expect(execCommand).toHaveBeenCalledWith(
       'createLink',
       false,
@@ -126,7 +128,13 @@ describe('DraftEditDialog', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Thêm liên kết' }));
+    fireEvent.change(screen.getByLabelText('Địa chỉ liên kết'), {
+      target: { value: 'javascript:alert(1)' },
+    });
+    const secondLinkButtons = screen.getAllByRole('button', {
+      name: 'Thêm liên kết',
+    });
+    fireEvent.click(secondLinkButtons[secondLinkButtons.length - 1]);
     expect(execCommand).toHaveBeenCalledTimes(1);
-    expect(prompt).toHaveBeenCalledTimes(2);
   });
 });

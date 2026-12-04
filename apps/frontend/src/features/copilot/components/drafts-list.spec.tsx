@@ -169,7 +169,10 @@ describe('DraftsList', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sau' }));
     expect(await screen.findByText('Bản nháp cuối')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thao tác với Bản nháp cuối' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa bản nháp' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận' }));
 
     expect(await screen.findByText('Trang 1/2')).toBeInTheDocument();

@@ -1,4 +1,9 @@
-import { CircleAlert, FilePenLine, LoaderCircle } from 'lucide-react';
+import {
+  CircleAlert,
+  FilePenLine,
+  LoaderCircle,
+  MoreHorizontal,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -10,11 +15,15 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import {
   COPILOT_DRAFTS_PAGE_SIZE,
   useConfirmCopilotDraft,
@@ -55,6 +64,9 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
     null,
   );
   const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
+  const [actionMenuDraftId, setActionMenuDraftId] = useState<string | null>(
+    null,
+  );
   const totalPages = Math.max(
     1,
     Math.ceil((data?.total ?? 0) / COPILOT_DRAFTS_PAGE_SIZE),
@@ -146,8 +158,14 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
         const isDeleting = deletingDraftId === draft.id;
 
         return (
-          <Card key={draft.id} className="gap-3 p-4 shadow-none">
-            <CardHeader className="flex items-center justify-end px-0 pb-0">
+          <Card
+            key={draft.id}
+            className="gap-3 rounded-xl border-muted/80 p-3 shadow-none sm:p-4"
+          >
+            <CardHeader className="flex items-center justify-between gap-3 px-0 pb-0">
+              <span className="text-xs font-medium text-muted-foreground">
+                Email nhắc thanh toán
+              </span>
               <Badge variant="secondary">{STATUS_LABEL[draft.status]}</Badge>
             </CardHeader>
             <CardContent className="space-y-3 px-0 pt-0 text-sm">
@@ -158,54 +176,92 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
                 compact
               />
               {canSendManual && (
-                <div className="flex flex-wrap gap-2">
-                  {draft.status === 'PENDING' && draft.pendingActionId && (
-                    <Button
-                      size="sm"
-                      disabled={confirm.isPending}
-                      onClick={() => {
-                        if (!draft.pendingActionId) return;
-                        confirm.mutate(draft.pendingActionId, {
-                          onSuccess: () =>
-                            toast.success('Đã gửi email nhắc thanh toán.'),
-                          onError: () =>
-                            toast.error(
-                              'Không thể gửi email nhắc thanh toán. Vui lòng thử lại.',
-                            ),
-                        });
-                      }}
-                    >
-                      Xác nhận gửi
-                    </Button>
-                  )}
+                <div className="flex items-center justify-between gap-3 border-t pt-3">
+                  <div className="flex flex-wrap gap-2">
+                    {draft.status === 'PENDING' && draft.pendingActionId && (
+                      <Button
+                        size="sm"
+                        disabled={confirm.isPending}
+                        onClick={() => {
+                          if (!draft.pendingActionId) return;
+                          confirm.mutate(draft.pendingActionId, {
+                            onSuccess: () =>
+                              toast.success('Đã gửi email nhắc thanh toán.'),
+                            onError: () =>
+                              toast.error(
+                                'Không thể gửi email nhắc thanh toán. Vui lòng thử lại.',
+                              ),
+                          });
+                        }}
+                      >
+                        Xác nhận gửi
+                      </Button>
+                    )}
+                    {MUTABLE_STATUSES.includes(draft.status) && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={reopen.isPending}
+                        onClick={() => {
+                          reopen.mutate(draft.id, {
+                            onError: () =>
+                              toast.error(
+                                'Không thể chuẩn bị email. Vui lòng thử lại.',
+                              ),
+                          });
+                        }}
+                      >
+                        Gửi để xác nhận
+                      </Button>
+                    )}
+                  </div>
                   {MUTABLE_STATUSES.includes(draft.status) && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={reopen.isPending}
-                      onClick={() => {
-                        reopen.mutate(draft.id, {
-                          onError: () =>
-                            toast.error(
-                              'Không thể chuẩn bị email. Vui lòng thử lại.',
-                            ),
-                        });
-                      }}
+                    <Popover
+                      open={actionMenuDraftId === draft.id}
+                      onOpenChange={(open) =>
+                        setActionMenuDraftId(open ? draft.id : null)
+                      }
                     >
-                      Gửi để xác nhận
-                    </Button>
-                  )}
-                  {MUTABLE_STATUSES.includes(draft.status) && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setEditingDraft(draft);
-                        setEditDialogOpen(true);
-                      }}
-                    >
-                      Sửa
-                    </Button>
+                      <PopoverTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Thao tác với ${draft.subject}`}
+                          disabled={deletingDraftId !== null}
+                        >
+                          <MoreHorizontal
+                            aria-hidden="true"
+                            className="size-4"
+                          />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-36 p-1" align="end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="w-full justify-start"
+                          onClick={() => {
+                            setEditingDraft(draft);
+                            setEditDialogOpen(true);
+                            setActionMenuDraftId(null);
+                          }}
+                        >
+                          Sửa bản nháp
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="w-full justify-start text-destructive hover:text-destructive"
+                          onClick={() => {
+                            setDeleteDialogDraftId(draft.id);
+                            setActionMenuDraftId(null);
+                          }}
+                        >
+                          Xóa bản nháp
+                        </Button>
+                      </PopoverContent>
+                    </Popover>
                   )}
                   {MUTABLE_STATUSES.includes(draft.status) && (
                     <AlertDialog
@@ -215,16 +271,6 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
                         setDeleteDialogDraftId(open ? draft.id : null);
                       }}
                     >
-                      <AlertDialogTrigger asChild>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={deletingDraftId !== null}
-                          onClick={() => setDeleteDialogDraftId(draft.id)}
-                        >
-                          Xóa
-                        </Button>
-                      </AlertDialogTrigger>
                       <AlertDialogContent className="overscroll-contain">
                         <AlertDialogHeader>
                           <AlertDialogTitle>Xóa bản nháp?</AlertDialogTitle>
