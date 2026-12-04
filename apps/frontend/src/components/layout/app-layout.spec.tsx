@@ -90,6 +90,13 @@ describe('AppLayout', () => {
     expect(
       (await screen.findAllByRole('button', { name: 'Thông báo' })).length,
     ).toBeGreaterThan(0);
+    expect(screen.getByTestId('mobile-app-header')).toHaveAttribute(
+      'aria-label',
+      'Thanh điều hướng di động',
+    );
+    expect(screen.getByTestId('mobile-app-header')).toHaveClass(
+      'pt-[calc(0.75rem+env(safe-area-inset-top))]',
+    );
   });
 
   it('does not render AlertBell or open an alerts SSE connection for a non-OWNER', async () => {

@@ -42,7 +42,11 @@ export function AppLayout() {
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex items-center gap-3 border-b border-border px-4 py-3 md:hidden">
+          <nav
+            data-testid="mobile-app-header"
+            aria-label="Thanh điều hướng di động"
+            className="flex items-center gap-3 border-b border-border px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:hidden"
+          >
             <MobileSidebarWrapper />
             <span className="text-base font-semibold text-primary">
               Casso AR
@@ -51,7 +55,7 @@ export function AppLayout() {
               <AlertBell />
               <ThemeToggle className="pointer-hover:hover:bg-accent" />
             </div>
-          </header>
+          </nav>
 
           <main
             id="main-content"

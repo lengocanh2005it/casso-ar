@@ -32,12 +32,13 @@ export function ReceivablesPage() {
   const search = searchParams.get('search') ?? '';
   const debouncedSearch = useDebouncedValue(search, 250);
   const page = Number(searchParams.get('page') ?? '1');
-  const { data, isPending, isError, isPlaceholderData } = useReceivables(
-    { status, customerId, search: debouncedSearch || undefined },
-    page,
-    20,
-    { keepPreviousPage: true },
-  );
+  const { data, isPending, isError, isPlaceholderData, isFetching, refetch } =
+    useReceivables(
+      { status, customerId, search: debouncedSearch || undefined },
+      page,
+      20,
+      { keepPreviousPage: true },
+    );
   // An empty placeholder is the previous filter's result; its empty state
   // would describe the wrong filter, so show the skeleton instead.
   const showsEmptyPlaceholder = isPlaceholderData && data?.items.length === 0;
@@ -131,9 +132,24 @@ export function ReceivablesPage() {
       <SectionCard className="overflow-hidden">
         {(isPending || showsEmptyPlaceholder) && <TableSkeleton rows={5} />}
         {isError && (
-          <p role="status" aria-live="polite" className="text-destructive">
-            Không thể tải danh sách công nợ. Vui lòng thử lại.
-          </p>
+          <div
+            role="alert"
+            aria-live="polite"
+            className="flex flex-wrap items-center gap-3"
+          >
+            <p className="text-destructive">
+              Không thể tải danh sách công nợ. Vui lòng thử lại.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              {isFetching ? 'Đang thử lại…' : 'Thử lại'}
+            </Button>
+          </div>
         )}
         {data && !showsEmptyPlaceholder && (
           <div

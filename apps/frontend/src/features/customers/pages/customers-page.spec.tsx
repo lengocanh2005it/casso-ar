@@ -213,4 +213,44 @@ describe('CustomersPage', () => {
       screen.queryByText('Chưa có khách hàng nào'),
     ).not.toBeInTheDocument();
   });
+
+  it('lets the user retry when loading customers fails', async () => {
+    apiRequest.mockReset();
+    apiRequest
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: 'customer-1',
+            name: 'Công ty B',
+            taxCode: '0100',
+            email: null,
+            phone: null,
+            defaultPaymentTermDays: 30,
+            creditLimit: null,
+            priority: 1,
+            createdAt: '2026-08-01T00:00:00.000Z',
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 20,
+      });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <CustomersPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText('Không thể tải danh sách khách hàng.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('Công ty B')).toBeInTheDocument();
+  });
 });

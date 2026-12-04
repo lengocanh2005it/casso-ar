@@ -3,6 +3,7 @@ import { Search, Users } from 'lucide-react';
 import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
 import { CardPagination } from '@/components/shared/card-pagination';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/auth-context';
@@ -19,10 +20,8 @@ export function CustomersPage() {
   const search = searchParams.get('search') ?? '';
   const debouncedSearch = useDebouncedValue(search, 250);
   const page = Number(searchParams.get('page') ?? '1');
-  const { data, isPending, isError, isPlaceholderData } = useCustomers(
-    debouncedSearch,
-    page,
-  );
+  const { data, isPending, isError, isPlaceholderData, isFetching, refetch } =
+    useCustomers(debouncedSearch, page);
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
   // An empty placeholder is the previous search's result; its empty state
   // would describe the wrong search, so show the skeleton instead.
@@ -61,9 +60,24 @@ export function CustomersPage() {
       <SectionCard className="overflow-hidden">
         {(isPending || showsEmptyPlaceholder) && <TableSkeleton rows={5} />}
         {isError && (
-          <p role="alert" aria-live="polite" className="text-destructive">
-            Không thể tải danh sách khách hàng.
-          </p>
+          <div
+            role="alert"
+            aria-live="polite"
+            className="flex flex-wrap items-center gap-3"
+          >
+            <p className="text-destructive">
+              Không thể tải danh sách khách hàng.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isFetching}
+              onClick={() => void refetch()}
+            >
+              {isFetching ? 'Đang thử lại…' : 'Thử lại'}
+            </Button>
+          </div>
         )}
         {data && !showsEmptyPlaceholder && (
           <div

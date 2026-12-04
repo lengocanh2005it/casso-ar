@@ -5,8 +5,12 @@ import {
 } from './fixtures/data-table-api-fixture';
 import {
   assertCellContentWithinCell,
+  assertDarkModeContrast,
+  assertHitTestable,
+  assertMinTapTarget,
   assertNoHorizontalScroll,
   assertRowHeightAtMost,
+  assertTextInsideContainer,
   openRoute,
 } from './layout-invariants';
 
@@ -67,6 +71,70 @@ async function assertResponsiveGrid(
 }
 
 test.describe('data tables', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`shared navigation and page actions stay reachable in ${theme} mode`, async ({
+      page,
+      viewport,
+    }) => {
+      await page.addInitScript((value) => {
+        localStorage.setItem('casso-ar:theme', value);
+      }, theme);
+      await page.setViewportSize({
+        width: viewport?.width ?? 390,
+        height: 480,
+      });
+      await openDataTable(page, '/receivables');
+      await assertTextInsideContainer(
+        page.getByRole('heading', { name: 'Công nợ', exact: true }),
+        'main',
+      );
+      for (const label of ['Xuất CSV', 'Nhập hóa đơn', 'Tạo khoản phải thu']) {
+        const selector = `main button:text-is("${label}")`;
+        await assertTextInsideContainer(page.locator(selector), 'main');
+        await assertHitTestable(page, selector);
+      }
+      if (theme === 'dark') await assertDarkModeContrast(page);
+      if ((viewport?.width ?? 0) < 768) {
+        await assertMinTapTarget(
+          page,
+          'button[aria-label="Mở menu điều hướng"]',
+          44,
+        );
+        await page.getByRole('button', { name: 'Mở menu điều hướng' }).click();
+        await expect(
+          page.getByRole('dialog', { name: 'Menu điều hướng' }),
+        ).toBeVisible();
+      }
+      const navigation = page.getByRole('navigation', {
+        name: 'Điều hướng chính',
+        exact: true,
+      });
+      await expect(
+        navigation.getByRole('link', { name: 'Công nợ', exact: true }),
+      ).toHaveAttribute('aria-current', 'page');
+      const settings = navigation.getByRole('link', {
+        name: 'Cài đặt',
+        exact: true,
+      });
+      await settings.scrollIntoViewIfNeeded();
+      await settings.focus();
+      await expect(settings).toBeFocused();
+      await assertHitTestable(
+        page,
+        'nav[aria-label="Điều hướng chính"]:visible a[href="/settings"]',
+      );
+      if (theme === 'dark') await assertDarkModeContrast(page);
+      if ((viewport?.width ?? 0) < 768) {
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toBeHidden();
+        await expect(
+          page.getByRole('button', { name: 'Mở menu điều hướng' }),
+        ).toBeFocused();
+      }
+      await assertNoHorizontalScroll(page);
+    });
+  }
+
   test('customers table clips and reveals the full long name', async ({
     page,
     viewport,

@@ -25,13 +25,13 @@ export function PageHeading({
   return (
     <div
       className={cn(
-        'flex flex-col items-start justify-between gap-4 sm:flex-row',
+        'flex min-w-0 flex-col items-start justify-between gap-4 sm:flex-row sm:flex-wrap',
         className,
       )}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex min-w-0 max-w-full items-start gap-3">
         {Icon && <HeaderIcon icon={Icon} tone={tone} />}
-        <div>
+        <div className="min-w-0 break-words">
           <p className="text-sm font-medium text-primary">{eyebrow}</p>
           <h1 className="mt-1 text-balance text-2xl font-semibold tracking-tight">
             {title}
@@ -43,7 +43,7 @@ export function PageHeading({
           ) : null}
         </div>
       </div>
-      {actions}
+      {actions && <div className="max-w-full">{actions}</div>}
     </div>
   );
 }

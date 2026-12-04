@@ -126,7 +126,10 @@ export function ExceptionsPage() {
               setParam('status', value, { resetPage: true, replace: true })
             }
           >
-            <SelectTrigger aria-label="Lọc theo trạng thái" className="w-52">
+            <SelectTrigger
+              aria-label="Lọc theo trạng thái"
+              className="w-full sm:w-52"
+            >
               <SelectValue placeholder="Tất cả trạng thái" />
             </SelectTrigger>
             <SelectContent>

@@ -6,6 +6,7 @@ import { CardPagination } from '@/components/shared/card-pagination';
 import { TrendMonthsSelect } from '@/components/shared/trend-months-select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useCsvExport } from '@/lib/use-csv-export';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
 import { exportAgingReportCsv } from '../api/reports-api';
@@ -47,6 +48,17 @@ function ChartLoadingFallback() {
       className="flex h-80 items-center justify-center text-sm text-muted-foreground"
     >
       Đang tải biểu đồ…
+    </div>
+  );
+}
+
+function ReportLoadingState({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="space-y-2">
+      <span className="sr-only">{label}…</span>
+      <Skeleton className="h-8 w-2/3" />
+      <Skeleton className="h-8 w-full" />
+      <Skeleton className="h-8 w-5/6" />
     </div>
   );
 }
@@ -135,11 +147,7 @@ export function ReportsPage() {
   }
 
   if (summaryQuery.isPending || agingQuery.isPending) {
-    return (
-      <p role="status" aria-live="polite">
-        Đang tải báo cáo…
-      </p>
-    );
+    return <ReportLoadingState label="Đang tải báo cáo" />;
   }
 
   if (summaryQuery.isError || agingQuery.isError) {
@@ -233,9 +241,7 @@ export function ReportsPage() {
             onBucketChange={setAgingBucket}
           />
           {customerAgingQuery.isPending && (
-            <p role="status" aria-live="polite">
-              Đang tải công nợ khách hàng…
-            </p>
+            <ReportLoadingState label="Đang tải công nợ khách hàng" />
           )}
           {customerAgingQuery.isError && (
             <div role="alert" className="flex flex-wrap items-center gap-3">
@@ -300,9 +306,7 @@ export function ReportsPage() {
         </CardHeader>
         <CardContent>
           {trendQuery.isPending && (
-            <p role="status" aria-live="polite">
-              Đang tải xu hướng…
-            </p>
+            <ReportLoadingState label="Đang tải xu hướng" />
           )}
           {trendQuery.isError && (
             <div role="alert" className="flex flex-wrap items-center gap-3">
