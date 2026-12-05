@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { PasswordInput } from '@/components/shared/password-input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { InlineFormError } from '@/components/ui/inline-form-error';
@@ -257,10 +258,9 @@ export function SignupPage() {
 
           <div className="space-y-2">
             <Label htmlFor="password">Mật khẩu</Label>
-            <Input
+            <PasswordInput
               className="h-11"
               id="password"
-              type="password"
               name="password"
               required
               minLength={8}

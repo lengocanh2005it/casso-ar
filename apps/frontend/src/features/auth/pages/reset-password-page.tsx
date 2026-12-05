@@ -1,9 +1,9 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { PasswordInput } from '@/components/shared/password-input';
 import { Button } from '@/components/ui/button';
 import { InlineFormError } from '@/components/ui/inline-form-error';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { apiRequest } from '@/lib/api-client';
@@ -72,10 +72,9 @@ export function ResetPasswordPage() {
 
         <div className="space-y-2">
           <Label htmlFor="newPassword">Mật khẩu mới</Label>
-          <Input
+          <PasswordInput
             className="h-11"
             id="newPassword"
-            type="password"
             name="newPassword"
             required
             minLength={8}

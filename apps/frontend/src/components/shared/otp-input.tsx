@@ -47,6 +47,17 @@ export function OtpInput({ length = 6, value, onChange }: OtpInputProps) {
           maxLength={1}
           value={value[i] ?? ''}
           onChange={(e) => handleChange(i, e.target.value)}
+          onPaste={(event) => {
+            if (i !== 0) return;
+            const pasted = event.clipboardData
+              .getData('text')
+              .replace(/\D/g, '')
+              .slice(0, length);
+            if (!pasted) return;
+            event.preventDefault();
+            onChange(pasted);
+            inputRefs.current[Math.min(pasted.length, length) - 1]?.focus();
+          }}
           onKeyDown={(e) => handleKeyDown(i, e)}
           className="size-11 text-center text-lg"
         />
