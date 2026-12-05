@@ -47,9 +47,9 @@ describe('TemplateDialog', () => {
     fireEvent.change(screen.getByRole('textbox', { name: /tiêu đề/i }), {
       target: { value: 'Nhắc hóa đơn {{invoiceNumber}}' },
     });
-    fireEvent.change(screen.getByRole('textbox', { name: /nội dung/i }), {
-      target: { value: '<p>Chào {{customerName}}</p>' },
-    });
+    const editor = screen.getByRole('textbox', { name: /nội dung/i });
+    editor.innerHTML = '<p>Chào {{customerName}}</p>';
+    fireEvent.input(editor);
 
     const preview = screen.getByTitle(
       'Bản xem trước nội dung email',
@@ -63,9 +63,9 @@ describe('TemplateDialog', () => {
   it('leaves unsupported variable names intact in the preview', () => {
     render(<TemplateDialog template={null} open onOpenChange={vi.fn()} />);
 
-    fireEvent.change(screen.getByRole('textbox', { name: /nội dung/i }), {
-      target: { value: '<p>{{constructor}}</p>' },
-    });
+    const editor = screen.getByRole('textbox', { name: /nội dung/i });
+    editor.innerHTML = '<p>{{constructor}}</p>';
+    fireEvent.input(editor);
 
     const preview = screen.getByTitle(
       'Bản xem trước nội dung email',
@@ -89,7 +89,8 @@ describe('TemplateDialog', () => {
       <TemplateDialog template={template} open onOpenChange={vi.fn()} />,
     );
     const body = screen.getByRole('textbox', { name: /nội dung/i });
-    fireEvent.change(body, { target: { value: '<p>Bản nháp đang sửa</p>' } });
+    body.innerHTML = '<p>Bản nháp đang sửa</p>';
+    fireEvent.input(body);
 
     rerender(
       <TemplateDialog
@@ -111,12 +112,18 @@ describe('TemplateDialog', () => {
     );
 
     expect(
-      (
-        screen.getByRole('textbox', {
-          name: /nội dung/i,
-        }) as HTMLTextAreaElement
-      ).value,
-    ).toBe('<p>Bản nháp đang sửa</p>');
+      screen.getByRole('textbox', { name: /nội dung/i }),
+    ).toHaveTextContent('Bản nháp đang sửa');
+  });
+
+  it('provides familiar formatting controls for business users', () => {
+    render(<TemplateDialog template={template} open onOpenChange={vi.fn()} />);
+
+    expect(screen.getByRole('toolbar')).toHaveAccessibleName(
+      'Định dạng nội dung email',
+    );
+    expect(screen.getByRole('button', { name: 'In đậm' })).toBeInTheDocument();
+    expect(screen.getByText('Soạn như email thông thường')).toBeInTheDocument();
   });
 
   it('shows the CID markup for an uploaded image', () => {

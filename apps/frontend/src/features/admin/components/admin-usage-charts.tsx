@@ -134,6 +134,7 @@ export function AdminUsageCharts({
                   tickLine={false}
                   axisLine={false}
                   tick={CHART_TICK}
+                  minTickGap={12}
                   tickFormatter={formatNumber}
                 />
                 <YAxis
@@ -196,6 +197,8 @@ export function AdminUsageCharts({
                   tickLine={false}
                   axisLine={false}
                   tick={CHART_TICK}
+                  interval="preserveStartEnd"
+                  minTickGap={12}
                   tickFormatter={(value: string) => formatTrendDate(value)}
                 />
                 <YAxis

@@ -6,6 +6,7 @@ import { CardPagination } from '@/components/shared/card-pagination';
 import { TrendMonthsSelect } from '@/components/shared/trend-months-select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { QueryError } from '@/components/ui/query-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCsvExport } from '@/lib/use-csv-export';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
@@ -152,22 +153,14 @@ export function ReportsPage() {
 
   if (summaryQuery.isError || agingQuery.isError) {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-3">
-        <p className="text-destructive">Không thể tải dữ liệu báo cáo.</p>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={summaryQuery.isFetching || agingQuery.isFetching}
-          onClick={() => {
-            void summaryQuery.refetch();
-            void agingQuery.refetch();
-          }}
-        >
-          {summaryQuery.isFetching || agingQuery.isFetching
-            ? 'Đang thử lại…'
-            : 'Thử lại'}
-        </Button>
-      </div>
+      <QueryError
+        message="Không thể tải dữ liệu báo cáo."
+        onRetry={() => {
+          void summaryQuery.refetch();
+          void agingQuery.refetch();
+        }}
+        isRetrying={summaryQuery.isFetching || agingQuery.isFetching}
+      />
     );
   }
 
@@ -244,19 +237,11 @@ export function ReportsPage() {
             <ReportLoadingState label="Đang tải công nợ khách hàng" />
           )}
           {customerAgingQuery.isError && (
-            <div role="alert" className="flex flex-wrap items-center gap-3">
-              <p className="text-destructive">
-                Không thể tải báo cáo công nợ khách hàng.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={customerAgingQuery.isFetching}
-                onClick={() => void customerAgingQuery.refetch()}
-              >
-                {customerAgingQuery.isFetching ? 'Đang thử lại…' : 'Thử lại'}
-              </Button>
-            </div>
+            <QueryError
+              message="Không thể tải báo cáo công nợ khách hàng."
+              onRetry={() => void customerAgingQuery.refetch()}
+              isRetrying={customerAgingQuery.isFetching}
+            />
           )}
           {customerAgingQuery.data &&
             customerAgingQuery.data.total === 0 &&
@@ -309,19 +294,11 @@ export function ReportsPage() {
             <ReportLoadingState label="Đang tải xu hướng" />
           )}
           {trendQuery.isError && (
-            <div role="alert" className="flex flex-wrap items-center gap-3">
-              <p className="text-destructive">
-                Không thể tải dữ liệu xu hướng.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={trendQuery.isFetching}
-                onClick={() => void trendQuery.refetch()}
-              >
-                {trendQuery.isFetching ? 'Đang thử lại…' : 'Thử lại'}
-              </Button>
-            </div>
+            <QueryError
+              message="Không thể tải dữ liệu xu hướng."
+              onRetry={() => void trendQuery.refetch()}
+              isRetrying={trendQuery.isFetching}
+            />
           )}
           {trendQuery.data && (
             <Suspense fallback={<ChartLoadingFallback />}>

@@ -49,7 +49,7 @@ export function CustomerAgingFilters({
   onBucketChange,
 }: CustomerAgingFiltersProps) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-muted/20 p-3 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-3 rounded-xl border bg-muted/20 p-3 sm:flex-row sm:items-end">
       <Input
         name="search"
         autoComplete="off"

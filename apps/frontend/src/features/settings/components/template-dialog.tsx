@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { EmailRichEditor } from '@/components/shared/email-rich-editor';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,7 +12,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { createEmailPreviewDocument } from '@/lib/email-preview-document';
 import type { EmailTemplate } from '@/lib/use-email-templates';
 import {
@@ -165,28 +165,18 @@ export function TemplateDialog({
             </Label>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="template-body" className="text-sm font-medium">
-                  Nội dung email
-                </Label>
-                <span className="rounded border bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-                  HTML
-                </span>
-              </div>
-              <Textarea
+              <Label htmlFor="template-body" className="text-sm font-medium">
+                Nội dung email
+              </Label>
+              <EmailRichEditor
                 id="template-body"
-                name="bodyHtml"
-                rows={14}
-                spellCheck={false}
                 value={bodyHtml}
-                onChange={(event) => setBodyHtml(event.target.value)}
-                placeholder={
-                  '<p>Chào {{customerName}},</p>\n<p>Hóa đơn {{invoiceNumber}} còn {{remainingAmount}} VND chưa thanh toán.</p>'
-                }
-                className="min-h-64 resize-y bg-muted/20 font-mono text-xs leading-6"
+                onChange={setBodyHtml}
+                placeholder="Chào {{customerName}}, bạn vui lòng thanh toán hóa đơn {{invoiceNumber}}."
               />
               <p className="text-xs text-muted-foreground">
-                Viết HTML trực tiếp. Thay đổi sẽ hiện ngay trong bản xem trước.
+                Dùng thanh công cụ để định dạng. Thay đổi sẽ hiện ngay trong bản
+                xem trước.
               </p>
             </div>
 
