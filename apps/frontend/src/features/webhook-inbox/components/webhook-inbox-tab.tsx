@@ -104,7 +104,7 @@ export function WebhookInboxTab() {
       </SectionCard>
       <div className="flex items-center justify-between">
         <p className="tabular-nums text-sm text-muted-foreground">
-          Trang {page} / {totalPages} • {total} webhook
+          Trang {page} / {totalPages} • {total} giao dịch
         </p>
         <div className="flex gap-2">
           <Button
