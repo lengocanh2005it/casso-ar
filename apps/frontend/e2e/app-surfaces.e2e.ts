@@ -903,8 +903,8 @@ const SETTINGS_TABS = [
   ['Người dùng', 'users'],
   ['Mẫu email', 'templates'],
   ['Email riêng', 'smtp'],
-  ['Nhật ký', 'audit-log'],
-  ['Webhook', 'webhook-inbox'],
+  ['Nhật ký hoạt động', 'audit-log'],
+  ['Giao dịch nhận vào', 'webhook-inbox'],
 ] as const;
 
 type SettingsTab = (typeof SETTINGS_TABS)[number][1];
@@ -1009,7 +1009,7 @@ async function waitForSettingsFixture(
     ).toBeVisible();
   } else {
     if (count === 0) {
-      await expect(page.getByText('Chưa có webhook nào.')).toBeVisible();
+      await expect(page.getByText('Chưa có giao dịch nhận vào.')).toBeVisible();
     } else {
       await expect(
         page.getByRole('button', { name: `Sao chép mã transaction-${count}` }),

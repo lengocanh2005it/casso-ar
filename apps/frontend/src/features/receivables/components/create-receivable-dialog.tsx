@@ -58,7 +58,7 @@ export function CreateReceivableDialog() {
       <DialogTrigger asChild>
         <Button>Tạo khoản phải thu</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Tạo khoản phải thu</DialogTitle>
         </DialogHeader>
@@ -143,9 +143,11 @@ export function CreateReceivableDialog() {
               Không thể tạo khoản phải thu.
             </p>
           )}
-          <Button type="submit" disabled={mutation.isPending || !customerId}>
-            {mutation.isPending ? 'Đang lưu…' : 'Tạo'}
-          </Button>
+          <div className="flex justify-end pt-2">
+            <Button type="submit" disabled={mutation.isPending || !customerId}>
+              {mutation.isPending ? 'Đang lưu…' : 'Tạo khoản phải thu'}
+            </Button>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

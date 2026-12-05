@@ -98,7 +98,7 @@ export function SmtpConfigDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {existingConfig ? 'Sửa cấu hình SMTP' : 'Cấu hình SMTP'}
+            {existingConfig ? 'Sửa kết nối email' : 'Kết nối email riêng'}
           </DialogTitle>
           <DialogDescription>
             Casso sẽ kiểm tra kết nối và gửi một email xác nhận trước khi lưu.
@@ -106,7 +106,7 @@ export function SmtpConfigDialog({
         </DialogHeader>
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-2">
-            <Label htmlFor="smtp-host">Máy chủ (host)</Label>
+            <Label htmlFor="smtp-host">Máy chủ email</Label>
             <Input
               id="smtp-host"
               name="host"
@@ -117,7 +117,7 @@ export function SmtpConfigDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="smtp-port">Cổng (port)</Label>
+            <Label htmlFor="smtp-port">Cổng kết nối</Label>
             <Input
               id="smtp-port"
               name="port"
@@ -160,7 +160,7 @@ export function SmtpConfigDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="smtp-from-address">Gửi từ (from-address)</Label>
+            <Label htmlFor="smtp-from-address">Địa chỉ gửi</Label>
             <Input
               id="smtp-from-address"
               name="fromAddress"

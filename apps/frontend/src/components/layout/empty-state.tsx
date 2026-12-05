@@ -24,7 +24,9 @@ export function EmptyState({
       data-testid="empty-state"
       className={cn(
         'motion-safe:animate-fade-up motion-reduce:animate-none flex flex-col items-center justify-center rounded-xl border border-dashed bg-muted/20 text-center',
-        density === 'compact' ? 'min-h-28 gap-2 p-4' : 'min-h-40 gap-3 p-6',
+        density === 'compact'
+          ? 'min-h-28 gap-2 p-4'
+          : 'min-h-36 gap-2.5 p-5 sm:p-6',
         className,
       )}
     >
@@ -36,14 +38,14 @@ export function EmptyState({
         />
       </div>
       <div className="max-w-md space-y-1">
-        <p className="font-medium text-foreground">{title}</p>
+        <p className="text-balance font-medium text-foreground">{title}</p>
         {description ? (
           <p className="text-pretty text-sm text-muted-foreground">
             {description}
           </p>
         ) : null}
       </div>
-      {action ? <div>{action}</div> : null}
+      {action ? <div className="mt-1">{action}</div> : null}
     </div>
   );
 }

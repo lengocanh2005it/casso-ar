@@ -100,11 +100,14 @@ describe('WebhookInboxTab', () => {
     renderTab();
 
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Webhook' }),
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Giao dịch nhận vào',
+      }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Theo dõi giao dịch nhận từ Casso Flow / Casso Balance Hook.',
+        'Theo dõi giao dịch được nhận từ các kết nối ngân hàng.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Thất bại')).toBeInTheDocument();

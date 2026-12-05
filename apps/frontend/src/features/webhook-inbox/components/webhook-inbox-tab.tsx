@@ -83,8 +83,8 @@ export function WebhookInboxTab() {
     <div className="space-y-4">
       <SectionHeading
         icon={Webhook}
-        title="Webhook"
-        description="Theo dõi giao dịch nhận từ Casso Flow / Casso Balance Hook."
+        title="Giao dịch nhận vào"
+        description="Theo dõi giao dịch được nhận từ các kết nối ngân hàng."
       />
       <WebhookInboxFiltersBar values={values} onChange={updateFilterValues} />
       <SectionCard>
@@ -92,7 +92,7 @@ export function WebhookInboxTab() {
           <TableSkeleton rows={5} />
         ) : inboxQuery.isError ? (
           <QueryError
-            message="Không thể tải danh sách webhook."
+            message="Không thể tải danh sách giao dịch nhận vào."
             onRetry={() => void inboxQuery.refetch()}
             isRetrying={inboxQuery.isFetching}
           />

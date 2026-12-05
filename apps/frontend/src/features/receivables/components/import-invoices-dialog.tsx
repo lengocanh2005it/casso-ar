@@ -108,7 +108,11 @@ export function ImportInvoicesDialog() {
                 {file?.name ?? 'Chưa chọn tệp'}
               </span>
             </div>
-            <Button onClick={onUpload} disabled={!file || uploading}>
+            <Button
+              className="w-full sm:w-auto"
+              onClick={onUpload}
+              disabled={!file || uploading}
+            >
               {uploading ? 'Đang tải lên…' : 'Tải lên'}
             </Button>
           </div>

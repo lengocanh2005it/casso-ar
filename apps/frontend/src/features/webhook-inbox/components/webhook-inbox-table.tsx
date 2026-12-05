@@ -187,8 +187,8 @@ export function WebhookInboxEmpty() {
     <EmptyState
       density="compact"
       icon={Webhook}
-      title="Chưa có webhook nào."
-      description="Điều chỉnh bộ lọc hoặc chờ webhook mới từ Casso Flow."
+      title="Chưa có giao dịch nhận vào."
+      description="Điều chỉnh bộ lọc hoặc chờ giao dịch mới từ kết nối ngân hàng."
     />
   );
 }
