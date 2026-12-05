@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -70,6 +71,11 @@ export function DisputeDialog({
           <DialogTitle>
             {isDisputed ? 'Đóng tranh chấp' : 'Mở tranh chấp'}
           </DialogTitle>
+          <DialogDescription>
+            {isDisputed
+              ? 'Xác nhận khi vấn đề của khoản phải thu đã được giải quyết.'
+              : 'Ghi lại lý do để mọi người cùng theo dõi khoản phải thu này.'}
+          </DialogDescription>
         </DialogHeader>
         {isDisputed ? (
           <Button

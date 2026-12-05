@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -61,6 +62,9 @@ export function CreateReceivableDialog() {
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Tạo khoản phải thu</DialogTitle>
+          <DialogDescription>
+            Nhập thông tin khoản tiền khách hàng cần thanh toán.
+          </DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"

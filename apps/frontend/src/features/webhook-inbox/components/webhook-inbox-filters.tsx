@@ -1,3 +1,5 @@
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -24,8 +26,11 @@ export function WebhookInboxFiltersBar({
   values,
   onChange,
 }: WebhookInboxFiltersBarProps) {
+  const hasFilters =
+    values.status !== 'ALL' || values.providerTransactionId.length > 0;
+
   return (
-    <div className="grid gap-4 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-2">
+    <div className="grid gap-4 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
       <div className="space-y-2">
         <Label htmlFor="webhook-inbox-status">Trạng thái</Label>
         <Select
@@ -67,6 +72,19 @@ export function WebhookInboxFiltersBar({
           }
         />
       </div>
+      {hasFilters && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-end"
+          aria-label="Xóa bộ lọc giao dịch nhận vào"
+          onClick={() => onChange({ status: 'ALL', providerTransactionId: '' })}
+        >
+          <X aria-hidden="true" />
+          Xóa bộ lọc
+        </Button>
+      )}
     </div>
   );
 }
