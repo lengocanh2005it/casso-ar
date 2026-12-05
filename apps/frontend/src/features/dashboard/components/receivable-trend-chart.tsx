@@ -55,7 +55,7 @@ export function ReceivableTrendChart({ trend }: { trend: ReportsTrend }) {
         icon={TrendingUp}
         title="Chưa có dữ liệu xu hướng"
         description="Biểu đồ sẽ hiển thị khi có khoản phải thu phát sinh."
-        className="h-72"
+        className="h-64"
       />
     );
   }

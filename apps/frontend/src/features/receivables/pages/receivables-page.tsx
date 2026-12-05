@@ -5,6 +5,7 @@ import { SectionCard } from '@/components/layout/section-card';
 import { CardPagination } from '@/components/shared/card-pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { QueryError } from '@/components/ui/query-error';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/contexts/auth-context';
@@ -100,7 +101,8 @@ export function ReceivablesPage() {
           </div>
         }
       />
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-sm sm:flex-row sm:items-center sm:p-4">
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-sm sm:flex-row sm:items-end sm:p-4">
+        <span className="sr-only">Bộ lọc công nợ</span>
         <div className="relative min-w-0 flex-1">
           <Search
             aria-hidden="true"
@@ -132,24 +134,11 @@ export function ReceivablesPage() {
       <SectionCard className="overflow-hidden">
         {(isPending || showsEmptyPlaceholder) && <TableSkeleton rows={5} />}
         {isError && (
-          <div
-            role="alert"
-            aria-live="polite"
-            className="flex flex-wrap items-center gap-3"
-          >
-            <p className="text-destructive">
-              Không thể tải danh sách công nợ. Vui lòng thử lại.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isFetching}
-              onClick={() => void refetch()}
-            >
-              {isFetching ? 'Đang thử lại…' : 'Thử lại'}
-            </Button>
-          </div>
+          <QueryError
+            message="Không thể tải danh sách công nợ. Vui lòng thử lại."
+            onRetry={() => void refetch()}
+            isRetrying={isFetching}
+          />
         )}
         {data && !showsEmptyPlaceholder && (
           <div

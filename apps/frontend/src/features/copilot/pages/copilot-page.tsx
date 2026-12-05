@@ -328,8 +328,13 @@ export function CopilotPage() {
           </SheetClose>
         </TooltipLabel>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <DraftsList canSendManual={canSendManual} />
+      <div className="min-h-0 flex-1 overflow-y-auto bg-muted/10 p-3 sm:p-4">
+        <div className="mx-auto w-full max-w-xl">
+          <p className="mb-3 text-xs leading-5 text-muted-foreground">
+            Xem lại nội dung trước khi gửi email nhắc thanh toán.
+          </p>
+          <DraftsList canSendManual={canSendManual} />
+        </div>
       </div>
     </div>
   );

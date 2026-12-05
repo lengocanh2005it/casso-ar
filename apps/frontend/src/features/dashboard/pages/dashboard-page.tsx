@@ -102,7 +102,7 @@ export function DashboardPage() {
     activityQuery.data?.items.length === 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeading
         eyebrow="TỔNG QUAN"
         title="Trang chủ"
@@ -191,7 +191,7 @@ export function DashboardPage() {
             />
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
+          <div className="grid gap-3 xl:grid-cols-[1.25fr_0.75fr]">
             <Card className="animate-fade-up motion-reduce:animate-none [animation-delay:160ms]">
               <CardHeader>
                 <div className="flex items-center gap-2">
@@ -256,7 +256,7 @@ export function DashboardPage() {
             </Card>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-2">
             {/* The grid stretches both cards to the taller one; flex-1 lets an
                 empty feed fill that height instead of leaving a blank block. */}
             <Card className="flex flex-col animate-fade-up motion-reduce:animate-none [animation-delay:280ms]">

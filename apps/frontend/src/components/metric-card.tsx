@@ -51,9 +51,9 @@ export function MetricCard({
 }) {
   return (
     <Card
-      className={`@container border-l-4 ${BORDER_COLORS[variant]} transition-shadow hover:shadow-md ${className ?? ''}`}
+      className={`@container border-l-4 ${BORDER_COLORS[variant]} ${empty ? 'border-dashed bg-muted/20' : ''} gap-3 py-4 transition-shadow hover:shadow-md ${className ?? ''}`}
     >
-      <CardHeader className="pb-2">
+      <CardHeader className="gap-1.5 pb-1">
         <div className="flex items-center gap-2">
           <Icon className={`size-4 ${ICON_COLORS[variant]}`} />
           <CardTitle className={`text-sm font-medium ${LABEL_COLORS[variant]}`}>
@@ -64,7 +64,7 @@ export function MetricCard({
           {description}
         </p>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-0">
         {loading ? (
           <Skeleton aria-hidden="true" className="h-7 w-24" />
         ) : empty ? (

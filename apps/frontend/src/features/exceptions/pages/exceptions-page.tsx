@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { QueryError } from '@/components/ui/query-error';
 import {
   Select,
   SelectContent,
@@ -96,7 +97,7 @@ export function ExceptionsPage() {
         title="Giao dịch cần rà soát"
         description="Tìm kiếm, chọn và xử lý các giao dịch chưa khớp."
       >
-        <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="relative w-full sm:max-w-md">
             <Search
               aria-hidden="true"
@@ -141,20 +142,11 @@ export function ExceptionsPage() {
         </div>
         {(isPending || showsEmptyPlaceholder) && <TableSkeleton rows={5} />}
         {isError && (
-          <div role="alert" className="flex flex-wrap items-center gap-3">
-            <p className="text-destructive">
-              Không thể tải danh sách giao dịch cần xử lý. Vui lòng thử lại.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isFetching}
-              onClick={() => void refetch()}
-            >
-              {isFetching ? 'Đang thử lại…' : 'Thử lại'}
-            </Button>
-          </div>
+          <QueryError
+            message="Không thể tải danh sách giao dịch cần xử lý. Vui lòng thử lại."
+            onRetry={() => void refetch()}
+            isRetrying={isFetching}
+          />
         )}
         {/* Worded from the search the data was fetched for (debounced),
             not the box's current text. */}
@@ -227,7 +219,7 @@ export function ExceptionsPage() {
                   // Below lg: [☐] payer ........ amount / content / date · score · Xử lý
                   <TableRow
                     key={row.transaction.id}
-                    className="max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1 max-lg:px-1 max-lg:py-1.5"
+                    className="motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-xs max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1 max-lg:px-2 max-lg:py-1.5"
                   >
                     <TableCell
                       className="max-lg:col-start-1 max-lg:row-span-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0"

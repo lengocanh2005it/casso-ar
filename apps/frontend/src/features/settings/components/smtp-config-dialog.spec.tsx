@@ -58,7 +58,7 @@ describe('SmtpConfigDialog', () => {
     fireEvent.change(screen.getByLabelText(/mật khẩu/i), {
       target: { value: 'pw' },
     });
-    fireEvent.change(screen.getByLabelText(/gửi từ/i), {
+    fireEvent.change(screen.getByLabelText(/địa chỉ gửi/i), {
       target: { value: 'a@a.vn' },
     });
 
@@ -92,7 +92,7 @@ describe('SmtpConfigDialog', () => {
     fireEvent.change(screen.getByLabelText(/mật khẩu/i), {
       target: { value: 'pw' },
     });
-    fireEvent.change(screen.getByLabelText(/gửi từ/i), {
+    fireEvent.change(screen.getByLabelText(/địa chỉ gửi/i), {
       target: { value: 'a@a.vn' },
     });
     fireEvent.click(screen.getByRole('button', { name: /lưu cấu hình/i }));

@@ -288,51 +288,59 @@ test.describe('reports viewport layout', () => {
       const viewportWidth = page.viewportSize()?.width ?? 0;
       const expectedMetricColumns =
         viewportWidth >= 1024 ? 3 : viewportWidth >= 640 ? 2 : 1;
-      const metricGrid = page
-        .getByText('Tổng công nợ còn lại', { exact: true })
-        .locator('xpath=ancestor::div[@data-slot="card"][1]/parent::div');
-
-      await expect
-        .poll(() =>
-          metricGrid.evaluate((element) => {
-            const firstCardTop =
-              element.firstElementChild?.getBoundingClientRect().top;
-            return firstCardTop === undefined
-              ? 0
-              : Array.from(element.children).filter(
-                  (child) => child.getBoundingClientRect().top === firstCardTop,
-                ).length;
-          }),
-        )
-        .toBe(expectedMetricColumns);
-      await expect
-        .poll(() =>
-          metricGrid.evaluate(
-            (element) =>
-              new Set(
-                Array.from(element.children, (child) =>
-                  Math.round(child.getBoundingClientRect().top),
-                ),
-              ).size,
-          ),
-        )
-        .toBe(Math.ceil(9 / expectedMetricColumns));
-      if (viewportWidth >= 640 && viewportWidth < 1024) {
+      const metricGrids = page.locator(
+        'section[aria-labelledby^="reports-"] > div.grid',
+      );
+      await expect(metricGrids).toHaveCount(3);
+      for (const metricGrid of await metricGrids.all()) {
+        await expect(
+          metricGrid.locator(':scope > [data-slot="card"]'),
+        ).toHaveCount(3);
         await expect
-          .poll(async () => {
-            const [grid, lastCard] = await Promise.all([
-              metricGrid.boundingBox(),
-              metricGrid
-                .locator(':scope > [data-slot="card"]')
-                .last()
-                .boundingBox(),
-            ]);
-            return grid && lastCard
-              ? Math.round(grid.x + grid.width / 2) ===
-                  Math.round(lastCard.x + lastCard.width / 2)
-              : false;
-          })
-          .toBe(true);
+          .poll(() =>
+            metricGrid.evaluate((element) => {
+              const firstCardTop =
+                element.firstElementChild?.getBoundingClientRect().top;
+              return firstCardTop === undefined
+                ? 0
+                : Array.from(element.children).filter(
+                    (child) =>
+                      child.getBoundingClientRect().top === firstCardTop,
+                  ).length;
+            }),
+          )
+          .toBe(expectedMetricColumns);
+        await expect
+          .poll(() =>
+            metricGrid.evaluate(
+              (element) =>
+                new Set(
+                  Array.from(element.children, (child) =>
+                    Math.round(child.getBoundingClientRect().top),
+                  ),
+                ).size,
+            ),
+          )
+          .toBe(Math.ceil(3 / expectedMetricColumns));
+      }
+      if (viewportWidth >= 640 && viewportWidth < 1024) {
+        for (const metricGrid of await metricGrids.all()) {
+          await expect
+            .poll(async () => {
+              const [grid, lastCard] = await Promise.all([
+                metricGrid.boundingBox(),
+                metricGrid
+                  .locator(':scope > [data-slot="card"]')
+                  .last()
+                  .boundingBox(),
+              ]);
+              return grid && lastCard
+                ? Math.round(grid.x + grid.width / 2) ===
+                    Math.round(lastCard.x + lastCard.width / 2)
+                : false;
+            })
+            .toBe(true);
+        }
       }
 
       if (count === 0) {
@@ -895,8 +903,8 @@ const SETTINGS_TABS = [
   ['Người dùng', 'users'],
   ['Mẫu email', 'templates'],
   ['Email riêng', 'smtp'],
-  ['Nhật ký', 'audit-log'],
-  ['Webhook', 'webhook-inbox'],
+  ['Nhật ký hoạt động', 'audit-log'],
+  ['Giao dịch nhận vào', 'webhook-inbox'],
 ] as const;
 
 type SettingsTab = (typeof SETTINGS_TABS)[number][1];
@@ -1001,7 +1009,7 @@ async function waitForSettingsFixture(
     ).toBeVisible();
   } else {
     if (count === 0) {
-      await expect(page.getByText('Chưa có webhook nào.')).toBeVisible();
+      await expect(page.getByText('Chưa có giao dịch nhận vào.')).toBeVisible();
     } else {
       await expect(
         page.getByRole('button', { name: `Sao chép mã transaction-${count}` }),
@@ -1120,7 +1128,7 @@ const adminUsage = (id: number) => ({
 });
 
 const adminUsageTrend = (id: number) => ({
-  date: `2026-10-${String(id).padStart(2, '0')}`,
+  date: new Date(Date.UTC(2026, 9, id)).toISOString().slice(0, 10),
   requestCount: id,
   totalTokens: id * 100,
 });

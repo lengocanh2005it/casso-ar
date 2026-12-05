@@ -156,15 +156,17 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
   if (items.length === 0) {
     return (
       <div
-        className="motion-safe:animate-fade-up motion-reduce:animate-none rounded-lg border border-dashed bg-muted/20 p-4 text-center text-sm text-muted-foreground"
+        className="motion-safe:animate-fade-up motion-reduce:animate-none flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/20 p-5 text-center text-sm text-muted-foreground"
         aria-label="Chưa có bản nháp email nào"
         role="status"
       >
-        <FilePenLine
-          aria-hidden="true"
-          className="mx-auto mb-2 size-4 text-primary"
-        />
-        Chưa có bản nháp email nào.
+        <FilePenLine aria-hidden="true" className="size-5 text-primary" />
+        <p className="font-medium text-foreground">
+          Chưa có bản nháp email nào.
+        </p>
+        <p className="max-w-xs text-xs leading-5">
+          Email Copilot soạn sẽ xuất hiện tại đây để bạn xem lại trước khi gửi.
+        </p>
       </div>
     );
   }

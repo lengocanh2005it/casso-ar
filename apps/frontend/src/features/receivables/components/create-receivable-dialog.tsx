@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -58,9 +59,12 @@ export function CreateReceivableDialog() {
       <DialogTrigger asChild>
         <Button>Tạo khoản phải thu</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Tạo khoản phải thu</DialogTitle>
+          <DialogDescription>
+            Nhập thông tin khoản tiền khách hàng cần thanh toán.
+          </DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
@@ -143,9 +147,11 @@ export function CreateReceivableDialog() {
               Không thể tạo khoản phải thu.
             </p>
           )}
-          <Button type="submit" disabled={mutation.isPending || !customerId}>
-            {mutation.isPending ? 'Đang lưu…' : 'Tạo'}
-          </Button>
+          <div className="flex justify-end pt-2">
+            <Button type="submit" disabled={mutation.isPending || !customerId}>
+              {mutation.isPending ? 'Đang lưu…' : 'Tạo khoản phải thu'}
+            </Button>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

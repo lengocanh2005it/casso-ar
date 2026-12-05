@@ -53,7 +53,7 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
         icon={CreditCard}
         title="Chưa có khoản thu nào"
         description="Tiền về tài khoản được khớp vào công nợ sẽ hiển thị theo tháng tại đây."
-        className="h-72"
+        className="h-64"
       />
     );
   }

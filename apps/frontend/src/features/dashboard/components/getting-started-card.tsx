@@ -42,8 +42,8 @@ export function GettingStartedCard({
       : IMPORT_AND_RECONCILE_STEPS;
 
   return (
-    <Card className="border-primary/20 bg-primary/5">
-      <CardHeader>
+    <Card className="gap-3 border-primary/20 bg-primary/5 py-4">
+      <CardHeader className="gap-1 px-5">
         <div className="flex items-center gap-2">
           <Rocket aria-hidden="true" className="size-4 text-primary" />
           <CardTitle>Bắt đầu theo dõi công nợ</CardTitle>
@@ -54,7 +54,7 @@ export function GettingStartedCard({
             : 'Hoàn thành các bước sau để Casso AR tự thu hồi công nợ cho bạn.'}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-5">
         <ol
           className={
             steps.length === 3
@@ -66,7 +66,7 @@ export function GettingStartedCard({
             <li key={step.to}>
               <Link
                 to={step.to}
-                className="group flex h-full items-start gap-3 rounded-lg border bg-card p-4 transition-colors pointer-hover:hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-ring"
+                className="group flex h-full items-start gap-3 rounded-lg border bg-card p-3 transition-colors pointer-hover:hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span
                   aria-hidden="true"
@@ -76,7 +76,7 @@ export function GettingStartedCard({
                 </span>
                 <span className="min-w-0 flex-1 space-y-1">
                   <span className="block font-medium">{step.title}</span>
-                  <span className="block text-sm text-muted-foreground">
+                  <span className="block text-xs leading-5 text-muted-foreground">
                     {step.hint}
                   </span>
                 </span>

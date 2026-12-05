@@ -1,3 +1,5 @@
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -42,8 +44,10 @@ export function AuditLogFiltersBar({
   members,
   onChange,
 }: AuditLogFiltersProps) {
+  const hasFilters = Object.values(values).some(Boolean);
+
   return (
-    <div className="grid gap-4 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid gap-4 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
       <div className="space-y-2">
         <Label htmlFor="audit-log-from">Từ ngày</Label>
         <Input
@@ -134,6 +138,27 @@ export function AuditLogFiltersBar({
           </SelectContent>
         </Select>
       </div>
+      {hasFilters && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-end"
+          aria-label="Xóa bộ lọc nhật ký"
+          onClick={() =>
+            onChange({
+              actorUserId: '',
+              entityType: '',
+              actionType: '',
+              from: '',
+              to: '',
+            })
+          }
+        >
+          <X aria-hidden="true" />
+          Xóa bộ lọc
+        </Button>
+      )}
     </div>
   );
 }

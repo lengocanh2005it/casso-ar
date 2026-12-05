@@ -44,9 +44,16 @@ function DetailRow({ item }: { item: WebhookInboxItem }) {
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Dữ liệu gốc</dt>
-            <dd className="min-w-0 whitespace-pre-wrap break-words font-mono text-xs">
-              {JSON.stringify(item.rawPayload, null, 2)}
+            <dt className="text-muted-foreground">Thông tin nhận được</dt>
+            <dd className="min-w-0">
+              <details className="group">
+                <summary className="cursor-pointer text-sm font-medium text-primary pointer-hover:hover:underline">
+                  Xem dữ liệu chi tiết
+                </summary>
+                <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-background p-3 font-mono text-xs">
+                  {JSON.stringify(item.rawPayload, null, 2)}
+                </pre>
+              </details>
             </dd>
           </div>
         </dl>
@@ -187,8 +194,8 @@ export function WebhookInboxEmpty() {
     <EmptyState
       density="compact"
       icon={Webhook}
-      title="Chưa có webhook nào."
-      description="Điều chỉnh bộ lọc hoặc chờ webhook mới từ Casso Flow."
+      title="Chưa có giao dịch nhận vào."
+      description="Điều chỉnh bộ lọc hoặc chờ giao dịch mới từ kết nối ngân hàng."
     />
   );
 }

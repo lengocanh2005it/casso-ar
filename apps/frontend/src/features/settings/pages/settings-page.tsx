@@ -110,7 +110,7 @@ function useSettingsTabs(): SettingsTabConfig[] {
       },
       {
         value: 'audit-log',
-        label: 'Nhật ký',
+        label: 'Nhật ký hoạt động',
         icon: ScrollText,
         locked: !hasPermission(role, Permission.AUDIT_LOG_READ),
         render: () => (
@@ -121,7 +121,7 @@ function useSettingsTabs(): SettingsTabConfig[] {
       },
       {
         value: 'webhook-inbox',
-        label: 'Webhook',
+        label: 'Giao dịch nhận vào',
         icon: Webhook,
         locked: !hasPermission(role, Permission.WEBHOOK_INBOX_READ),
         render: () => (
@@ -191,7 +191,7 @@ export function SettingsPage() {
       <Tabs value={resolvedTab} onValueChange={handleTabChange}>
         <TabsList
           id="settings-tabs-list"
-          className="w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 max-lg:grid max-lg:!h-auto max-lg:max-w-none max-lg:grid-cols-2 max-lg:overflow-visible"
+          className="sticky top-0 z-10 w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 shadow-sm max-lg:grid max-lg:!h-auto max-lg:max-w-none max-lg:grid-cols-2 max-lg:overflow-visible"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -201,7 +201,7 @@ export function SettingsPage() {
                 value={tab.value}
                 disabled={tab.locked}
                 className={cn(
-                  'shrink-0 gap-1.5 max-lg:h-auto max-lg:min-h-10 max-lg:justify-start max-lg:whitespace-normal max-lg:px-3',
+                  'shrink-0 gap-1.5 max-lg:h-auto max-lg:min-h-11 max-lg:justify-start max-lg:whitespace-normal max-lg:px-3 max-lg:text-xs',
                   !mobileTabsExpanded &&
                     !compactMobileTabValues.has(tab.value) &&
                     'max-lg:hidden',

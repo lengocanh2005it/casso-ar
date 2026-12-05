@@ -74,7 +74,7 @@ describe('CreateReceivableDialog', () => {
     fireEvent.change(screen.getByLabelText(/hạn thanh toán/i), {
       target: { value: '2026-09-01' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo khoản phải thu' }));
 
     await waitFor(() =>
       expect(apiRequest).toHaveBeenCalledWith(
@@ -118,7 +118,7 @@ describe('CreateReceivableDialog', () => {
     fireEvent.change(screen.getByLabelText(/hạn thanh toán/i), {
       target: { value: '2026-09-01' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo khoản phải thu' }));
 
     await waitFor(() =>
       expect(apiRequest).toHaveBeenCalledWith(
@@ -147,7 +147,7 @@ describe('CreateReceivableDialog', () => {
     fireEvent.change(screen.getByLabelText(/hạn thanh toán/i), {
       target: { value: '2026-09-01' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo khoản phải thu' }));
 
     await waitFor(() =>
       expect(screen.getByRole('alert', { name: '' })).toHaveTextContent(

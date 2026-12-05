@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -73,6 +74,9 @@ export function OwnershipTransferDialog({
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Chuyển quyền sở hữu</DialogTitle>
+          <DialogDescription>
+            Chọn thành viên nhận quyền sở hữu và xác nhận bằng mật khẩu.
+          </DialogDescription>
         </DialogHeader>
 
         {step === 'request' ? (

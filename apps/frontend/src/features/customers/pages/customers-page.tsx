@@ -3,8 +3,8 @@ import { Search, Users } from 'lucide-react';
 import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
 import { CardPagination } from '@/components/shared/card-pagination';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { QueryError } from '@/components/ui/query-error';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/auth-context';
 import { hasPermission } from '@/lib/rbac';
@@ -36,48 +36,40 @@ export function CustomersPage() {
         icon={Users}
         tone="info"
       />
-      <div className="relative rounded-xl border bg-card p-3 shadow-sm sm:p-4">
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-6 size-4 -translate-y-1/2 text-muted-foreground sm:left-7"
-        />
-        <Input
-          name="search"
-          autoComplete="off"
-          aria-label="Tìm kiếm khách hàng"
-          type="search"
-          placeholder="Tìm tên, mã số thuế, số điện thoại…"
-          value={search}
-          onChange={(event) =>
-            setParam('search', event.target.value, {
-              resetPage: true,
-              replace: true,
-            })
-          }
-          className="w-full pl-9"
-        />
+      <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-sm sm:p-4">
+        <span className="text-xs font-medium text-muted-foreground">
+          Tìm kiếm khách hàng
+        </span>
+        <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-6 size-4 -translate-y-1/2 text-muted-foreground sm:left-7"
+          />
+          <Input
+            name="search"
+            autoComplete="off"
+            aria-label="Tìm kiếm khách hàng"
+            type="search"
+            placeholder="Tìm tên, mã số thuế, số điện thoại…"
+            value={search}
+            onChange={(event) =>
+              setParam('search', event.target.value, {
+                resetPage: true,
+                replace: true,
+              })
+            }
+            className="w-full pl-9"
+          />
+        </div>
       </div>
       <SectionCard className="overflow-hidden">
         {(isPending || showsEmptyPlaceholder) && <TableSkeleton rows={5} />}
         {isError && (
-          <div
-            role="alert"
-            aria-live="polite"
-            className="flex flex-wrap items-center gap-3"
-          >
-            <p className="text-destructive">
-              Không thể tải danh sách khách hàng.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isFetching}
-              onClick={() => void refetch()}
-            >
-              {isFetching ? 'Đang thử lại…' : 'Thử lại'}
-            </Button>
-          </div>
+          <QueryError
+            message="Không thể tải danh sách khách hàng."
+            onRetry={() => void refetch()}
+            isRetrying={isFetching}
+          />
         )}
         {data && !showsEmptyPlaceholder && (
           <div
