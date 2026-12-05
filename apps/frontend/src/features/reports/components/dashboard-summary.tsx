@@ -33,80 +33,110 @@ export function DashboardSummary({
 }) {
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
-        <MetricCard
-          label="Tổng công nợ còn lại"
-          description="Tất cả công nợ chưa thanh toán"
-          value={formatVND(summary.totalOutstanding)}
-          amount={summary.totalOutstanding}
-          icon={CircleDollarSign}
-          variant="default"
-        />
-        <MetricCard
-          label="Công nợ quá hạn"
-          description="Công nợ đã vượt ngày đến hạn"
-          value={formatVND(summary.totalOverdue)}
-          amount={summary.totalOverdue}
-          icon={AlertTriangle}
-          variant="danger"
-        />
-        <MetricCard
-          label="Tỷ lệ quá hạn"
-          description="Tỷ lệ công nợ quá hạn trên tổng"
-          value={formatRate(summary.overdueRate)}
-          icon={Clock}
-          variant="warning"
-          empty={summary.totalOutstanding === '0'}
-        />
-        <MetricCard
-          label="Khớp tự động"
-          description="Tỷ lệ giao dịch khớp tự động"
-          value={formatRate(summary.autoMatchRate)}
-          icon={CheckCircle2}
-          variant="success"
-          empty={summary.autoMatchRate === null}
-        />
-        <MetricCard
-          label="Xử lý thủ công"
-          description="Tỷ lệ giao dịch cần xử lý thủ công"
-          value={formatRate(summary.manualHandlingRate)}
-          icon={Hand}
-          variant="warning"
-          empty={summary.manualHandlingRate === null}
-        />
-        <MetricCard
-          label="Hiệu quả nhắc thanh toán"
-          description="Tỷ lệ thu được sau khi nhắc"
-          value={formatRate(summary.reminderEffectiveness)}
-          icon={Bell}
-          variant="default"
-          empty={summary.reminderEffectiveness === null}
-        />
-        <MetricCard
-          label="Dự báo thu 7 ngày"
-          description="Dự kiến thu trong 7 ngày tới"
-          value={formatVND(summary.cashForecast.forecast7d)}
-          amount={summary.cashForecast.forecast7d}
-          icon={TrendingUp}
-          variant="success"
-        />
-        <MetricCard
-          label="Dự báo thu 14 ngày"
-          description="Dự kiến thu trong 14 ngày tới"
-          value={formatVND(summary.cashForecast.forecast14d)}
-          amount={summary.cashForecast.forecast14d}
-          icon={TrendingUp}
-          variant="success"
-        />
-        <MetricCard
-          label="Dự báo thu 30 ngày"
-          description="Dự kiến thu trong 30 ngày tới"
-          value={formatVND(summary.cashForecast.forecast30d)}
-          amount={summary.cashForecast.forecast30d}
-          icon={TrendingUp}
-          variant="success"
-        />
-      </div>
+      <section aria-labelledby="reports-debt-summary">
+        <p
+          id="reports-debt-summary"
+          className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+        >
+          Công nợ hiện tại
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
+          <MetricCard
+            label="Tổng công nợ còn lại"
+            description="Tất cả công nợ chưa thanh toán"
+            value={formatVND(summary.totalOutstanding)}
+            amount={summary.totalOutstanding}
+            icon={CircleDollarSign}
+            variant="default"
+          />
+          <MetricCard
+            label="Công nợ quá hạn"
+            description="Công nợ đã vượt ngày đến hạn"
+            value={formatVND(summary.totalOverdue)}
+            amount={summary.totalOverdue}
+            icon={AlertTriangle}
+            variant="danger"
+          />
+          <MetricCard
+            label="Tỷ lệ quá hạn"
+            description="Tỷ lệ công nợ quá hạn trên tổng"
+            value={formatRate(summary.overdueRate)}
+            icon={Clock}
+            variant="warning"
+            empty={summary.totalOutstanding === '0'}
+          />
+        </div>
+      </section>
+
+      <section aria-labelledby="reports-collection-summary">
+        <p
+          id="reports-collection-summary"
+          className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+        >
+          Hiệu quả thu hồi
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
+          <MetricCard
+            label="Khớp tự động"
+            description="Tỷ lệ giao dịch khớp tự động"
+            value={formatRate(summary.autoMatchRate)}
+            icon={CheckCircle2}
+            variant="success"
+            empty={summary.autoMatchRate === null}
+          />
+          <MetricCard
+            label="Xử lý thủ công"
+            description="Tỷ lệ giao dịch cần xử lý thủ công"
+            value={formatRate(summary.manualHandlingRate)}
+            icon={Hand}
+            variant="warning"
+            empty={summary.manualHandlingRate === null}
+          />
+          <MetricCard
+            label="Hiệu quả nhắc thanh toán"
+            description="Tỷ lệ thu được sau khi nhắc"
+            value={formatRate(summary.reminderEffectiveness)}
+            icon={Bell}
+            variant="default"
+            empty={summary.reminderEffectiveness === null}
+          />
+        </div>
+      </section>
+
+      <section aria-labelledby="reports-forecast-summary">
+        <p
+          id="reports-forecast-summary"
+          className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+        >
+          Dự báo dòng tiền
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
+          <MetricCard
+            label="Dự báo thu 7 ngày"
+            description="Dự kiến thu trong 7 ngày tới"
+            value={formatVND(summary.cashForecast.forecast7d)}
+            amount={summary.cashForecast.forecast7d}
+            icon={TrendingUp}
+            variant="success"
+          />
+          <MetricCard
+            label="Dự báo thu 14 ngày"
+            description="Dự kiến thu trong 14 ngày tới"
+            value={formatVND(summary.cashForecast.forecast14d)}
+            amount={summary.cashForecast.forecast14d}
+            icon={TrendingUp}
+            variant="success"
+          />
+          <MetricCard
+            label="Dự báo thu 30 ngày"
+            description="Dự kiến thu trong 30 ngày tới"
+            value={formatVND(summary.cashForecast.forecast30d)}
+            amount={summary.cashForecast.forecast30d}
+            icon={TrendingUp}
+            variant="success"
+          />
+        </div>
+      </section>
 
       <Card className="overflow-hidden">
         <CardHeader>
