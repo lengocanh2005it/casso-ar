@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { usePlans } from '@/features/plans/hooks/use-plans';
 import { PLAN_FEATURE_COPY, PLAN_LABELS } from '@/features/plans/plans-data';
 import { formatPlanPrice } from '@/lib/format';
@@ -34,15 +35,35 @@ export function PricingSection() {
           </p>
         </div>
 
-        <div aria-live="polite">
+        <div aria-live="polite" aria-busy={isLoading}>
           {isLoading ? (
-            <p className="mt-10 text-center text-base text-muted-foreground">
-              Đang tải bảng giá…
-            </p>
+            <>
+              <p className="sr-only">Đang tải bảng giá…</p>
+              <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {Array.from({ length: 4 }, (_, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: static loading cards never reorder
+                  <Card key={index} className="flex min-h-[25rem] flex-col">
+                    <CardHeader className="space-y-3">
+                      <Skeleton className="h-6 w-28" />
+                      <Skeleton className="h-8 w-32" />
+                    </CardHeader>
+                    <CardContent className="flex flex-1 flex-col gap-3">
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-5/6" />
+                      <Skeleton className="h-4 w-4/5" />
+                      <Skeleton className="mt-auto h-11 w-full" />
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </>
           ) : isError ? (
-            <p className="mt-10 text-center text-base text-muted-foreground">
+            <div
+              role="alert"
+              className="mx-auto mt-10 max-w-xl rounded-xl border border-destructive/20 bg-destructive/5 p-6 text-center text-base text-muted-foreground"
+            >
               Không thể tải bảng giá. Vui lòng thử lại sau.
-            </p>
+            </div>
           ) : (
             <motion.div
               className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
