@@ -275,6 +275,28 @@ test.describe('signup — OTP step', () => {
 });
 
 test.describe('email verification', () => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`keeps a usual recipient email on one line in ${colorScheme} mode`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await stubApi(page);
+      await openRoute(page, '/verify-email?email=ban@congty.com', 'h1');
+
+      const recipient = page.getByText('ban***@congty.com', { exact: true });
+      await expect
+        .poll(() =>
+          recipient.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return range.getClientRects().length;
+          }),
+        )
+        .toBe(1);
+      await assertCardLayout(page, AUTH_CARD);
+    });
+  }
+
   test('renders the OTP step without horizontal scroll', async ({ page }) => {
     await stubApi(page);
     await openRoute(
