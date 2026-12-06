@@ -140,7 +140,7 @@ export function PolicyTable({
                 <Badge
                   className={
                     policy.isActive
-                      ? 'bg-success/10 text-success'
+                      ? 'bg-success/10 text-success-strong'
                       : 'bg-muted text-muted-foreground'
                   }
                 >

@@ -38,7 +38,7 @@ describe('ReceivableBalanceHistoryTable', () => {
     expect(screen.getByText('Dữ liệu khởi tạo')).toBeInTheDocument();
     expect(screen.getByText('9.007.199.254.740.993 ₫')).toBeInTheDocument();
     // Same wording and colour as the receivables list (was "Mở").
-    expect(screen.getByText('Đang thu')).toHaveClass('text-info');
+    expect(screen.getByText('Đang thu')).toHaveClass('text-info-strong');
   });
 
   it('stacks the seven-column row into a card on a phone', () => {

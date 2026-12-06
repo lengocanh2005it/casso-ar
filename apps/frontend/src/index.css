@@ -29,8 +29,10 @@
   --destructive-foreground: oklch(1 0 0);
   --info: oklch(0.55 0.16 250);
   --info-foreground: oklch(1 0 0);
+  --info-strong: oklch(0.46 0.14 250);
   --success: oklch(0.55 0.15 150);
   --success-foreground: oklch(1 0 0);
+  --success-strong: oklch(0.44 0.13 150);
   --warning: oklch(0.68 0.17 80);
   --warning-foreground: oklch(0.25 0.05 80);
   /* Amber ink for text on a card or a translucent warning tint (≥4.5:1). */
@@ -74,8 +76,10 @@
   --destructive-foreground: oklch(0.17 0.015 155);
   --info: oklch(0.72 0.14 250);
   --info-foreground: oklch(0.2 0.03 250);
+  --info-strong: oklch(0.78 0.12 250);
   --success: oklch(0.72 0.14 150);
   --success-foreground: oklch(0.17 0.02 155);
+  --success-strong: oklch(0.78 0.12 150);
   --warning: oklch(0.82 0.15 85);
   --warning-foreground: oklch(0.25 0.05 80);
   --warning-strong: oklch(0.82 0.15 85);
@@ -116,8 +120,10 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-info-strong: var(--info-strong);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-success-strong: var(--success-strong);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-warning-strong: var(--warning-strong);

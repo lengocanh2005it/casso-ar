@@ -98,7 +98,7 @@ export function AdminUsageCharts({
     <div className="grid gap-4 xl:grid-cols-2">
       <Card className="animate-fade-up motion-reduce:animate-none">
         <CardHeader>
-          <h2 className="text-balance leading-none font-semibold">
+          <h2 className="text-balance leading-tight font-semibold">
             Tổ chức dùng AI nhiều nhất (7 ngày)
           </h2>
           <CardDescription>
@@ -168,7 +168,7 @@ export function AdminUsageCharts({
 
       <Card className="animate-fade-up motion-reduce:animate-none [animation-delay:80ms]">
         <CardHeader>
-          <h2 className="text-balance leading-none font-semibold">
+          <h2 className="text-balance leading-tight font-semibold">
             Xu hướng dùng AI theo ngày (7 ngày)
           </h2>
           <CardDescription>

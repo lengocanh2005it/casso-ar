@@ -180,7 +180,7 @@ const MembersTable = memo(function MembersTable({
                     Đã chặn
                   </Badge>
                 ) : (
-                  <Badge className="bg-success/10 text-success">
+                  <Badge className="bg-success/10 text-success-strong">
                     Đang hoạt động
                   </Badge>
                 )}

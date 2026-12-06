@@ -56,7 +56,7 @@ const statusLabels: Record<BankConnectionStatus, string> = {
 
 const statusClasses: Record<BankConnectionStatus, string> = {
   PENDING_AUTHORIZATION: 'border-warning/30 bg-warning/15 text-warning-strong',
-  ACTIVE: 'border-success/30 bg-success/10 text-success',
+  ACTIVE: 'border-success/30 bg-success/10 text-success-strong',
   REQUIRES_REAUTHORIZATION:
     'border-warning/30 bg-warning/15 text-warning-strong',
   REVOKED: 'border-destructive/30 bg-destructive/10 text-destructive',

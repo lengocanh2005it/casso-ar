@@ -77,7 +77,7 @@ export function CopilotHistorySidebar({
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-border bg-muted/20 px-3 py-3">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
           Lịch sử trò chuyện
         </span>
         <div className="flex items-center gap-1">
@@ -178,7 +178,7 @@ export function CopilotHistorySidebar({
             aria-label={group.label}
             className="space-y-1"
           >
-            <h3 className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            <h3 className="px-2.5 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               {group.label}
             </h3>
             {group.items.map((conversation) => {

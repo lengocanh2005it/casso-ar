@@ -58,9 +58,7 @@ export function EmailDraftPreview({
             </span>
             <div className="min-w-0">
               <p className="text-sm font-medium">Email nhắc thanh toán</p>
-              <p className="text-[11px] font-medium text-muted-foreground">
-                Đến
-              </p>
+              <p className="text-xs font-medium text-muted-foreground">Đến</p>
               <p className="break-all text-xs text-muted-foreground">
                 Gửi tới {recipientEmail}
               </p>
@@ -79,7 +77,7 @@ export function EmailDraftPreview({
                 <p className="break-words text-sm font-semibold leading-snug">
                   {subject}
                 </p>
-                <p className="mt-1 text-[11px] font-medium text-muted-foreground">
+                <p className="mt-1 text-xs font-medium text-muted-foreground">
                   Đến
                 </p>
                 <p className="break-all text-xs text-muted-foreground">

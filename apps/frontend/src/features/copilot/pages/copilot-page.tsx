@@ -316,7 +316,7 @@ export function CopilotPage() {
   const draftsPanel = (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-border bg-muted/20 px-4 py-3">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
           Bản nháp email
         </span>
         <TooltipLabel label="Đóng bản nháp email">

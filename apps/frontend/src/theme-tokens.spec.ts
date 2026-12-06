@@ -54,6 +54,15 @@ describe('theme tokens', () => {
     expect(css).toMatch(/--color-warning-strong: var\(--warning-strong\);/);
   });
 
+  it('defines stronger status ink for translucent badges in both themes', () => {
+    expect(block(':root')).toMatch(/--info-strong:/);
+    expect(block(':root')).toMatch(/--success-strong:/);
+    expect(block('.dark')).toMatch(/--info-strong:/);
+    expect(block('.dark')).toMatch(/--success-strong:/);
+    expect(css).toMatch(/--color-info-strong: var\(--info-strong\);/);
+    expect(css).toMatch(/--color-success-strong: var\(--success-strong\);/);
+  });
+
   it('keeps primary readable as a fill and as ink in the light theme', () => {
     // oklch(0.635 0.168 155) measured 3.14:1 for white ink on the fill — below
     // the 4.5 floor — and hover:bg-primary/90 dropped it to 2.82. L=0.49

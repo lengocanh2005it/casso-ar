@@ -276,7 +276,7 @@ export function CopilotMessageBubble({
           </div>
         )}
         {message.isPartial && (
-          <span className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+          <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
             <StopCircle className="size-3" aria-hidden="true" />
             Đã dừng
           </span>

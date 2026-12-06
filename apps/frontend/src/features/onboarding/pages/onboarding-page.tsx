@@ -65,7 +65,7 @@ export function OnboardingPage() {
             </span>
             Kết nối an toàn
           </div>
-          <h1 className="text-2xl font-semibold leading-none">
+          <h1 className="text-2xl font-semibold leading-tight">
             Liên kết ngân hàng
           </h1>
           <p className="text-sm text-muted-foreground">
