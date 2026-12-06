@@ -401,7 +401,7 @@ export function UsersTab() {
       />
       <div className="space-y-6">
         {canInvite && (
-          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-sm">
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
             <label className="space-y-2 text-sm" htmlFor="invite-email">
               <span className="block">Email</span>
               <Input

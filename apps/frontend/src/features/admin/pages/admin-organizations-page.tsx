@@ -199,7 +199,7 @@ export function AdminOrganizationsPage() {
 
       <div
         data-testid="admin-organization-filter"
-        className="flex w-fit flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-sm sm:p-4"
+        className="flex w-fit flex-wrap items-center gap-3 rounded-xl border bg-card p-3 sm:p-4"
       >
         <Select value={status} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-56">

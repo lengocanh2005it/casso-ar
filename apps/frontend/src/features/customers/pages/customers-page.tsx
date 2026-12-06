@@ -36,7 +36,7 @@ export function CustomersPage() {
         icon={Users}
         tone="info"
       />
-      <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-sm sm:p-4">
+      <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 sm:p-4">
         <span className="text-xs font-medium text-muted-foreground">
           Tìm kiếm khách hàng
         </span>

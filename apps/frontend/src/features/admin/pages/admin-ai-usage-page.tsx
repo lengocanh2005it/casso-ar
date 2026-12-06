@@ -55,7 +55,7 @@ export function AdminAiUsagePage() {
       <form
         aria-label="Lọc mức sử dụng"
         onSubmit={handleSubmit}
-        className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 shadow-sm sm:p-4"
+        className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 sm:p-4"
       >
         <div className="space-y-2">
           <Label htmlFor="from">Từ ngày</Label>

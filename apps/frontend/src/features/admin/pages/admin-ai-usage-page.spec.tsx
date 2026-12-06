@@ -141,11 +141,10 @@ describe('AdminAiUsagePage', () => {
   it('gives the filter bar the same lifted card treatment as the enterprise app', () => {
     renderPage();
 
-    // The enterprise filter bars sit on `shadow-sm` cards so they read as a
-    // raised block instead of blending into the page background.
-    expect(screen.getByRole('form', { name: /lọc mức sử dụng/i })).toHaveClass(
-      'shadow-sm',
-    );
+    // Keep the filter surface quiet so the result table owns the visual lift.
+    expect(
+      screen.getByRole('form', { name: /lọc mức sử dụng/i }),
+    ).not.toHaveClass('shadow-sm');
     expect(screen.getByTestId('admin-ai-usage-table')).toHaveClass(
       'shadow-sm',
       'animate-fade-up',

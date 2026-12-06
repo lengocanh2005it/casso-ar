@@ -21,7 +21,7 @@ export default function NotFoundPage() {
           className="absolute inset-0 opacity-[0.28] dark:opacity-[0.1]"
           style={{
             backgroundImage:
-              'linear-gradient(to right, hsl(var(--border) / 0.45) 1px, transparent 1px), linear-gradient(to bottom, hsl(var(--border) / 0.45) 1px, transparent 1px)',
+              'linear-gradient(to right, color-mix(in oklch, var(--border) 45%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklch, var(--border) 45%, transparent) 1px, transparent 1px)',
             backgroundSize: '48px 48px',
             maskImage:
               'radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 75%)',

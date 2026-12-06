@@ -30,7 +30,7 @@ export function WebhookInboxFiltersBar({
     values.status !== 'ALL' || values.providerTransactionId.length > 0;
 
   return (
-    <div className="grid gap-4 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+    <div className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
       <div className="space-y-2">
         <Label htmlFor="webhook-inbox-status">Trạng thái</Label>
         <Select
