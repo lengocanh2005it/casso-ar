@@ -81,4 +81,28 @@ describe('ProfileDialog', () => {
     expect(screen.getByText('Chuyên nghiệp')).toBeInTheDocument();
     expect(screen.queryByText('BUSINESS')).not.toBeInTheDocument();
   });
+
+  it('shows a Vietnamese role label for a non-owner account', () => {
+    useAuth.mockReturnValue({
+      user: {
+        id: 'user-2',
+        email: 'accountant@congtyb.vn',
+        name: 'Kế toán',
+        avatarUrl: null,
+        role: 'ACCOUNTANT',
+        organizationId: 'org-1',
+        organizationName: 'Công ty B',
+        subscriptionPlan: 'FREE',
+        bankingLinked: false,
+      },
+      logout: vi.fn(),
+    });
+
+    render(<ProfileDialog open onOpenChange={vi.fn()} />);
+
+    expect(
+      screen.getByText('Kế toán', { selector: 'span' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('ACCOUNTANT')).not.toBeInTheDocument();
+  });
 });

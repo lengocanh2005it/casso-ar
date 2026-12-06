@@ -136,7 +136,7 @@ export function EmailOtpStep({ email, onVerified }: EmailOtpStepProps) {
             </li>
           ))}
         </ul>
-        <Button variant="link" className="h-auto py-1 text-sm" asChild>
+        <Button variant="link" className="min-h-11 h-auto py-1 text-sm" asChild>
           <Link to="/login">Đến trang đăng nhập</Link>
         </Button>
       </div>
@@ -155,7 +155,7 @@ export function EmailOtpStep({ email, onVerified }: EmailOtpStepProps) {
         <p className="text-sm text-foreground">{rejectedMessage}</p>
         <Link
           to="/login"
-          className="inline-block py-1 text-primary pointer-hover:hover:underline"
+          className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
         >
           Đến trang đăng nhập
         </Link>
@@ -206,7 +206,7 @@ export function EmailOtpStep({ email, onVerified }: EmailOtpStepProps) {
         onClick={onResend}
       />
 
-      <Button variant="link" className="h-auto py-1 text-sm" asChild>
+      <Button variant="link" className="min-h-11 h-auto py-1 text-sm" asChild>
         <Link to="/login">← Quay lại đăng nhập</Link>
       </Button>
     </form>

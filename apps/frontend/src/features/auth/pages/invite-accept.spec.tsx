@@ -57,6 +57,27 @@ describe('invite acceptance', () => {
     });
   });
 
+  it('shows an invalid-link state without a form when the invite token is missing', () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/invite-accept']}>
+        <Routes>
+          <Route path="/invite-accept" element={<InviteAcceptPage />} />
+          <Route path="/login" element={<div>login</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: /liên kết lời mời không hợp lệ/i }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /quay lại đăng nhập/i }),
+    ).toHaveAttribute('href', '/login');
+    expect(screen.queryByLabelText(/họ và tên/i)).not.toBeInTheDocument();
+    expect(container.querySelector('form')).toBeNull();
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
+
   it('offers a way back to login when the invite is rejected', async () => {
     apiRequest.mockRejectedValue({ response: { data: {} } });
 

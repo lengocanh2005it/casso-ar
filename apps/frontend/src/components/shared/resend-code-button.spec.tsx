@@ -16,6 +16,7 @@ describe('ResendCodeButton', () => {
 
     const button = screen.getByRole('button', { name: 'Gửi lại mã' });
     expect(button).not.toBeDisabled();
+    expect(button).toHaveClass('min-h-11');
     fireEvent.click(button);
     expect(onClick).toHaveBeenCalledTimes(1);
   });

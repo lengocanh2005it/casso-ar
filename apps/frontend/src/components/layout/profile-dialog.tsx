@@ -19,6 +19,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { useUpdateProfile } from '@/features/profile/api/use-update-profile';
 import { useUploadAvatar } from '@/features/profile/api/use-upload-avatar';
 import { ChangePasswordForm } from '@/features/profile/components/change-password-form';
+import { ROLE_LABELS } from '@/lib/role-labels';
 
 function getPlanLabel(plan: string): string {
   const labels: Record<string, string> = {
@@ -29,15 +30,6 @@ function getPlanLabel(plan: string): string {
     ENTERPRISE: 'Doanh nghiệp',
   };
   return labels[plan] ?? plan;
-}
-
-function getRoleLabel(role: string): string {
-  const labels: Record<string, string> = {
-    OWNER: 'Chủ sở hữu',
-    ADMIN: 'Quản trị viên',
-    MEMBER: 'Thành viên',
-  };
-  return labels[role] ?? role;
 }
 
 interface ProfileDialogProps {
@@ -194,7 +186,7 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
                     </p>
                     <div className="flex items-center gap-2">
                       <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                        {getRoleLabel(user.role)}
+                        {ROLE_LABELS[user.role]}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {getPlanLabel(user.subscriptionPlan)}
@@ -219,7 +211,7 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
 
                 <Button
                   variant="link"
-                  className="h-auto p-0 text-sm"
+                  className="min-h-11 h-auto p-0 text-sm"
                   onClick={() => setChangePasswordOpen(true)}
                 >
                   <KeyRound className="mr-1 size-3" />

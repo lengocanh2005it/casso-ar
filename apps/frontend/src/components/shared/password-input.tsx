@@ -16,7 +16,7 @@ export function PasswordInput({
       <Input
         {...props}
         type={visible ? 'text' : 'password'}
-        className={cn('pr-11', className)}
+        className={cn('pr-12', className)}
       />
       <TooltipLabel label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}>
         <Button
@@ -25,7 +25,7 @@ export function PasswordInput({
           size="icon"
           aria-label={visible ? 'Ẩn ký tự' : 'Hiện ký tự'}
           aria-pressed={visible}
-          className="absolute top-1/2 right-1 size-9 -translate-y-1/2"
+          className="absolute top-1/2 right-1 size-11 -translate-y-1/2"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => setVisible((current) => !current)}
         >

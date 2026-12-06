@@ -26,7 +26,7 @@ export function VerifyEmailPage() {
           </p>
           <Link
             to="/login"
-            className="text-primary pointer-hover:hover:underline"
+            className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
           >
             Đến trang đăng nhập
           </Link>

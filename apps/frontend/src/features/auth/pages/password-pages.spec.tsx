@@ -65,6 +65,29 @@ describe('password recovery pages', () => {
     });
   });
 
+  it('shows an invalid-link state without a form when the reset token is missing', () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/reset-password']}>
+        <Routes>
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/forgot-password" element={<div>forgot password</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole('heading', {
+        name: /liên kết đặt lại mật khẩu không hợp lệ/i,
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /yêu cầu liên kết mới/i }),
+    ).toHaveAttribute('href', '/forgot-password');
+    expect(container.querySelector('form')).toBeNull();
+    expect(screen.queryByLabelText(/mật khẩu mới/i)).not.toBeInTheDocument();
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
+
   it('offers a way to request a new link when the token is rejected', async () => {
     apiRequest.mockRejectedValue({ response: { data: {} } });
 

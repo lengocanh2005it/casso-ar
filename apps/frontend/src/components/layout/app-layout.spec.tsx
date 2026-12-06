@@ -173,7 +173,7 @@ describe('AppLayout', () => {
         ).toHaveAttribute('href', '/bank-connections');
       } else {
         expect(screen.getByRole('status')).toHaveTextContent(
-          /liên hệ owner hoặc finance manager/i,
+          /liên hệ chủ sở hữu hoặc quản lý tài chính/i,
         );
         expect(
           screen.queryByRole('link', { name: /quản lý kết nối ngân hàng/i }),

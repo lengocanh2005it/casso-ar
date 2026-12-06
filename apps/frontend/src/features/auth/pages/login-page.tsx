@@ -119,13 +119,13 @@ export function LoginPage() {
         <div className="flex justify-between text-sm">
           <Link
             to="/signup"
-            className="inline-block py-1 text-primary pointer-hover:hover:underline"
+            className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
           >
             Tạo tài khoản
           </Link>
           <Link
             to="/forgot-password"
-            className="inline-block py-1 text-primary pointer-hover:hover:underline"
+            className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
           >
             Quên mật khẩu?
           </Link>

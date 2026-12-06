@@ -94,7 +94,8 @@ export function AppLayout() {
                     </Link>
                   ) : (
                     <p>
-                      Liên hệ Owner hoặc Finance Manager để kết nối ngân hàng.
+                      Liên hệ chủ sở hữu hoặc quản lý tài chính để kết nối ngân
+                      hàng.
                     </p>
                   )}
                 </div>

@@ -33,8 +33,8 @@ async function goToConfirmStep() {
   fireEvent.change(screen.getByLabelText(/mật khẩu hiện tại/i), {
     target: { value: 'current-pass' },
   });
-  fireEvent.click(screen.getByRole('button', { name: /gửi otp/i }));
-  await screen.findByRole('button', { name: /^gửi lại otp$/i });
+  fireEvent.click(screen.getByRole('button', { name: /gửi mã xác thực/i }));
+  await screen.findByRole('button', { name: /^gửi lại mã xác thực$/i });
 }
 
 describe('ChangePasswordForm', () => {
@@ -50,10 +50,12 @@ describe('ChangePasswordForm', () => {
     await goToConfirmStep();
 
     apiRequest.mockResolvedValueOnce(undefined);
-    fireEvent.click(screen.getByRole('button', { name: /gửi lại otp/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /gửi lại mã xác thực/i }),
+    );
 
     const resendButton = await screen.findByRole('button', {
-      name: /gửi lại otp \(30s\)/i,
+      name: /gửi lại mã xác thực \(30s\)/i,
     });
     expect(resendButton).toBeDisabled();
   });
@@ -63,11 +65,13 @@ describe('ChangePasswordForm', () => {
     await goToConfirmStep();
 
     apiRequest.mockRejectedValueOnce(new Error('rate limited'));
-    fireEvent.click(screen.getByRole('button', { name: /gửi lại otp/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /gửi lại mã xác thực/i }),
+    );
 
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(
-      screen.getByRole('button', { name: /^gửi lại otp$/i }),
+      screen.getByRole('button', { name: /^gửi lại mã xác thực$/i }),
     ).not.toBeDisabled();
   });
 });

@@ -53,7 +53,7 @@ describe('OwnershipTransferDialog', () => {
     fireEvent.change(screen.getByLabelText('Mật khẩu hiện tại'), {
       target: { value: 'my-password' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi OTP' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi mã xác thực' }));
 
     await waitFor(() =>
       expect(apiRequest).toHaveBeenCalledWith(

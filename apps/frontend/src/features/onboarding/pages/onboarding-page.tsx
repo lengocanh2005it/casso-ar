@@ -85,7 +85,8 @@ export function OnboardingPage() {
             role="status"
           >
             <p>
-              Owner hoặc Finance Manager cần liên kết ngân hàng cho tổ chức này.
+              Chủ sở hữu hoặc quản lý tài chính cần liên kết ngân hàng cho tổ
+              chức này.
             </p>
             <p>Trang sẽ tự động cập nhật sau khi hoàn tất.</p>
           </div>
@@ -102,7 +103,7 @@ export function OnboardingPage() {
         <Button
           type="button"
           variant="link"
-          className="h-auto p-0 text-sm"
+          className="min-h-11 h-auto p-0 text-sm"
           onClick={() => void logout()}
         >
           Đăng xuất
