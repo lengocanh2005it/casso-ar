@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
+  LONG_EMAIL,
+  LONG_ORGANIZATION_NAME_UNBREAKABLE,
   type StubApiOptions,
   type StubbedUser,
   stubApi,
@@ -7,6 +9,8 @@ import {
 import {
   assertChartsFit,
   assertDarkModeContrast,
+  assertHitTestable,
+  assertNoHorizontalOverflowIn,
   assertNoHorizontalScroll,
   assertTextInsideContainer,
   openRoute,
@@ -1322,4 +1326,110 @@ test.describe('operator viewport layout', () => {
     await assertNoHorizontalScroll(page);
     await assertDarkModeContrast(page);
   });
+});
+
+test.describe('long-content settings and 120% desktop reflow', () => {
+  test.beforeEach(async ({ page }, info) => {
+    if (info.project.name === 'desktop') {
+      await page.setViewportSize({ width: 1200, height: 750 });
+    }
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`long invitation email fits a short confirmation viewport in ${theme}`, async ({
+      page,
+    }) => {
+      const routes = {
+        ...settingsRoutes(1),
+        'v1/organizations/org-1/invites': {
+          body: {
+            items: [{ ...organizationInvite(1), email: LONG_EMAIL }],
+            total: 1,
+            page: 1,
+            limit: 20,
+          },
+        },
+      };
+      await openAppSurface(
+        page,
+        '/settings?tab=users',
+        async (readyPage) =>
+          expect(
+            readyPage.getByRole('button', { name: 'Thu hồi', exact: true }),
+          ).toBeVisible(),
+        routes,
+        theme,
+      );
+      const viewport = page.viewportSize();
+      if (!viewport)
+        throw new Error('Viewport is required for layout coverage');
+      await page.setViewportSize({ width: viewport.width, height: 320 });
+      await page.getByRole('button', { name: 'Thu hồi', exact: true }).click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await expect
+        .poll(() =>
+          dialog.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            return (
+              box.left >= 8 &&
+              box.right <= innerWidth - 8 &&
+              box.top >= 8 &&
+              box.bottom <= innerHeight - 8
+            );
+          }),
+        )
+        .toBe(true);
+      await assertNoHorizontalOverflowIn(
+        page,
+        '[data-slot="alert-dialog-content"]',
+      );
+      await dialog
+        .getByRole('button', { name: 'Hủy', exact: true })
+        .scrollIntoViewIfNeeded();
+      await assertHitTestable(
+        page,
+        '[role="alertdialog"] button:text-is("Hủy")',
+      );
+      await dialog.getByRole('button', { name: 'Hủy', exact: true }).click();
+    });
+
+    test(`long template text wraps in the visual editor in ${theme}`, async ({
+      page,
+    }) => {
+      const routes = {
+        ...settingsRoutes(1),
+        'v1/email-templates': {
+          body: [
+            {
+              ...emailTemplate(1),
+              name: LONG_ORGANIZATION_NAME_UNBREAKABLE,
+              subject: LONG_ORGANIZATION_NAME_UNBREAKABLE,
+            },
+          ],
+        },
+      };
+      await openAppSurface(
+        page,
+        '/settings?tab=templates',
+        async (readyPage) =>
+          expect(
+            readyPage.getByRole('button', { name: 'Sửa', exact: true }),
+          ).toBeVisible(),
+        routes,
+        theme,
+      );
+      await page.getByRole('button', { name: 'Sửa', exact: true }).click();
+      const editor = page.getByRole('textbox', {
+        name: 'Nội dung email',
+        exact: true,
+      });
+      await editor.fill(
+        `https://example.test/${'LongPaymentReference'.repeat(30)}`,
+      );
+      await assertNoHorizontalOverflowIn(page, '[contenteditable="true"]');
+      await assertNoHorizontalOverflowIn(page, '[data-slot="dialog-content"]');
+      await assertNoHorizontalScroll(page);
+    });
+  }
 });

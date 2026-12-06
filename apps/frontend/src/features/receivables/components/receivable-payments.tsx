@@ -28,7 +28,7 @@ export function ReceivablePayments({ receivableId }: { receivableId: string }) {
 
   return (
     <Table>
-      <TableHeader>
+      <TableHeader className="@max-lg:hidden">
         <TableRow>
           <TableHead>Thanh toán</TableHead>
           <TableHead>Số tiền</TableHead>
@@ -38,8 +38,11 @@ export function ReceivablePayments({ receivableId }: { receivableId: string }) {
       </TableHeader>
       <TableBody>
         {allocations.map((allocation) => (
-          <TableRow key={allocation.id}>
-            <TableCell>
+          <TableRow
+            key={allocation.id}
+            className="wrap-anywhere @max-lg:grid @max-lg:grid-cols-2 @max-lg:gap-3 @max-lg:py-3"
+          >
+            <TableCell className="@max-lg:col-span-2 @max-lg:p-0">
               <div className="space-y-1">
                 <p className="font-medium">
                   {allocation.payerName ?? 'Khoản thanh toán'}
@@ -53,9 +56,22 @@ export function ReceivablePayments({ receivableId }: { receivableId: string }) {
                 <TruncatedCopyId id={allocation.paymentId} />
               </div>
             </TableCell>
-            <TableCell>{formatVND(allocation.allocatedAmount)}</TableCell>
-            <TableCell>{formatDateTime(allocation.allocatedAt)}</TableCell>
-            <TableCell>
+            <TableCell className="tabular-nums @max-lg:p-0">
+              <span className="block text-xs text-muted-foreground @lg:hidden">
+                Số tiền
+              </span>
+              {formatVND(allocation.allocatedAmount)}
+            </TableCell>
+            <TableCell className="@max-lg:p-0">
+              <span className="block text-xs text-muted-foreground @lg:hidden">
+                Ngày
+              </span>
+              {formatDateTime(allocation.allocatedAt)}
+            </TableCell>
+            <TableCell className="@max-lg:col-span-2 @max-lg:p-0">
+              <span className="block text-xs text-muted-foreground @lg:hidden">
+                Nguồn
+              </span>
               {allocation.allocatedByUserId === null
                 ? 'Tự động khớp'
                 : actorLabel(allocation.allocatedByUserId, members)}

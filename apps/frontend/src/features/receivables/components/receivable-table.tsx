@@ -4,7 +4,10 @@ import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/layout/empty-state';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
 import { InitialsAvatar } from '@/components/shared/initials-avatar';
-import { TruncatedName } from '@/components/shared/truncated-text';
+import {
+  TruncatedName,
+  TruncatedText,
+} from '@/components/shared/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -107,16 +110,21 @@ export function ReceivableTable({
                   onCheckedChange={() => onToggle(receivable.id)}
                 />
               </TableCell>
-              <TableCell className="whitespace-nowrap max-md:col-start-2 max-md:row-start-2 max-md:justify-self-start max-md:p-0 max-md:text-xs">
+              <TableCell className="min-w-0 whitespace-nowrap max-md:col-start-2 max-md:row-start-2 max-md:p-0 max-md:text-xs">
                 <Link
                   to={`/receivables/${receivable.id}`}
                   className={
                     receivable.invoiceNumber
-                      ? 'font-medium text-primary pointer-hover:hover:underline'
-                      : 'font-medium text-muted-foreground pointer-hover:hover:underline'
+                      ? 'block max-w-48 font-medium text-primary pointer-hover:hover:underline max-md:max-w-full'
+                      : 'block max-w-48 font-medium text-muted-foreground pointer-hover:hover:underline max-md:max-w-full'
                   }
                 >
-                  {getReceivableDisplayName(receivable.invoiceNumber)}
+                  <TruncatedText
+                    className="block truncate"
+                    value={getReceivableDisplayName(receivable.invoiceNumber)}
+                  >
+                    {getReceivableDisplayName(receivable.invoiceNumber)}
+                  </TruncatedText>
                 </Link>
                 {!receivable.invoiceNumber && (
                   <p className="text-xs text-muted-foreground max-md:hidden">
@@ -140,7 +148,7 @@ export function ReceivableTable({
               <TableCell className="text-right whitespace-nowrap tabular-nums max-md:hidden">
                 {formatVND(receivable.originalAmount)}
               </TableCell>
-              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-1 max-md:p-0">
+              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-1 max-md:max-w-[45vw] max-md:p-0 max-md:whitespace-normal max-md:wrap-anywhere">
                 {formatVND(receivable.remainingAmount)}
               </TableCell>
               <TableCell className="max-md:col-span-2 max-md:col-start-2 max-md:row-start-3 max-md:p-0 max-md:text-xs max-md:text-muted-foreground">

@@ -66,7 +66,7 @@ function DialogContent({
           // A grid track defaults to `auto` and refuses to shrink below its
           // widest item, and a file input carries a large intrinsic width —
           // together they used to push the dialog past the viewport on phones.
-          '[&>*]:min-w-0 [&_input[type=file]]:max-w-full',
+          'wrap-anywhere [&>*]:min-w-0 [&_input[type=file]]:max-w-full',
           className,
         )}
         onOpenAutoFocus={(event) => {
