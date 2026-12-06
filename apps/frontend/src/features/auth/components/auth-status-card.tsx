@@ -19,7 +19,7 @@ export function AuthStatusCard({
       <div className="grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
         <AuthPromiseAside />
         <div
-          className={`mx-auto w-full space-y-5 rounded-xl border-primary/10 bg-card p-6 text-center shadow-xl shadow-primary/20 backdrop-blur sm:p-7 ${widthClassName}`}
+          className={`mx-auto w-full space-y-5 rounded-xl border-primary/10 bg-card p-6 text-center shadow-lg shadow-primary/10 backdrop-blur dark:shadow-md dark:shadow-black/20 sm:p-7 ${widthClassName}`}
         >
           <AuthLogoLink />
           {children}

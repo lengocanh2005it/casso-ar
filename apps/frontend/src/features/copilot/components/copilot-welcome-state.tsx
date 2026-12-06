@@ -30,15 +30,15 @@ export function CopilotWelcomeState({
   onSuggestionClick: (text: string) => void;
 }) {
   return (
-    <div className="relative isolate flex max-h-full flex-1 flex-col justify-start gap-4 overflow-y-auto rounded-lg border border-primary/10 bg-gradient-to-br from-primary/5 via-background to-secondary/60 px-4 py-5 sm:justify-center sm:px-6">
+    <div className="relative isolate flex max-h-full flex-1 flex-col justify-start gap-4 overflow-y-auto rounded-lg border border-primary/10 bg-gradient-to-br from-primary/5 via-background to-secondary/35 px-4 py-5 sm:justify-center sm:px-6">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-lg"
       >
-        <div className="absolute -right-16 -top-20 size-64 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -right-16 -top-20 size-64 rounded-full bg-primary/5 blur-3xl" />
       </div>
       <div className="flex flex-col items-center text-center">
-        <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-chart-2 text-primary-foreground shadow-lg shadow-primary/20 ring-8 ring-primary/5">
+        <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-chart-2 text-primary-foreground shadow-md shadow-primary/10 ring-8 ring-primary/5">
           <Sparkles className="size-6" aria-hidden="true" />
         </div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
@@ -63,7 +63,7 @@ export function CopilotWelcomeState({
               key={question}
               type="button"
               onClick={() => onSuggestionClick(question)}
-              className="group flex min-h-20 items-start gap-3 rounded-2xl border border-border/80 bg-background/90 p-4 text-left shadow-sm shadow-primary/5 transition-[border-color,background-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/35 hover:bg-background hover:shadow-md hover:shadow-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="group flex min-h-20 items-start gap-3 rounded-2xl border border-border/80 bg-background/90 p-4 text-left shadow-sm shadow-primary/5 transition-[border-color,background-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/35 hover:bg-background hover:shadow-sm hover:shadow-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                 <Icon className="size-4" aria-hidden="true" />

@@ -46,7 +46,7 @@ export default function NotFoundPage() {
         </Link>
 
         <div className="relative flex w-full max-w-md flex-1 items-center">
-          <Card className="relative overflow-hidden border-border/70 bg-card/90 shadow-xl shadow-primary/5 backdrop-blur-sm">
+          <Card className="relative overflow-hidden border-border/70 bg-card/90 shadow-lg shadow-primary/5 backdrop-blur-sm dark:shadow-md dark:shadow-black/20">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary/30 via-primary to-primary/30" />
 
             <CardContent className="px-6 py-8 text-center sm:px-10 sm:py-10">
@@ -77,7 +77,7 @@ export default function NotFoundPage() {
                 <Button
                   asChild
                   size="lg"
-                  className="gap-2 shadow-md shadow-primary/20"
+                  className="gap-2 shadow-sm shadow-primary/10 dark:shadow-none"
                 >
                   <Link to={homeTo}>
                     <ArrowLeft className="size-4" />

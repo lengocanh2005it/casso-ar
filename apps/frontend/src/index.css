@@ -55,20 +55,20 @@
 
 .dark {
   color-scheme: dark;
-  --app-canvas: oklch(0.18 0.015 155);
-  --background: oklch(0.17 0.015 155);
+  --app-canvas: oklch(0.18 0.008 165);
+  --background: oklch(0.17 0.008 165);
   --foreground: oklch(0.97 0.005 155);
-  --card: oklch(0.21 0.018 155);
+  --card: oklch(0.21 0.01 165);
   --card-foreground: oklch(0.97 0.005 155);
-  --popover: oklch(0.21 0.018 155);
+  --popover: oklch(0.21 0.01 165);
   --popover-foreground: oklch(0.97 0.005 155);
   --primary: oklch(0.72 0.15 155);
   --primary-foreground: oklch(0.17 0.02 155);
-  --secondary: oklch(0.26 0.025 155);
+  --secondary: oklch(0.26 0.015 165);
   --secondary-foreground: oklch(0.97 0.005 155);
-  --muted: oklch(0.26 0.02 155);
+  --muted: oklch(0.26 0.012 165);
   --muted-foreground: oklch(0.7 0.02 155);
-  --accent: oklch(0.28 0.035 155);
+  --accent: oklch(0.28 0.02 165);
   --accent-foreground: oklch(0.97 0.005 155);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.17 0.015 155);
@@ -87,7 +87,7 @@
   --chart-3: oklch(0.55 0.1 155);
   --chart-4: oklch(0.78 0.1 155);
   --chart-5: oklch(0.45 0.08 155);
-  --sidebar: oklch(0.19 0.018 155);
+  --sidebar: oklch(0.19 0.01 165);
   --sidebar-foreground: oklch(0.97 0.005 155);
   --sidebar-primary: oklch(0.72 0.15 155);
   --sidebar-primary-foreground: oklch(0.17 0.02 155);
