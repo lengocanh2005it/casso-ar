@@ -45,7 +45,7 @@ export function TemplatePreviewDialog({
           </p>
         )}
         {preview.data && (
-          <div className="min-w-0 overflow-hidden rounded-md border bg-background shadow-sm">
+          <div className="min-w-0 overflow-hidden rounded-md border bg-background shadow-card">
             <div className="border-b bg-muted/30 px-5 py-4">
               <h3 className="whitespace-normal break-words font-medium">
                 {preview.data.subject}

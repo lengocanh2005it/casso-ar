@@ -27,7 +27,7 @@ function ShowcasePanel({
         <p className="mt-1 text-muted-foreground">{screen.description}</p>
       </div>
 
-      <div className="relative mx-auto mt-6 max-w-5xl overflow-hidden rounded-2xl border border-border/70 bg-card shadow-xl shadow-primary/5">
+      <div className="relative mx-auto mt-6 max-w-5xl overflow-hidden rounded-2xl border border-border/70 bg-card shadow-raised">
         <div
           aria-hidden="true"
           className="flex items-center gap-1.5 border-b border-border/70 bg-muted/40 px-4 py-2.5"

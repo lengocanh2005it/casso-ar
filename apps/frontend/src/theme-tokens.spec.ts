@@ -69,4 +69,16 @@ describe('theme tokens', () => {
     // clears both: 5.49 at rest, 4.55 once the hover alpha is composited.
     expect(block(':root')).toMatch(/--primary:\s*oklch\(0\.49 0\.168 155\)/);
   });
+
+  it('defines theme-aware elevation tokens for shared surfaces', () => {
+    expect(block(':root')).toMatch(/--elevation-card:/);
+    expect(block(':root')).toMatch(/--elevation-raised:/);
+    expect(block(':root')).toMatch(/--elevation-floating:/);
+    expect(block('.dark')).toMatch(/--elevation-card:/);
+    expect(block('.dark')).toMatch(/--elevation-raised:/);
+    expect(block('.dark')).toMatch(/--elevation-floating:/);
+    expect(css).toMatch(/--shadow-card: var\(--elevation-card\);/);
+    expect(css).toMatch(/--shadow-raised: var\(--elevation-raised\);/);
+    expect(css).toMatch(/--shadow-floating: var\(--elevation-floating\);/);
+  });
 });

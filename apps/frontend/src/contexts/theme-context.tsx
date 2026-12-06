@@ -17,7 +17,7 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 const THEME_COLORS: Record<ResolvedTheme, string> = {
   light: '#f6fbf8',
-  dark: '#1a201d',
+  dark: '#0e1311',
 };
 
 interface ThemeContextValue {

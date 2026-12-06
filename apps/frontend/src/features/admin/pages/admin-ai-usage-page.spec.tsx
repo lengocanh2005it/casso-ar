@@ -146,7 +146,7 @@ describe('AdminAiUsagePage', () => {
       screen.getByRole('form', { name: /lọc mức sử dụng/i }),
     ).not.toHaveClass('shadow-sm');
     expect(screen.getByTestId('admin-ai-usage-table')).toHaveClass(
-      'shadow-sm',
+      'shadow-card',
       'animate-fade-up',
     );
   });

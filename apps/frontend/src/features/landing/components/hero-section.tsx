@@ -123,7 +123,7 @@ export function HeroSection() {
           aria-label="Màn hình Casso AR"
           className="relative mx-auto aspect-[1.7/1] w-full max-w-2xl sm:aspect-[1.55/1] lg:aspect-[1.35/1]"
         >
-          <div className="absolute left-[9%] top-[2%] z-0 w-[76%] -rotate-2 overflow-hidden rounded-lg border border-border/70 bg-card shadow-lg transition-[transform,translate,scale,box-shadow] duration-300 ease-out motion-reduce:transition-none pointer-hover:hover:z-30 motion-safe:pointer-hover:hover:scale-[1.025] motion-safe:pointer-hover:hover:-translate-y-1">
+          <div className="absolute left-[9%] top-[2%] z-0 w-[76%] -rotate-2 overflow-hidden rounded-lg border border-border/70 bg-card shadow-raised transition-[transform,translate,scale,box-shadow] duration-300 ease-out motion-reduce:transition-none pointer-hover:hover:z-30 motion-safe:pointer-hover:hover:scale-[1.025] motion-safe:pointer-hover:hover:-translate-y-1">
             <img
               src="/hero-dashboard.png"
               alt="Tổng quan công nợ của Casso AR"
@@ -133,7 +133,7 @@ export function HeroSection() {
               loading="eager"
             />
           </div>
-          <div className="absolute right-0 top-[20%] z-10 w-[74%] rotate-2 overflow-hidden rounded-lg border border-border/70 bg-card shadow-xl shadow-primary/10 transition-[transform,translate,scale,box-shadow] duration-300 ease-out motion-reduce:transition-none pointer-hover:hover:z-30 motion-safe:pointer-hover:hover:scale-[1.025] motion-safe:pointer-hover:hover:-translate-y-1">
+          <div className="absolute right-0 top-[20%] z-10 w-[74%] rotate-2 overflow-hidden rounded-lg border border-border/70 bg-card shadow-raised transition-[transform,translate,scale,box-shadow] duration-300 ease-out motion-reduce:transition-none pointer-hover:hover:z-30 motion-safe:pointer-hover:hover:scale-[1.025] motion-safe:pointer-hover:hover:-translate-y-1">
             <img
               src="/hero-copilot.png"
               alt="Màn hình Copilot của Casso AR"
@@ -143,7 +143,7 @@ export function HeroSection() {
               loading="eager"
             />
           </div>
-          <div className="absolute bottom-[1%] left-0 z-20 w-[78%] overflow-hidden rounded-lg border border-border/70 bg-card shadow-2xl shadow-primary/15 transition-[transform,translate,scale,box-shadow] duration-300 ease-out motion-reduce:transition-none pointer-hover:hover:z-30 motion-safe:pointer-hover:hover:scale-[1.025] motion-safe:pointer-hover:hover:-translate-y-1">
+          <div className="absolute bottom-[1%] left-0 z-20 w-[78%] overflow-hidden rounded-lg border border-border/70 bg-card shadow-floating transition-[transform,translate,scale,box-shadow] duration-300 ease-out motion-reduce:transition-none pointer-hover:hover:z-30 motion-safe:pointer-hover:hover:scale-[1.025] motion-safe:pointer-hover:hover:-translate-y-1">
             <img
               src="/hero-receivables.jpg"
               alt="Giao diện công nợ của Casso AR: danh sách hóa đơn, số tiền còn lại và trạng thái thu hồi"

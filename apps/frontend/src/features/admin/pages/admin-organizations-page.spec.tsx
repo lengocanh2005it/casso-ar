@@ -158,7 +158,7 @@ describe('AdminOrganizationsPage', () => {
       await screen.findByTestId('admin-organization-filter'),
     ).not.toHaveClass('shadow-sm');
     expect(await screen.findByTestId('admin-organization-table')).toHaveClass(
-      'shadow-sm',
+      'shadow-card',
       'animate-fade-up',
     );
   });

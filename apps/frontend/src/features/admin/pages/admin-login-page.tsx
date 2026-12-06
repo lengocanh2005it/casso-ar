@@ -52,7 +52,7 @@ export function AdminLoginPage() {
         id="admin-login-content"
         className="flex min-h-svh items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/30 p-4 sm:p-6"
       >
-        <div className="w-full max-w-sm space-y-5 rounded-xl border border-primary/10 bg-card/95 p-6 text-center shadow-lg shadow-primary/5 backdrop-blur sm:p-7">
+        <div className="w-full max-w-sm space-y-5 rounded-xl border border-primary/10 bg-card/95 p-6 text-center shadow-raised backdrop-blur sm:p-7">
           <div className="space-y-1">
             <Logo className="h-7" wordmarkClassName="text-primary" />
             <p className="text-sm text-muted-foreground">

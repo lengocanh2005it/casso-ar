@@ -191,7 +191,7 @@ export function SettingsPage() {
       <Tabs value={resolvedTab} onValueChange={handleTabChange}>
         <TabsList
           id="settings-tabs-list"
-          className="sticky top-0 z-10 w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 shadow-sm max-lg:grid max-lg:!h-auto max-lg:max-w-none max-lg:grid-cols-2 max-lg:overflow-visible"
+          className="tabs-scrollable sticky top-0 z-10 w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 shadow-card max-lg:grid max-lg:!h-auto max-lg:max-w-none max-lg:grid-cols-2 max-lg:overflow-visible"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;

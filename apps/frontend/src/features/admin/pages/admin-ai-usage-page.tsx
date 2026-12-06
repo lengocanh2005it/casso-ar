@@ -111,7 +111,7 @@ export function AdminAiUsagePage() {
       )}
       <div
         data-testid="admin-ai-usage-table"
-        className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-sm motion-reduce:animate-none"
+        className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-card motion-reduce:animate-none"
       >
         {usageQuery.isPending ? (
           <TableSkeleton rows={5} />

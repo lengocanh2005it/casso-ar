@@ -54,7 +54,7 @@ function ErrorPageShell({
 
       <div className="flex min-h-svh flex-col items-center justify-center px-4 py-10 sm:px-6">
         <div className="relative flex w-full max-w-md items-center">
-          <Card className="relative overflow-hidden border-border/70 bg-card/90 shadow-xl shadow-destructive/5 backdrop-blur-sm">
+          <Card className="relative overflow-hidden border-border/70 bg-card/90 shadow-raised backdrop-blur-sm">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-destructive/30 via-destructive to-destructive/30" />
 
             <CardContent className="px-6 py-8 text-center sm:px-10 sm:py-10">

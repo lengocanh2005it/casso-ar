@@ -92,9 +92,9 @@ export function PricingSection() {
                   >
                     <Card
                       className={cn(
-                        'relative flex h-full flex-col bg-card shadow-sm',
+                        'relative flex h-full flex-col bg-card shadow-card',
                         isHighlighted
-                          ? 'border-primary shadow-lg shadow-primary/10 ring-1 ring-primary/20'
+                          ? 'border-primary shadow-raised ring-1 ring-primary/20'
                           : 'border-border/70',
                       )}
                     >

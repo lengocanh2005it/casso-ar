@@ -230,7 +230,7 @@ export function AdminOrganizationsPage() {
       ) : (
         <div
           data-testid="admin-organization-table"
-          className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-sm motion-reduce:animate-none"
+          className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-card motion-reduce:animate-none"
         >
           <Table>
             <TableHeader className="max-md:hidden">

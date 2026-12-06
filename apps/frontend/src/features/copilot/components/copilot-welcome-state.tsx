@@ -63,7 +63,7 @@ export function CopilotWelcomeState({
               key={question}
               type="button"
               onClick={() => onSuggestionClick(question)}
-              className="group flex min-h-20 items-start gap-3 rounded-2xl border border-border/80 bg-background/90 p-4 text-left shadow-sm shadow-primary/5 transition-[border-color,background-color,box-shadow,transform] motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none hover:border-primary/35 hover:bg-background hover:shadow-sm hover:shadow-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="group flex min-h-20 items-start gap-3 rounded-2xl border border-border/80 bg-background/90 p-4 text-left shadow-card transition-[border-color,background-color,box-shadow,transform] motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none hover:border-primary/35 hover:bg-background hover:shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                 <Icon className="size-4" aria-hidden="true" />

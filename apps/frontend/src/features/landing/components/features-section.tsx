@@ -46,7 +46,7 @@ export function FeaturesSection() {
                 variants={FADE_UP_ITEM_VARIANTS}
                 whileHover={reducedMotion ? undefined : HOVER_SCALE}
               >
-                <Card className="h-full border-border/70 bg-card shadow-sm">
+                <Card className="h-full border-border/70 bg-card shadow-card">
                   <CardHeader>
                     <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary/10">
                       <Icon

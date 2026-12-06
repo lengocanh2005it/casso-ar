@@ -142,7 +142,7 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
         ) : (
           <>
             <Tabs defaultValue="personal">
-              <TabsList className="w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+              <TabsList className="tabs-scrollable w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 shadow-card">
                 <TabsTrigger value="personal" className="gap-1.5">
                   <User className="size-3.5 shrink-0" />
                   <span className="hidden sm:inline">Cá nhân</span>
@@ -167,7 +167,7 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       aria-label="Đổi ảnh đại diện"
-                      className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md hover:bg-primary/90"
+                      className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card hover:bg-primary/90"
                     >
                       <Camera className="size-4" />
                     </button>
