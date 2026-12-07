@@ -140,6 +140,49 @@ test('keeps the full invoice, customer and exact amounts readable on the receiva
   await assertNoHorizontalScroll(page);
 });
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`payment amounts and dates stay readable beside long payer names in ${theme} mode`, async ({
+    page,
+  }, info) => {
+    if (info.project.name === 'desktop') {
+      // A 1440px browser at native 120% zoom still uses the table layout.
+      await page.setViewportSize({ width: 1185, height: 820 });
+    }
+    await page.addInitScript((value) => {
+      localStorage.setItem('casso-ar:theme', value);
+    }, theme);
+    await installDetailFixture(page);
+    await openRoute(page, `/receivables/${RECEIVABLE_ID}`, 'main h1');
+
+    const row = page.locator('main tbody tr').first();
+    const isTableRow = await row.evaluate(
+      (element) => getComputedStyle(element).display === 'table-row',
+    );
+    if (isTableRow) {
+      await expect
+        .poll(() =>
+          row.evaluate((element) => {
+            return [1, 2].map((index) => {
+              const cell = element.children[index];
+              const text = Array.from(cell.childNodes).find(
+                (node) =>
+                  node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+              );
+              if (!text) return 0;
+              const range = document.createRange();
+              range.selectNodeContents(text);
+              return range.getClientRects().length;
+            });
+          }),
+        )
+        .toEqual([1, 1]);
+    }
+    await assertCellContentWithinCell(page, 'main table');
+    await assertNoHorizontalOverflowIn(page, '[data-slot="table-container"]');
+    await assertNoHorizontalScroll(page);
+  });
+}
+
 test('customer profile keeps a long invoice and exact credit limit inside their cards', async ({
   page,
 }) => {

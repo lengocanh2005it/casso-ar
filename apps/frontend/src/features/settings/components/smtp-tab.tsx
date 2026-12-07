@@ -19,6 +19,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { QueryError } from '@/components/ui/query-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/auth-context';
+import { PLAN_LABELS } from '@/features/plans/plans-data';
 import { hasPlanAccess } from '@/lib/plan-access';
 import { hasPermission } from '@/lib/rbac';
 import { useDeleteSmtpConfig, useSmtpConfig } from '../api/use-settings';
@@ -117,7 +118,7 @@ export function SmtpTab() {
         <Card className="border-warning/40">
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Tính năng dành cho gói Business trở lên.
+              Tính năng dành cho gói {PLAN_LABELS[PlanId.BUSINESS]} trở lên.
             </p>
             <Button
               variant="outline"

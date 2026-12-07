@@ -65,7 +65,7 @@ export function AppLayout() {
             <div
               className={cn(
                 'mx-auto w-full max-w-[1600px]',
-                fillsExactHeight ? 'h-full' : 'min-h-full',
+                fillsExactHeight ? 'flex h-full flex-col' : 'min-h-full',
               )}
             >
               {user && !user.bankingLinked && (

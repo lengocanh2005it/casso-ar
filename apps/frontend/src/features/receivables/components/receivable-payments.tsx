@@ -56,13 +56,13 @@ export function ReceivablePayments({ receivableId }: { receivableId: string }) {
                 <TruncatedCopyId id={allocation.paymentId} />
               </div>
             </TableCell>
-            <TableCell className="tabular-nums @max-lg:p-0">
+            <TableCell className="tabular-nums @max-lg:p-0 @lg:whitespace-nowrap">
               <span className="block text-xs text-muted-foreground @lg:hidden">
                 Số tiền
               </span>
               {formatVND(allocation.allocatedAmount)}
             </TableCell>
-            <TableCell className="@max-lg:p-0">
+            <TableCell className="@max-lg:p-0 @lg:whitespace-nowrap">
               <span className="block text-xs text-muted-foreground @lg:hidden">
                 Ngày
               </span>

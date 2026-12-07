@@ -47,7 +47,7 @@ export function SidebarShell({
   return (
     <aside
       className={cn(
-        'flex h-full flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-in-out motion-reduce:transition-none',
+        'flex h-full max-w-full flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-in-out motion-reduce:transition-none',
         collapsed ? 'w-16' : (widthClassName ?? 'w-64'),
         className,
       )}
@@ -59,7 +59,7 @@ export function SidebarShell({
             <button
               type="button"
               onClick={onToggleCollapsed}
-              className="rounded-md p-1.5 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-sidebar-accent active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-sidebar-accent active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
               aria-label="Mở rộng sidebar"
             >
               <ChevronRight aria-hidden="true" className="size-4" />
@@ -73,7 +73,7 @@ export function SidebarShell({
             <button
               type="button"
               onClick={onToggleCollapsed}
-              className="rounded-md p-1.5 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-sidebar-accent active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-sidebar-accent active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
               aria-label="Thu gọn sidebar"
             >
               <ChevronLeft aria-hidden="true" className="size-4" />

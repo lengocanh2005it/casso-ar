@@ -71,6 +71,49 @@ async function assertResponsiveGrid(
 }
 
 test.describe('data tables', () => {
+  test('customer search icon leaves room for the entered text', async ({
+    page,
+  }) => {
+    await openDataTable(page, '/customers');
+    const search = page.getByRole('searchbox', { name: 'Tìm kiếm khách hàng' });
+    await expect
+      .poll(() =>
+        search.evaluate((input) => {
+          const icon = input.parentElement?.querySelector('svg');
+          if (!icon) throw new Error('Search icon is missing');
+          return (
+            input.getBoundingClientRect().left +
+            Number.parseFloat(getComputedStyle(input).paddingLeft) -
+            icon.getBoundingClientRect().right
+          );
+        }),
+      )
+      .toBeGreaterThanOrEqual(4);
+  });
+
+  for (const path of ['/receivables', '/exceptions']) {
+    test(`${path} selection has a comfortable clickable target`, async ({
+      page,
+      viewport,
+    }) => {
+      await openDataTable(page, path);
+      const target = `${TABLE} tbody label:has([role="checkbox"])`;
+      await assertMinTapTarget(
+        page,
+        target,
+        (viewport?.width ?? 0) < 768 ? 44 : 24,
+      );
+      const checkbox = page.locator(target).first().getByRole('checkbox');
+      await expect(checkbox).toHaveAttribute('aria-checked', 'false');
+      await page
+        .locator(target)
+        .first()
+        .click({ position: { x: 2, y: 2 } });
+      await expect(checkbox).toHaveAttribute('aria-checked', 'true');
+      await assertTableGeometry(page, viewport?.width ?? 0);
+    });
+  }
+
   for (const theme of ['light', 'dark'] as const) {
     test(`shared navigation and page actions stay reachable in ${theme} mode`, async ({
       page,

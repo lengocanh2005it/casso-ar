@@ -1,5 +1,6 @@
 import { Permission } from '@casso-ar/shared-types';
 import { Bell } from 'lucide-react';
+import { useId } from 'react';
 import { EmptyState } from '@/components/layout/empty-state';
 import { InitialsAvatar } from '@/components/shared/initials-avatar';
 import { Badge } from '@/components/ui/badge';
@@ -42,6 +43,7 @@ export function PolicyTable({
   policies: ReminderPolicy[];
   onEdit?: (policy: ReminderPolicy) => void;
 }) {
+  const policyControlId = useId();
   const { user } = useAuth();
   const canWrite = hasPermission(
     user?.role ?? null,
@@ -107,9 +109,12 @@ export function PolicyTable({
             </TableCell>
             <TableCell className="max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end max-md:p-0">
               {canWrite ? (
-                // The switch is the state; the text beside it just names it.
-                <div className="flex items-center gap-2 max-md:flex-col-reverse max-md:items-end">
+                <label
+                  htmlFor={`${policyControlId}-${policy.id}`}
+                  className="flex min-h-11 min-w-11 cursor-pointer items-center gap-2 max-md:flex-col-reverse max-md:items-end"
+                >
                   <Switch
+                    id={`${policyControlId}-${policy.id}`}
                     aria-label={`Bật chính sách ${customerGroupLabel(policy.customerGroup)}`}
                     checked={policy.isActive}
                     disabled={update.isPending}
@@ -135,7 +140,7 @@ export function PolicyTable({
                   >
                     {policy.isActive ? 'Đang hoạt động' : 'Đã tắt'}
                   </span>
-                </div>
+                </label>
               ) : (
                 <Badge
                   className={

@@ -1,5 +1,6 @@
 import { ReceivableStatus } from '@casso-ar/shared-types';
 import { Receipt, SearchX } from 'lucide-react';
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/layout/empty-state';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
@@ -49,6 +50,7 @@ export function ReceivableTable({
   isFiltered?: boolean;
   canCreate?: boolean;
 }) {
+  const selectionId = useId();
   function isBulkEligible(status: Receivable['status']): boolean {
     return (
       status === ReceivableStatus.OPEN ||
@@ -81,11 +83,17 @@ export function ReceivableTable({
       <TableHeader className="max-md:hidden">
         <TableRow>
           <TableHead className="w-10">
-            <Checkbox
-              aria-label="Chọn tất cả"
-              checked={allSelected}
-              onCheckedChange={onToggleAll}
-            />
+            <label
+              htmlFor={`${selectionId}-all`}
+              className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+            >
+              <Checkbox
+                id={`${selectionId}-all`}
+                aria-label="Chọn tất cả"
+                checked={allSelected}
+                onCheckedChange={onToggleAll}
+              />
+            </label>
           </TableHead>
           <TableHead>Hóa đơn</TableHead>
           <TableHead>Khách hàng</TableHead>
@@ -103,12 +111,18 @@ export function ReceivableTable({
           return (
             <TableRow key={receivable.id} className={MOBILE_ROW}>
               <TableCell className="max-md:col-start-1 max-md:row-span-3 max-md:row-start-1 max-md:self-start max-md:p-0">
-                <Checkbox
-                  aria-label={`Chọn ${getReceivableDisplayName(receivable.invoiceNumber)}`}
-                  checked={selectedIds.includes(receivable.id)}
-                  disabled={!isBulkEligible(receivable.status)}
-                  onCheckedChange={() => onToggle(receivable.id)}
-                />
+                <label
+                  htmlFor={`${selectionId}-${receivable.id}`}
+                  className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+                >
+                  <Checkbox
+                    id={`${selectionId}-${receivable.id}`}
+                    aria-label={`Chọn ${getReceivableDisplayName(receivable.invoiceNumber)}`}
+                    checked={selectedIds.includes(receivable.id)}
+                    disabled={!isBulkEligible(receivable.status)}
+                    onCheckedChange={() => onToggle(receivable.id)}
+                  />
+                </label>
               </TableCell>
               <TableCell className="min-w-0 whitespace-nowrap max-md:col-start-2 max-md:row-start-2 max-md:p-0 max-md:text-xs">
                 <Link

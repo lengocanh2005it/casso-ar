@@ -94,10 +94,11 @@ async function openAppSurface(
   routes: NonNullable<StubApiOptions['routes']>,
   theme: 'light' | 'dark' = 'light',
   accessToken?: string,
+  user: StubbedUser = USER,
 ) {
   await setTheme(page, theme);
   await stubApi(page, {
-    user: USER,
+    user,
     ...(accessToken ? { accessToken } : {}),
     routes: {
       'v1/alerts': { body: { items: [], total: 0, unreadCount: 0 } },
@@ -153,6 +154,167 @@ async function openDashboard(
     page.locator('.recharts-responsive-container svg').first(),
   ).toBeVisible();
 }
+
+test.describe('account dialog', () => {
+  async function openAccount(page: Page, theme: 'light' | 'dark') {
+    await openDashboard(page, 0, theme);
+    if ((page.viewportSize()?.width ?? 0) < 768) {
+      await page.getByRole('button', { name: 'Mở menu điều hướng' }).click();
+    }
+    await page
+      .getByRole('button', { name: 'Xem thông tin tài khoản' })
+      .filter({ visible: true })
+      .click();
+    await expect(
+      page.getByRole('dialog', { name: 'Thông tin tài khoản' }),
+    ).toBeVisible();
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`keeps navigation actions reachable in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openDashboard(page, 0, theme);
+      const mobile = (page.viewportSize()?.width ?? 0) < 768;
+      if (mobile) {
+        await page.getByRole('button', { name: 'Mở menu điều hướng' }).click();
+      }
+      if (mobile)
+        await assertNoHorizontalOverflowIn(page, '[role="dialog"]:has(aside)');
+      for (const selector of [
+        'button[aria-label="Xem thông tin tài khoản"]:visible',
+        'aside button:text-is("Đăng xuất"):visible',
+      ]) {
+        await assertMinTapTarget(page, selector, 44);
+        await assertHitTestable(page, selector);
+      }
+      if (!mobile) {
+        await assertMinTapTarget(
+          page,
+          'button[aria-label="Thu gọn sidebar"]',
+          44,
+        );
+        await page.getByRole('button', { name: 'Thu gọn sidebar' }).click();
+        for (const selector of [
+          'button[aria-label="Mở rộng sidebar"]',
+          'button[aria-label="Đăng xuất"]:visible',
+        ]) {
+          await assertMinTapTarget(page, selector, 44);
+          await assertHitTestable(page, selector);
+        }
+      }
+    });
+
+    test(`keeps tab labels readable in ${theme} mode`, async ({ page }) => {
+      await openAccount(page, theme);
+      for (const label of ['Cá nhân', 'Doanh nghiệp']) {
+        const tab = page.getByRole('tab', { name: label });
+        await expect(tab).toBeVisible();
+        await expect(tab.getByText(label)).toBeVisible();
+      }
+      await page.getByRole('tab', { name: 'Doanh nghiệp' }).click();
+      await expect(page.getByLabel('Tên doanh nghiệp')).toBeVisible();
+      await assertNoHorizontalScroll(page);
+    });
+
+    test(`keeps the avatar upload target reachable in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openAccount(page, theme);
+      const target = 'button[aria-label="Đổi ảnh đại diện"]';
+      await assertMinTapTarget(page, target, 44);
+      await assertHitTestable(page, target);
+      await assertNoHorizontalScroll(page);
+    });
+
+    test(`keeps shared account controls comfortable in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openAccount(page, theme);
+      const minimum = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24;
+      for (const selector of [
+        '#profile-name',
+        '[role="dialog"] [role="tab"]',
+        '[role="dialog"] button:text-is("Lưu thay đổi")',
+      ]) {
+        await assertMinTapTarget(page, selector, minimum);
+      }
+      await assertNoHorizontalOverflowIn(page, '[data-slot="dialog-content"]');
+    });
+
+    test(`keeps shared filter options comfortable in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openDashboard(page, 0, theme);
+      const minimum = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24;
+      await assertMinTapTarget(page, '[data-slot="select-trigger"]', minimum);
+      await page.getByRole('combobox', { name: 'Khoảng thời gian' }).click();
+      await assertMinTapTarget(page, '[data-slot="select-item"]', minimum);
+      await page.keyboard.press('Escape');
+      await assertNoHorizontalScroll(page);
+    });
+
+    test(`keeps password confirmation digits inside the dialog in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openAccount(page, theme);
+      await page.route(
+        '**/api/v1/auth/change-password/request',
+        async (route) => {
+          await route.fulfill({ status: 200, json: {} });
+        },
+      );
+      await page
+        .getByRole('button', { name: 'Đổi mật khẩu', exact: true })
+        .click();
+      await page
+        .getByLabel('Mật khẩu hiện tại', { exact: true })
+        .fill('Current-password1!');
+      await page
+        .getByLabel('Mật khẩu hiện tại', { exact: true })
+        .press('Enter');
+      await expect(
+        page.getByRole('textbox', { name: 'Chữ số 1 trong mã OTP' }),
+      ).toBeVisible();
+      for (let digit = 1; digit <= 6; digit++) {
+        await assertMinTapTarget(
+          page,
+          `input[aria-label="Chữ số ${digit} trong mã OTP"]`,
+          44,
+        );
+      }
+      await assertNoHorizontalOverflowIn(page, '[data-slot="dialog-content"]');
+      await assertNoHorizontalScroll(page);
+      await page.route(
+        '**/api/v1/auth/change-password/confirm',
+        async (route) => {
+          expect(route.request().postDataJSON()).toEqual({
+            otp: '123456',
+            newPassword: 'New-password2!',
+          });
+          await route.fulfill({ status: 200, json: {} });
+        },
+      );
+      for (let digit = 1; digit <= 6; digit++) {
+        await page
+          .getByRole('textbox', { name: `Chữ số ${digit} trong mã OTP` })
+          .fill(String(digit));
+      }
+      await page
+        .getByLabel('Mật khẩu mới', { exact: true })
+        .fill('New-password2!');
+      await page
+        .getByLabel('Xác nhận mật khẩu mới', { exact: true })
+        .fill('New-password2!');
+      await page
+        .getByLabel('Xác nhận mật khẩu mới', { exact: true })
+        .press('Enter');
+      await expect(
+        page.getByRole('dialog', { name: 'Thông tin tài khoản' }),
+      ).toBeHidden();
+    });
+  }
+});
 
 test.describe('dashboard viewport layout', () => {
   for (const [label, count] of [
@@ -669,7 +831,12 @@ const copilotDraft = (id: number) => ({
   createdAt: '2026-10-06T10:00:00.000Z',
 });
 
-async function openCopilot(page: Page, count: number, theme: 'light' | 'dark') {
+async function openCopilot(
+  page: Page,
+  count: number,
+  theme: 'light' | 'dark',
+  bankingLinked = true,
+) {
   await page.addInitScript((conversationId) => {
     crypto.randomUUID = () =>
       conversationId as ReturnType<typeof crypto.randomUUID>;
@@ -712,12 +879,34 @@ async function openCopilot(page: Page, count: number, theme: 'light' | 'dark') {
       },
     },
     theme,
+    undefined,
+    { ...USER, bankingLinked },
   );
   await expect(page.getByRole('heading', { name: 'Copilot' })).toBeVisible();
 }
 
 test.describe('Copilot viewport layout', () => {
   for (const theme of ['light', 'dark'] as const) {
+    test(`keeps the composer fully visible below the bank connection warning in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openCopilot(page, 0, theme, false);
+      await expect(
+        page.getByText('Tổ chức chưa có kết nối ngân hàng đang hoạt động.'),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('copilot-composer')).toBeInViewport({
+        ratio: 1,
+      });
+      await expect
+        .poll(() =>
+          page
+            .locator('main')
+            .evaluate((main) => main.scrollHeight - main.clientHeight),
+        )
+        .toBe(0);
+      await assertNoHorizontalScroll(page);
+    });
+
     test(`composer only paints its active action in ${theme} mode`, async ({
       page,
     }) => {
@@ -1281,6 +1470,25 @@ async function waitForSettingsFixture(
 }
 
 test.describe('settings viewport layout', () => {
+  test('copy identifiers retain a comfortable target inside table rows', async ({
+    page,
+  }) => {
+    await openAppSurface(
+      page,
+      '/settings?tab=webhook-inbox',
+      async (readyPage) =>
+        waitForSettingsFixture(readyPage, 'webhook-inbox', 1),
+      settingsRoutes(1),
+    );
+    const minimum = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24;
+    await assertMinTapTarget(
+      page,
+      'button[aria-label="Sao chép mã transaction-1"]',
+      minimum,
+    );
+    await assertNoHorizontalScroll(page);
+  });
+
   for (const theme of ['light', 'dark'] as const) {
     test(`email template dialog preserves its custom header inset in ${theme} mode`, async ({
       page,

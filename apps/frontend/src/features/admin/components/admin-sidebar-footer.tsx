@@ -25,7 +25,7 @@ export function AdminSidebarFooter({ collapsed }: { collapsed: boolean }) {
         <button
           type="button"
           onClick={() => void handleLogout()}
-          className="flex w-full items-center justify-center rounded-md p-1.5 transition-[background-color,color] duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:bg-destructive/5 pointer-hover:hover:text-destructive focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="flex min-h-11 min-w-11 w-full items-center justify-center rounded-md p-1.5 transition-[background-color,color] duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:bg-destructive/5 pointer-hover:hover:text-destructive focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
           aria-label="Đăng xuất"
         >
           <LogOut className="size-4" />
@@ -44,7 +44,7 @@ export function AdminSidebarFooter({ collapsed }: { collapsed: boolean }) {
       <button
         type="button"
         onClick={() => void handleLogout()}
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-[background-color,color] duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:bg-destructive/5 pointer-hover:hover:text-destructive focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-[background-color,color] duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:bg-destructive/5 pointer-hover:hover:text-destructive focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <LogOut className="size-4" />
         Đăng xuất

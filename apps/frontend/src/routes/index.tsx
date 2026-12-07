@@ -140,8 +140,9 @@ import { AdminLayout } from '@/components/layout/admin-layout';
 import { AdminRoute } from './admin-route';
 
 const defaultFallback = (
-  <div className="flex min-h-svh items-center justify-center">
+  <div className="flex min-h-svh items-center justify-center" role="status">
     <Spinner className="size-10 text-primary" />
+    <span className="sr-only">Đang tải trang…</span>
   </div>
 );
 

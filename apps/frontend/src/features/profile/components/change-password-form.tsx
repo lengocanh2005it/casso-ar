@@ -38,6 +38,7 @@ export function ChangePasswordForm({
   );
 
   function handleRequestOtp() {
+    if (!currentPassword || requestOtp.isPending) return;
     requestOtp.mutate(currentPassword, {
       onSuccess: () => setStep('confirm'),
     });
@@ -48,7 +49,13 @@ export function ChangePasswordForm({
   }
 
   function handleConfirm() {
-    if (newPassword !== confirmPassword) return;
+    if (
+      otp.length !== 6 ||
+      !newPassword ||
+      newPassword !== confirmPassword ||
+      confirmChange.isPending
+    )
+      return;
     confirmChange.mutate(
       { otp, newPassword },
       {
@@ -61,8 +68,16 @@ export function ChangePasswordForm({
   }
 
   return (
-    <div className="space-y-4">
-      <Button variant="ghost" size="sm" onClick={onBack}>
+    <form
+      aria-label="Đổi mật khẩu"
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (step === 'request') handleRequestOtp();
+        else handleConfirm();
+      }}
+    >
+      <Button type="button" variant="ghost" size="sm" onClick={onBack}>
         ← Quay lại
       </Button>
 
@@ -78,7 +93,7 @@ export function ChangePasswordForm({
             />
           </div>
           <Button
-            onClick={handleRequestOtp}
+            type="submit"
             disabled={!currentPassword || requestOtp.isPending}
           >
             {requestOtp.isPending ? 'Đang gửi…' : 'Gửi mã xác thực'}
@@ -116,7 +131,7 @@ export function ChangePasswordForm({
             />
           </div>
           <Button
-            onClick={handleConfirm}
+            type="submit"
             disabled={
               otp.length !== 6 ||
               !newPassword ||
@@ -128,6 +143,6 @@ export function ChangePasswordForm({
           </Button>
         </div>
       )}
-    </div>
+    </form>
   );
 }

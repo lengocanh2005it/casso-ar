@@ -45,6 +45,33 @@ describe('ChangePasswordForm', () => {
     sessionStorage.clear();
   });
 
+  it('submits the current password through a keyboard-accessible form', async () => {
+    apiRequest.mockResolvedValueOnce(undefined);
+    renderForm();
+    fireEvent.change(screen.getByLabelText(/mật khẩu hiện tại/i), {
+      target: { value: 'current-pass' },
+    });
+
+    fireEvent.submit(screen.getByRole('form', { name: 'Đổi mật khẩu' }));
+
+    await screen.findByRole('button', { name: /^gửi lại mã xác thực$/i });
+    expect(apiRequest).toHaveBeenCalledWith({
+      url: '/api/v1/auth/change-password/request',
+      method: 'POST',
+      data: { currentPassword: 'current-pass' },
+    });
+  });
+
+  it('keeps incomplete confirmation data from being submitted', async () => {
+    renderForm();
+    await goToConfirmStep();
+    apiRequest.mockClear();
+
+    fireEvent.submit(screen.getByRole('form', { name: 'Đổi mật khẩu' }));
+
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
+
   it('disables resend and shows a countdown after a successful resend', async () => {
     renderForm();
     await goToConfirmStep();

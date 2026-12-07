@@ -1,5 +1,5 @@
 import { Building2, Camera, KeyRound, LogOut, User } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { InitialsAvatar } from '@/components/shared/initials-avatar';
@@ -41,6 +41,7 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogSessionRef = useRef(0);
 
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [name, setName] = useState(user?.name ?? '');
@@ -54,6 +55,29 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
 
   const updateProfile = useUpdateProfile();
   const uploadAvatar = useUploadAvatar();
+
+  useEffect(() => {
+    if (open) dialogSessionRef.current += 1;
+    return () => {
+      dialogSessionRef.current += 1;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open) return;
+    setName(user?.name ?? '');
+    setOrganizationName(user?.organizationName ?? '');
+    setPendingAvatarFile(null);
+    setPendingAvatarPreview(null);
+    setChangePasswordOpen(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }, [open, user?.name, user?.organizationName]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingAvatarPreview) URL.revokeObjectURL(pendingAvatarPreview);
+    };
+  }, [pendingAvatarPreview]);
 
   if (!user) return null;
 
@@ -80,6 +104,7 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
 
   async function handleSave() {
     if (!user) return;
+    const dialogSession = dialogSessionRef.current;
 
     const promises: Promise<unknown>[] = [];
 
@@ -105,7 +130,13 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
       return;
     }
 
-    await Promise.all(promises);
+    try {
+      await Promise.all(promises);
+    } catch {
+      // Mutation hooks report the error and leave the edited values available.
+      return;
+    }
+    if (dialogSession !== dialogSessionRef.current) return;
     setPendingAvatarFile(null);
     setPendingAvatarPreview(null);
     onOpenChange(false);
@@ -144,13 +175,16 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
             <Tabs defaultValue="personal">
               <TabsList className="tabs-scrollable w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 shadow-card">
                 <TabsTrigger value="personal" className="gap-1.5">
-                  <User className="size-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Cá nhân</span>
+                  <User aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span>Cá nhân</span>
                 </TabsTrigger>
                 {isOwner && (
                   <TabsTrigger value="business" className="gap-1.5">
-                    <Building2 className="size-3.5 shrink-0" />
-                    <span className="hidden sm:inline">Doanh nghiệp</span>
+                    <Building2
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                    <span>Doanh nghiệp</span>
                   </TabsTrigger>
                 )}
               </TabsList>
@@ -167,9 +201,9 @@ export function ProfileDialog({ open, onOpenChange }: ProfileDialogProps) {
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       aria-label="Đổi ảnh đại diện"
-                      className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card hover:bg-primary/90"
+                      className="absolute -bottom-1 -right-1 flex size-11 items-center justify-center rounded-full border-4 border-background bg-primary text-primary-foreground shadow-card transition-colors pointer-hover:hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
                     >
-                      <Camera className="size-4" />
+                      <Camera aria-hidden="true" className="size-4" />
                     </button>
                     <input
                       ref={fileInputRef}

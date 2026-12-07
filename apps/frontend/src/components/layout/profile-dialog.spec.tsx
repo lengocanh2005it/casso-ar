@@ -1,5 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProfileDialog } from './profile-dialog';
 
 const { useAuth, updateMutateAsync, uploadMutateAsync } = vi.hoisted(() => ({
@@ -33,6 +39,13 @@ vi.mock('sonner', () => ({
 
 describe('ProfileDialog', () => {
   beforeEach(() => {
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = vi.fn(() => 'blob:avatar-preview');
+        static revokeObjectURL = vi.fn();
+      },
+    );
     updateMutateAsync.mockReset().mockResolvedValue(undefined);
     uploadMutateAsync.mockReset().mockResolvedValue(undefined);
     useAuth.mockReturnValue({
@@ -50,6 +63,8 @@ describe('ProfileDialog', () => {
       logout: vi.fn(),
     });
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('provides an accessible description for the account dialog', () => {
     render(<ProfileDialog open onOpenChange={vi.fn()} />);
@@ -73,6 +88,90 @@ describe('ProfileDialog', () => {
         organizationName: 'Công ty B',
       });
     });
+  });
+
+  it('discards unsaved fields when the account dialog is closed', () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <ProfileDialog open onOpenChange={onOpenChange} />,
+    );
+    fireEvent.change(screen.getByLabelText('Họ và tên'), {
+      target: { value: 'Tên chưa lưu' },
+    });
+
+    rerender(<ProfileDialog open={false} onOpenChange={onOpenChange} />);
+    rerender(<ProfileDialog open onOpenChange={onOpenChange} />);
+
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue('Nguyễn Văn A');
+  });
+
+  it('keeps edits available when a profile save fails', async () => {
+    updateMutateAsync.mockRejectedValueOnce(new Error('Network unavailable'));
+    const onOpenChange = vi.fn();
+    render(<ProfileDialog open onOpenChange={onOpenChange} />);
+    fireEvent.change(screen.getByLabelText('Họ và tên'), {
+      target: { value: 'Nguyễn Văn B' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalledOnce());
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue('Nguyễn Văn B');
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('releases the pending avatar preview when the dialog closes', () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <ProfileDialog open onOpenChange={onOpenChange} />,
+    );
+    const input = document.querySelector('input[type="file"]');
+    expect(input).not.toBeNull();
+    if (!input) throw new Error('Avatar file input is missing');
+    fireEvent.change(input, {
+      target: {
+        files: [new File(['photo'], 'avatar.png', { type: 'image/png' })],
+      },
+    });
+    expect(screen.getByRole('img', { name: 'Nguyễn Văn A' })).toHaveAttribute(
+      'src',
+      'blob:avatar-preview',
+    );
+
+    rerender(<ProfileDialog open={false} onOpenChange={onOpenChange} />);
+    rerender(<ProfileDialog open onOpenChange={onOpenChange} />);
+
+    expect(screen.queryByRole('img', { name: 'Nguyễn Văn A' })).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:avatar-preview');
+    expect(uploadMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('keeps a reopened dialog open when an earlier save finishes', async () => {
+    let finishSave!: () => void;
+    updateMutateAsync.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <ProfileDialog open onOpenChange={onOpenChange} />,
+    );
+    fireEvent.change(screen.getByLabelText('Họ và tên'), {
+      target: { value: 'Tên lần lưu trước' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    rerender(<ProfileDialog open={false} onOpenChange={onOpenChange} />);
+    rerender(<ProfileDialog open onOpenChange={onOpenChange} />);
+    fireEvent.change(screen.getByLabelText('Họ và tên'), {
+      target: { value: 'Tên đang chỉnh sửa' },
+    });
+
+    await act(async () => finishSave());
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue(
+      'Tên đang chỉnh sửa',
+    );
   });
 
   it('shows the subscription tier in Vietnamese', () => {

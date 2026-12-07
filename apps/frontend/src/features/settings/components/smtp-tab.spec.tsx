@@ -51,7 +51,7 @@ describe('SmtpTab', () => {
     expect(
       screen.getByText('Gửi email nhắc nợ từ tên miền của tổ chức.'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/dành cho gói business/i)).toBeInTheDocument();
+    expect(screen.getByText(/dành cho gói Chuyên nghiệp/i)).toBeInTheDocument();
     expect(apiRequest).not.toHaveBeenCalled();
   });
 
