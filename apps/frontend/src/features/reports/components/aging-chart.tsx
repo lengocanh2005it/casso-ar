@@ -129,7 +129,7 @@ export function AgingChart({ report }: { report: AgingReport }) {
     <div className="space-y-2">
       <div
         role="img"
-        className="h-80 w-full"
+        className="h-64 w-full sm:h-80"
         aria-label="Biểu đồ tỷ lệ so với nhóm tuổi nợ cao nhất"
       >
         <ResponsiveContainer width="100%" height="100%">

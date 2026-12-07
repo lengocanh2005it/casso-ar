@@ -69,7 +69,7 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
     <div className="space-y-2">
       <div
         role="img"
-        className="h-72 w-full"
+        className="h-56 w-full sm:h-72"
         aria-label="Thanh toán theo tháng, tỷ lệ so với tháng cao nhất"
       >
         <ResponsiveContainer width="100%" height="100%">

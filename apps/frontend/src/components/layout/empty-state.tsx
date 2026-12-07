@@ -26,7 +26,7 @@ export function EmptyState({
         'motion-safe:animate-fade-up motion-reduce:animate-none flex flex-col items-center justify-center rounded-xl border border-dashed bg-muted/20 text-center',
         density === 'compact'
           ? 'min-h-28 gap-2 p-4'
-          : 'min-h-36 gap-2.5 p-5 sm:p-6',
+          : 'min-h-40 gap-2.5 p-5 sm:min-h-48 sm:p-6',
         className,
       )}
     >

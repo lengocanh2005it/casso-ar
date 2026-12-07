@@ -1,4 +1,7 @@
-import { Badge } from '@/components/ui/badge';
+import {
+  StatusBadge,
+  type StatusBadgeTone,
+} from '@/components/ui/status-badge';
 import type { ReceivableStatus } from '@/features/receivables/types';
 
 // Single source for status wording: list, detail, filters and balance history.
@@ -11,13 +14,13 @@ export const RECEIVABLE_STATUS_LABELS: Record<ReceivableStatus, string> = {
   CANCELLED: 'Đã hủy',
 };
 
-const STYLES: Record<ReceivableStatus, string> = {
-  DRAFT: 'bg-muted text-muted-foreground',
-  OPEN: 'bg-info/10 text-info-strong',
-  PARTIALLY_PAID: 'bg-warning/10 text-warning-strong',
-  PAID: 'bg-success/10 text-success-strong',
-  WRITTEN_OFF: 'bg-destructive/10 text-destructive',
-  CANCELLED: 'bg-muted text-muted-foreground',
+const TONES: Record<ReceivableStatus, StatusBadgeTone> = {
+  DRAFT: 'neutral',
+  OPEN: 'info',
+  PARTIALLY_PAID: 'warning',
+  PAID: 'success',
+  WRITTEN_OFF: 'danger',
+  CANCELLED: 'neutral',
 };
 
 export function ReceivableStatusBadge({
@@ -26,6 +29,9 @@ export function ReceivableStatusBadge({
   status: ReceivableStatus;
 }) {
   return (
-    <Badge className={STYLES[status]}>{RECEIVABLE_STATUS_LABELS[status]}</Badge>
+    <StatusBadge
+      label={RECEIVABLE_STATUS_LABELS[status]}
+      tone={TONES[status]}
+    />
   );
 }

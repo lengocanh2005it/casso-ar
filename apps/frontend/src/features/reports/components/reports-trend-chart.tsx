@@ -81,7 +81,7 @@ export function ReportsTrendChart({ trend }: { trend: ReportsTrend }) {
       <div
         role="img"
         aria-label="Biểu đồ xu hướng công nợ và thu hồi, tỷ lệ so với giá trị tháng cao nhất"
-        className="h-80 w-full"
+        className="h-64 w-full sm:h-80"
       >
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
