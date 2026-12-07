@@ -44,7 +44,7 @@ function ErrorPageShell({
           className="absolute inset-0 opacity-[0.28] dark:opacity-[0.1]"
           style={{
             backgroundImage:
-              'linear-gradient(to right, hsl(var(--border) / 0.45) 1px, transparent 1px), linear-gradient(to bottom, hsl(var(--border) / 0.45) 1px, transparent 1px)',
+              'linear-gradient(to right, color-mix(in oklch, var(--border) 45%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklch, var(--border) 45%, transparent) 1px, transparent 1px)',
             backgroundSize: '48px 48px',
             maskImage:
               'radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 75%)',
@@ -54,7 +54,7 @@ function ErrorPageShell({
 
       <div className="flex min-h-svh flex-col items-center justify-center px-4 py-10 sm:px-6">
         <div className="relative flex w-full max-w-md items-center">
-          <Card className="relative overflow-hidden border-border/70 bg-card/90 shadow-xl shadow-destructive/5 backdrop-blur-sm">
+          <Card className="relative overflow-hidden border-border/70 bg-card/90 shadow-raised backdrop-blur-sm">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-destructive/30 via-destructive to-destructive/30" />
 
             <CardContent className="px-6 py-8 text-center sm:px-10 sm:py-10">
@@ -136,11 +136,7 @@ export class ErrorBoundary extends Component<Props, State> {
           description="Ứng dụng vừa được cập nhật lên phiên bản mới. Vui lòng tải lại trang để tiếp tục."
         >
           <div className="mt-7">
-            <Button
-              size="lg"
-              className="gap-2 shadow-md shadow-destructive/20"
-              onClick={this.handleReload}
-            >
+            <Button size="lg" className="gap-2" onClick={this.handleReload}>
               Tải lại trang
             </Button>
           </div>
@@ -166,11 +162,7 @@ export class ErrorBoundary extends Component<Props, State> {
           </pre>
         )}
         <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
-          <Button
-            size="lg"
-            className="gap-2 shadow-md shadow-destructive/20"
-            onClick={this.handleReset}
-          >
+          <Button size="lg" className="gap-2" onClick={this.handleReset}>
             Thử lại
           </Button>
           <Button variant="outline" size="lg" asChild>

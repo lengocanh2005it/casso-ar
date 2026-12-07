@@ -52,5 +52,11 @@ export default defineConfig(({ mode }) => ({
     // budget with the async-util timeout set in src/test/setup.ts.
     testTimeout: 30_000,
     hookTimeout: 30_000,
+    // Node 26 on Windows starts one worker per reported CPU by default. That
+    // exhausts the Windows virtual-memory budget during the frontend suite.
+    // Keep Linux CI parallel while making local Windows runs deterministic.
+    ...(process.platform === 'win32'
+      ? { maxWorkers: 2, minWorkers: 1, pool: 'forks' as const }
+      : {}),
   },
 }));

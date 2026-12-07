@@ -112,7 +112,7 @@ export function AgingChart({ report }: { report: AgingReport }) {
         icon={CalendarClock}
         title="Chưa có công nợ để phân tích"
         description="Tuổi nợ được tính từ các khoản phải thu còn lại."
-        className="h-80"
+        className="h-64 sm:h-80"
       />
     );
   }
@@ -129,7 +129,7 @@ export function AgingChart({ report }: { report: AgingReport }) {
     <div className="space-y-2">
       <div
         role="img"
-        className="h-80 w-full"
+        className="h-64 w-full sm:h-80"
         aria-label="Biểu đồ tỷ lệ so với nhóm tuổi nợ cao nhất"
       >
         <ResponsiveContainer width="100%" height="100%">
@@ -150,11 +150,12 @@ export function AgingChart({ report }: { report: AgingReport }) {
               tick={<AgingBucketTick />}
             />
             <YAxis
-              width={64}
+              width={44}
               tickLine={false}
               axisLine={false}
               tick={CHART_TICK}
               domain={[0, 100]}
+              tickCount={3}
               tickFormatter={(value: number) => `${value}%`}
             />
             <Tooltip

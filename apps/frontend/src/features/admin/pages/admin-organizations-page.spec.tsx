@@ -152,13 +152,13 @@ describe('AdminOrganizationsPage', () => {
 
     renderPage();
 
-    // Enterprise list pages lift their filter and table with `shadow-sm`;
-    // admin had neither, which is what made the portal read as cramped.
-    expect(await screen.findByTestId('admin-organization-filter')).toHaveClass(
-      'shadow-sm',
-    );
+    // The filter is a quiet control surface while the table keeps the raised
+    // treatment that separates the result set from the page background.
+    expect(
+      await screen.findByTestId('admin-organization-filter'),
+    ).not.toHaveClass('shadow-sm');
     expect(await screen.findByTestId('admin-organization-table')).toHaveClass(
-      'shadow-sm',
+      'shadow-card',
       'animate-fade-up',
     );
   });

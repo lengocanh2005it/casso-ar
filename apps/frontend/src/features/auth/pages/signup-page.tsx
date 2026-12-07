@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { PasswordInput } from '@/components/shared/password-input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { InlineFormError } from '@/components/ui/inline-form-error';
@@ -151,11 +152,7 @@ export function SignupPage() {
               <span className="text-muted-foreground text-xs font-medium uppercase tracking-wider block">
                 Tên tổ chức
               </span>
-              {/* A 200-character tax-registry name has no spaces to wrap at. It needs
-                  `break-all`, not `break-words`: only a break-anywhere value
-                  lowers the element's min-content width, and the card sits in
-                  a grid track that cannot shrink below that. */}
-              <span className="font-semibold break-all text-foreground">
+              <span className="min-w-0 font-semibold [overflow-wrap:anywhere] text-foreground">
                 {resolvedName}
               </span>
             </div>
@@ -257,10 +254,9 @@ export function SignupPage() {
 
           <div className="space-y-2">
             <Label htmlFor="password">Mật khẩu</Label>
-            <Input
+            <PasswordInput
               className="h-11"
               id="password"
-              type="password"
               name="password"
               required
               minLength={8}
@@ -299,7 +295,7 @@ export function SignupPage() {
             Đã có tài khoản?{' '}
             <Link
               to="/login"
-              className="text-primary pointer-hover:hover:underline"
+              className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
             >
               Đăng nhập
             </Link>
@@ -353,7 +349,7 @@ export function SignupPage() {
           Đã có tài khoản?{' '}
           <Link
             to="/login"
-            className="text-primary pointer-hover:hover:underline"
+            className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
           >
             Đăng nhập
           </Link>

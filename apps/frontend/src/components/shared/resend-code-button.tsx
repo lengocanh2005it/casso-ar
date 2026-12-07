@@ -17,7 +17,7 @@ export function ResendCodeButton({
   onClick,
   variant = 'link',
   size,
-  className = 'h-auto p-0 text-sm',
+  className = 'min-h-11 h-auto px-0 py-1 text-sm',
 }: ResendCodeButtonProps) {
   return (
     <div className="space-y-1">

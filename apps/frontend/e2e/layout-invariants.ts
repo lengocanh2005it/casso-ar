@@ -477,3 +477,39 @@ export async function assertHitTestable(
     )
     .toBe('hit');
 }
+
+export async function assertReadableChartAxes(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.locator('.recharts-responsive-container').evaluateAll((charts) => {
+        return charts.flatMap((chart) => {
+          const gridLine = chart.querySelector(
+            '.recharts-cartesian-grid-horizontal line',
+          );
+          if (!gridLine) return [];
+          const problems: string[] = [];
+          if (
+            gridLine.getBoundingClientRect().width <
+            chart.getBoundingClientRect().width * 0.72
+          ) {
+            problems.push(
+              'percentage axis leaves too little room for the plotted data',
+            );
+          }
+          const labels = [
+            ...chart.querySelectorAll(
+              '.recharts-xAxis .recharts-cartesian-axis-tick',
+            ),
+          ]
+            .map((label) => label.getBoundingClientRect())
+            .filter((box) => box.width > 0);
+          labels.slice(1).forEach((box, index) => {
+            if (box.left < labels[index].right + 2)
+              problems.push('adjacent month or aging labels overlap');
+          });
+          return problems;
+        });
+      }),
+    )
+    .toEqual([]);
+}

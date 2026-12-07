@@ -5,7 +5,7 @@ export function CtaSection() {
   return (
     <section className="py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="rounded-3xl bg-primary px-6 py-14 text-center text-primary-foreground shadow-xl shadow-primary/15 sm:px-12 sm:py-16">
+        <div className="rounded-3xl bg-primary px-6 py-14 text-center text-primary-foreground shadow-raised sm:px-12 sm:py-16">
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
             Sẵn sàng quản lý công nợ dễ dàng hơn?
           </h2>
@@ -24,7 +24,7 @@ export function CtaSection() {
             <Button
               size="lg"
               variant="outline"
-              className="h-12 w-full border-primary-foreground/40 bg-transparent text-primary-foreground pointer-hover:hover:bg-transparent pointer-hover:hover:border-primary-foreground/80 pointer-hover:hover:shadow-sm pointer-hover:hover:text-primary-foreground sm:w-auto"
+              className="h-12 w-full border-primary-foreground/40 bg-transparent text-primary-foreground pointer-hover:hover:bg-transparent pointer-hover:hover:border-primary-foreground/80 pointer-hover:hover:shadow-card pointer-hover:hover:text-primary-foreground sm:w-auto"
               asChild
             >
               <Link to="/login">Đã có tài khoản</Link>

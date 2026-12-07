@@ -82,6 +82,10 @@ async function assertCardLayout(page: Page, card: string) {
   await assertNoHorizontalScroll(page);
   await assertInsideContainer(page, card, CARD_INPUT);
   await assertInsideContainer(page, card, CARD_BUTTON);
+  const passwordToggle = `${card} button[aria-pressed]`;
+  if (await page.locator(passwordToggle).count()) {
+    await assertMinTapTarget(page, passwordToggle, TAP_TARGET_PX);
+  }
 }
 
 /** Long content, so the assertion covers the whole card rather than one box. */
@@ -116,6 +120,13 @@ test.describe('login page', () => {
 
   test('leaves every control reachable', async ({ page }) => {
     await assertReachable(page, CONTROLS.login);
+  });
+
+  test('keeps the primary auth links at a comfortable touch target', async ({
+    page,
+  }) => {
+    await assertMinTapTarget(page, 'a[href="/signup"]', TAP_TARGET_PX);
+    await assertMinTapTarget(page, 'a[href="/forgot-password"]', TAP_TARGET_PX);
   });
 
   test('keeps a long email inside the card', async ({ page }) => {
@@ -173,6 +184,51 @@ test.describe('signup — organization confirm step', () => {
   test('leaves every control reachable', async ({ page }) => {
     await assertReachable(page, CONTROLS.signupConfirm);
   });
+});
+
+test('signup confirmation preserves ordinary words across lines', async ({
+  page,
+}) => {
+  await stubApi(page, {
+    routes: {
+      'v1/tax-verification/lookup': {
+        body: { name: LONG_ORGANIZATION_NAME_WORDS },
+      },
+    },
+  });
+  await openRoute(page, '/signup', '#taxCode');
+  await page.locator('#taxCode').fill('0101234567');
+  await page.locator('button[type="submit"]').click();
+  await expect(
+    page.getByRole('heading', { name: 'Xác nhận tổ chức' }),
+  ).toBeVisible();
+  const splitWords = await page
+    .getByText(LONG_ORGANIZATION_NAME_WORDS, { exact: true })
+    .evaluate((element) => {
+      const textNode = element.firstChild;
+      if (!(textNode instanceof Text))
+        throw new Error('Organization name must render as text');
+
+      const text = textNode.textContent ?? '';
+      const words = text.match(/\S+/g) ?? [];
+      let offset = 0;
+      return words.map((word) => {
+        const start = text.indexOf(word, offset);
+        const range = document.createRange();
+        range.setStart(textNode, start);
+        range.setEnd(textNode, start + word.length);
+        offset = start + word.length;
+        return (
+          new Set(
+            Array.from(range.getClientRects()).map((rect) =>
+              Math.round(rect.top),
+            ),
+          ).size > 1
+        );
+      });
+    });
+
+  expect(splitWords).not.toContain(true);
 });
 
 test.describe('signup — form step', () => {
@@ -275,6 +331,28 @@ test.describe('signup — OTP step', () => {
 });
 
 test.describe('email verification', () => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`keeps a usual recipient email on one line in ${colorScheme} mode`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await stubApi(page);
+      await openRoute(page, '/verify-email?email=ban@congty.com', 'h1');
+
+      const recipient = page.getByText('ban***@congty.com', { exact: true });
+      await expect
+        .poll(() =>
+          recipient.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return range.getClientRects().length;
+          }),
+        )
+        .toBe(1);
+      await assertCardLayout(page, AUTH_CARD);
+    });
+  }
+
   test('renders the OTP step without horizontal scroll', async ({ page }) => {
     await stubApi(page);
     await openRoute(
@@ -322,8 +400,36 @@ test.describe('email verification', () => {
     await stubApi(page);
     await openRoute(page, '/verify-email', 'h1');
     await assertCardContentsFit(page, AUTH_CARD);
+    await assertMinTapTarget(page, 'a[href="/login"]', TAP_TARGET_PX);
   });
 });
+
+for (const route of [
+  {
+    path: '/reset-password',
+    heading: 'Liên kết đặt lại mật khẩu không hợp lệ',
+    target: '/forgot-password',
+  },
+  {
+    path: '/invite-accept',
+    heading: 'Liên kết lời mời không hợp lệ',
+    target: '/login',
+  },
+]) {
+  test(`${route.path} shows a reachable recovery action when the token is missing`, async ({
+    page,
+  }) => {
+    await stubApi(page);
+    await openRoute(page, route.path, '[role="alert"]');
+    await expect(
+      page.getByRole('heading', { name: route.heading }),
+    ).toBeVisible();
+    await expect(page.locator('form')).toHaveCount(0);
+    await assertCardContentsFit(page, AUTH_CARD);
+    await assertMinTapTarget(page, `a[href="${route.target}"]`, TAP_TARGET_PX);
+    await assertHitTestable(page, `a[href="${route.target}"]`);
+  });
+}
 
 test.describe('forgot password', () => {
   test.beforeEach(async ({ page }) => {

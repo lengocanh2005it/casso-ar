@@ -51,7 +51,7 @@ export function MetricCard({
 }) {
   return (
     <Card
-      className={`@container border-l-4 ${BORDER_COLORS[variant]} ${empty ? 'border-dashed bg-muted/20' : ''} gap-3 py-4 transition-shadow hover:shadow-md ${className ?? ''}`}
+      className={`@container border-l-4 ${BORDER_COLORS[variant]} ${empty ? 'border-dashed bg-muted/20' : ''} gap-3 py-4 ${className ?? ''}`}
     >
       <CardHeader className="gap-1.5 pb-1">
         <div className="flex items-center gap-2">

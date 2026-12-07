@@ -1,5 +1,8 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import {
+  LONG_EMAIL,
+  LONG_ORGANIZATION_NAME_UNBREAKABLE,
   type StubApiOptions,
   type StubbedUser,
   stubApi,
@@ -7,7 +10,11 @@ import {
 import {
   assertChartsFit,
   assertDarkModeContrast,
+  assertHitTestable,
+  assertMinTapTarget,
+  assertNoHorizontalOverflowIn,
   assertNoHorizontalScroll,
+  assertReadableChartAxes,
   assertTextInsideContainer,
   openRoute,
 } from './layout-invariants';
@@ -87,10 +94,11 @@ async function openAppSurface(
   routes: NonNullable<StubApiOptions['routes']>,
   theme: 'light' | 'dark' = 'light',
   accessToken?: string,
+  user: StubbedUser = USER,
 ) {
   await setTheme(page, theme);
   await stubApi(page, {
-    user: USER,
+    user,
     ...(accessToken ? { accessToken } : {}),
     routes: {
       'v1/alerts': { body: { items: [], total: 0, unreadCount: 0 } },
@@ -147,6 +155,167 @@ async function openDashboard(
   ).toBeVisible();
 }
 
+test.describe('account dialog', () => {
+  async function openAccount(page: Page, theme: 'light' | 'dark') {
+    await openDashboard(page, 0, theme);
+    if ((page.viewportSize()?.width ?? 0) < 768) {
+      await page.getByRole('button', { name: 'Mở menu điều hướng' }).click();
+    }
+    await page
+      .getByRole('button', { name: 'Xem thông tin tài khoản' })
+      .filter({ visible: true })
+      .click();
+    await expect(
+      page.getByRole('dialog', { name: 'Thông tin tài khoản' }),
+    ).toBeVisible();
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`keeps navigation actions reachable in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openDashboard(page, 0, theme);
+      const mobile = (page.viewportSize()?.width ?? 0) < 768;
+      if (mobile) {
+        await page.getByRole('button', { name: 'Mở menu điều hướng' }).click();
+      }
+      if (mobile)
+        await assertNoHorizontalOverflowIn(page, '[role="dialog"]:has(aside)');
+      for (const selector of [
+        'button[aria-label="Xem thông tin tài khoản"]:visible',
+        'aside button:text-is("Đăng xuất"):visible',
+      ]) {
+        await assertMinTapTarget(page, selector, 44);
+        await assertHitTestable(page, selector);
+      }
+      if (!mobile) {
+        await assertMinTapTarget(
+          page,
+          'button[aria-label="Thu gọn sidebar"]',
+          44,
+        );
+        await page.getByRole('button', { name: 'Thu gọn sidebar' }).click();
+        for (const selector of [
+          'button[aria-label="Mở rộng sidebar"]',
+          'button[aria-label="Đăng xuất"]:visible',
+        ]) {
+          await assertMinTapTarget(page, selector, 44);
+          await assertHitTestable(page, selector);
+        }
+      }
+    });
+
+    test(`keeps tab labels readable in ${theme} mode`, async ({ page }) => {
+      await openAccount(page, theme);
+      for (const label of ['Cá nhân', 'Doanh nghiệp']) {
+        const tab = page.getByRole('tab', { name: label });
+        await expect(tab).toBeVisible();
+        await expect(tab.getByText(label)).toBeVisible();
+      }
+      await page.getByRole('tab', { name: 'Doanh nghiệp' }).click();
+      await expect(page.getByLabel('Tên doanh nghiệp')).toBeVisible();
+      await assertNoHorizontalScroll(page);
+    });
+
+    test(`keeps the avatar upload target reachable in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openAccount(page, theme);
+      const target = 'button[aria-label="Đổi ảnh đại diện"]';
+      await assertMinTapTarget(page, target, 44);
+      await assertHitTestable(page, target);
+      await assertNoHorizontalScroll(page);
+    });
+
+    test(`keeps shared account controls comfortable in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openAccount(page, theme);
+      const minimum = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24;
+      for (const selector of [
+        '#profile-name',
+        '[role="dialog"] [role="tab"]',
+        '[role="dialog"] button:text-is("Lưu thay đổi")',
+      ]) {
+        await assertMinTapTarget(page, selector, minimum);
+      }
+      await assertNoHorizontalOverflowIn(page, '[data-slot="dialog-content"]');
+    });
+
+    test(`keeps shared filter options comfortable in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openDashboard(page, 0, theme);
+      const minimum = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24;
+      await assertMinTapTarget(page, '[data-slot="select-trigger"]', minimum);
+      await page.getByRole('combobox', { name: 'Khoảng thời gian' }).click();
+      await assertMinTapTarget(page, '[data-slot="select-item"]', minimum);
+      await page.keyboard.press('Escape');
+      await assertNoHorizontalScroll(page);
+    });
+
+    test(`keeps password confirmation digits inside the dialog in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openAccount(page, theme);
+      await page.route(
+        '**/api/v1/auth/change-password/request',
+        async (route) => {
+          await route.fulfill({ status: 200, json: {} });
+        },
+      );
+      await page
+        .getByRole('button', { name: 'Đổi mật khẩu', exact: true })
+        .click();
+      await page
+        .getByLabel('Mật khẩu hiện tại', { exact: true })
+        .fill('Current-password1!');
+      await page
+        .getByLabel('Mật khẩu hiện tại', { exact: true })
+        .press('Enter');
+      await expect(
+        page.getByRole('textbox', { name: 'Chữ số 1 trong mã OTP' }),
+      ).toBeVisible();
+      for (let digit = 1; digit <= 6; digit++) {
+        await assertMinTapTarget(
+          page,
+          `input[aria-label="Chữ số ${digit} trong mã OTP"]`,
+          44,
+        );
+      }
+      await assertNoHorizontalOverflowIn(page, '[data-slot="dialog-content"]');
+      await assertNoHorizontalScroll(page);
+      await page.route(
+        '**/api/v1/auth/change-password/confirm',
+        async (route) => {
+          expect(route.request().postDataJSON()).toEqual({
+            otp: '123456',
+            newPassword: 'New-password2!',
+          });
+          await route.fulfill({ status: 200, json: {} });
+        },
+      );
+      for (let digit = 1; digit <= 6; digit++) {
+        await page
+          .getByRole('textbox', { name: `Chữ số ${digit} trong mã OTP` })
+          .fill(String(digit));
+      }
+      await page
+        .getByLabel('Mật khẩu mới', { exact: true })
+        .fill('New-password2!');
+      await page
+        .getByLabel('Xác nhận mật khẩu mới', { exact: true })
+        .fill('New-password2!');
+      await page
+        .getByLabel('Xác nhận mật khẩu mới', { exact: true })
+        .press('Enter');
+      await expect(
+        page.getByRole('dialog', { name: 'Thông tin tài khoản' }),
+      ).toBeHidden();
+    });
+  }
+});
+
 test.describe('dashboard viewport layout', () => {
   for (const [label, count] of [
     ['empty', 0],
@@ -174,6 +343,7 @@ test.describe('dashboard viewport layout', () => {
       await openDashboard(page, 1, theme);
       await assertNoHorizontalScroll(page);
       await assertChartsFit(page);
+      await assertReadableChartAxes(page);
       if (theme === 'dark') await assertDarkModeContrast(page);
     });
   }
@@ -395,6 +565,7 @@ test.describe('reports viewport layout', () => {
       ).toBeVisible();
       await assertNoHorizontalScroll(page);
       await assertChartsFit(page);
+      await assertReadableChartAxes(page);
       if (theme === 'dark') await assertDarkModeContrast(page);
     });
   }
@@ -660,7 +831,12 @@ const copilotDraft = (id: number) => ({
   createdAt: '2026-10-06T10:00:00.000Z',
 });
 
-async function openCopilot(page: Page, count: number, theme: 'light' | 'dark') {
+async function openCopilot(
+  page: Page,
+  count: number,
+  theme: 'light' | 'dark',
+  bankingLinked = true,
+) {
   await page.addInitScript((conversationId) => {
     crypto.randomUUID = () =>
       conversationId as ReturnType<typeof crypto.randomUUID>;
@@ -703,11 +879,90 @@ async function openCopilot(page: Page, count: number, theme: 'light' | 'dark') {
       },
     },
     theme,
+    undefined,
+    { ...USER, bankingLinked },
   );
   await expect(page.getByRole('heading', { name: 'Copilot' })).toBeVisible();
 }
 
 test.describe('Copilot viewport layout', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`keeps the composer fully visible below the bank connection warning in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openCopilot(page, 0, theme, false);
+      await expect(
+        page.getByText('Tổ chức chưa có kết nối ngân hàng đang hoạt động.'),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('copilot-composer')).toBeInViewport({
+        ratio: 1,
+      });
+      await expect
+        .poll(() =>
+          page
+            .locator('main')
+            .evaluate((main) => main.scrollHeight - main.clientHeight),
+        )
+        .toBe(0);
+      await assertNoHorizontalScroll(page);
+    });
+
+    test(`composer only paints its active action in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openCopilot(page, 0, theme);
+      let releaseResponse: () => void = () => {};
+      const responseReady = new Promise<void>((resolve) => {
+        releaseResponse = resolve;
+      });
+      await page.route(
+        '**/api/v1/copilot/conversations/*/messages/stream',
+        async (route) => {
+          await responseReady;
+          await route.fulfill({
+            contentType: 'text/event-stream',
+            body: '',
+          });
+        },
+      );
+
+      const composer = page.getByTestId('copilot-composer');
+      try {
+        await expect(
+          composer
+            .locator('button[aria-hidden="true"]')
+            .filter({ hasText: 'Dừng' }),
+        ).toHaveCSS('opacity', '0');
+        await page
+          .getByRole('textbox', { name: 'Nhập câu hỏi' })
+          .fill('Tóm tắt công nợ');
+        await page.getByRole('button', { name: 'Gửi', exact: true }).click();
+
+        const stop = page.getByRole('button', { name: 'Dừng', exact: true });
+        await expect(stop).toBeEnabled();
+        await expect(stop).toHaveCSS('opacity', '1');
+        await expect(
+          composer
+            .locator('button[aria-hidden="true"]')
+            .filter({ hasText: 'Gửi' }),
+        ).toHaveCSS('opacity', '0');
+
+        await stop.click();
+        releaseResponse();
+        await expect(
+          page.getByRole('button', { name: 'Gửi', exact: true }),
+        ).toHaveCSS('opacity', '1');
+        await expect(
+          composer
+            .locator('button[aria-hidden="true"]')
+            .filter({ hasText: 'Dừng' }),
+        ).toHaveCSS('opacity', '0');
+      } finally {
+        releaseResponse();
+      }
+    });
+  }
+
   for (const [label, count] of [
     ['empty', 0],
     ['one item', 1],
@@ -775,6 +1030,31 @@ test.describe('Copilot viewport layout', () => {
 
     const editor = page.getByRole('textbox', { name: 'Nội dung email' });
     await expect(editor).toBeVisible();
+    await assertMinTapTarget(
+      page,
+      '[data-slot="dialog-content"] > [data-slot="dialog-close"]',
+      44,
+    );
+    await assertHitTestable(
+      page,
+      '[data-slot="dialog-content"] > [data-slot="dialog-close"]',
+    );
+    await expect
+      .poll(() =>
+        page
+          .getByRole('dialog', { name: 'Sửa bản nháp email' })
+          .evaluate((element) => {
+            const header = element.querySelector('[data-slot="dialog-header"]');
+            const close = element.querySelector('[data-slot="dialog-close"]');
+            if (!header || !close) return false;
+            return (
+              header.getBoundingClientRect().right -
+                Number.parseFloat(getComputedStyle(header).paddingRight) <=
+              close.getBoundingClientRect().left + 1
+            );
+          }),
+      )
+      .toBe(true);
     await expect(editor).toHaveText('Nhắc thanh toán');
     await editor.fill('Nội dung cần nhấn mạnh');
     await editor.press('Control+A');
@@ -782,7 +1062,36 @@ test.describe('Copilot viewport layout', () => {
     await expect(editor.locator('strong, b')).toHaveText(
       'Nội dung cần nhấn mạnh',
     );
+    const updates: { subject: string; bodyHtml: string }[] = [];
+    await page.route('**/api/v1/copilot/drafts/draft-1', async (route) => {
+      const input = route.request().postDataJSON();
+      updates.push(input);
+      await route.fulfill({ json: { ...copilotDraft(1), ...input } });
+    });
+    await editor.press('Control+A');
+    await page.getByRole('button', { name: 'Thêm liên kết' }).click();
+    await page
+      .getByLabel('Địa chỉ liên kết')
+      .fill('https://example.test/payment');
+    await page
+      .locator('[data-slot="popover-content"]')
+      .getByRole('button', { name: 'Thêm liên kết' })
+      .click();
+    await expect(editor.locator('a')).toHaveAttribute(
+      'href',
+      'https://example.test/payment',
+    );
+    await expect(
+      page.getByRole('dialog', { name: 'Sửa bản nháp email' }),
+    ).toBeVisible();
+    expect(updates).toEqual([]);
     await assertNoHorizontalScroll(page);
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await expect(
+      page.getByRole('dialog', { name: 'Sửa bản nháp email' }),
+    ).toBeHidden();
+    expect(updates).toHaveLength(1);
+    expect(updates[0].bodyHtml).toContain('https://example.test/payment');
   });
 
   test('dark mode preserves contrast', async ({ page }) => {
@@ -835,6 +1144,148 @@ test.describe('Copilot viewport layout', () => {
         .toBe(true);
     }
   });
+});
+
+test.describe('notification panel interactions', () => {
+  async function openNotifications(page: Page, theme: 'light' | 'dark') {
+    await page.setViewportSize({
+      width: Math.min(page.viewportSize()?.width ?? 390, 767),
+      height: 360,
+    });
+    await openAppSurface(
+      page,
+      '/dashboard',
+      async (readyPage) => {
+        await expect(
+          readyPage.getByRole('button', { name: 'Thông báo, 20 chưa đọc' }),
+        ).toBeVisible();
+      },
+      {
+        'v1/reports/dashboard-summary': { body: SUMMARY },
+        'v1/reports/trend': { body: TREND },
+        'v1/activity': { body: { items: [], total: 0, page: 1, limit: 10 } },
+        'v1/alerts': {
+          body: {
+            items: Array.from({ length: 20 }, (_, index) => ({
+              id: `alert-${index}`,
+              type: 'SMTP_FAILED',
+              entityType: 'smtp_config',
+              entityId: 'smtp-1',
+              isRead: false,
+              createdAt: new Date().toISOString(),
+            })),
+            total: 20,
+            unreadCount: 20,
+          },
+        },
+      },
+      theme,
+    );
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`notification load errors offer an accessible retry in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openNotifications(page, theme);
+      let fails = true;
+      await page.route('**/api/v1/alerts?*', async (route) => {
+        await route.fulfill({
+          status: fails ? 500 : 200,
+          json: fails
+            ? { message: 'Không thể tải thông báo.' }
+            : { items: [], total: 0, unreadCount: 0 },
+        });
+      });
+      await openRoute(page, '/dashboard', 'h1');
+      await page
+        .getByRole('button', { name: 'Thông báo', exact: true })
+        .click();
+      await expect(
+        page.getByRole('alert').filter({ hasText: 'Không thể tải thông báo.' }),
+      ).toBeVisible();
+      await assertMinTapTarget(
+        page,
+        '[data-slot="popover-content"] button:text-is("Thử lại")',
+        44,
+      );
+      const { violations } = await new AxeBuilder({ page })
+        .include('[data-slot="popover-content"]')
+        .withRules(['color-contrast'])
+        .analyze();
+      expect(violations).toEqual([]);
+
+      fails = false;
+      await page.getByRole('button', { name: 'Thử lại' }).click();
+      await expect(page.getByText('Không có thông báo mới.')).toBeVisible();
+    });
+
+    test(`mobile header and notification actions have comfortable targets in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openNotifications(page, theme);
+      await assertMinTapTarget(
+        page,
+        'button[aria-label="Thông báo, 20 chưa đọc"]',
+        44,
+      );
+      await assertMinTapTarget(
+        page,
+        '[data-testid="mobile-app-header"] button[aria-label^="Giao diện"]',
+        44,
+      );
+      await page
+        .getByRole('button', { name: 'Thông báo, 20 chưa đọc' })
+        .click();
+      await assertMinTapTarget(
+        page,
+        '[data-slot="popover-content"] button:has-text("Đánh dấu đã đọc tất cả")',
+        44,
+      );
+      await assertMinTapTarget(
+        page,
+        '[data-slot="popover-content"] button[aria-label^="Xoá thông báo"]',
+        44,
+      );
+      await assertMinTapTarget(
+        page,
+        '[data-slot="popover-content"] button:text-is("Xoá tất cả")',
+        44,
+      );
+    });
+
+    test(`notification list and footer fit a short viewport in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openNotifications(page, theme);
+      await page
+        .getByRole('button', { name: 'Thông báo, 20 chưa đọc' })
+        .click();
+      const panel = page.locator('[data-slot="popover-content"]');
+      await expect(panel).toBeVisible();
+      await expect
+        .poll(async () => {
+          const box = await panel.boundingBox();
+          const height = page.viewportSize()?.height ?? 0;
+          return !!box && box.y >= 0 && box.y + box.height <= height;
+        })
+        .toBe(true);
+      const lastDelete = panel
+        .getByRole('button', { name: /^Xoá thông báo:/ })
+        .last();
+      await lastDelete.scrollIntoViewIfNeeded();
+      await assertHitTestable(
+        page,
+        '[data-slot="popover-content"] button[aria-label^="Xoá thông báo"] >> nth=19',
+      );
+      await assertHitTestable(
+        page,
+        '[data-slot="popover-content"] button:text-is("Xoá tất cả")',
+      );
+      await assertNoHorizontalScroll(page);
+      if (theme === 'dark') await assertDarkModeContrast(page);
+    });
+  }
 });
 
 const organizationMember = (id: number) => ({
@@ -1019,6 +1470,102 @@ async function waitForSettingsFixture(
 }
 
 test.describe('settings viewport layout', () => {
+  test('copy identifiers retain a comfortable target inside table rows', async ({
+    page,
+  }) => {
+    await openAppSurface(
+      page,
+      '/settings?tab=webhook-inbox',
+      async (readyPage) =>
+        waitForSettingsFixture(readyPage, 'webhook-inbox', 1),
+      settingsRoutes(1),
+    );
+    const minimum = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24;
+    await assertMinTapTarget(
+      page,
+      'button[aria-label="Sao chép mã transaction-1"]',
+      minimum,
+    );
+    await assertNoHorizontalScroll(page);
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`email template dialog preserves its custom header inset in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openAppSurface(
+        page,
+        '/settings?tab=templates',
+        async (readyPage) => waitForSettingsFixture(readyPage, 'templates', 0),
+        settingsRoutes(0),
+        theme,
+      );
+      await page
+        .getByRole('button', { name: 'Tạo mẫu email', exact: true })
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Tạo mẫu email' });
+      await expect(dialog).toBeVisible();
+      await expect
+        .poll(() =>
+          dialog.evaluate((element) => {
+            const header = element.querySelector('[data-slot="dialog-header"]');
+            const form = element.querySelector('section');
+            if (!header || !form) return -1;
+            const headerStyle = getComputedStyle(header);
+            const formStyle = getComputedStyle(form);
+            return Math.abs(
+              Number.parseFloat(headerStyle.paddingLeft) -
+                Number.parseFloat(formStyle.paddingLeft),
+            );
+          }),
+        )
+        .toBe(0);
+      await assertMinTapTarget(
+        page,
+        '[data-slot="dialog-content"] > [data-slot="dialog-close"]',
+        44,
+      );
+      await assertNoHorizontalScroll(page);
+    });
+
+    test(`blocked member status meets text contrast in ${theme} mode`, async ({
+      page,
+    }) => {
+      const routes = settingsRoutes(1);
+      routes['v1/organizations/org-1/members'] = {
+        body: {
+          items: [
+            {
+              ...organizationMember(1),
+              status: 'BLOCKED',
+              blockedAt: '2026-12-01T00:00:00Z',
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      };
+      await openAppSurface(
+        page,
+        '/settings?tab=users',
+        async (readyPage) => {
+          await expect(
+            readyPage.getByText('Đã chặn', { exact: true }),
+          ).toBeVisible();
+        },
+        routes,
+        theme,
+      );
+      await page.getByText('Đã chặn', { exact: true }).scrollIntoViewIfNeeded();
+      const { violations } = await new AxeBuilder({ page })
+        .include('[data-slot="badge"]')
+        .withRules(['color-contrast'])
+        .analyze();
+      expect(violations).toEqual([]);
+    });
+  }
+
   for (const [label, count] of [
     ['empty', 0],
     ['one item', 1],
@@ -1322,4 +1869,110 @@ test.describe('operator viewport layout', () => {
     await assertNoHorizontalScroll(page);
     await assertDarkModeContrast(page);
   });
+});
+
+test.describe('long-content settings and 120% desktop reflow', () => {
+  test.beforeEach(async ({ page }, info) => {
+    if (info.project.name === 'desktop') {
+      await page.setViewportSize({ width: 1200, height: 750 });
+    }
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`long invitation email fits a short confirmation viewport in ${theme}`, async ({
+      page,
+    }) => {
+      const routes = {
+        ...settingsRoutes(1),
+        'v1/organizations/org-1/invites': {
+          body: {
+            items: [{ ...organizationInvite(1), email: LONG_EMAIL }],
+            total: 1,
+            page: 1,
+            limit: 20,
+          },
+        },
+      };
+      await openAppSurface(
+        page,
+        '/settings?tab=users',
+        async (readyPage) =>
+          expect(
+            readyPage.getByRole('button', { name: 'Thu hồi', exact: true }),
+          ).toBeVisible(),
+        routes,
+        theme,
+      );
+      const viewport = page.viewportSize();
+      if (!viewport)
+        throw new Error('Viewport is required for layout coverage');
+      await page.setViewportSize({ width: viewport.width, height: 320 });
+      await page.getByRole('button', { name: 'Thu hồi', exact: true }).click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toBeVisible();
+      await expect
+        .poll(() =>
+          dialog.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            return (
+              box.left >= 8 &&
+              box.right <= innerWidth - 8 &&
+              box.top >= 8 &&
+              box.bottom <= innerHeight - 8
+            );
+          }),
+        )
+        .toBe(true);
+      await assertNoHorizontalOverflowIn(
+        page,
+        '[data-slot="alert-dialog-content"]',
+      );
+      await dialog
+        .getByRole('button', { name: 'Hủy', exact: true })
+        .scrollIntoViewIfNeeded();
+      await assertHitTestable(
+        page,
+        '[role="alertdialog"] button:text-is("Hủy")',
+      );
+      await dialog.getByRole('button', { name: 'Hủy', exact: true }).click();
+    });
+
+    test(`long template text wraps in the visual editor in ${theme}`, async ({
+      page,
+    }) => {
+      const routes = {
+        ...settingsRoutes(1),
+        'v1/email-templates': {
+          body: [
+            {
+              ...emailTemplate(1),
+              name: LONG_ORGANIZATION_NAME_UNBREAKABLE,
+              subject: LONG_ORGANIZATION_NAME_UNBREAKABLE,
+            },
+          ],
+        },
+      };
+      await openAppSurface(
+        page,
+        '/settings?tab=templates',
+        async (readyPage) =>
+          expect(
+            readyPage.getByRole('button', { name: 'Sửa', exact: true }),
+          ).toBeVisible(),
+        routes,
+        theme,
+      );
+      await page.getByRole('button', { name: 'Sửa', exact: true }).click();
+      const editor = page.getByRole('textbox', {
+        name: 'Nội dung email',
+        exact: true,
+      });
+      await editor.fill(
+        `https://example.test/${'LongPaymentReference'.repeat(30)}`,
+      );
+      await assertNoHorizontalOverflowIn(page, '[contenteditable="true"]');
+      await assertNoHorizontalOverflowIn(page, '[data-slot="dialog-content"]');
+      await assertNoHorizontalScroll(page);
+    });
+  }
 });

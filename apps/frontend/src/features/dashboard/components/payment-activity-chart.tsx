@@ -32,7 +32,7 @@ function PaymentTooltip({
   if (!active || !payload?.length) return null;
 
   return (
-    <div className="rounded-lg border bg-background px-3 py-2 text-sm shadow-sm">
+    <div className="rounded-lg border bg-background px-3 py-2 text-sm shadow-card">
       <p className="mb-1 font-medium">
         {formatTrendMonthLabel(label ?? '', label === currentMonth)}
       </p>
@@ -53,7 +53,7 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
         icon={CreditCard}
         title="Chưa có khoản thu nào"
         description="Tiền về tài khoản được khớp vào công nợ sẽ hiển thị theo tháng tại đây."
-        className="h-64"
+        className="h-56 sm:h-72"
       />
     );
   }
@@ -69,7 +69,7 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
     <div className="space-y-2">
       <div
         role="img"
-        className="h-72 w-full"
+        className="h-56 w-full sm:h-72"
         aria-label="Thanh toán theo tháng, tỷ lệ so với tháng cao nhất"
       >
         <ResponsiveContainer width="100%" height="100%">
@@ -85,18 +85,19 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
             <XAxis
               dataKey="month"
               interval="preserveStartEnd"
-              minTickGap={12}
+              minTickGap={20}
               tickLine={false}
               axisLine={false}
               tick={CHART_TICK}
               tickFormatter={(value: string) => formatTrendMonthLabel(value)}
             />
             <YAxis
-              width={80}
+              width={44}
               tickLine={false}
               axisLine={false}
               tick={CHART_TICK}
               domain={[0, 100]}
+              tickCount={3}
               tickFormatter={(value: number) => `${value}%`}
             />
             <Tooltip content={<PaymentTooltip currentMonth={currentMonth} />} />

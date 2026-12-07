@@ -1,5 +1,5 @@
 import { CheckCheck, FileSearch, Search, SearchX } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
@@ -57,6 +57,7 @@ function AiRecommendationBadge({
 }
 
 export function ExceptionsPage() {
+  const selectionId = useId();
   const { searchParams, setParam, setPage } = useUrlQueryParams();
   const page = Number(searchParams.get('page') ?? '1');
   const search = searchParams.get('search') ?? '';
@@ -183,11 +184,17 @@ export function ExceptionsPage() {
               <TableHeader className="max-lg:hidden">
                 <TableRow>
                   <TableHead className="w-10">
-                    <Checkbox
-                      aria-label="Chọn tất cả"
-                      checked={bulkSelection.allSelected}
-                      onCheckedChange={bulkSelection.toggleAll}
-                    />
+                    <label
+                      htmlFor={`${selectionId}-all`}
+                      className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+                    >
+                      <Checkbox
+                        id={`${selectionId}-all`}
+                        aria-label="Chọn tất cả"
+                        checked={bulkSelection.allSelected}
+                        onCheckedChange={bulkSelection.toggleAll}
+                      />
+                    </label>
                   </TableHead>
                   <TableHead className="w-[10rem] whitespace-nowrap">
                     Ngày giờ
@@ -219,20 +226,26 @@ export function ExceptionsPage() {
                   // Below lg: [☐] payer ........ amount / content / date · score · Xử lý
                   <TableRow
                     key={row.transaction.id}
-                    className="motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-xs max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1 max-lg:px-2 max-lg:py-1.5"
+                    className="motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-0.5 max-lg:px-2 max-lg:py-1"
                   >
                     <TableCell
                       className="max-lg:col-start-1 max-lg:row-span-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0"
                       onClick={(event) => event.stopPropagation()}
                       onKeyDown={(event) => event.stopPropagation()}
                     >
-                      <Checkbox
-                        aria-label={`Chọn giao dịch ${row.transaction.providerTransactionId}`}
-                        checked={bulkSelection.isSelected(row.transaction.id)}
-                        onCheckedChange={() =>
-                          bulkSelection.toggle(row.transaction.id)
-                        }
-                      />
+                      <label
+                        htmlFor={`${selectionId}-${row.transaction.id}`}
+                        className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+                      >
+                        <Checkbox
+                          id={`${selectionId}-${row.transaction.id}`}
+                          aria-label={`Chọn giao dịch ${row.transaction.providerTransactionId}`}
+                          checked={bulkSelection.isSelected(row.transaction.id)}
+                          onCheckedChange={() =>
+                            bulkSelection.toggle(row.transaction.id)
+                          }
+                        />
+                      </label>
                     </TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums max-lg:col-start-2 max-lg:row-start-3 max-lg:p-0 max-lg:text-xs max-lg:text-muted-foreground max-lg:whitespace-normal">
                       {formatDateTime(row.transaction.transactionDateTime)}

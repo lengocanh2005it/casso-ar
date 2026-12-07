@@ -321,7 +321,7 @@ export function TemplateDialog({
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-lg border bg-background shadow-sm">
+            <div className="overflow-hidden rounded-lg border bg-background shadow-card">
               <div className="space-y-2 border-b px-4 py-3">
                 <div className="flex gap-2 text-xs">
                   <span className="w-14 shrink-0 text-muted-foreground">

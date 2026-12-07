@@ -33,8 +33,8 @@ async function goToConfirmStep() {
   fireEvent.change(screen.getByLabelText(/mật khẩu hiện tại/i), {
     target: { value: 'current-pass' },
   });
-  fireEvent.click(screen.getByRole('button', { name: /gửi otp/i }));
-  await screen.findByRole('button', { name: /^gửi lại otp$/i });
+  fireEvent.click(screen.getByRole('button', { name: /gửi mã xác thực/i }));
+  await screen.findByRole('button', { name: /^gửi lại mã xác thực$/i });
 }
 
 describe('ChangePasswordForm', () => {
@@ -45,15 +45,44 @@ describe('ChangePasswordForm', () => {
     sessionStorage.clear();
   });
 
+  it('submits the current password through a keyboard-accessible form', async () => {
+    apiRequest.mockResolvedValueOnce(undefined);
+    renderForm();
+    fireEvent.change(screen.getByLabelText(/mật khẩu hiện tại/i), {
+      target: { value: 'current-pass' },
+    });
+
+    fireEvent.submit(screen.getByRole('form', { name: 'Đổi mật khẩu' }));
+
+    await screen.findByRole('button', { name: /^gửi lại mã xác thực$/i });
+    expect(apiRequest).toHaveBeenCalledWith({
+      url: '/api/v1/auth/change-password/request',
+      method: 'POST',
+      data: { currentPassword: 'current-pass' },
+    });
+  });
+
+  it('keeps incomplete confirmation data from being submitted', async () => {
+    renderForm();
+    await goToConfirmStep();
+    apiRequest.mockClear();
+
+    fireEvent.submit(screen.getByRole('form', { name: 'Đổi mật khẩu' }));
+
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
+
   it('disables resend and shows a countdown after a successful resend', async () => {
     renderForm();
     await goToConfirmStep();
 
     apiRequest.mockResolvedValueOnce(undefined);
-    fireEvent.click(screen.getByRole('button', { name: /gửi lại otp/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /gửi lại mã xác thực/i }),
+    );
 
     const resendButton = await screen.findByRole('button', {
-      name: /gửi lại otp \(30s\)/i,
+      name: /gửi lại mã xác thực \(30s\)/i,
     });
     expect(resendButton).toBeDisabled();
   });
@@ -63,11 +92,13 @@ describe('ChangePasswordForm', () => {
     await goToConfirmStep();
 
     apiRequest.mockRejectedValueOnce(new Error('rate limited'));
-    fireEvent.click(screen.getByRole('button', { name: /gửi lại otp/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /gửi lại mã xác thực/i }),
+    );
 
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(
-      screen.getByRole('button', { name: /^gửi lại otp$/i }),
+      screen.getByRole('button', { name: /^gửi lại mã xác thực$/i }),
     ).not.toBeDisabled();
   });
 });

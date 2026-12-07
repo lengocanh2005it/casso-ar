@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/logo';
+import { PasswordInput } from '@/components/shared/password-input';
 import { Button } from '@/components/ui/button';
 import { InlineFormError } from '@/components/ui/inline-form-error';
 import { Input } from '@/components/ui/input';
@@ -43,7 +44,7 @@ export function AdminLoginPage() {
     <>
       <a
         href="#admin-login-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:rounded-md focus-visible:bg-background focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:shadow-md"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:rounded-md focus-visible:bg-background focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:shadow-card"
       >
         Đi tới nội dung
       </a>
@@ -51,7 +52,7 @@ export function AdminLoginPage() {
         id="admin-login-content"
         className="flex min-h-svh items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/30 p-4 sm:p-6"
       >
-        <div className="w-full max-w-sm space-y-5 rounded-xl border-primary/10 bg-card/95 p-6 text-center shadow-lg shadow-primary/5 backdrop-blur sm:p-7">
+        <div className="w-full max-w-sm space-y-5 rounded-xl border border-primary/10 bg-card/95 p-6 text-center shadow-raised backdrop-blur sm:p-7">
           <div className="space-y-1">
             <Logo className="h-7" wordmarkClassName="text-primary" />
             <p className="text-sm text-muted-foreground">
@@ -74,12 +75,11 @@ export function AdminLoginPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Mật khẩu</Label>
-              <Input
+              <PasswordInput
                 className="h-11"
                 id="password"
                 name="password"
                 autoComplete="current-password"
-                type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required

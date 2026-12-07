@@ -84,7 +84,7 @@ export function CustomerDetailPage() {
           <CardTitle>Số dư tín dụng</CardTitle>
         </div>
       </CardHeader>
-      <CardContent className="space-y-2 text-sm">
+      <CardContent className="space-y-2 text-sm wrap-anywhere">
         {creditsQuery.isPending && <Skeleton className="h-24 w-full" />}
         {creditsQuery.isError && (
           <QueryError
@@ -109,12 +109,15 @@ export function CustomerDetailPage() {
                 {creditsQuery.data.items.map((payment) => (
                   <li
                     key={payment.paymentId}
-                    className="flex items-center justify-between gap-3 rounded-md border p-2"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-2"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-medium">
+                      <TruncatedText
+                        className="block min-w-0 truncate font-medium"
+                        value={payment.payerName || 'Khoản thanh toán'}
+                      >
                         {payment.payerName || 'Khoản thanh toán'}
-                      </p>
+                      </TruncatedText>
                       <p className="text-xs text-muted-foreground">
                         Chưa phân bổ: {formatVND(payment.unallocatedAmount)}
                       </p>
@@ -173,16 +176,16 @@ export function CustomerDetailPage() {
               {receivablesQuery.data.items.slice(0, 5).map((receivable) => (
                 <li
                   key={receivable.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5"
+                  className="flex flex-wrap items-start justify-between gap-3 px-3 py-2.5"
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 flex-1 basis-40 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to={`/receivables/${receivable.id}`}
                         className={
                           receivable.invoiceNumber
-                            ? 'font-medium text-primary pointer-hover:hover:underline'
-                            : 'font-medium text-muted-foreground pointer-hover:hover:underline'
+                            ? 'min-w-0 font-medium wrap-anywhere text-primary pointer-hover:hover:underline'
+                            : 'min-w-0 font-medium wrap-anywhere text-muted-foreground pointer-hover:hover:underline'
                         }
                       >
                         {getReceivableDisplayName(receivable.invoiceNumber)}
@@ -199,7 +202,7 @@ export function CustomerDetailPage() {
                       Hạn {formatDate(receivable.dueDate)}
                     </p>
                   </div>
-                  <div className="shrink-0 text-right">
+                  <div className="ml-auto min-w-0 max-w-full text-right wrap-anywhere">
                     <p className="text-xs text-muted-foreground">Còn lại</p>
                     <p className="font-semibold tabular-nums">
                       {formatVND(receivable.remainingAmount)}
@@ -301,7 +304,7 @@ export function CustomerDetailPage() {
             </div>
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">Hạn mức tín dụng</p>
-              <p className="mt-1 truncate">
+              <p className="mt-1 wrap-anywhere">
                 {customer.creditLimit === null
                   ? 'Không giới hạn'
                   : formatVND(customer.creditLimit)}

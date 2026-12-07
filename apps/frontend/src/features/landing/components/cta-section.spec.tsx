@@ -54,7 +54,7 @@ describe('CtaSection', () => {
       'text-primary-foreground',
       'pointer-hover:hover:bg-transparent',
       'pointer-hover:hover:border-primary-foreground/80',
-      'pointer-hover:hover:shadow-sm',
+      'pointer-hover:hover:shadow-card',
       'pointer-hover:hover:text-primary-foreground',
     );
     expect(login).not.toHaveClass(

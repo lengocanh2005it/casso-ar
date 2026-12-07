@@ -54,10 +54,31 @@ describe('theme tokens', () => {
     expect(css).toMatch(/--color-warning-strong: var\(--warning-strong\);/);
   });
 
+  it('defines stronger status ink for translucent badges in both themes', () => {
+    expect(block(':root')).toMatch(/--info-strong:/);
+    expect(block(':root')).toMatch(/--success-strong:/);
+    expect(block('.dark')).toMatch(/--info-strong:/);
+    expect(block('.dark')).toMatch(/--success-strong:/);
+    expect(css).toMatch(/--color-info-strong: var\(--info-strong\);/);
+    expect(css).toMatch(/--color-success-strong: var\(--success-strong\);/);
+  });
+
   it('keeps primary readable as a fill and as ink in the light theme', () => {
     // oklch(0.635 0.168 155) measured 3.14:1 for white ink on the fill — below
     // the 4.5 floor — and hover:bg-primary/90 dropped it to 2.82. L=0.49
     // clears both: 5.49 at rest, 4.55 once the hover alpha is composited.
     expect(block(':root')).toMatch(/--primary:\s*oklch\(0\.49 0\.168 155\)/);
+  });
+
+  it('defines theme-aware elevation tokens for shared surfaces', () => {
+    expect(block(':root')).toMatch(/--elevation-card:/);
+    expect(block(':root')).toMatch(/--elevation-raised:/);
+    expect(block(':root')).toMatch(/--elevation-floating:/);
+    expect(block('.dark')).toMatch(/--elevation-card:/);
+    expect(block('.dark')).toMatch(/--elevation-raised:/);
+    expect(block('.dark')).toMatch(/--elevation-floating:/);
+    expect(css).toMatch(/--shadow-card: var\(--elevation-card\);/);
+    expect(css).toMatch(/--shadow-raised: var\(--elevation-raised\);/);
+    expect(css).toMatch(/--shadow-floating: var\(--elevation-floating\);/);
   });
 });

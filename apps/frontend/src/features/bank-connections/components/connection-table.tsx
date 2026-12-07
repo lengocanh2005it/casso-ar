@@ -13,7 +13,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -23,6 +22,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  StatusBadge,
+  type StatusBadgeTone,
+} from '@/components/ui/status-badge';
 import {
   Table,
   TableBody,
@@ -54,14 +57,13 @@ const statusLabels: Record<BankConnectionStatus, string> = {
   ERROR: 'Lỗi',
 };
 
-const statusClasses: Record<BankConnectionStatus, string> = {
-  PENDING_AUTHORIZATION: 'border-warning/30 bg-warning/15 text-warning-strong',
-  ACTIVE: 'border-success/30 bg-success/10 text-success',
-  REQUIRES_REAUTHORIZATION:
-    'border-warning/30 bg-warning/15 text-warning-strong',
-  REVOKED: 'border-destructive/30 bg-destructive/10 text-destructive',
-  DISCONNECTED: 'border-border bg-muted text-muted-foreground',
-  ERROR: 'border-destructive/30 bg-destructive/10 text-destructive',
+const statusTones: Record<BankConnectionStatus, StatusBadgeTone> = {
+  PENDING_AUTHORIZATION: 'warning',
+  ACTIVE: 'success',
+  REQUIRES_REAUTHORIZATION: 'warning',
+  REVOKED: 'danger',
+  DISCONNECTED: 'neutral',
+  ERROR: 'danger',
 };
 
 function groupConnections(
@@ -230,14 +232,10 @@ export function ConnectionTable({
                   <span className="mb-1 block text-xs text-muted-foreground md:hidden">
                     Trạng thái
                   </span>
-                  <Badge
-                    variant={
-                      connection.status === 'ERROR' ? 'destructive' : 'outline'
-                    }
-                    className={statusClasses[connection.status]}
-                  >
-                    {statusLabels[connection.status]}
-                  </Badge>
+                  <StatusBadge
+                    tone={statusTones[connection.status]}
+                    label={statusLabels[connection.status]}
+                  />
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums max-md:col-start-2 max-md:row-start-3 max-md:p-0 max-md:text-sm">
                   <span className="mb-1 block text-xs text-muted-foreground md:hidden">

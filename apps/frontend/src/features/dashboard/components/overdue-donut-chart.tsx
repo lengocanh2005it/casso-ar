@@ -72,7 +72,7 @@ export function OverdueDonutChart({
       </div>
 
       <div className="w-full max-w-lg space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           Phân bổ công nợ
         </p>
         <div className="grid gap-3 sm:grid-cols-2">

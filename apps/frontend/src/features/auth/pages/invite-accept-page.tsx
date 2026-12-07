@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { PasswordInput } from '@/components/shared/password-input';
 import { Button } from '@/components/ui/button';
 import { InlineFormError } from '@/components/ui/inline-form-error';
 import { Input } from '@/components/ui/input';
@@ -56,9 +57,30 @@ export function InviteAcceptPage() {
           </p>
           <Link
             to="/login"
-            className="inline-block py-1 text-primary pointer-hover:hover:underline"
+            className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
           >
             Đến trang đăng nhập
+          </Link>
+        </div>
+      </AuthStatusCard>
+    );
+  }
+
+  if (!searchParams.get('token')) {
+    return (
+      <AuthStatusCard>
+        <div role="alert" className="space-y-3 text-left">
+          <h1 className="text-xl font-semibold">
+            Liên kết lời mời không hợp lệ
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Hãy kiểm tra lại email mời hoặc đăng nhập để tiếp tục.
+          </p>
+          <Link
+            to="/login"
+            className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
+          >
+            Quay lại đăng nhập
           </Link>
         </div>
       </AuthStatusCard>
@@ -90,10 +112,9 @@ export function InviteAcceptPage() {
 
         <div className="space-y-2">
           <Label htmlFor="password">Mật khẩu</Label>
-          <Input
+          <PasswordInput
             className="h-11"
             id="password"
-            type="password"
             name="password"
             required
             minLength={8}
@@ -115,7 +136,7 @@ export function InviteAcceptPage() {
           {submitting ? 'Đang xử lý…' : 'Tham gia'}
         </Button>
 
-        <Button variant="link" className="h-auto py-1 text-sm" asChild>
+        <Button variant="link" className="min-h-11 h-auto py-1 text-sm" asChild>
           <Link to="/login">← Quay lại đăng nhập</Link>
         </Button>
       </form>

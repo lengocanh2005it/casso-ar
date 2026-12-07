@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { QueryError } from '@/components/ui/query-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import {
@@ -84,7 +85,7 @@ function AlertRow({ alert }: { alert: AlertDto }) {
             type="button"
             aria-label={`Xoá thông báo: ${alertMessage(alert.type)}`}
             onClick={(event) => event.stopPropagation()}
-            className="mt-2 shrink-0 rounded-md p-1 text-muted-foreground transition-[background-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-muted pointer-hover:hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mt-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md p-1 text-muted-foreground transition-[background-color,color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-muted pointer-hover:hover:text-foreground active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X aria-hidden="true" className="size-3.5" />
           </button>
@@ -110,7 +111,10 @@ function AlertRow({ alert }: { alert: AlertDto }) {
 
 export function AlertPanel() {
   const [page] = useState(1);
-  const { data, isLoading } = useAlerts(page, false);
+  const { data, isLoading, isError, isFetching, refetch } = useAlerts(
+    page,
+    false,
+  );
   const markAllRead = useMarkAllAlertsRead();
   const deleteAllAlerts = useDeleteAllAlerts();
 
@@ -118,21 +122,30 @@ export function AlertPanel() {
   const items = data?.items ?? [];
 
   return (
-    <div className="flex max-h-[28rem] flex-col">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
+    <div className="flex max-h-[min(28rem,calc(var(--radix-popover-content-available-height,100dvh)-2px))] flex-col">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
         <span className="text-sm font-semibold">Thông báo</span>
         {unreadCount > 0 && (
           <button
             type="button"
             onClick={() => markAllRead.mutate()}
-            className="rounded-sm text-xs font-medium text-primary transition-[color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:underline active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-11 rounded-sm px-1 text-xs font-medium text-primary transition-[color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:underline active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Đánh dấu đã đọc tất cả
           </button>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-1">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
+        {isError && (
+          <div className="p-3">
+            <QueryError
+              message="Không thể tải thông báo."
+              onRetry={() => void refetch()}
+              isRetrying={isFetching}
+            />
+          </div>
+        )}
         {isLoading ? (
           <div className="space-y-2 p-2">
             <Skeleton className="h-14 w-full" />
@@ -140,27 +153,29 @@ export function AlertPanel() {
             <Skeleton className="h-14 w-full" />
           </div>
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-10 text-center">
-            <BellOff
-              aria-hidden="true"
-              className="size-8 text-muted-foreground"
-            />
-            <p className="text-sm text-muted-foreground">
-              Không có thông báo mới.
-            </p>
-          </div>
+          !isError && (
+            <div className="flex flex-col items-center gap-2 py-10 text-center">
+              <BellOff
+                aria-hidden="true"
+                className="size-8 text-muted-foreground"
+              />
+              <p className="text-sm text-muted-foreground">
+                Không có thông báo mới.
+              </p>
+            </div>
+          )
         ) : (
           items.map((alert) => <AlertRow key={alert.id} alert={alert} />)
         )}
       </div>
 
       {items.length > 0 && (
-        <div className="border-t border-border p-2">
+        <div className="shrink-0 border-t border-border p-2">
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <button
                 type="button"
-                className="w-full rounded-md p-1.5 text-center text-xs font-medium text-destructive transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-destructive/10 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-11 w-full rounded-md p-1.5 text-center text-xs font-medium text-destructive-strong transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-destructive/10 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Xoá tất cả
               </button>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { OtpInput } from '@/components/shared/otp-input';
+import { PasswordInput } from '@/components/shared/password-input';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -8,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -103,9 +103,9 @@ export function OwnershipTransferDialog({
               <Label htmlFor="ownership-transfer-password">
                 Mật khẩu hiện tại
               </Label>
-              <Input
+              <PasswordInput
+                className="h-11"
                 id="ownership-transfer-password"
-                type="password"
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
               />
@@ -116,13 +116,13 @@ export function OwnershipTransferDialog({
                 !targetUserId || !currentPassword || requestTransfer.isPending
               }
             >
-              {requestTransfer.isPending ? 'Đang gửi…' : 'Gửi OTP'}
+              {requestTransfer.isPending ? 'Đang gửi…' : 'Gửi mã xác thực'}
             </Button>
           </div>
         ) : (
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Mã OTP (6 chữ số)</Label>
+              <Label>Mã xác thực (6 chữ số)</Label>
               <OtpInput value={otp} onChange={setOtp} />
             </div>
             <div className="flex gap-2">

@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { PasswordInput } from '@/components/shared/password-input';
 import { Button } from '@/components/ui/button';
 import { InlineFormError } from '@/components/ui/inline-form-error';
 import { Input } from '@/components/ui/input';
@@ -91,10 +92,9 @@ export function LoginPage() {
 
         <div className="space-y-2">
           <Label htmlFor="password">Mật khẩu</Label>
-          <Input
+          <PasswordInput
             className="h-11"
             id="password"
-            type="password"
             name="password"
             required
             autoComplete="current-password"
@@ -119,13 +119,13 @@ export function LoginPage() {
         <div className="flex justify-between text-sm">
           <Link
             to="/signup"
-            className="inline-block py-1 text-primary pointer-hover:hover:underline"
+            className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
           >
             Tạo tài khoản
           </Link>
           <Link
             to="/forgot-password"
-            className="inline-block py-1 text-primary pointer-hover:hover:underline"
+            className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
           >
             Quên mật khẩu?
           </Link>

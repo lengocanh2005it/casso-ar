@@ -49,10 +49,10 @@ describe('EmailDraftPreview', () => {
       />,
     );
 
-    expect(screen.getByText('Đến')).toBeInTheDocument();
+    expect(screen.queryByText('Đến')).not.toBeInTheDocument();
     expect(screen.getByTestId('email-preview-surface')).toHaveClass(
       'bg-white',
-      'shadow-sm',
+      'shadow-card',
     );
   });
 
@@ -68,6 +68,7 @@ describe('EmailDraftPreview', () => {
 
     expect(screen.getByText('Nhắc thanh toán')).toBeInTheDocument();
     expect(screen.getByText('Gửi tới ap@abc.vn')).toBeInTheDocument();
+    expect(screen.queryByText('Đến')).not.toBeInTheDocument();
   });
 
   it('renders the HTML body inside a sandboxed iframe by default', () => {

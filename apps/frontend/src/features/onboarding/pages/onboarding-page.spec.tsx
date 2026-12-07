@@ -81,7 +81,9 @@ describe('OnboardingPage', () => {
       screen.getByText(/Kết nối tài khoản ngân hàng qua/i),
     ).toBeInTheDocument();
     expect(screen.getByText('Kết nối an toàn')).toBeVisible();
-    expect(screen.getByText(/owner hoặc finance manager/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/chủ sở hữu hoặc quản lý tài chính/i),
+    ).toBeInTheDocument();
   });
 
   it('lets an unlinked owner skip onboarding and continue to the dashboard', async () => {

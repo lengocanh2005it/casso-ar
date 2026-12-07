@@ -19,7 +19,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { QueryError } from '@/components/ui/query-error';
@@ -32,6 +31,7 @@ import {
 } from '@/components/ui/select';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { StatusBadge } from '@/components/ui/status-badge';
 import {
   Table,
   TableBody,
@@ -172,18 +172,15 @@ const MembersTable = memo(function MembersTable({
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                   Trạng thái
                 </span>
-                {isBlocked ? (
-                  <Badge
-                    variant="destructive"
-                    className="animate-in fade-in zoom-in duration-150 ease-out motion-reduce:animate-none"
-                  >
-                    Đã chặn
-                  </Badge>
-                ) : (
-                  <Badge className="bg-success/10 text-success">
-                    Đang hoạt động
-                  </Badge>
-                )}
+                <StatusBadge
+                  tone={isBlocked ? 'danger' : 'success'}
+                  label={isBlocked ? 'Đã chặn' : 'Đang hoạt động'}
+                  className={
+                    isBlocked
+                      ? 'animate-in fade-in zoom-in duration-150 ease-out motion-reduce:animate-none'
+                      : undefined
+                  }
+                />
               </TableCell>
               {showActions && (
                 <TableCell className="min-w-0 max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-4 max-lg:p-0">
@@ -401,7 +398,7 @@ export function UsersTab() {
       />
       <div className="space-y-6">
         {canInvite && (
-          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-sm">
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
             <label className="space-y-2 text-sm" htmlFor="invite-email">
               <span className="block">Email</span>
               <Input

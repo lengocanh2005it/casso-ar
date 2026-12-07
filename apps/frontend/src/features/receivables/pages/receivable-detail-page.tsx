@@ -89,7 +89,7 @@ export function ReceivableDetailPage() {
             <HeaderIcon icon={Receipt} />
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                <h1 className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl">
                   {getReceivableDisplayName(receivable.invoiceNumber)}
                 </h1>
                 {!receivable.invoiceNumber && (
@@ -108,7 +108,7 @@ export function ReceivableDetailPage() {
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                 <Link
                   to={`/customers/${receivable.customerId}`}
-                  className="font-medium text-foreground pointer-hover:hover:underline"
+                  className="min-w-0 font-medium wrap-anywhere text-foreground pointer-hover:hover:underline"
                 >
                   {customerName}
                 </Link>
@@ -144,8 +144,8 @@ export function ReceivableDetailPage() {
       {/* One summary card: amounts + collection progress. The old separate
           "Tiến độ thu hồi" card repeated every amount and sat half empty. */}
       <Card className="gap-4 py-5">
-        <CardContent className="space-y-5 px-5">
-          <dl className="grid grid-cols-2 gap-4 md:grid-cols-3">
+        <CardContent className="@container space-y-5 px-5">
+          <dl className="grid gap-4 wrap-anywhere @sm:grid-cols-2 @2xl:grid-cols-3">
             <div>
               <dt className="text-sm text-muted-foreground">Nguyên giá</dt>
               <dd className="mt-1 text-lg font-semibold tabular-nums md:text-xl">
@@ -158,7 +158,7 @@ export function ReceivableDetailPage() {
                 {formatVND(receivable.paidAmount)}
               </dd>
             </div>
-            <div className="col-span-2 md:col-span-1">
+            <div className="@sm:col-span-2 @2xl:col-span-1">
               <dt className="text-sm font-medium text-primary">Còn lại</dt>
               <dd className="mt-1 text-2xl font-semibold text-primary tabular-nums">
                 {formatVND(receivable.remainingAmount)}
@@ -190,7 +190,7 @@ export function ReceivableDetailPage() {
         value={activeTab}
         onValueChange={(value) => setParam('tab', value)}
       >
-        <TabsList>
+        <TabsList className="flex-wrap !h-auto gap-0.5">
           <TabsTrigger value="payments">Thanh toán</TabsTrigger>
           <TabsTrigger value="activity">Hoạt động</TabsTrigger>
           <TabsTrigger value="tasks">Công việc</TabsTrigger>
@@ -200,7 +200,7 @@ export function ReceivableDetailPage() {
         </TabsList>
         <TabsContent
           value="payments"
-          className="min-h-32 rounded-xl border bg-card p-5"
+          className="@container min-h-32 rounded-xl border bg-card p-4 sm:p-5"
         >
           {receivable.allocations?.length ? (
             <ReceivablePayments receivableId={receivable.id} />

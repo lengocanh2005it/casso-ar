@@ -32,7 +32,7 @@ function TrendTooltip({
   if (!active || !payload?.length) return null;
 
   return (
-    <div className="rounded-lg border bg-background px-3 py-2 text-sm shadow-sm">
+    <div className="rounded-lg border bg-background px-3 py-2 text-sm shadow-card">
       <p className="mb-1 font-medium">
         {formatTrendMonthLabel(label ?? '', label === currentMonth)}
       </p>
@@ -55,7 +55,7 @@ export function ReceivableTrendChart({ trend }: { trend: ReportsTrend }) {
         icon={TrendingUp}
         title="Chưa có dữ liệu xu hướng"
         description="Biểu đồ sẽ hiển thị khi có khoản phải thu phát sinh."
-        className="h-64"
+        className="h-56 sm:h-72"
       />
     );
   }
@@ -74,13 +74,13 @@ export function ReceivableTrendChart({ trend }: { trend: ReportsTrend }) {
     <div className="space-y-2">
       <div
         role="img"
-        className="h-72 w-full"
+        className="h-56 w-full sm:h-72"
         aria-label="Công nợ theo tháng, tỷ lệ so với tháng cao nhất"
       >
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={chartData}
-            margin={{ top: 8, right: 32, bottom: 0, left: 0 }}
+            margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
           >
             <defs>
               <linearGradient id="outstandingFill" x1="0" y1="0" x2="0" y2="1">
@@ -104,7 +104,7 @@ export function ReceivableTrendChart({ trend }: { trend: ReportsTrend }) {
             <XAxis
               dataKey="month"
               interval="preserveStartEnd"
-              minTickGap={12}
+              minTickGap={20}
               padding={{ left: 8, right: 12 }}
               tickLine={false}
               axisLine={false}
@@ -112,11 +112,12 @@ export function ReceivableTrendChart({ trend }: { trend: ReportsTrend }) {
               tickFormatter={(value: string) => formatTrendMonthLabel(value)}
             />
             <YAxis
-              width={80}
+              width={44}
               tickLine={false}
               axisLine={false}
               tick={CHART_TICK}
               domain={[0, 100]}
+              tickCount={3}
               tickFormatter={(value: number) => `${value}%`}
             />
             <Tooltip content={<TrendTooltip currentMonth={currentMonth} />} />

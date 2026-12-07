@@ -55,7 +55,7 @@ export function AdminAiUsagePage() {
       <form
         aria-label="Lọc mức sử dụng"
         onSubmit={handleSubmit}
-        className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 shadow-sm sm:p-4"
+        className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 sm:p-4"
       >
         <div className="space-y-2">
           <Label htmlFor="from">Từ ngày</Label>
@@ -111,7 +111,7 @@ export function AdminAiUsagePage() {
       )}
       <div
         data-testid="admin-ai-usage-table"
-        className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-sm motion-reduce:animate-none"
+        className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-card motion-reduce:animate-none"
       >
         {usageQuery.isPending ? (
           <TableSkeleton rows={5} />

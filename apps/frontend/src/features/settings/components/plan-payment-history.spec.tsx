@@ -119,7 +119,7 @@ describe('PlanPaymentHistory', () => {
     expect(screen.getByText('14:05 20/08/2026')).toBeInTheDocument();
     expect(screen.getByText('Không có dữ liệu')).toBeInTheDocument();
     expect(screen.getByText('Cần đối soát')).toHaveClass(
-      'bg-warning/15',
+      'bg-warning/10',
       'text-warning-strong',
     );
     expect(screen.getByText('Gia hạn gói')).toBeInTheDocument();

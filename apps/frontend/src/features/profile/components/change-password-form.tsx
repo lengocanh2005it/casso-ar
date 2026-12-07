@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { OtpInput } from '@/components/shared/otp-input';
+import { PasswordInput } from '@/components/shared/password-input';
 import { PasswordStrength } from '@/components/shared/password-strength';
 import { ResendCodeButton } from '@/components/shared/resend-code-button';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   buildResendCooldownKey,
@@ -38,6 +38,7 @@ export function ChangePasswordForm({
   );
 
   function handleRequestOtp() {
+    if (!currentPassword || requestOtp.isPending) return;
     requestOtp.mutate(currentPassword, {
       onSuccess: () => setStep('confirm'),
     });
@@ -48,7 +49,13 @@ export function ChangePasswordForm({
   }
 
   function handleConfirm() {
-    if (newPassword !== confirmPassword) return;
+    if (
+      otp.length !== 6 ||
+      !newPassword ||
+      newPassword !== confirmPassword ||
+      confirmChange.isPending
+    )
+      return;
     confirmChange.mutate(
       { otp, newPassword },
       {
@@ -61,8 +68,16 @@ export function ChangePasswordForm({
   }
 
   return (
-    <div className="space-y-4">
-      <Button variant="ghost" size="sm" onClick={onBack}>
+    <form
+      aria-label="Đổi mật khẩu"
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (step === 'request') handleRequestOtp();
+        else handleConfirm();
+      }}
+    >
+      <Button type="button" variant="ghost" size="sm" onClick={onBack}>
         ← Quay lại
       </Button>
 
@@ -70,27 +85,27 @@ export function ChangePasswordForm({
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="currentPassword">Mật khẩu hiện tại</Label>
-            <Input
+            <PasswordInput
+              className="h-11"
               id="currentPassword"
-              type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
             />
           </div>
           <Button
-            onClick={handleRequestOtp}
+            type="submit"
             disabled={!currentPassword || requestOtp.isPending}
           >
-            {requestOtp.isPending ? 'Đang gửi…' : 'Gửi OTP'}
+            {requestOtp.isPending ? 'Đang gửi…' : 'Gửi mã xác thực'}
           </Button>
         </div>
       ) : (
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>Mã OTP (6 chữ số)</Label>
+            <Label>Mã xác thực (6 chữ số)</Label>
             <OtpInput value={otp} onChange={setOtp} />
             <ResendCodeButton
-              label="Gửi lại OTP"
+              label="Gửi lại mã xác thực"
               pending={resendOtp.isPending}
               remainingSeconds={remainingSeconds}
               onClick={handleResendOtp}
@@ -98,9 +113,9 @@ export function ChangePasswordForm({
           </div>
           <div className="space-y-2">
             <Label htmlFor="newPassword">Mật khẩu mới</Label>
-            <Input
+            <PasswordInput
+              className="h-11"
               id="newPassword"
-              type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
             />
@@ -108,15 +123,15 @@ export function ChangePasswordForm({
           </div>
           <div className="space-y-2">
             <Label htmlFor="confirmPassword">Xác nhận mật khẩu mới</Label>
-            <Input
+            <PasswordInput
+              className="h-11"
               id="confirmPassword"
-              type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
             />
           </div>
           <Button
-            onClick={handleConfirm}
+            type="submit"
             disabled={
               otp.length !== 6 ||
               !newPassword ||
@@ -128,6 +143,6 @@ export function ChangePasswordForm({
           </Button>
         </div>
       )}
-    </div>
+    </form>
   );
 }

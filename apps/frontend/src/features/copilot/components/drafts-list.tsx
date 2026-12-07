@@ -20,6 +20,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { StatusSurface } from '@/components/ui/status-surface';
 import {
   COPILOT_DRAFTS_PAGE_SIZE,
   useConfirmCopilotDraft,
@@ -115,9 +116,10 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
 
   if (isError) {
     return (
-      <div
+      <StatusSurface
+        tone="danger"
         aria-label="Không thể tải bản nháp email"
-        className="motion-safe:animate-fade-up motion-reduce:animate-none flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+        className="motion-safe:animate-fade-up motion-reduce:animate-none flex flex-wrap items-center justify-between gap-3"
         role="alert"
       >
         <span className="flex items-center gap-2">
@@ -139,7 +141,7 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
             Thử lại
           </Button>
         </div>
-      </div>
+      </StatusSurface>
     );
   }
 

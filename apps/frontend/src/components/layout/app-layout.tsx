@@ -1,6 +1,7 @@
 import { Permission } from '@casso-ar/shared-types';
 import { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { StatusSurface } from '@/components/ui/status-surface';
 import { useAuth } from '@/contexts/auth-context';
 import { useAlertsStream } from '@/features/alerts/api/use-alerts-stream';
 import { AlertBell } from '@/features/alerts/components/alert-bell';
@@ -29,7 +30,7 @@ export function AppLayout() {
     <>
       <a
         href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:rounded-md focus-visible:bg-background focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:shadow-md"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:rounded-md focus-visible:bg-background focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:shadow-card"
       >
         Đi tới nội dung
       </a>
@@ -64,13 +65,14 @@ export function AppLayout() {
             <div
               className={cn(
                 'mx-auto w-full max-w-[1600px]',
-                fillsExactHeight ? 'h-full' : 'min-h-full',
+                fillsExactHeight ? 'flex h-full flex-col' : 'min-h-full',
               )}
             >
               {user && !user.bankingLinked && (
-                <div
+                <StatusSurface
+                  tone="warning"
                   role="status"
-                  className="mb-4 flex flex-col gap-1 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-strong dark:text-warning sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4 sm:py-3"
+                  className="mb-4 flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4 sm:py-3"
                 >
                   {/* On phones this banner used to take ~a quarter of the
                       screen on every page; keep only the headline + action. */}
@@ -94,10 +96,11 @@ export function AppLayout() {
                     </Link>
                   ) : (
                     <p>
-                      Liên hệ Owner hoặc Finance Manager để kết nối ngân hàng.
+                      Liên hệ chủ sở hữu hoặc quản lý tài chính để kết nối ngân
+                      hàng.
                     </p>
                   )}
-                </div>
+                </StatusSurface>
               )}
               <Outlet />
             </div>

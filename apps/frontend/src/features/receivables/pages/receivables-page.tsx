@@ -101,7 +101,7 @@ export function ReceivablesPage() {
           </div>
         }
       />
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 shadow-sm sm:flex-row sm:items-end sm:p-4">
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3 sm:flex-row sm:items-end sm:p-4">
         <span className="sr-only">Bộ lọc công nợ</span>
         <div className="relative min-w-0 flex-1">
           <Search

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,13 +25,22 @@ export function RevealApiKeyDialog({
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const revealMutation = useRevealCassoFlowApiKey();
 
-  const handleSubmit = async () => {
-    const result = await revealMutation.mutateAsync({
-      authorizationId,
-      password,
-    });
-    setRevealedKey(result.apiKey);
+  const handleSubmit = () => {
+    revealMutation.mutate(
+      { authorizationId, password },
+      { onSuccess: (result) => setRevealedKey(result.apiKey) },
+    );
   };
+
+  async function copyKey() {
+    if (!revealedKey) return;
+    try {
+      await navigator.clipboard.writeText(revealedKey);
+      toast.success('Đã sao chép API Key.');
+    } catch {
+      toast.error('Không thể sao chép API Key.');
+    }
+  }
 
   return (
     <Dialog
@@ -38,6 +48,7 @@ export function RevealApiKeyDialog({
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) {
+          revealMutation.reset();
           setPassword('');
           setRevealedKey(null);
         }
@@ -63,7 +74,7 @@ export function RevealApiKeyDialog({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => navigator.clipboard.writeText(revealedKey)}
+              onClick={() => void copyKey()}
             >
               Sao chép
             </Button>

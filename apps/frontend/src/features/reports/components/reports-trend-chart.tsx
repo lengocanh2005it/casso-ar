@@ -55,7 +55,7 @@ export function ReportsTrendChart({ trend }: { trend: ReportsTrend }) {
         icon={TrendingUp}
         title="Chưa có dữ liệu xu hướng"
         description="Biểu đồ sẽ hiển thị khi có khoản phải thu hoặc khoản thu phát sinh."
-        className="h-80"
+        className="h-64 sm:h-80"
       />
     );
   }
@@ -81,7 +81,7 @@ export function ReportsTrendChart({ trend }: { trend: ReportsTrend }) {
       <div
         role="img"
         aria-label="Biểu đồ xu hướng công nợ và thu hồi, tỷ lệ so với giá trị tháng cao nhất"
-        className="h-80 w-full"
+        className="h-64 w-full sm:h-80"
       >
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
@@ -96,7 +96,7 @@ export function ReportsTrendChart({ trend }: { trend: ReportsTrend }) {
             <XAxis
               dataKey="month"
               interval="preserveStartEnd"
-              minTickGap={12}
+              minTickGap={20}
               padding={{ left: 8, right: 12 }}
               tickLine={false}
               axisLine={false}
@@ -107,11 +107,12 @@ export function ReportsTrendChart({ trend }: { trend: ReportsTrend }) {
               tickFormatter={(value: string) => formatTrendMonthLabel(value)}
             />
             <YAxis
-              width={64}
+              width={44}
               tickLine={false}
               axisLine={false}
               tick={CHART_TICK}
               domain={[0, 100]}
+              tickCount={3}
               tickFormatter={(value: number) => `${value}%`}
             />
             <Tooltip

@@ -41,6 +41,7 @@ describe('SettingsPage mobile navigation', () => {
     expect(
       screen.getByRole('button', { name: 'Xem thêm 5 mục' }).parentElement,
     ).toHaveClass('lg:hidden');
+    expect(screen.getByRole('tablist')).toHaveClass('tabs-scrollable');
   });
 
   it('expands the complete tab list on demand and collapses it again', () => {

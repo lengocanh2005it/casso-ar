@@ -43,7 +43,7 @@ export function ForgotPasswordPage() {
           </p>
           <Link
             to="/login"
-            className="inline-block py-1 text-primary pointer-hover:hover:underline"
+            className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
           >
             Đến trang đăng nhập
           </Link>
@@ -92,7 +92,7 @@ export function ForgotPasswordPage() {
 
         <Link
           to="/login"
-          className="block py-1 text-sm text-primary pointer-hover:hover:underline"
+          className="inline-flex min-h-11 items-center text-sm text-primary pointer-hover:hover:underline"
         >
           ← Quay lại đăng nhập
         </Link>

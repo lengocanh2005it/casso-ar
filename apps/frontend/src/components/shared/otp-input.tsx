@@ -30,10 +30,8 @@ export function OtpInput({ length = 6, value, onChange }: OtpInputProps) {
   }
 
   return (
-    // `gap-1` (4px), not `gap-2` (8px): six 44px boxes plus five 8px gaps need
-    // 304px, and the auth card only offers 280px of content at a 360px
-    // viewport. `gap-1` needs 284px, which fits down to 350px.
-    <div className="flex gap-1">
+    // Six 44px fields and 2px gaps fit the 278px content of a 360px dialog.
+    <div className="flex gap-0.5 min-[375px]:gap-1">
       {Array.from({ length }, (_, i) => (
         <Input
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length OTP input, never reorders
@@ -47,8 +45,19 @@ export function OtpInput({ length = 6, value, onChange }: OtpInputProps) {
           maxLength={1}
           value={value[i] ?? ''}
           onChange={(e) => handleChange(i, e.target.value)}
+          onPaste={(event) => {
+            if (i !== 0) return;
+            const pasted = event.clipboardData
+              .getData('text')
+              .replace(/\D/g, '')
+              .slice(0, length);
+            if (!pasted) return;
+            event.preventDefault();
+            onChange(pasted);
+            inputRefs.current[Math.min(pasted.length, length) - 1]?.focus();
+          }}
           onKeyDown={(e) => handleKeyDown(i, e)}
-          className="size-11 text-center text-lg"
+          className="size-11 shrink-0 text-center text-lg"
         />
       ))}
     </div>

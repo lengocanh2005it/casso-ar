@@ -136,7 +136,7 @@ export function EmailOtpStep({ email, onVerified }: EmailOtpStepProps) {
             </li>
           ))}
         </ul>
-        <Button variant="link" className="h-auto py-1 text-sm" asChild>
+        <Button variant="link" className="min-h-11 h-auto py-1 text-sm" asChild>
           <Link to="/login">Đến trang đăng nhập</Link>
         </Button>
       </div>
@@ -155,7 +155,7 @@ export function EmailOtpStep({ email, onVerified }: EmailOtpStepProps) {
         <p className="text-sm text-foreground">{rejectedMessage}</p>
         <Link
           to="/login"
-          className="inline-block py-1 text-primary pointer-hover:hover:underline"
+          className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"
         >
           Đến trang đăng nhập
         </Link>
@@ -168,15 +168,13 @@ export function EmailOtpStep({ email, onVerified }: EmailOtpStepProps) {
       {/* The heading lives here, not in the page: the terminal states below
           replace this whole form, and must not inherit "Xác thực email". */}
       <h1 className="text-xl font-semibold">Xác thực email</h1>
-      <p className="text-sm text-muted-foreground">
-        Mã đã được gửi tới email{' '}
-        {/* The masked domain can be 60+ unbroken characters, which
-            overflowed the card at every width. */}
-        <span className="font-medium break-all text-foreground">
+      <div className="space-y-1 text-sm text-muted-foreground">
+        <p>Mã đã được gửi tới email</p>
+        <p className="font-medium [overflow-wrap:anywhere] text-foreground">
           {maskEmail(email)}
-        </span>
-        . Vui lòng nhập mã bên dưới.
-      </p>
+        </p>
+        <p>Vui lòng nhập mã bên dưới.</p>
+      </div>
 
       <OtpInput value={otp} onChange={setOtp} />
 
@@ -208,7 +206,7 @@ export function EmailOtpStep({ email, onVerified }: EmailOtpStepProps) {
         onClick={onResend}
       />
 
-      <Button variant="link" className="h-auto py-1 text-sm" asChild>
+      <Button variant="link" className="min-h-11 h-auto py-1 text-sm" asChild>
         <Link to="/login">← Quay lại đăng nhập</Link>
       </Button>
     </form>

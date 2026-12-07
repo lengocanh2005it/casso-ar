@@ -1,10 +1,14 @@
 import { ReceivableStatus } from '@casso-ar/shared-types';
 import { Receipt, SearchX } from 'lucide-react';
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/layout/empty-state';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
 import { InitialsAvatar } from '@/components/shared/initials-avatar';
-import { TruncatedName } from '@/components/shared/truncated-text';
+import {
+  TruncatedName,
+  TruncatedText,
+} from '@/components/shared/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -27,7 +31,7 @@ import type { Receivable } from '../types';
 //       INV-001 / Khoản phải thu        Đang thu
 //       29/04/2026  Quá hạn
 const MOBILE_ROW =
-  'motion-safe:animate-fade-up motion-reduce:animate-none max-md:my-1 max-md:rounded-lg max-md:border max-md:bg-background max-md:shadow-xs max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-2 max-md:py-3';
+  'motion-safe:animate-fade-up motion-reduce:animate-none max-md:my-1 max-md:rounded-lg max-md:border max-md:bg-background max-md:shadow-card max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-2 max-md:py-3';
 
 export function ReceivableTable({
   receivables,
@@ -46,6 +50,7 @@ export function ReceivableTable({
   isFiltered?: boolean;
   canCreate?: boolean;
 }) {
+  const selectionId = useId();
   function isBulkEligible(status: Receivable['status']): boolean {
     return (
       status === ReceivableStatus.OPEN ||
@@ -78,11 +83,17 @@ export function ReceivableTable({
       <TableHeader className="max-md:hidden">
         <TableRow>
           <TableHead className="w-10">
-            <Checkbox
-              aria-label="Chọn tất cả"
-              checked={allSelected}
-              onCheckedChange={onToggleAll}
-            />
+            <label
+              htmlFor={`${selectionId}-all`}
+              className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+            >
+              <Checkbox
+                id={`${selectionId}-all`}
+                aria-label="Chọn tất cả"
+                checked={allSelected}
+                onCheckedChange={onToggleAll}
+              />
+            </label>
           </TableHead>
           <TableHead>Hóa đơn</TableHead>
           <TableHead>Khách hàng</TableHead>
@@ -100,23 +111,34 @@ export function ReceivableTable({
           return (
             <TableRow key={receivable.id} className={MOBILE_ROW}>
               <TableCell className="max-md:col-start-1 max-md:row-span-3 max-md:row-start-1 max-md:self-start max-md:p-0">
-                <Checkbox
-                  aria-label={`Chọn ${getReceivableDisplayName(receivable.invoiceNumber)}`}
-                  checked={selectedIds.includes(receivable.id)}
-                  disabled={!isBulkEligible(receivable.status)}
-                  onCheckedChange={() => onToggle(receivable.id)}
-                />
+                <label
+                  htmlFor={`${selectionId}-${receivable.id}`}
+                  className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+                >
+                  <Checkbox
+                    id={`${selectionId}-${receivable.id}`}
+                    aria-label={`Chọn ${getReceivableDisplayName(receivable.invoiceNumber)}`}
+                    checked={selectedIds.includes(receivable.id)}
+                    disabled={!isBulkEligible(receivable.status)}
+                    onCheckedChange={() => onToggle(receivable.id)}
+                  />
+                </label>
               </TableCell>
-              <TableCell className="whitespace-nowrap max-md:col-start-2 max-md:row-start-2 max-md:justify-self-start max-md:p-0 max-md:text-xs">
+              <TableCell className="min-w-0 whitespace-nowrap max-md:col-start-2 max-md:row-start-2 max-md:p-0 max-md:text-xs">
                 <Link
                   to={`/receivables/${receivable.id}`}
                   className={
                     receivable.invoiceNumber
-                      ? 'font-medium text-primary pointer-hover:hover:underline'
-                      : 'font-medium text-muted-foreground pointer-hover:hover:underline'
+                      ? 'block max-w-48 font-medium text-primary pointer-hover:hover:underline max-md:max-w-full'
+                      : 'block max-w-48 font-medium text-muted-foreground pointer-hover:hover:underline max-md:max-w-full'
                   }
                 >
-                  {getReceivableDisplayName(receivable.invoiceNumber)}
+                  <TruncatedText
+                    className="block truncate"
+                    value={getReceivableDisplayName(receivable.invoiceNumber)}
+                  >
+                    {getReceivableDisplayName(receivable.invoiceNumber)}
+                  </TruncatedText>
                 </Link>
                 {!receivable.invoiceNumber && (
                   <p className="text-xs text-muted-foreground max-md:hidden">
@@ -140,7 +162,7 @@ export function ReceivableTable({
               <TableCell className="text-right whitespace-nowrap tabular-nums max-md:hidden">
                 {formatVND(receivable.originalAmount)}
               </TableCell>
-              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-1 max-md:p-0">
+              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-1 max-md:max-w-[45vw] max-md:p-0 max-md:whitespace-normal max-md:wrap-anywhere">
                 {formatVND(receivable.remainingAmount)}
               </TableCell>
               <TableCell className="max-md:col-span-2 max-md:col-start-2 max-md:row-start-3 max-md:p-0 max-md:text-xs max-md:text-muted-foreground">

@@ -9,7 +9,7 @@ const MATCHED_TRANSACTION = DEMO_TRANSACTIONS[0];
 
 export function AboutDemoCard() {
   return (
-    <Card className="mx-auto w-full max-w-md border-border/70 shadow-lg">
+    <Card className="mx-auto w-full max-w-md border-border/70 shadow-raised">
       <CardHeader className="pb-3">
         <p className="text-xs text-muted-foreground">Giao dịch ngân hàng</p>
       </CardHeader>
