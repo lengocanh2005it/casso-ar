@@ -38,10 +38,10 @@ export function CopilotWelcomeState({
         <div className="absolute -right-16 -top-20 size-64 rounded-full bg-primary/5 blur-3xl" />
       </div>
       <div className="flex flex-col items-center text-center">
-        <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-chart-2 text-primary-foreground shadow-md shadow-primary/10 ring-8 ring-primary/5">
+        <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-chart-2 text-primary-foreground shadow-card ring-8 ring-primary/5">
           <Sparkles className="size-6" aria-hidden="true" />
         </div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-primary">
           TRỢ LÝ THU HỒI
         </p>
         <h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">

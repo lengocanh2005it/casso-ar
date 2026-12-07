@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import {
   LONG_EMAIL,
@@ -12,6 +13,7 @@ import {
   assertHitTestable,
   assertNoHorizontalOverflowIn,
   assertNoHorizontalScroll,
+  assertReadableChartAxes,
   assertTextInsideContainer,
   openRoute,
 } from './layout-invariants';
@@ -178,6 +180,7 @@ test.describe('dashboard viewport layout', () => {
       await openDashboard(page, 1, theme);
       await assertNoHorizontalScroll(page);
       await assertChartsFit(page);
+      await assertReadableChartAxes(page);
       if (theme === 'dark') await assertDarkModeContrast(page);
     });
   }
@@ -399,6 +402,7 @@ test.describe('reports viewport layout', () => {
       ).toBeVisible();
       await assertNoHorizontalScroll(page);
       await assertChartsFit(page);
+      await assertReadableChartAxes(page);
       if (theme === 'dark') await assertDarkModeContrast(page);
     });
   }
@@ -712,6 +716,63 @@ async function openCopilot(page: Page, count: number, theme: 'light' | 'dark') {
 }
 
 test.describe('Copilot viewport layout', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`composer only paints its active action in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openCopilot(page, 0, theme);
+      let releaseResponse: () => void = () => {};
+      const responseReady = new Promise<void>((resolve) => {
+        releaseResponse = resolve;
+      });
+      await page.route(
+        '**/api/v1/copilot/conversations/*/messages/stream',
+        async (route) => {
+          await responseReady;
+          await route.fulfill({
+            contentType: 'text/event-stream',
+            body: '',
+          });
+        },
+      );
+
+      const composer = page.getByTestId('copilot-composer');
+      try {
+        await expect(
+          composer
+            .locator('button[aria-hidden="true"]')
+            .filter({ hasText: 'Dừng' }),
+        ).toHaveCSS('opacity', '0');
+        await page
+          .getByRole('textbox', { name: 'Nhập câu hỏi' })
+          .fill('Tóm tắt công nợ');
+        await page.getByRole('button', { name: 'Gửi', exact: true }).click();
+
+        const stop = page.getByRole('button', { name: 'Dừng', exact: true });
+        await expect(stop).toBeEnabled();
+        await expect(stop).toHaveCSS('opacity', '1');
+        await expect(
+          composer
+            .locator('button[aria-hidden="true"]')
+            .filter({ hasText: 'Gửi' }),
+        ).toHaveCSS('opacity', '0');
+
+        await stop.click();
+        releaseResponse();
+        await expect(
+          page.getByRole('button', { name: 'Gửi', exact: true }),
+        ).toHaveCSS('opacity', '1');
+        await expect(
+          composer
+            .locator('button[aria-hidden="true"]')
+            .filter({ hasText: 'Dừng' }),
+        ).toHaveCSS('opacity', '0');
+      } finally {
+        releaseResponse();
+      }
+    });
+  }
+
   for (const [label, count] of [
     ['empty', 0],
     ['one item', 1],
@@ -1023,6 +1084,45 @@ async function waitForSettingsFixture(
 }
 
 test.describe('settings viewport layout', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`blocked member status meets text contrast in ${theme} mode`, async ({
+      page,
+    }) => {
+      const routes = settingsRoutes(1);
+      routes['v1/organizations/org-1/members'] = {
+        body: {
+          items: [
+            {
+              ...organizationMember(1),
+              status: 'BLOCKED',
+              blockedAt: '2026-12-01T00:00:00Z',
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      };
+      await openAppSurface(
+        page,
+        '/settings?tab=users',
+        async (readyPage) => {
+          await expect(
+            readyPage.getByText('Đã chặn', { exact: true }),
+          ).toBeVisible();
+        },
+        routes,
+        theme,
+      );
+      await page.getByText('Đã chặn', { exact: true }).scrollIntoViewIfNeeded();
+      const { violations } = await new AxeBuilder({ page })
+        .include('[data-slot="badge"]')
+        .withRules(['color-contrast'])
+        .analyze();
+      expect(violations).toEqual([]);
+    });
+  }
+
   for (const [label, count] of [
     ['empty', 0],
     ['one item', 1],

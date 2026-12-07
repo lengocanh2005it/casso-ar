@@ -6,9 +6,9 @@ import { ArrowLeftRight, History, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { SectionCard } from '@/components/layout/section-card';
 import { CardPagination } from '@/components/shared/card-pagination';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { TableSkeleton } from '@/components/ui/skeleton';
+import { StatusBadge } from '@/components/ui/status-badge';
 import {
   Table,
   TableBody,
@@ -243,17 +243,15 @@ export function PlanPaymentHistory({
                   </TableCell>
                   <TableCell>{PAYMENT_KIND_LABELS[item.paymentKind]}</TableCell>
                   <TableCell>
-                    <Badge
-                      variant="secondary"
-                      className={
+                    <StatusBadge
+                      tone={
                         item.initialOutcome ===
                         PlanPaymentReceiptOutcome.REVIEW_REQUIRED
-                          ? 'border-warning/30 bg-warning/15 text-warning-strong'
-                          : undefined
+                          ? 'warning'
+                          : 'success'
                       }
-                    >
-                      {PAYMENT_OUTCOME_LABELS[item.initialOutcome]}
-                    </Badge>
+                      label={PAYMENT_OUTCOME_LABELS[item.initialOutcome]}
+                    />
                   </TableCell>
                   <TableCell className="font-mono tabular-nums">
                     {item.orderCode}

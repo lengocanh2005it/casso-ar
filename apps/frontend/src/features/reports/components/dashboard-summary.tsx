@@ -36,7 +36,7 @@ export function DashboardSummary({
       <section aria-labelledby="reports-debt-summary">
         <p
           id="reports-debt-summary"
-          className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+          className="mb-2 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground"
         >
           Công nợ hiện tại
         </p>
@@ -71,7 +71,7 @@ export function DashboardSummary({
       <section aria-labelledby="reports-collection-summary">
         <p
           id="reports-collection-summary"
-          className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+          className="mb-2 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground"
         >
           Hiệu quả thu hồi
         </p>
@@ -106,7 +106,7 @@ export function DashboardSummary({
       <section aria-labelledby="reports-forecast-summary">
         <p
           id="reports-forecast-summary"
-          className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+          className="mb-2 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground"
         >
           Dự báo dòng tiền
         </p>

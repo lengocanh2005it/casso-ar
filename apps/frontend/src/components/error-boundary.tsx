@@ -136,11 +136,7 @@ export class ErrorBoundary extends Component<Props, State> {
           description="Ứng dụng vừa được cập nhật lên phiên bản mới. Vui lòng tải lại trang để tiếp tục."
         >
           <div className="mt-7">
-            <Button
-              size="lg"
-              className="gap-2 shadow-md shadow-destructive/20"
-              onClick={this.handleReload}
-            >
+            <Button size="lg" className="gap-2" onClick={this.handleReload}>
               Tải lại trang
             </Button>
           </div>
@@ -166,11 +162,7 @@ export class ErrorBoundary extends Component<Props, State> {
           </pre>
         )}
         <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
-          <Button
-            size="lg"
-            className="gap-2 shadow-md shadow-destructive/20"
-            onClick={this.handleReset}
-          >
+          <Button size="lg" className="gap-2" onClick={this.handleReset}>
             Thử lại
           </Button>
           <Button variant="outline" size="lg" asChild>

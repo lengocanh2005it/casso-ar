@@ -16,7 +16,7 @@ describe('HeroSection', () => {
     expect(signup).toHaveAttribute('href', '/signup');
     expect(signup).toHaveClass(
       'pointer-hover:hover:bg-primary',
-      'pointer-hover:hover:shadow-sm',
+      'pointer-hover:hover:shadow-card',
     );
     expect(signup).not.toHaveClass('pointer-hover:hover:bg-primary/90');
   });

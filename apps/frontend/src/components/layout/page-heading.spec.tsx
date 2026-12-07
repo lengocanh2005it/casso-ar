@@ -13,6 +13,7 @@ describe('PageHeading', () => {
       />,
     );
     expect(container.firstElementChild).toHaveClass('sm:flex-wrap');
+    expect(screen.getByText('CÔNG NỢ')).toHaveClass('tracking-[0.06em]');
     expect(screen.getByRole('heading').parentElement).toHaveClass('min-w-0');
     expect(screen.getByRole('button').parentElement).toHaveClass('max-w-full');
   });

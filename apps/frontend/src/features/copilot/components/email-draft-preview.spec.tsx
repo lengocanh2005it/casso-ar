@@ -52,7 +52,7 @@ describe('EmailDraftPreview', () => {
     expect(screen.getByText('Đến')).toBeInTheDocument();
     expect(screen.getByTestId('email-preview-surface')).toHaveClass(
       'bg-white',
-      'shadow-sm',
+      'shadow-card',
     );
   });
 

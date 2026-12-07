@@ -1,6 +1,7 @@
 import { Permission } from '@casso-ar/shared-types';
 import { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { StatusSurface } from '@/components/ui/status-surface';
 import { useAuth } from '@/contexts/auth-context';
 import { useAlertsStream } from '@/features/alerts/api/use-alerts-stream';
 import { AlertBell } from '@/features/alerts/components/alert-bell';
@@ -68,9 +69,10 @@ export function AppLayout() {
               )}
             >
               {user && !user.bankingLinked && (
-                <div
+                <StatusSurface
+                  tone="warning"
                   role="status"
-                  className="mb-4 flex flex-col gap-1 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-strong dark:text-warning sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4 sm:py-3"
+                  className="mb-4 flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4 sm:py-3"
                 >
                   {/* On phones this banner used to take ~a quarter of the
                       screen on every page; keep only the headline + action. */}
@@ -98,7 +100,7 @@ export function AppLayout() {
                       hàng.
                     </p>
                   )}
-                </div>
+                </StatusSurface>
               )}
               <Outlet />
             </div>

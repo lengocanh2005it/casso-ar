@@ -133,7 +133,7 @@ export function ProductShowcase() {
                           layoutId="showcase-tab-indicator"
                           data-testid="showcase-tab-indicator"
                           aria-hidden="true"
-                          className="absolute inset-0 z-0 rounded-full bg-primary shadow-sm"
+                          className="absolute inset-0 z-0 rounded-full bg-primary shadow-card"
                           transition={
                             reducedMotion
                               ? { duration: 0 }

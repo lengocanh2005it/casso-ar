@@ -18,6 +18,7 @@ import { TooltipLabel } from '@/components/shared/tooltip-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetClose, SheetContent } from '@/components/ui/sheet';
+import { StatusSurface } from '@/components/ui/status-surface';
 import { useAuth } from '@/contexts/auth-context';
 import { hasPlanAccess } from '@/lib/plan-access';
 import { hasPermission } from '@/lib/rbac';
@@ -316,7 +317,7 @@ export function CopilotPage() {
   const draftsPanel = (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-border bg-muted/20 px-4 py-3">
-        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+        <span className="text-xs font-semibold uppercase tracking-[0.06em] text-primary">
           Bản nháp email
         </span>
         <TooltipLabel label="Đóng bản nháp email">
@@ -456,13 +457,17 @@ export function CopilotPage() {
               )}
             </div>
             {quotaExceededMessage && (
-              <div className="mx-3 mb-3 flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+              <StatusSurface
+                tone="danger"
+                role="alert"
+                className="mx-3 mb-3 flex items-center gap-2 rounded-xl px-3 py-2 text-xs"
+              >
                 <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>
                   {quotaExceededMessage}
                   {!canUpgrade && ' Liên hệ quản trị viên để nâng cấp gói.'}
                 </span>
-              </div>
+              </StatusSurface>
             )}
             <form
               onSubmit={onSubmit}
@@ -498,7 +503,7 @@ export function CopilotPage() {
                   className={cn(
                     'absolute inset-0 w-full transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
                     isSending
-                      ? 'pointer-events-none translate-y-1 opacity-0'
+                      ? 'pointer-events-none translate-y-1 opacity-0 disabled:opacity-0'
                       : 'translate-y-0 opacity-100',
                   )}
                 >
@@ -515,7 +520,7 @@ export function CopilotPage() {
                     'absolute inset-0 w-full transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
                     isSending
                       ? 'translate-y-0 opacity-100'
-                      : 'pointer-events-none translate-y-1 opacity-0',
+                      : 'pointer-events-none translate-y-1 opacity-0 disabled:opacity-0',
                   )}
                 >
                   <Square aria-hidden="true" className="size-4" />

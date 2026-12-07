@@ -53,7 +53,7 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
         icon={CreditCard}
         title="Chưa có khoản thu nào"
         description="Tiền về tài khoản được khớp vào công nợ sẽ hiển thị theo tháng tại đây."
-        className="h-64"
+        className="h-56 sm:h-72"
       />
     );
   }
@@ -85,18 +85,19 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
             <XAxis
               dataKey="month"
               interval="preserveStartEnd"
-              minTickGap={12}
+              minTickGap={20}
               tickLine={false}
               axisLine={false}
               tick={CHART_TICK}
               tickFormatter={(value: string) => formatTrendMonthLabel(value)}
             />
             <YAxis
-              width={80}
+              width={44}
               tickLine={false}
               axisLine={false}
               tick={CHART_TICK}
               domain={[0, 100]}
+              tickCount={3}
               tickFormatter={(value: number) => `${value}%`}
             />
             <Tooltip content={<PaymentTooltip currentMonth={currentMonth} />} />

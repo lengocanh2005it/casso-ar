@@ -111,7 +111,7 @@ export function EmailDraftPreview({
           <TabsContent value="preview" className="mt-3">
             <div
               data-testid="email-preview-surface"
-              className="overflow-hidden rounded-xl border border-border/70 bg-white p-2 shadow-sm sm:p-3"
+              className="overflow-hidden rounded-xl border border-border/70 bg-white p-2 shadow-card sm:p-3"
             >
               <iframe
                 title="Xem trước email"
