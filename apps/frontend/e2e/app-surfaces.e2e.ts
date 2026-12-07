@@ -11,6 +11,7 @@ import {
   assertChartsFit,
   assertDarkModeContrast,
   assertHitTestable,
+  assertMinTapTarget,
   assertNoHorizontalOverflowIn,
   assertNoHorizontalScroll,
   assertReadableChartAxes,
@@ -840,6 +841,31 @@ test.describe('Copilot viewport layout', () => {
 
     const editor = page.getByRole('textbox', { name: 'Nội dung email' });
     await expect(editor).toBeVisible();
+    await assertMinTapTarget(
+      page,
+      '[data-slot="dialog-content"] > [data-slot="dialog-close"]',
+      44,
+    );
+    await assertHitTestable(
+      page,
+      '[data-slot="dialog-content"] > [data-slot="dialog-close"]',
+    );
+    await expect
+      .poll(() =>
+        page
+          .getByRole('dialog', { name: 'Sửa bản nháp email' })
+          .evaluate((element) => {
+            const header = element.querySelector('[data-slot="dialog-header"]');
+            const close = element.querySelector('[data-slot="dialog-close"]');
+            if (!header || !close) return false;
+            return (
+              header.getBoundingClientRect().right -
+                Number.parseFloat(getComputedStyle(header).paddingRight) <=
+              close.getBoundingClientRect().left + 1
+            );
+          }),
+      )
+      .toBe(true);
     await expect(editor).toHaveText('Nhắc thanh toán');
     await editor.fill('Nội dung cần nhấn mạnh');
     await editor.press('Control+A');
@@ -847,7 +873,36 @@ test.describe('Copilot viewport layout', () => {
     await expect(editor.locator('strong, b')).toHaveText(
       'Nội dung cần nhấn mạnh',
     );
+    const updates: { subject: string; bodyHtml: string }[] = [];
+    await page.route('**/api/v1/copilot/drafts/draft-1', async (route) => {
+      const input = route.request().postDataJSON();
+      updates.push(input);
+      await route.fulfill({ json: { ...copilotDraft(1), ...input } });
+    });
+    await editor.press('Control+A');
+    await page.getByRole('button', { name: 'Thêm liên kết' }).click();
+    await page
+      .getByLabel('Địa chỉ liên kết')
+      .fill('https://example.test/payment');
+    await page
+      .locator('[data-slot="popover-content"]')
+      .getByRole('button', { name: 'Thêm liên kết' })
+      .click();
+    await expect(editor.locator('a')).toHaveAttribute(
+      'href',
+      'https://example.test/payment',
+    );
+    await expect(
+      page.getByRole('dialog', { name: 'Sửa bản nháp email' }),
+    ).toBeVisible();
+    expect(updates).toEqual([]);
     await assertNoHorizontalScroll(page);
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await expect(
+      page.getByRole('dialog', { name: 'Sửa bản nháp email' }),
+    ).toBeHidden();
+    expect(updates).toHaveLength(1);
+    expect(updates[0].bodyHtml).toContain('https://example.test/payment');
   });
 
   test('dark mode preserves contrast', async ({ page }) => {
@@ -900,6 +955,148 @@ test.describe('Copilot viewport layout', () => {
         .toBe(true);
     }
   });
+});
+
+test.describe('notification panel interactions', () => {
+  async function openNotifications(page: Page, theme: 'light' | 'dark') {
+    await page.setViewportSize({
+      width: Math.min(page.viewportSize()?.width ?? 390, 767),
+      height: 360,
+    });
+    await openAppSurface(
+      page,
+      '/dashboard',
+      async (readyPage) => {
+        await expect(
+          readyPage.getByRole('button', { name: 'Thông báo, 20 chưa đọc' }),
+        ).toBeVisible();
+      },
+      {
+        'v1/reports/dashboard-summary': { body: SUMMARY },
+        'v1/reports/trend': { body: TREND },
+        'v1/activity': { body: { items: [], total: 0, page: 1, limit: 10 } },
+        'v1/alerts': {
+          body: {
+            items: Array.from({ length: 20 }, (_, index) => ({
+              id: `alert-${index}`,
+              type: 'SMTP_FAILED',
+              entityType: 'smtp_config',
+              entityId: 'smtp-1',
+              isRead: false,
+              createdAt: new Date().toISOString(),
+            })),
+            total: 20,
+            unreadCount: 20,
+          },
+        },
+      },
+      theme,
+    );
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`notification load errors offer an accessible retry in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openNotifications(page, theme);
+      let fails = true;
+      await page.route('**/api/v1/alerts?*', async (route) => {
+        await route.fulfill({
+          status: fails ? 500 : 200,
+          json: fails
+            ? { message: 'Không thể tải thông báo.' }
+            : { items: [], total: 0, unreadCount: 0 },
+        });
+      });
+      await openRoute(page, '/dashboard', 'h1');
+      await page
+        .getByRole('button', { name: 'Thông báo', exact: true })
+        .click();
+      await expect(
+        page.getByRole('alert').filter({ hasText: 'Không thể tải thông báo.' }),
+      ).toBeVisible();
+      await assertMinTapTarget(
+        page,
+        '[data-slot="popover-content"] button:text-is("Thử lại")',
+        44,
+      );
+      const { violations } = await new AxeBuilder({ page })
+        .include('[data-slot="popover-content"]')
+        .withRules(['color-contrast'])
+        .analyze();
+      expect(violations).toEqual([]);
+
+      fails = false;
+      await page.getByRole('button', { name: 'Thử lại' }).click();
+      await expect(page.getByText('Không có thông báo mới.')).toBeVisible();
+    });
+
+    test(`mobile header and notification actions have comfortable targets in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openNotifications(page, theme);
+      await assertMinTapTarget(
+        page,
+        'button[aria-label="Thông báo, 20 chưa đọc"]',
+        44,
+      );
+      await assertMinTapTarget(
+        page,
+        '[data-testid="mobile-app-header"] button[aria-label^="Giao diện"]',
+        44,
+      );
+      await page
+        .getByRole('button', { name: 'Thông báo, 20 chưa đọc' })
+        .click();
+      await assertMinTapTarget(
+        page,
+        '[data-slot="popover-content"] button:has-text("Đánh dấu đã đọc tất cả")',
+        44,
+      );
+      await assertMinTapTarget(
+        page,
+        '[data-slot="popover-content"] button[aria-label^="Xoá thông báo"]',
+        44,
+      );
+      await assertMinTapTarget(
+        page,
+        '[data-slot="popover-content"] button:text-is("Xoá tất cả")',
+        44,
+      );
+    });
+
+    test(`notification list and footer fit a short viewport in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openNotifications(page, theme);
+      await page
+        .getByRole('button', { name: 'Thông báo, 20 chưa đọc' })
+        .click();
+      const panel = page.locator('[data-slot="popover-content"]');
+      await expect(panel).toBeVisible();
+      await expect
+        .poll(async () => {
+          const box = await panel.boundingBox();
+          const height = page.viewportSize()?.height ?? 0;
+          return !!box && box.y >= 0 && box.y + box.height <= height;
+        })
+        .toBe(true);
+      const lastDelete = panel
+        .getByRole('button', { name: /^Xoá thông báo:/ })
+        .last();
+      await lastDelete.scrollIntoViewIfNeeded();
+      await assertHitTestable(
+        page,
+        '[data-slot="popover-content"] button[aria-label^="Xoá thông báo"] >> nth=19',
+      );
+      await assertHitTestable(
+        page,
+        '[data-slot="popover-content"] button:text-is("Xoá tất cả")',
+      );
+      await assertNoHorizontalScroll(page);
+      if (theme === 'dark') await assertDarkModeContrast(page);
+    });
+  }
 });
 
 const organizationMember = (id: number) => ({
@@ -1085,6 +1282,44 @@ async function waitForSettingsFixture(
 
 test.describe('settings viewport layout', () => {
   for (const theme of ['light', 'dark'] as const) {
+    test(`email template dialog preserves its custom header inset in ${theme} mode`, async ({
+      page,
+    }) => {
+      await openAppSurface(
+        page,
+        '/settings?tab=templates',
+        async (readyPage) => waitForSettingsFixture(readyPage, 'templates', 0),
+        settingsRoutes(0),
+        theme,
+      );
+      await page
+        .getByRole('button', { name: 'Tạo mẫu email', exact: true })
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Tạo mẫu email' });
+      await expect(dialog).toBeVisible();
+      await expect
+        .poll(() =>
+          dialog.evaluate((element) => {
+            const header = element.querySelector('[data-slot="dialog-header"]');
+            const form = element.querySelector('section');
+            if (!header || !form) return -1;
+            const headerStyle = getComputedStyle(header);
+            const formStyle = getComputedStyle(form);
+            return Math.abs(
+              Number.parseFloat(headerStyle.paddingLeft) -
+                Number.parseFloat(formStyle.paddingLeft),
+            );
+          }),
+        )
+        .toBe(0);
+      await assertMinTapTarget(
+        page,
+        '[data-slot="dialog-content"] > [data-slot="dialog-close"]',
+        44,
+      );
+      await assertNoHorizontalScroll(page);
+    });
+
     test(`blocked member status meets text contrast in ${theme} mode`, async ({
       page,
     }) => {

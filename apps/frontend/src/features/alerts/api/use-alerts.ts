@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import {
   deleteAlert,
   deleteAllAlerts,
@@ -24,6 +25,8 @@ function useAlertsMutation<TInput>(
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['alerts'] });
     },
+    onError: () =>
+      toast.error('Không thể cập nhật thông báo. Vui lòng thử lại.'),
   });
 }
 

@@ -22,7 +22,7 @@ export function ThemeToggle({ className }: { className?: string }) {
         aria-label={`Giao diện: ${LABELS[theme]} — chuyển sang ${LABELS[next]}`}
         onClick={() => setTheme(next)}
         className={cn(
-          'inline-flex items-center justify-center rounded-md p-1.5 transition-[background-color] duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:bg-sidebar-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+          'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 transition-[background-color] duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:bg-sidebar-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
           className,
         )}
       >

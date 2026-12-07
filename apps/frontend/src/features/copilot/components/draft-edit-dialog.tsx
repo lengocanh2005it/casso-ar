@@ -143,6 +143,7 @@ export function DraftEditDialog({
 
   function insertLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    event.stopPropagation();
     const href = linkHref;
     if (!href?.trim()) return;
 

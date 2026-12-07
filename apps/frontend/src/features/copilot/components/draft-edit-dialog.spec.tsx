@@ -137,4 +137,36 @@ describe('DraftEditDialog', () => {
     fireEvent.click(secondLinkButtons[secondLinkButtons.length - 1]);
     expect(execCommand).toHaveBeenCalledTimes(1);
   });
+
+  it('inserts a link without submitting the email draft', async () => {
+    const updateDraft = vi
+      .spyOn(draftsApi, 'updateCopilotDraft')
+      .mockResolvedValue(DRAFT);
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: vi.fn().mockReturnValue(true),
+    });
+    renderDialog();
+    fireEvent.change(screen.getByLabelText('Tiêu đề'), {
+      target: { value: 'Nhắc thanh toán' },
+    });
+    const editor = screen.getByRole('textbox', { name: 'Nội dung email' });
+    editor.innerHTML = '<p>Xem thông tin thanh toán</p>';
+    fireEvent.input(editor);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm liên kết' }));
+    fireEvent.change(screen.getByLabelText('Địa chỉ liên kết'), {
+      target: { value: 'https://example.com' },
+    });
+    const linkButtons = screen.getAllByRole('button', {
+      name: 'Thêm liên kết',
+    });
+    fireEvent.click(linkButtons[linkButtons.length - 1]);
+
+    await waitFor(() => expect(document.execCommand).toHaveBeenCalled());
+    expect(updateDraft).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(updateDraft).toHaveBeenCalledTimes(1));
+  });
 });

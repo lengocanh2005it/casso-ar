@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useAlerts,
@@ -15,6 +16,8 @@ const apiRequest = vi.fn();
 vi.mock('@/lib/api-client', () => ({
   apiRequest: (...args: unknown[]) => apiRequest(...args),
 }));
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 function wrapper({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({
@@ -120,4 +123,27 @@ describe('useDeleteAllAlerts', () => {
       }),
     );
   });
+});
+
+describe('alert update failures', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each([
+    ['mark one read', useMarkAlertRead, 'alert-1'],
+    ['mark all read', useMarkAllAlertsRead, undefined],
+    ['delete one', useDeleteAlert, 'alert-1'],
+    ['delete all', useDeleteAllAlerts, undefined],
+  ] as const)(
+    'explains a failed %s action',
+    async (_label, useMutation, id) => {
+      apiRequest.mockRejectedValueOnce(new Error('Request failed'));
+      const { result } = renderHook(() => useMutation(), { wrapper });
+      result.current.mutate(id as never);
+
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      expect(toast.error).toHaveBeenCalledWith(
+        'Không thể cập nhật thông báo. Vui lòng thử lại.',
+      );
+    },
+  );
 });

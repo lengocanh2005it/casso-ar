@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AlertPanel } from './alert-panel';
@@ -13,13 +19,14 @@ function renderPanel() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  const view = render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <AlertPanel />
       </QueryClientProvider>
     </MemoryRouter>,
   );
+  return { ...view, queryClient };
 }
 
 describe('AlertPanel', () => {
@@ -35,6 +42,62 @@ describe('AlertPanel', () => {
     await waitFor(() =>
       expect(screen.getByText('Không có thông báo mới.')).toBeInTheDocument(),
     );
+  });
+
+  it('offers a retry when alerts cannot load and recovers after retrying', async () => {
+    apiRequest.mockRejectedValueOnce(new Error('Network unavailable'));
+    renderPanel();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Không thể tải thông báo.',
+    );
+    expect(
+      screen.queryByText('Không có thông báo mới.'),
+    ).not.toBeInTheDocument();
+
+    apiRequest.mockResolvedValue({ items: [], total: 0, unreadCount: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+
+    expect(
+      await screen.findByText('Không có thông báo mới.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps previously loaded alerts available when refreshing fails', async () => {
+    apiRequest.mockResolvedValueOnce({
+      items: [
+        {
+          id: 'alert-1',
+          type: 'SMTP_FAILED',
+          entityType: 'smtp_config',
+          entityId: 'smtp-1',
+          isRead: false,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      total: 1,
+      unreadCount: 1,
+    });
+    const { queryClient } = renderPanel();
+    expect(
+      await screen.findByRole('link', { name: /Máy chủ email/ }),
+    ).toBeInTheDocument();
+
+    apiRequest.mockRejectedValueOnce(new Error('Refresh failed'));
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['alerts'] });
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Không thể tải thông báo.',
+    );
+    expect(
+      screen.getByRole('link', { name: /Máy chủ email/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Không có thông báo mới.'),
+    ).not.toBeInTheDocument();
   });
 
   it('renders each alert with its mapped Vietnamese message and an unread indicator', async () => {
