@@ -100,50 +100,93 @@ export async function installDataTableApiFixture(page: Page): Promise<void> {
     const { pathname } = new URL(route.request().url());
     let body: unknown;
 
-    switch (pathname) {
-      case '/api/v1/auth/refresh':
-        body = { accessToken: 'viewport-test-access-token' };
-        break;
-      case '/api/v1/auth/me':
-        body = authenticatedUser;
-        break;
-      case '/api/v1/customers':
-        body = {
-          items: customers,
-          total: customers.length,
-          page: 1,
-          limit: 20,
-        };
-        break;
-      case '/api/v1/receivables':
-        body = {
-          items: receivables,
-          total: receivables.length,
-          page: 1,
-          limit: 20,
-        };
-        break;
-      case '/api/v1/bank-transactions/unmatched':
-        body = {
-          items: exceptions,
-          total: exceptions.length,
-          page: 1,
-          limit: 20,
-        };
-        break;
-      case '/api/v1/reminder-policies':
-        body = [];
-        break;
-      case '/api/v1/reminder-executions':
-        body = { items: reminderExecutions, total: reminderExecutions.length };
-        break;
-      default:
-        await route.fulfill({
-          status: 404,
-          json: { message: 'Fixture route not found' },
-        });
-        return;
-    }
+    if (/^\/api\/v1\/customers\/[^/]+\/credits$/.test(pathname)) {
+      body = {
+        customerId: 'viewport-customer-1',
+        totalAvailableAmount: 0,
+        items: [],
+      };
+    } else if (/^\/api\/v1\/customers\/[^/]+\/timeline$/.test(pathname)) {
+      body = {
+        items: [
+          {
+            id: 'viewport-timeline-1',
+            receivableId: 'viewport-receivable-1',
+            activityType: 'RECEIVABLE_CREATED',
+            description: 'Tạo khoản phải thu VIEW-1',
+            metadata: null,
+            createdByUserId: null,
+            createdAt: CREATED_AT,
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 20,
+      };
+    } else if (/^\/api\/v1\/customers\/[^/]+\/bank-accounts$/.test(pathname)) {
+      body = {
+        items: [
+          {
+            id: 'viewport-bank-account-1',
+            customerId: 'viewport-customer-1',
+            accountNumberMasked: '********1234',
+            isActive: true,
+            createdAt: CREATED_AT,
+            updatedAt: CREATED_AT,
+          },
+        ],
+        total: 1,
+      };
+    } else if (/^\/api\/v1\/customers\/[^/]+$/.test(pathname)) {
+      body = customers[0];
+    } else
+      switch (pathname) {
+        case '/api/v1/auth/refresh':
+          body = { accessToken: 'viewport-test-access-token' };
+          break;
+        case '/api/v1/auth/me':
+          body = authenticatedUser;
+          break;
+        case '/api/v1/customers':
+          body = {
+            items: customers,
+            total: customers.length,
+            page: 1,
+            limit: 20,
+          };
+          break;
+        case '/api/v1/receivables':
+          body = {
+            items: receivables,
+            total: receivables.length,
+            page: 1,
+            limit: 20,
+          };
+          break;
+        case '/api/v1/bank-transactions/unmatched':
+          body = {
+            items: exceptions,
+            total: exceptions.length,
+            page: 1,
+            limit: 20,
+          };
+          break;
+        case '/api/v1/reminder-policies':
+          body = [];
+          break;
+        case '/api/v1/reminder-executions':
+          body = {
+            items: reminderExecutions,
+            total: reminderExecutions.length,
+          };
+          break;
+        default:
+          await route.fulfill({
+            status: 404,
+            json: { message: 'Fixture route not found' },
+          });
+          return;
+      }
 
     await route.fulfill({ status: 200, json: body });
   });

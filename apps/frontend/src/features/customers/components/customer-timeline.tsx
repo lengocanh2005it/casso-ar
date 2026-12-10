@@ -28,7 +28,7 @@ export function CustomerTimeline({ items }: { items: CustomerTimelineItem[] }) {
         >
           <Link
             to={`/receivables/${item.receivableId}`}
-            className="font-medium pointer-hover:hover:text-primary pointer-hover:hover:underline"
+            className="inline-flex min-h-6 items-center font-medium pointer-hover:hover:text-primary pointer-hover:hover:underline"
           >
             {formatActivityType(item.activityType)}
           </Link>

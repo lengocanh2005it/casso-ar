@@ -34,7 +34,7 @@ export function RecentActivityFeed({
             <Link
               to={`/receivables/${item.receivableId}`}
               aria-describedby={`${idPrefix}-${item.id}`}
-              className="font-medium text-primary pointer-hover:hover:underline"
+              className="inline-flex min-h-6 items-center font-medium text-primary pointer-hover:hover:underline"
             >
               {formatActivityType(item.activityType)}
             </Link>

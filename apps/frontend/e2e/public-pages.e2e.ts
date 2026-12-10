@@ -29,6 +29,10 @@ test.describe('landing page', () => {
     );
     await assertMinTapTarget(page, MOBILE_NAV_TRIGGER, TAP_TARGET_PX);
   });
+
+  test('keeps the logo link a 44px tap target', async ({ page }) => {
+    await assertMinTapTarget(page, LANDING_READY, TAP_TARGET_PX);
+  });
 });
 
 test.describe('login page', () => {

@@ -348,6 +348,11 @@ test.describe('dashboard viewport layout', () => {
     });
   }
 
+  test('activity type link keeps a 24px target', async ({ page }) => {
+    await openDashboard(page, 1);
+    await assertMinTapTarget(page, 'a:text-is("Hoạt động khác")', 24);
+  });
+
   test('keeps exact large VND totals inside dashboard cards', async ({
     page,
   }) => {
@@ -1788,6 +1793,11 @@ test.describe('operator viewport layout', () => {
         await expect(
           page.getByRole('link', { name: 'Thành viên' }).last(),
         ).toHaveAttribute('href', `/admin/organizations/org-${count}/members`);
+        await assertMinTapTarget(
+          page,
+          'a[href="/admin/organizations/org-1/members"]',
+          24,
+        );
       }
       await assertNoHorizontalScroll(page);
 
@@ -1795,6 +1805,7 @@ test.describe('operator viewport layout', () => {
       await expect(
         page.getByRole('heading', { name: 'Tổ chức 1' }),
       ).toBeVisible();
+      await assertMinTapTarget(page, 'a:text-is("← Tổ chức")', 24);
       if (count === 0) {
         await expect(page.getByText('Chưa có thành viên.')).toBeVisible();
       } else {

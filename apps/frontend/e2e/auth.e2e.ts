@@ -129,6 +129,16 @@ test.describe('login page', () => {
     await assertMinTapTarget(page, 'a[href="/forgot-password"]', TAP_TARGET_PX);
   });
 
+  test('keeps the logo link at a comfortable touch target', async ({
+    page,
+  }) => {
+    await assertMinTapTarget(
+      page,
+      'a[aria-label="Casso AR — Về trang chủ"]',
+      TAP_TARGET_PX,
+    );
+  });
+
   test('keeps a long email inside the card', async ({ page }) => {
     await page.locator('#email').fill(LONG_EMAIL);
     await assertCardContentsFit(page, AUTH_CARD);
@@ -540,5 +550,9 @@ test.describe('admin login', () => {
 
   test('leaves every control reachable', async ({ page }) => {
     await assertReachable(page, CONTROLS.adminLogin);
+  });
+
+  test('exposes a level-one heading', async ({ page }) => {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   });
 });
