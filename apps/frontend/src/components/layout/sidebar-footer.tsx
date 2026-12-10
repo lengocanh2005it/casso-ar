@@ -2,6 +2,7 @@ import { LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { InitialsAvatar } from '@/components/shared/initials-avatar';
 import { useAuth } from '@/contexts/auth-context';
+import { AlertBell } from '@/features/alerts/components/alert-bell';
 import { ProfileDialog } from './profile-dialog';
 
 export function SidebarFooter({ collapsed }: { collapsed: boolean }) {
@@ -14,6 +15,11 @@ export function SidebarFooter({ collapsed }: { collapsed: boolean }) {
     return (
       <>
         <div className="flex flex-col items-center gap-2 border-t border-sidebar-border px-2 py-3">
+          {/* Desktop counterpart of the mobile header bell; the mobile
+              drawer renders this footer too, so keep it md+ only. */}
+          <div className="hidden md:block">
+            <AlertBell />
+          </div>
           <button
             type="button"
             onClick={() => setProfileOpen(true)}
@@ -43,6 +49,11 @@ export function SidebarFooter({ collapsed }: { collapsed: boolean }) {
   return (
     <>
       <div className="space-y-2 border-t border-sidebar-border px-4 py-3">
+        {/* Desktop counterpart of the mobile header bell; the mobile
+            drawer renders this footer too, so keep it md+ only. */}
+        <div className="hidden justify-end md:flex">
+          <AlertBell />
+        </div>
         <button
           type="button"
           onClick={() => setProfileOpen(true)}

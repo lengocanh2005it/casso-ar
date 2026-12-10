@@ -353,10 +353,23 @@ export function CopilotPage() {
         <PageHeading
           eyebrow="TRỢ LÝ THU HỒI"
           title="Copilot"
-          description="Tra cứu công nợ và soạn email nhắc thanh toán."
+          description={
+            /* At short heights (landscape phones, split-screen windows) the
+               fixed chrome above the workspace pushes the composer below
+               the fold with no way to scroll to it — the exact-height shell
+               clips instead. Drop the description under 430px tall so the
+               composer stays reachable; it returns at normal heights. */
+            <span className="[@media(max-height:430px)]:hidden">
+              Tra cứu công nợ và soạn email nhắc thanh toán.
+            </span>
+          }
           icon={Bot}
           tone="ai"
-          actions={<UsageIndicator />}
+          actions={
+            <span className="[@media(max-height:430px)]:hidden">
+              <UsageIndicator />
+            </span>
+          }
         />
         <section
           aria-label="Không gian làm việc Copilot"
