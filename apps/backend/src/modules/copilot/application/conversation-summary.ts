@@ -519,3 +519,17 @@ export function renderChunkMessageForSummary(
     })),
   };
 }
+
+export interface DraftChoiceNote {
+  tone: string | null;
+  language: string | null;
+}
+
+export function renderDraftChoiceNote(choice: DraftChoiceNote): string {
+  if (!choice.tone && !choice.language) return '';
+  return `[Lựa chọn nháp của người dùng cho lượt này: giọng điệu=${
+    choice.tone ?? 'mặc định'
+  }, ngôn ngữ=${
+    choice.language ?? 'mặc định'
+  } — chỉ áp dụng cho subject/body email nháp, không áp dụng cho câu trả lời chat.]`;
+}

@@ -187,6 +187,8 @@ describe('Copilot TypeORM repositories', () => {
         recipientEmail: 'ap@example.com',
         subject: 'Reminder',
         bodyHtml: '<p>Hello</p>',
+        tone: null,
+        language: null,
         createdAt: new Date('2026-08-09'),
       }),
     );

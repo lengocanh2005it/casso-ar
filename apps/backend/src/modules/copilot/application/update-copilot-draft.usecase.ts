@@ -1,3 +1,4 @@
+import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { EntityManager } from 'typeorm';
@@ -22,6 +23,8 @@ export interface UpdateCopilotDraftInput {
   id: string;
   subject?: string;
   bodyHtml?: string;
+  tone?: DraftTone | null;
+  language?: DraftLanguage | null;
 }
 
 @Injectable()
@@ -57,6 +60,9 @@ export class UpdateCopilotDraftUseCase {
           input.bodyHtml !== undefined
             ? sanitizeEmailHtml(input.bodyHtml)
             : draft.bodyHtml,
+        tone: input.tone !== undefined ? input.tone : draft.tone,
+        language:
+          input.language !== undefined ? input.language : draft.language,
       };
       await this.draftRepo.save(updated, manager);
 

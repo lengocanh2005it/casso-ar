@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ReceivableStatus } from '@casso-ar/shared-types';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -11,11 +12,16 @@ import request from 'supertest';
 import { GenericContainer, type StartedTestContainer } from 'testcontainers';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { AI_CHAT_PROVIDER } from '../src/common/ai/ai-chat-provider.port';
 import { configureApp } from '../src/configure-app';
 import { CopilotDraftOrmEntity } from '../src/modules/copilot/infrastructure/copilot-draft.orm-entity';
 import { CopilotPendingActionOrmEntity } from '../src/modules/copilot/infrastructure/copilot-pending-action.orm-entity';
+import { CustomerOrmEntity } from '../src/modules/customers/infrastructure/customer.orm-entity';
+import { InvoiceStatus } from '../src/modules/invoices/domain/invoice';
+import { InvoiceOrmEntity } from '../src/modules/invoices/infrastructure/invoice.orm-entity';
 import { Role } from '../src/modules/organizations/domain/membership';
 import { MembershipOrmEntity } from '../src/modules/organizations/infrastructure/membership.orm-entity';
+import { ReceivableOrmEntity } from '../src/modules/receivables/infrastructure/receivable.orm-entity';
 import { UserOrmEntity } from '../src/modules/users/infrastructure/user.orm-entity';
 
 jest.setTimeout(60_000);
@@ -49,7 +55,35 @@ describe('Copilot drafts list + reopen (e2e)', () => {
     process.env.CASSO_WEBHOOK_CLIENT_ID = 'copilot-drafts-test-client';
     process.env.CASSO_WEBHOOK_SECRET_KEY = 'copilot-drafts-test-secret';
 
+    const fakeAiProvider = {
+      createChatCompletion: jest.fn(
+        async (_messages: unknown, tools: Array<{ name: string }>) => {
+          if (tools?.[0]?.name === 'recordRegeneratedDraft') {
+            return {
+              content: null,
+              toolCalls: [
+                {
+                  id: 'regen-1',
+                  name: 'recordRegeneratedDraft',
+                  arguments: {
+                    subject: 'Payment reminder HD-9',
+                    bodyHtml: '<p>Please pay 7.000.000 VND by 20/12/2026.</p>',
+                  },
+                },
+              ],
+              inputTokens: 10,
+              outputTokens: 5,
+            };
+          }
+          throw new Error('unexpected provider call in drafts e2e');
+        },
+      ),
+      streamChatCompletion: jest.fn(),
+    };
+
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(AI_CHAT_PROVIDER)
+      .useValue(fakeAiProvider)
       .overrideModule(TypeOrmModule)
       .useModule(
         TypeOrmModule.forRoot({
@@ -133,6 +167,52 @@ describe('Copilot drafts list + reopen (e2e)', () => {
       resolvedAt: status === 'PENDING' ? null : new Date(),
       resolvedByUserId: status === 'PENDING' ? null : userId,
     });
+  }
+
+  async function seedReceivableGraph() {
+    const now = new Date();
+    const customerId = randomUUID();
+    const invoiceId = randomUUID();
+    const receivableId = randomUUID();
+    await dataSource.getRepository(CustomerOrmEntity).save({
+      id: customerId,
+      organizationId,
+      name: 'Công ty Alpha',
+      taxCode: `TAX-${customerId.slice(0, 8)}`,
+      email: 'alpha@example.com',
+      phone: '0900000000',
+      defaultPaymentTermDays: 30,
+      creditLimit: 0,
+      priority: 0,
+      createdAt: now,
+    });
+    await dataSource.getRepository(InvoiceOrmEntity).save({
+      id: invoiceId,
+      organizationId,
+      customerId,
+      invoiceNumber: 'HD-9',
+      issueDate: now,
+      totalAmount: 10000000,
+      taxAmount: 0,
+      sourceType: 'MANUAL',
+      fileUrl: null,
+      status: InvoiceStatus.ISSUED,
+      createdAt: now,
+    });
+    await dataSource.getRepository(ReceivableOrmEntity).save({
+      id: receivableId,
+      organizationId,
+      customerId,
+      invoiceId,
+      originalAmount: 10000000,
+      paidAmount: 3000000,
+      dueDate: new Date('2026-12-20T00:00:00Z'),
+      status: ReceivableStatus.OPEN,
+      salesRepresentativeId: null,
+      createdAt: now,
+      closedAt: null,
+    });
+    return receivableId;
   }
 
   it('lists drafts with derived status and supports the status filter', async () => {
@@ -240,6 +320,65 @@ describe('Copilot drafts list + reopen (e2e)', () => {
 
     expect(updateResponse.body.bodyHtml).not.toContain('<script');
     expect(updateResponse.body.bodyHtml).toContain('<p>Hello</p>');
+  });
+
+  it('regenerates a proposal without persisting it, and blocks a PENDING draft (#544)', async () => {
+    const receivableId = await seedReceivableGraph();
+    const draftId = randomUUID();
+    await dataSource.getRepository(CopilotDraftOrmEntity).save({
+      id: draftId,
+      organizationId,
+      userId,
+      receivableId,
+      recipientEmail: 'alpha@example.com',
+      subject: 'Bản nháp gốc',
+      bodyHtml: '<p>body</p>',
+      tone: null,
+      language: null,
+      createdAt: new Date('2026-08-14T01:00:00Z'),
+    });
+
+    const response = await request(app?.getHttpServer())
+      .post(`/api/v1/copilot/drafts/${draftId}/regenerate`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Idempotency-Key', randomUUID())
+      .send({ tone: 'FIRM', language: 'EN' })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      subject: 'Payment reminder HD-9',
+      tone: 'FIRM',
+      language: 'EN',
+    });
+
+    const stored = await dataSource
+      .getRepository(CopilotDraftOrmEntity)
+      .findOne({ where: { id: draftId } });
+    expect(stored?.subject).toBe('Bản nháp gốc');
+    expect(stored?.tone).toBeNull();
+
+    const pendingDraftId = randomUUID();
+    await seedDraft(pendingDraftId, new Date('2026-08-14T00:30:00Z'));
+    await seedAction(pendingDraftId, 'PENDING', new Date());
+
+    await request(app?.getHttpServer())
+      .post(`/api/v1/copilot/drafts/${pendingDraftId}/regenerate`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Idempotency-Key', randomUUID())
+      .send({ tone: 'FIRM' })
+      .expect(409);
+  });
+
+  it('rejects an unknown tone on regenerate with 400 (#544)', async () => {
+    const draftId = randomUUID();
+    await seedDraft(draftId, new Date('2026-08-14T00:15:00Z'));
+
+    await request(app?.getHttpServer())
+      .post(`/api/v1/copilot/drafts/${draftId}/regenerate`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Idempotency-Key', randomUUID())
+      .send({ tone: 'RUDE' })
+      .expect(400);
   });
 
   it('deletes a CANCELLED draft, and blocks deleting a CONFIRMED one', async () => {

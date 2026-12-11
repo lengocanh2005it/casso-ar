@@ -71,6 +71,8 @@ describe('useUpdateCopilotDraft', () => {
         recipientEmail: 'ap@abc.vn',
         subject: 'Tiêu đề mới',
         bodyHtml: '<p>mới</p>',
+        tone: null,
+        language: null,
         status: 'DRAFTED',
         pendingActionId: null,
         createdAt: '2026-08-14T10:00:00.000Z',

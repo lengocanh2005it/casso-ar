@@ -1,3 +1,4 @@
+import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import {
   ApiExtraModels,
   ApiPropertyOptional,
@@ -24,6 +25,8 @@ export class CopilotMessageDraftDto {
   recipientEmail: string;
   subject: string;
   bodyHtml: string;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
 }
 
 function isDraftReminderEmailOutput(
@@ -72,9 +75,18 @@ export class CopilotDraftDto {
   recipientEmail: string;
   subject: string;
   bodyHtml: string;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
   status: CopilotDraftListItem['status'];
   pendingActionId: string | null;
   createdAt: string;
+}
+
+export class RegenerateCopilotDraftResponseDto {
+  subject: string;
+  bodyHtml: string;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
 }
 
 export class CopilotDraftsPageDto {
@@ -147,6 +159,8 @@ export const toCopilotDraftDto = (
   recipientEmail: draft.recipientEmail,
   subject: draft.subject,
   bodyHtml: draft.bodyHtml,
+  tone: draft.tone ?? null,
+  language: draft.language ?? null,
   status: draft.status,
   pendingActionId: draft.pendingActionId,
   createdAt: draft.createdAt.toISOString(),

@@ -3100,4 +3100,78 @@ describe('CopilotChatUseCase', () => {
       }
     }
   });
+
+  it('passes the turn tone/language choice into the draft instruction and the saved draft (#544)', async () => {
+    const aiProvider = { createChatCompletion: jest.fn() };
+    aiProvider.createChatCompletion
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-draft',
+            name: 'draftReminderEmail',
+            arguments: {
+              receivableId: 'rec-1',
+              subject: 'Reminder',
+              bodyHtml: '<p>Please pay.</p>'
+            }
+          }
+        ],
+        inputTokens: 10,
+        outputTokens: 5
+      })
+      .mockResolvedValueOnce({
+        content: 'Đã soạn nháp.',
+        toolCalls: [],
+        inputTokens: 10,
+        outputTokens: 5
+      });
+    const deps = buildDeps();
+    deps.draftTool.execute.mockResolvedValue({
+      draftId: 'draft-1',
+      receivableId: 'rec-1',
+      recipientEmail: 'alpha@example.com',
+      subject: 'Reminder',
+      bodyHtml: '<p>Please pay.</p>',
+      tone: 'FIRM',
+      language: 'EN'
+    });
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any
+    );
+
+    await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'soạn nháp nhắc nợ',
+      tone: 'FIRM' as any,
+      language: 'EN' as any
+    });
+
+    const sent = aiProvider.createChatCompletion.mock.calls[0][0];
+    const contents = sent.map((message: { content: string | null }) =>
+      typeof message.content === 'string' ? message.content : ''
+    );
+    expect(
+      contents.some(
+        (content: string) => content.includes('FIRM') && content.includes('EN')
+      )
+    ).toBe(true);
+    expect(deps.draftTool.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: 'FIRM', language: 'EN' }),
+      'org-1',
+      'user-1'
+    );
+  });
 });

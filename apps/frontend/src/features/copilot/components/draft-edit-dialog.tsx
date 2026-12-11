@@ -1,3 +1,4 @@
+import { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import { Bold, Italic, Link, List } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,8 +20,28 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { useUpdateCopilotDraft } from '../api/use-copilot-drafts';
-import type { CopilotDraft } from '../types';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  useRegenerateCopilotDraft,
+  useUpdateCopilotDraft,
+} from '../api/use-copilot-drafts';
+import type { CopilotDraft, CopilotDraftRegeneration } from '../types';
+import {
+  DRAFT_CHOICE_DEFAULT_VALUE,
+  DRAFT_LANGUAGE_OPTIONS,
+  DRAFT_TONE_OPTIONS,
+} from '../types';
+import {
+  DraftRegenerationDiff,
+  htmlToPlainText,
+  isRegenerationUnchanged,
+} from './draft-regeneration-diff';
 
 export function DraftEditDialog({
   draft,
@@ -48,7 +69,24 @@ export function DraftEditDialog({
     italic: false,
     insertUnorderedList: false,
   });
+  const [toneChoice, setToneChoice] = useState<DraftTone | null>(null);
+  const [languageChoice, setLanguageChoice] = useState<DraftLanguage | null>(
+    null,
+  );
+  const [proposal, setProposal] = useState<CopilotDraftRegeneration | null>(
+    null,
+  );
+  const [baseline, setBaseline] = useState<{
+    subject: string;
+    bodyHtml: string;
+  } | null>(null);
+  const [appliedChoice, setAppliedChoice] = useState<{
+    tone: DraftTone | null;
+    language: DraftLanguage | null;
+  } | null>(null);
+  const [unchangedNotice, setUnchangedNotice] = useState(false);
   const update = useUpdateCopilotDraft();
+  const regenerate = useRegenerateCopilotDraft();
 
   const setEditorNode = useCallback(
     (node: HTMLDivElement | null) => {
@@ -73,6 +111,12 @@ export function DraftEditDialog({
     setInvalidField(null);
     setLinkOpen(false);
     setLinkHref('');
+    setToneChoice(draft?.tone ?? null);
+    setLanguageChoice(draft?.language ?? null);
+    setProposal(null);
+    setBaseline(null);
+    setAppliedChoice(null);
+    setUnchangedNotice(false);
   }, [open, draft]);
 
   function saveSelection() {
@@ -100,6 +144,57 @@ export function DraftEditDialog({
     });
   }
 
+  function handleRegenerate() {
+    if (!draft) return;
+    const currentBodyHtml = editorRef.current?.innerHTML ?? bodyHtml;
+    const activeBaseline = baseline ?? { subject, bodyHtml: currentBodyHtml };
+    if (!baseline) setBaseline(activeBaseline);
+    setUnchangedNotice(false);
+    regenerate.mutate(
+      { id: draft.id, input: { tone: toneChoice, language: languageChoice } },
+      {
+        onSuccess: (nextProposal) => {
+          if (isRegenerationUnchanged(nextProposal, activeBaseline)) {
+            setProposal(null);
+            setUnchangedNotice(true);
+            return;
+          }
+          setProposal(nextProposal);
+        },
+        onError: () =>
+          toast.error('Không tạo lại được bản nháp. Vui lòng thử lại.'),
+      },
+    );
+  }
+
+  function handleKeepCurrent() {
+    if (!baseline) return;
+    setSubject(baseline.subject);
+    setBodyHtml(baseline.bodyHtml);
+    if (editorRef.current) editorRef.current.innerHTML = baseline.bodyHtml;
+    setIsBodyEmpty(!htmlToPlainText(baseline.bodyHtml).trim());
+    setToneChoice(draft?.tone ?? null);
+    setLanguageChoice(draft?.language ?? null);
+    setProposal(null);
+    setBaseline(null);
+    setAppliedChoice(null);
+    setUnchangedNotice(false);
+  }
+
+  function handleUseProposal() {
+    if (!proposal) return;
+    setSubject(proposal.subject);
+    setBodyHtml(proposal.bodyHtml);
+    if (editorRef.current) editorRef.current.innerHTML = proposal.bodyHtml;
+    setIsBodyEmpty(!htmlToPlainText(proposal.bodyHtml).trim());
+    setToneChoice(proposal.tone);
+    setLanguageChoice(proposal.language);
+    setAppliedChoice({ tone: proposal.tone, language: proposal.language });
+    setProposal(null);
+    setBaseline(null);
+    setUnchangedNotice(false);
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft) return;
@@ -120,7 +215,16 @@ export function DraftEditDialog({
     setValidationError(null);
     setInvalidField(null);
     update.mutate(
-      { id: draft.id, input: { subject, bodyHtml } },
+      {
+        id: draft.id,
+        input: {
+          subject,
+          bodyHtml,
+          ...(appliedChoice
+            ? { tone: appliedChoice.tone, language: appliedChoice.language }
+            : {}),
+        },
+      },
       {
         onSuccess: () => {
           toast.success('Đã cập nhật bản nháp.');
@@ -199,6 +303,120 @@ export function DraftEditDialog({
         </DialogHeader>
         <form onSubmit={submit}>
           <div className="space-y-4">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="draft-tone-select">Giọng điệu nháp</Label>
+                <Select
+                  value={toneChoice ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                  onValueChange={(value) => {
+                    const next =
+                      value === DRAFT_CHOICE_DEFAULT_VALUE
+                        ? null
+                        : (value as DraftTone);
+                    setToneChoice(next);
+                    setUnchangedNotice(false);
+                    if (appliedChoice && appliedChoice.tone !== next) {
+                      setAppliedChoice(null);
+                    }
+                  }}
+                >
+                  <SelectTrigger
+                    id="draft-tone-select"
+                    aria-label="Giọng điệu nháp"
+                    className="w-44"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DRAFT_TONE_OPTIONS.map((option) => (
+                      <SelectItem
+                        key={option.label}
+                        value={option.value ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                      >
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="draft-language-select">Ngôn ngữ nháp</Label>
+                <Select
+                  value={languageChoice ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                  onValueChange={(value) => {
+                    const next =
+                      value === DRAFT_CHOICE_DEFAULT_VALUE
+                        ? null
+                        : (value as DraftLanguage);
+                    setLanguageChoice(next);
+                    setUnchangedNotice(false);
+                    if (appliedChoice && appliedChoice.language !== next) {
+                      setAppliedChoice(null);
+                    }
+                  }}
+                >
+                  <SelectTrigger
+                    id="draft-language-select"
+                    aria-label="Ngôn ngữ nháp"
+                    className="w-44"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DRAFT_LANGUAGE_OPTIONS.map((option) => (
+                      <SelectItem
+                        key={option.label}
+                        value={option.value ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                      >
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={
+                  regenerate.isPending ||
+                  !draft ||
+                  draft.status === 'PENDING' ||
+                  draft.status === 'CONFIRMED'
+                }
+                onClick={handleRegenerate}
+              >
+                {regenerate.isPending
+                  ? 'Đang tạo lại…'
+                  : 'Tạo lại với lựa chọn này'}
+              </Button>
+            </div>
+            {unchangedNotice && (
+              <p role="status" className="text-sm text-muted-foreground">
+                Nội dung không đổi so với bản hiện tại.
+              </p>
+            )}
+            {proposal && baseline && (
+              <div className="space-y-2">
+                <DraftRegenerationDiff
+                  baselineSubject={baseline.subject}
+                  baselineBodyText={htmlToPlainText(baseline.bodyHtml)}
+                  proposalSubject={proposal.subject}
+                  proposalBodyText={htmlToPlainText(proposal.bodyHtml)}
+                />
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleKeepCurrent}
+                  >
+                    Giữ bản hiện tại
+                  </Button>
+                  <Button type="button" onClick={handleUseProposal}>
+                    Dùng bản mới
+                  </Button>
+                </div>
+              </div>
+            )}
             <Label className="block space-y-2">
               <span className="block">Tiêu đề</span>
               <Input

@@ -1,3 +1,4 @@
+import { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import type { CopilotDraft } from './draft-repository.port';
@@ -13,6 +14,8 @@ function buildDraft(overrides: Partial<CopilotDraft> = {}): CopilotDraft {
     recipientEmail: 'ap@abc.vn',
     subject: 'Nhắc thanh toán',
     bodyHtml: '<p>cũ</p>',
+    tone: null,
+    language: null,
     createdAt: new Date('2026-08-10T00:00:00Z'),
     ...overrides,
   };
@@ -149,6 +152,53 @@ describe('UpdateCopilotDraftUseCase', () => {
     expect(deps.draftRepo.save).toHaveBeenCalledWith(
       expect.objectContaining({
         bodyHtml: expect.not.stringContaining('<script'),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('updates tone/language only when provided (#544)', async () => {
+    const deps = buildDeps({
+      draft: buildDraft({ tone: DraftTone.POLITE, language: DraftLanguage.VI }),
+      latestAction: null,
+    });
+    const useCase = new UpdateCopilotDraftUseCase(
+      deps.draftRepo as never,
+      deps.pendingActionRepo as never,
+      deps.tenantContext,
+      deps.dataSource as never,
+    );
+
+    await useCase.execute({
+      id: 'draft-1',
+      subject: 'Bản mới',
+      tone: DraftTone.FRIENDLY,
+      language: DraftLanguage.EN,
+    });
+
+    expect(deps.draftRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: DraftTone.FRIENDLY,
+        language: DraftLanguage.EN,
+      }),
+      expect.anything(),
+    );
+
+    const manualDeps = buildDeps({
+      draft: buildDraft({ tone: DraftTone.POLITE, language: DraftLanguage.VI }),
+      latestAction: null,
+    });
+    const manualUseCase = new UpdateCopilotDraftUseCase(
+      manualDeps.draftRepo as never,
+      manualDeps.pendingActionRepo as never,
+      manualDeps.tenantContext,
+      manualDeps.dataSource as never,
+    );
+    await manualUseCase.execute({ id: 'draft-1', subject: 'Sửa tay' });
+    expect(manualDeps.draftRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: DraftTone.POLITE,
+        language: DraftLanguage.VI,
       }),
       expect.anything(),
     );

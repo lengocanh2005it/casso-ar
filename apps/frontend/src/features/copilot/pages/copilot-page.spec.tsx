@@ -310,6 +310,52 @@ describe('CopilotPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   });
+
+  it('sends the chosen draft tone/language with the composer message (#544)', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const fetchMock = vi.fn().mockResolvedValue(
+      sseResponse([
+        {
+          event: 'done',
+          data: {
+            message: {
+              id: 'm-choice',
+              role: 'ASSISTANT',
+              content: 'Đã soạn nháp.',
+              createdAt: INSIGHT_DATE,
+            },
+            pendingAction: null,
+          },
+        },
+      ]),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+
+    const composer = screen.getByRole('textbox', { name: 'Nhập câu hỏi' });
+    fireEvent.change(composer, {
+      target: { value: 'Soạn email nhắc cho An Phát' },
+    });
+    fireEvent.click(
+      await screen.findByRole('combobox', { name: 'Giọng điệu nháp' }),
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'Cương quyết' }));
+    fireEvent.click(
+      await screen.findByRole('combobox', { name: 'Ngôn ngữ nháp' }),
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'Tiếng Anh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0][1] as { body: string }).body,
+    ) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      content: 'Soạn email nhắc cho An Phát',
+      tone: 'FIRM',
+      language: 'EN',
+    });
+  });
   it('keeps follow-ups in the selected history and introduces cards only on stream completion', async () => {
     const oldMessage = {
       id: 'old-card',

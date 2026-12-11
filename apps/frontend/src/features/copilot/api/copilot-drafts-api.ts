@@ -1,6 +1,8 @@
 import { apiRequest } from '@/lib/api-client';
 import type {
   CopilotDraft,
+  CopilotDraftChoiceInput,
+  CopilotDraftRegeneration,
   CopilotDraftStatus,
   CopilotDraftsPage,
   CopilotPendingAction,
@@ -31,14 +33,36 @@ export function reopenCopilotDraft(
   });
 }
 
+export interface UpdateCopilotDraftInput {
+  subject?: string;
+  bodyHtml?: string;
+  tone?: CopilotDraft['tone'];
+  language?: CopilotDraft['language'];
+}
+
 export function updateCopilotDraft(
   id: string,
-  input: { subject?: string; bodyHtml?: string },
+  input: UpdateCopilotDraftInput,
 ): Promise<CopilotDraft> {
   return apiRequest<CopilotDraft>({
     url: `/api/v1/copilot/drafts/${id}`,
     method: 'PATCH',
     data: input,
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+  });
+}
+
+export function regenerateCopilotDraft(
+  id: string,
+  input: CopilotDraftChoiceInput,
+): Promise<CopilotDraftRegeneration> {
+  return apiRequest<CopilotDraftRegeneration>({
+    url: `/api/v1/copilot/drafts/${id}/regenerate`,
+    method: 'POST',
+    data: {
+      ...(input.tone ? { tone: input.tone } : {}),
+      ...(input.language ? { language: input.language } : {}),
+    },
     headers: { 'Idempotency-Key': crypto.randomUUID() },
   });
 }

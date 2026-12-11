@@ -1,4 +1,9 @@
-import { Permission, PlanId } from '@casso-ar/shared-types';
+import {
+  DraftLanguage,
+  DraftTone,
+  Permission,
+  PlanId,
+} from '@casso-ar/shared-types';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Bot,
@@ -17,6 +22,13 @@ import { PageHeading } from '@/components/layout/page-heading';
 import { TooltipLabel } from '@/components/shared/tooltip-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Sheet, SheetClose, SheetContent } from '@/components/ui/sheet';
 import { StatusSurface } from '@/components/ui/status-surface';
 import { useAuth } from '@/contexts/auth-context';
@@ -32,6 +44,11 @@ import { DraftsList } from '../components/drafts-list';
 import { MessageList } from '../components/message-list';
 import { PendingActionCard } from '../components/pending-action-card';
 import { UsageIndicator } from '../components/usage-indicator';
+import {
+  DRAFT_CHOICE_DEFAULT_VALUE,
+  DRAFT_LANGUAGE_OPTIONS,
+  DRAFT_TONE_OPTIONS,
+} from '../types';
 
 // How close to the newest message still counts as "reading at the bottom".
 const STICK_TO_BOTTOM_THRESHOLD_PX = 80;
@@ -48,6 +65,10 @@ export function CopilotPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [draft, setDraft] = useState('');
+  const [draftTone, setDraftTone] = useState<DraftTone | null>(null);
+  const [draftLanguage, setDraftLanguage] = useState<DraftLanguage | null>(
+    null,
+  );
   const [activeDrawer, setActiveDrawer] = useState<'history' | 'drafts' | null>(
     null,
   );
@@ -143,10 +164,12 @@ export function CopilotPage() {
     // delta: follow it even when the reader had scrolled up.
     stickToBottomRef.current = true;
     const sendConversationId = activeConversationId;
-    void send(content).then((accepted) => {
-      if (accepted || !isActiveConversation(sendConversationId)) return;
-      setDraft((current) => (current ? current : content));
-    });
+    void send(content, { tone: draftTone, language: draftLanguage }).then(
+      (accepted) => {
+        if (accepted || !isActiveConversation(sendConversationId)) return;
+        setDraft((current) => (current ? current : content));
+      },
+    );
   }
 
   function selectInsightPrompt(prompt: string) {
@@ -486,8 +509,68 @@ export function CopilotPage() {
             <form
               onSubmit={onSubmit}
               data-testid="copilot-composer"
-              className="mx-3 mb-3 mt-3 flex gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+              className="mx-3 mb-3 mt-3 flex flex-wrap gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
             >
+              {canSendManual && (
+                <>
+                  <Select
+                    value={draftTone ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                    onValueChange={(value) =>
+                      setDraftTone(
+                        value === DRAFT_CHOICE_DEFAULT_VALUE
+                          ? null
+                          : (value as DraftTone),
+                      )
+                    }
+                  >
+                    <SelectTrigger
+                      aria-label="Giọng điệu nháp"
+                      size="sm"
+                      className="w-40 shrink-0"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DRAFT_TONE_OPTIONS.map((option) => (
+                        <SelectItem
+                          key={option.label}
+                          value={option.value ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                        >
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={draftLanguage ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                    onValueChange={(value) =>
+                      setDraftLanguage(
+                        value === DRAFT_CHOICE_DEFAULT_VALUE
+                          ? null
+                          : (value as DraftLanguage),
+                      )
+                    }
+                  >
+                    <SelectTrigger
+                      aria-label="Ngôn ngữ nháp"
+                      size="sm"
+                      className="w-40 shrink-0"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DRAFT_LANGUAGE_OPTIONS.map((option) => (
+                        <SelectItem
+                          key={option.label}
+                          value={option.value ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                        >
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
               <Input
                 ref={composerRef}
                 name="question"

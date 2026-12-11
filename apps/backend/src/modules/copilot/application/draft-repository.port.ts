@@ -1,3 +1,4 @@
+import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import type { EntityManager } from 'typeorm';
 
 export interface CopilotDraft {
@@ -8,6 +9,8 @@ export interface CopilotDraft {
   recipientEmail: string;
   subject: string;
   bodyHtml: string;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
   createdAt: Date;
 }
 

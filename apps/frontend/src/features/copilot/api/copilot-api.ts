@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { API_BASE_URL, apiRequest, authTokenManager } from '@/lib/api-client';
 import type {
   CopilotConversationsPage,
+  CopilotDraftChoiceInput,
   CopilotMessage,
   CopilotPendingAction,
 } from '../types';
@@ -35,11 +36,16 @@ export function useCopilotUsage() {
 export function sendCopilotMessage(
   conversationId: string,
   content: string,
+  draftChoice?: CopilotDraftChoiceInput,
 ): Promise<CopilotTurnResult> {
   return apiRequest<CopilotTurnResult>({
     url: `/api/v1/copilot/conversations/${conversationId}/messages`,
     method: 'POST',
-    data: { content },
+    data: {
+      content,
+      ...(draftChoice?.tone ? { tone: draftChoice.tone } : {}),
+      ...(draftChoice?.language ? { language: draftChoice.language } : {}),
+    },
     headers: { 'Idempotency-Key': crypto.randomUUID() },
   });
 }
@@ -123,6 +129,7 @@ export async function streamCopilotMessage(
   onEvent: (event: CopilotStreamEvent) => void,
   signal: AbortSignal,
   onAccepted?: OnAccepted,
+  draftChoice?: CopilotDraftChoiceInput,
 ): Promise<void> {
   const token = await authTokenManager.getValidAccessToken();
   const response = await fetch(
@@ -136,7 +143,11 @@ export async function streamCopilotMessage(
         'Idempotency-Key': crypto.randomUUID(),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({
+        content,
+        ...(draftChoice?.tone ? { tone: draftChoice.tone } : {}),
+        ...(draftChoice?.language ? { language: draftChoice.language } : {}),
+      }),
     },
   );
   if (!response.ok || !response.body) {

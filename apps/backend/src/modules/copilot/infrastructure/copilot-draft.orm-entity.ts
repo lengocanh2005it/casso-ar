@@ -1,3 +1,4 @@
+import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
 
 @Entity({ name: 'copilot_drafts' })
@@ -24,6 +25,12 @@ export class CopilotDraftOrmEntity {
 
   @Column('text')
   bodyHtml: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  tone: DraftTone | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  language: DraftLanguage | null;
 
   @Column({ type: 'timestamptz' })
   createdAt: Date;
