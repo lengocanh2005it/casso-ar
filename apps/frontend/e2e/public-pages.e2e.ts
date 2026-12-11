@@ -33,6 +33,12 @@ test.describe('landing page', () => {
   test('keeps the logo link a 44px tap target', async ({ page }) => {
     await assertMinTapTarget(page, LANDING_READY, TAP_TARGET_PX);
   });
+
+  test('never scrolls horizontally at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await openRoute(page, '/', LANDING_READY);
+    await assertNoHorizontalScroll(page);
+  });
 });
 
 test.describe('login page', () => {
