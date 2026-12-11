@@ -12,10 +12,11 @@ function getStrength(password: string): {
   if (/[0-9]/.test(password)) score++;
   if (/[^A-Za-z0-9]/.test(password)) score++;
 
-  if (score <= 2) return { label: 'Yếu', color: 'bg-red-500', width: 'w-1/3' };
+  if (score <= 2)
+    return { label: 'Yếu', color: 'bg-destructive', width: 'w-1/3' };
   if (score <= 3)
-    return { label: 'Trung bình', color: 'bg-amber-500', width: 'w-2/3' };
-  return { label: 'Mạnh', color: 'bg-emerald-500', width: 'w-full' };
+    return { label: 'Trung bình', color: 'bg-warning', width: 'w-2/3' };
+  return { label: 'Mạnh', color: 'bg-success', width: 'w-full' };
 }
 
 export function PasswordStrength({ password }: { password: string }) {

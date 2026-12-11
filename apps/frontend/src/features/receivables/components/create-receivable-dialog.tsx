@@ -108,7 +108,9 @@ export function CreateReceivableDialog() {
               <SelectContent>
                 {customerPage.items.map((customer) => (
                   <SelectItem key={customer.id} value={customer.id}>
-                    {customer.name || 'Chưa có tên khách hàng'}
+                    <span className="block min-w-0 flex-1 truncate">
+                      {customer.name || 'Chưa có tên khách hàng'}
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>
