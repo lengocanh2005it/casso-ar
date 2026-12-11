@@ -13,6 +13,8 @@ function buildDraft(id: string, createdAt: string): CopilotDraft {
     recipientEmail: 'ap@abc.vn',
     subject: `Draft ${id}`,
     bodyHtml: '<p>body</p>',
+    tone: null,
+    language: null,
     createdAt: new Date(createdAt),
   };
 }

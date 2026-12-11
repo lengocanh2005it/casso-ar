@@ -5,6 +5,8 @@ import {
   Delete,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -40,6 +42,7 @@ import { GetCopilotConversationMessagesUseCase } from '../application/get-copilo
 import { GetCopilotUsageUseCase } from '../application/get-copilot-usage.usecase';
 import { ListCopilotConversationsUseCase } from '../application/list-copilot-conversations.usecase';
 import { ListCopilotDraftsUseCase } from '../application/list-copilot-drafts.usecase';
+import { RegenerateCopilotDraftUseCase } from '../application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from '../application/reopen-copilot-draft.usecase';
 import { UpdateCopilotDraftUseCase } from '../application/update-copilot-draft.usecase';
 import { CopilotRateLimitGuard } from './copilot-rate-limit.guard';
@@ -52,6 +55,7 @@ import {
   CopilotDraftsPageDto,
   CopilotPendingActionDto,
   CopilotUsageResponseDto,
+  RegenerateCopilotDraftResponseDto,
   ReopenCopilotDraftResponseDto,
   toCopilotConversationMessagesDto,
   toCopilotConversationsPageResponse,
@@ -61,6 +65,7 @@ import {
   toCopilotPendingActionDto,
 } from './dto/copilot-response.dto';
 import { PostCopilotMessageDto } from './dto/post-copilot-message.dto';
+import { RegenerateCopilotDraftDto } from './dto/regenerate-copilot-draft.dto';
 import { UpdateCopilotDraftDto } from './dto/update-copilot-draft.dto';
 
 @ApiTags('copilot')
@@ -79,6 +84,7 @@ export class CopilotController {
     private readonly listCopilotConversationsUseCase: ListCopilotConversationsUseCase,
     private readonly getCopilotConversationMessagesUseCase: GetCopilotConversationMessagesUseCase,
     private readonly idempotency: IdempotencyService,
+    private readonly regenerateCopilotDraftUseCase: RegenerateCopilotDraftUseCase,
   ) {}
 
   @Get('usage')
@@ -166,8 +172,47 @@ export class CopilotController {
             id,
             subject: dto.subject,
             bodyHtml: dto.bodyHtml,
+            tone: dto.tone,
+            language: dto.language,
           }),
         ),
+    );
+  }
+
+  @Post('drafts/:id/regenerate')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Regenerate a Copilot email draft proposal' })
+  @ApiIdempotencyKey()
+  @ApiOkResponse({ type: RegenerateCopilotDraftResponseDto })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.NOT_FOUND,
+    ErrorCode.CONFLICT,
+    ErrorCode.PLAN_LIMIT_EXCEEDED,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+    ErrorCode.RATE_LIMIT_EXCEEDED,
+    ErrorCode.IDEMPOTENCY_KEY_REUSED,
+  )
+  @UseGuards(CopilotRateLimitGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @RequirePermission(Permission.REMINDER_SEND_MANUAL)
+  async regenerateDraft(
+    @Param('id') id: string,
+    @Body() dto: RegenerateCopilotDraftDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ) {
+    return this.idempotency.execute(
+      'POST /copilot/drafts/:id/regenerate',
+      idempotencyKey,
+      { id, ...dto },
+      async () =>
+        this.regenerateCopilotDraftUseCase.execute({
+          id,
+          tone: dto.tone,
+          language: dto.language,
+        }),
     );
   }
 
@@ -261,6 +306,8 @@ export class CopilotController {
         const result = await this.copilotChatUseCase.execute({
           conversationId,
           userMessage: dto.content,
+          tone: dto.tone ?? null,
+          language: dto.language ?? null,
         });
         return {
           message: toCopilotMessageDto(result.message),
@@ -306,7 +353,12 @@ export class CopilotController {
       dto,
       () =>
         this.copilotChatUseCase.persistUserMessage(
-          { conversationId, userMessage: dto.content },
+          {
+            conversationId,
+            userMessage: dto.content,
+            tone: dto.tone ?? null,
+            language: dto.language ?? null,
+          },
           { userId: user.userId, organizationId: user.organizationId },
         ),
     );
@@ -341,7 +393,12 @@ export class CopilotController {
         dto,
         async () => {
           for await (const event of this.copilotChatUseCase.executeStreaming(
-            { conversationId, userMessage: dto.content },
+            {
+              conversationId,
+              userMessage: dto.content,
+              tone: dto.tone ?? null,
+              language: dto.language ?? null,
+            },
             () => aborted,
           )) {
             if (event.type === 'done') {

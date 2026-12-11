@@ -1,9 +1,39 @@
+import { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
+
+export interface CopilotDraftChoiceInput {
+  tone?: DraftTone | null;
+  language?: DraftLanguage | null;
+}
+
+export const DRAFT_CHOICE_DEFAULT_VALUE = '__default__';
+
+export const DRAFT_TONE_OPTIONS: Array<{
+  value: DraftTone | null;
+  label: string;
+}> = [
+  { value: null, label: 'Mặc định' },
+  { value: DraftTone.POLITE, label: 'Lịch sự' },
+  { value: DraftTone.FIRM, label: 'Cương quyết' },
+  { value: DraftTone.FRIENDLY, label: 'Thân thiện' },
+];
+
+export const DRAFT_LANGUAGE_OPTIONS: Array<{
+  value: DraftLanguage | null;
+  label: string;
+}> = [
+  { value: null, label: 'Mặc định' },
+  { value: DraftLanguage.VI, label: 'Tiếng Việt' },
+  { value: DraftLanguage.EN, label: 'Tiếng Anh' },
+];
+
 export interface CopilotMessageDraft {
   draftId: string;
   receivableId: string;
   recipientEmail: string;
   subject: string;
   bodyHtml: string;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
 }
 
 export interface CopilotMessage {
@@ -91,9 +121,18 @@ export interface CopilotDraft {
   recipientEmail: string;
   subject: string;
   bodyHtml: string;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
   status: CopilotDraftStatus;
   pendingActionId: string | null;
   createdAt: string;
+}
+
+export interface CopilotDraftRegeneration {
+  subject: string;
+  bodyHtml: string;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
 }
 
 export interface CopilotDraftsPage {

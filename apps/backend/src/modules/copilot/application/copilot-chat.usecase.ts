@@ -1,6 +1,8 @@
 import {
   COPILOT_NO_INVOICE_LABEL,
   COPILOT_RECEIVABLE_FIELDS,
+  type DraftLanguage,
+  type DraftTone,
   Permission,
   ROLE_PERMISSIONS
 } from '@casso-ar/shared-types';
@@ -53,6 +55,7 @@ import {
   RECENT_TAIL_MAX_MESSAGES,
   renderChunkMessageForSummary,
   renderConversationSummaryBlock,
+  renderDraftChoiceNote,
   renderPendingActionBlock,
   SUMMARY_BATCH_MIN_CHARS,
   SUMMARY_BATCH_MIN_MESSAGES,
@@ -144,6 +147,8 @@ export const SYSTEM_PROMPT = [
 export interface CopilotChatInput {
   conversationId: string;
   userMessage: string;
+  tone?: DraftTone | null;
+  language?: DraftLanguage | null;
 }
 
 export interface CopilotChatResult {
@@ -392,7 +397,8 @@ export class CopilotChatUseCase {
     input: Record<string, unknown>,
     organizationId: string,
     userId: string,
-    allowedToolNames: ReadonlySet<string>
+    allowedToolNames: ReadonlySet<string>,
+    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null }
   ): Promise<unknown> {
     // A provider can echo a function name that was never advertised for this
     // role; refusing here keeps the gate in getTools authoritative.
@@ -532,7 +538,9 @@ export class CopilotChatUseCase {
           {
             receivableId: requiredString(input, 'receivableId'),
             subject: requiredString(input, 'subject'),
-            bodyHtml: requiredString(input, 'bodyHtml')
+            bodyHtml: requiredString(input, 'bodyHtml'),
+            tone: draftChoice?.tone ?? null,
+            language: draftChoice?.language ?? null
           },
           organizationId,
           userId
@@ -558,7 +566,8 @@ export class CopilotChatUseCase {
     calls: AIToolCall[],
     organizationId: string,
     userId: string,
-    allowedToolNames: ReadonlySet<string>
+    allowedToolNames: ReadonlySet<string>,
+    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null }
   ): Promise<Map<string, unknown>> {
     const batchedResults = await Promise.all(
       calls
@@ -570,7 +579,8 @@ export class CopilotChatUseCase {
             call.arguments,
             organizationId,
             userId,
-            allowedToolNames
+            allowedToolNames,
+            draftChoice
           ).catch(() => null)
         }))
     );
@@ -692,7 +702,8 @@ export class CopilotChatUseCase {
   }
 
   private async buildModelContext(
-    conversationId: string
+    conversationId: string,
+    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null }
   ): Promise<AIChatMessage[]> {
     const enabled = this.conversationSummaryEnabled();
     let summaryBlock = '';
@@ -728,6 +739,12 @@ export class CopilotChatUseCase {
       ];
       if (summaryBlock) {
         messages.push({ role: 'system', content: summaryBlock });
+      }
+      const draftChoiceNote = draftChoice
+        ? renderDraftChoiceNote(draftChoice)
+        : '';
+      if (draftChoiceNote) {
+        messages.push({ role: 'system', content: draftChoiceNote });
       }
       if (pendingBlock) {
         messages.push({ role: 'system', content: pendingBlock });
@@ -1032,8 +1049,13 @@ export class CopilotChatUseCase {
 
     await this.persistUserMessage(input, user);
 
+    const draftChoice = {
+      tone: input.tone ?? null,
+      language: input.language ?? null
+    };
     const messages: AIChatMessage[] = await this.buildModelContext(
-      input.conversationId
+      input.conversationId,
+      draftChoice
     );
     const tools = this.toolRegistry.getTools(
       canSendReminders,
@@ -1064,7 +1086,8 @@ export class CopilotChatUseCase {
           response.toolCalls,
           user.organizationId,
           user.userId,
-          allowedToolNames
+          allowedToolNames,
+          draftChoice
         );
         const payload = await this.enrichPendingActionPayload(
           draftId,
@@ -1122,7 +1145,8 @@ export class CopilotChatUseCase {
             call.arguments,
             user.organizationId,
             user.userId,
-            allowedToolNames
+            allowedToolNames,
+            draftChoice
           ).catch((error: unknown) => {
             this.logger.error({
               message: 'Copilot tool call failed',
@@ -1184,8 +1208,13 @@ export class CopilotChatUseCase {
         Permission.PAYMENT_ALLOCATE
       );
 
+      const draftChoice = {
+        tone: input.tone ?? null,
+        language: input.language ?? null
+      };
       const messages: AIChatMessage[] = await this.buildModelContext(
-        input.conversationId
+        input.conversationId,
+        draftChoice
       );
       const tools = this.toolRegistry.getTools(
         canSendReminders,
@@ -1252,7 +1281,8 @@ export class CopilotChatUseCase {
             toolCalls,
             user.organizationId,
             user.userId,
-            allowedToolNames
+            allowedToolNames,
+            draftChoice
           );
           const payload = await this.enrichPendingActionPayload(
             draftId,
@@ -1312,7 +1342,8 @@ export class CopilotChatUseCase {
               call.arguments,
               user.organizationId,
               user.userId,
-              allowedToolNames
+              allowedToolNames,
+              draftChoice
             ).catch((error: unknown) => {
               this.logger.error({
                 message: 'Copilot tool call failed',

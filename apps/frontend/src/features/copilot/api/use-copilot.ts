@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { getApiErrorCode } from '@/lib/api-client';
-import type { CopilotMessage, CopilotPendingAction } from '../types';
+import type {
+  CopilotDraftChoiceInput,
+  CopilotMessage,
+  CopilotPendingAction,
+} from '../types';
 import {
   CopilotStreamRequestError,
   cancelCopilotAction,
@@ -154,7 +158,10 @@ export function useCopilotChat(
 
   // Resolves true once the server accepted the turn (2xx stream, even if it is
   // aborted later) and false when the request never reached the write.
-  async function send(content: string): Promise<boolean> {
+  async function send(
+    content: string,
+    draftChoice?: CopilotDraftChoiceInput,
+  ): Promise<boolean> {
     const trimmed = content.trim();
     if (
       !trimmed ||
@@ -340,6 +347,7 @@ export function useCopilotChat(
         },
         controller.signal,
         onAccepted,
+        draftChoice,
       );
       // A clean close with no done event still leaves readable text on screen.
       if (isCurrentConversation()) appendPartialAnswer();

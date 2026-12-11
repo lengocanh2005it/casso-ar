@@ -28,6 +28,7 @@ import { GetCopilotUsageUseCase } from './application/get-copilot-usage.usecase'
 import { ListCopilotConversationsUseCase } from './application/list-copilot-conversations.usecase';
 import { ListCopilotDraftsUseCase } from './application/list-copilot-drafts.usecase';
 import { COPILOT_PENDING_ACTION_REPOSITORY } from './application/pending-action-repository.port';
+import { RegenerateCopilotDraftUseCase } from './application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from './application/reopen-copilot-draft.usecase';
 import {
   DraftReminderEmailTool,
@@ -159,7 +160,7 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
   registry.register({
     name: DraftReminderEmailTool.NAME,
     description:
-      'Create a reminder email draft (subject + HTML body, written in Vietnamese using real receivable data) without sending it.',
+      'Create a reminder email draft (subject + HTML body, written in the language and tone requested for this turn, Vietnamese and professional by default, using real receivable data) without sending it.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -248,6 +249,7 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     ListCopilotDraftsUseCase,
     ReopenCopilotDraftUseCase,
     UpdateCopilotDraftUseCase,
+    RegenerateCopilotDraftUseCase,
     DeleteCopilotDraftUseCase
   ],
   exports: [AI_USAGE_LOG_REPOSITORY]

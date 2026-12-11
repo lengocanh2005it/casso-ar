@@ -26,6 +26,12 @@ export interface ISubscriptionRepository {
     periodEnd: Date,
     manager: EntityManager,
   ): Promise<number>;
+  countCopilotDraftRegenerationsInPeriod(
+    organizationId: string,
+    periodStart: Date,
+    periodEnd: Date,
+    manager: EntityManager,
+  ): Promise<number>;
   save(
     subscription: Subscription,
     manager?: EntityManager,

@@ -1,4 +1,9 @@
-import { Permission, PlanId } from '@casso-ar/shared-types';
+import {
+  DraftLanguage,
+  DraftTone,
+  Permission,
+  PlanId,
+} from '@casso-ar/shared-types';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Bot,
@@ -7,6 +12,7 @@ import {
   Lock,
   Mail,
   PanelLeftOpen,
+  SlidersHorizontal,
   Sparkles,
   Square,
   X,
@@ -17,6 +23,19 @@ import { PageHeading } from '@/components/layout/page-heading';
 import { TooltipLabel } from '@/components/shared/tooltip-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Sheet, SheetClose, SheetContent } from '@/components/ui/sheet';
 import { StatusSurface } from '@/components/ui/status-surface';
 import { useAuth } from '@/contexts/auth-context';
@@ -32,6 +51,11 @@ import { DraftsList } from '../components/drafts-list';
 import { MessageList } from '../components/message-list';
 import { PendingActionCard } from '../components/pending-action-card';
 import { UsageIndicator } from '../components/usage-indicator';
+import {
+  DRAFT_CHOICE_DEFAULT_VALUE,
+  DRAFT_LANGUAGE_OPTIONS,
+  DRAFT_TONE_OPTIONS,
+} from '../types';
 
 // How close to the newest message still counts as "reading at the bottom".
 const STICK_TO_BOTTOM_THRESHOLD_PX = 80;
@@ -48,6 +72,10 @@ export function CopilotPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [draft, setDraft] = useState('');
+  const [draftTone, setDraftTone] = useState<DraftTone | null>(null);
+  const [draftLanguage, setDraftLanguage] = useState<DraftLanguage | null>(
+    null,
+  );
   const [activeDrawer, setActiveDrawer] = useState<'history' | 'drafts' | null>(
     null,
   );
@@ -143,10 +171,12 @@ export function CopilotPage() {
     // delta: follow it even when the reader had scrolled up.
     stickToBottomRef.current = true;
     const sendConversationId = activeConversationId;
-    void send(content).then((accepted) => {
-      if (accepted || !isActiveConversation(sendConversationId)) return;
-      setDraft((current) => (current ? current : content));
-    });
+    void send(content, { tone: draftTone, language: draftLanguage }).then(
+      (accepted) => {
+        if (accepted || !isActiveConversation(sendConversationId)) return;
+        setDraft((current) => (current ? current : content));
+      },
+    );
   }
 
   function selectInsightPrompt(prompt: string) {
@@ -488,6 +518,98 @@ export function CopilotPage() {
               data-testid="copilot-composer"
               className="mx-3 mb-3 mt-3 flex gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
             >
+              {canSendManual && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Tùy chọn nháp"
+                      className="shrink-0"
+                    >
+                      <SlidersHorizontal
+                        aria-hidden="true"
+                        className="size-4"
+                      />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-56 space-y-3 p-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="composer-tone-select">
+                        Giọng điệu nháp
+                      </Label>
+                      <Select
+                        value={draftTone ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                        onValueChange={(value) =>
+                          setDraftTone(
+                            DRAFT_TONE_OPTIONS.find(
+                              (option) =>
+                                (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
+                                value,
+                            )?.value ?? null,
+                          )
+                        }
+                      >
+                        <SelectTrigger
+                          id="composer-tone-select"
+                          aria-label="Giọng điệu nháp"
+                          size="sm"
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {DRAFT_TONE_OPTIONS.map((option) => (
+                            <SelectItem
+                              key={option.label}
+                              value={option.value ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                            >
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="composer-language-select">
+                        Ngôn ngữ nháp
+                      </Label>
+                      <Select
+                        value={draftLanguage ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                        onValueChange={(value) =>
+                          setDraftLanguage(
+                            DRAFT_LANGUAGE_OPTIONS.find(
+                              (option) =>
+                                (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
+                                value,
+                            )?.value ?? null,
+                          )
+                        }
+                      >
+                        <SelectTrigger
+                          id="composer-language-select"
+                          aria-label="Ngôn ngữ nháp"
+                          size="sm"
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {DRAFT_LANGUAGE_OPTIONS.map((option) => (
+                            <SelectItem
+                              key={option.label}
+                              value={option.value ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                            >
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
               <Input
                 ref={composerRef}
                 name="question"

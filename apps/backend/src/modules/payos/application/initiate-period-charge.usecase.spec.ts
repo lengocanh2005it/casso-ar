@@ -15,6 +15,7 @@ describe('InitiatePeriodChargeUseCase', () => {
       lockAndFindByOrganizationId: jest.fn(),
       countReceivablesInPeriod: jest.fn(),
       countCopilotChatTurnsInPeriod: jest.fn(),
+      countCopilotDraftRegenerationsInPeriod: jest.fn(),
       save: jest.fn(),
     };
     const chargeRepo: jest.Mocked<IPeriodChargeRepository> = {

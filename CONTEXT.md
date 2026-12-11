@@ -48,6 +48,10 @@ A B2B SaaS platform for automating accounts receivable management and collection
 | **OrganizationSmtpConfig** | Org's own SMTP server for sending org-branded reminder emails (BUSINESS+ only). One per org; only ever exists as `CONNECTED` or `FAILED` — a failed test-send is never persisted | `id`, `organizationId`, `host`, `port`, `username`, `encryptedPassword`, `fromAddress`, `status` |
 | **CopilotConversation** | Chat conversation with AI | `id`, `organizationId` |
 | **CopilotPendingAction** | Action awaiting user confirmation | `id`, `conversationId`, `status` |
+| **CopilotDraft** | The reminder email draft composed by Copilot for one receivable. Its displayed status is derived from the related pending action, not stored on the draft | `id`, `organizationId` |
+| **DraftTone** | The tone chosen for a CopilotDraft: `POLITE`, `FIRM` or `FRIENDLY`, or unset when no choice was made | — |
+| **DraftLanguage** | The language of a CopilotDraft's subject and body: `VI` or `EN`, or unset when no choice was made. It does not govern chat reply language | — |
+| **DraftRegeneration** | A proposed rewrite of a CopilotDraft generated under a chosen tone/language. It is not part of the draft until the user keeps it and saves | — |
 | **CopilotConversationHistory** | All stored messages of a Copilot conversation. A conversation summary never edits or deletes it | — |
 | **ConversationSummary** | Internal summary of a Copilot conversation's earlier history, used only to build model context. It is not a message and is not shown to the user | — |
 | **ModelContext** | The information sent to the model for one Copilot turn: system prompt, the conversation summary when present, the most recent raw history, and current pending-action state | — |

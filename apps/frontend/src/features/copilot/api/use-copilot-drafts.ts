@@ -9,7 +9,9 @@ import { confirmCopilotAction } from './copilot-api';
 import {
   deleteCopilotDraft,
   fetchCopilotDrafts,
+  regenerateCopilotDraft,
   reopenCopilotDraft,
+  type UpdateCopilotDraftInput,
   updateCopilotDraft,
 } from './copilot-drafts-api';
 
@@ -52,11 +54,23 @@ export function useUpdateCopilotDraft() {
       input,
     }: {
       id: string;
-      input: { subject?: string; bodyHtml?: string };
+      input: UpdateCopilotDraftInput;
     }) => updateCopilotDraft(id, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['copilot-drafts'] });
     },
+  });
+}
+
+export function useRegenerateCopilotDraft() {
+  return useMutation({
+    mutationFn: ({
+      id,
+      input,
+    }: {
+      id: string;
+      input: Parameters<typeof regenerateCopilotDraft>[1];
+    }) => regenerateCopilotDraft(id, input),
   });
 }
 

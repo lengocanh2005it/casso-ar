@@ -12,6 +12,8 @@ function buildDraft(overrides: Partial<CopilotDraft> = {}): CopilotDraft {
     recipientEmail: 'ap@abc.vn',
     subject: 'Nhắc thanh toán',
     bodyHtml: '<p>...</p>',
+    tone: null,
+    language: null,
     createdAt: new Date('2026-08-10T00:00:00Z'),
     ...overrides,
   };

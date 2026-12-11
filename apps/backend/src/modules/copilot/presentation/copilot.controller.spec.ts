@@ -19,6 +19,7 @@ function buildController() {
   const deleteCopilotDraftUseCase = { execute: jest.fn() };
   const listCopilotConversationsUseCase = { execute: jest.fn() };
   const getCopilotConversationMessagesUseCase = { execute: jest.fn() };
+  const regenerateCopilotDraftUseCase = { execute: jest.fn() };
   const idempotency = {
     execute: jest.fn((_endpoint, _key, _input, operation) => operation()),
   };
@@ -35,6 +36,7 @@ function buildController() {
       listCopilotConversationsUseCase as any,
       getCopilotConversationMessagesUseCase as any,
       idempotency as any,
+      regenerateCopilotDraftUseCase as any,
     ),
     copilotChatUseCase,
     confirmPendingActionUseCase,
@@ -47,6 +49,7 @@ function buildController() {
     listCopilotConversationsUseCase,
     getCopilotConversationMessagesUseCase,
     idempotency,
+    regenerateCopilotDraftUseCase,
   };
 }
 
@@ -96,6 +99,8 @@ describe('CopilotController', () => {
     expect(deps.copilotChatUseCase.execute).toHaveBeenCalledWith({
       conversationId: 'conversation-1',
       userMessage: 'Show summary',
+      tone: null,
+      language: null,
     });
     expect(deps.idempotency.execute).toHaveBeenCalledWith(
       'POST /copilot/conversations/conversation-1/messages',
@@ -161,6 +166,8 @@ describe('CopilotController', () => {
           recipientEmail: 'ap@abc.vn',
           subject: 'Nhắc thanh toán',
           bodyHtml: '<p>...</p>',
+          tone: null,
+          language: null,
           createdAt: new Date('2026-08-14T10:00:00Z'),
           status: 'DRAFTED',
           pendingActionId: null,
@@ -179,6 +186,8 @@ describe('CopilotController', () => {
           recipientEmail: 'ap@abc.vn',
           subject: 'Nhắc thanh toán',
           bodyHtml: '<p>...</p>',
+          tone: null,
+          language: null,
           createdAt: '2026-08-14T10:00:00.000Z',
           status: 'DRAFTED',
           pendingActionId: null,
@@ -239,6 +248,8 @@ describe('CopilotController', () => {
       recipientEmail: 'ap@abc.vn',
       subject: 'Tiêu đề mới',
       bodyHtml: '<p>mới</p>',
+      tone: 'FIRM',
+      language: 'EN',
       createdAt: new Date('2026-08-14T10:00:00Z'),
       status: 'DRAFTED',
       pendingActionId: null,
@@ -256,15 +267,53 @@ describe('CopilotController', () => {
       recipientEmail: 'ap@abc.vn',
       subject: 'Tiêu đề mới',
       bodyHtml: '<p>mới</p>',
+      tone: 'FIRM',
+      language: 'EN',
       status: 'DRAFTED',
       pendingActionId: null,
       createdAt: '2026-08-14T10:00:00.000Z',
     });
-    expect(deps.updateCopilotDraftUseCase.execute).toHaveBeenCalledWith({
-      id: 'draft-1',
-      subject: 'Tiêu đề mới',
-      bodyHtml: '<p>mới</p>',
+    expect(deps.updateCopilotDraftUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'draft-1',
+        subject: 'Tiêu đề mới',
+        bodyHtml: '<p>mới</p>',
+      }),
+    );
+  });
+
+  it('wraps regenerate and returns the proposal (#544)', async () => {
+    const deps = buildController();
+    deps.regenerateCopilotDraftUseCase.execute.mockResolvedValue({
+      subject: 'Reminder HD-9',
+      bodyHtml: '<p>Please pay 7.000.000 VNĐ by 20/12/2026.</p>',
+      tone: 'FIRM',
+      language: 'EN',
     });
+
+    await expect(
+      deps.controller.regenerateDraft(
+        'draft-1',
+        { tone: 'FIRM' as never, language: 'EN' as never },
+        'regen-key',
+      ),
+    ).resolves.toEqual({
+      subject: 'Reminder HD-9',
+      bodyHtml: '<p>Please pay 7.000.000 VNĐ by 20/12/2026.</p>',
+      tone: 'FIRM',
+      language: 'EN',
+    });
+    expect(deps.regenerateCopilotDraftUseCase.execute).toHaveBeenCalledWith({
+      id: 'draft-1',
+      tone: 'FIRM',
+      language: 'EN',
+    });
+    expect(deps.idempotency.execute).toHaveBeenCalledWith(
+      'POST /copilot/drafts/:id/regenerate',
+      'regen-key',
+      { id: 'draft-1', tone: 'FIRM', language: 'EN' },
+      expect.any(Function),
+    );
   });
 
   it('wraps delete and returns success', async () => {
@@ -425,7 +474,12 @@ describe('CopilotController', () => {
       );
 
       expect(copilotChatUseCase.persistUserMessage).toHaveBeenCalledWith(
-        { conversationId: 'c1', userMessage: 'Xin chào' },
+        {
+          conversationId: 'c1',
+          userMessage: 'Xin chào',
+          tone: null,
+          language: null,
+        },
         { userId: 'user-1', organizationId: 'org-1' },
       );
       expect(res.setHeader).toHaveBeenCalledWith(
@@ -479,7 +533,12 @@ describe('CopilotController', () => {
       );
 
       expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledWith(
-        { conversationId: 'c1', userMessage: 'Xin chào' },
+        {
+          conversationId: 'c1',
+          userMessage: 'Xin chào',
+          tone: null,
+          language: null,
+        },
         expect.any(Function),
       );
       const isAborted = copilotChatUseCase.executeStreaming.mock.calls[0][1];

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError } from '../../../../common/errors/app-error';
 import { ErrorCode } from '../../../../common/errors/error-code';
@@ -29,13 +30,13 @@ export const DRAFT_REMINDER_EMAIL_SCHEMA: CopilotJsonSchema = {
       type: 'string',
       maxLength: MAX_SUBJECT_LENGTH,
       description:
-        'The email subject line, written in Vietnamese, based on real receivable data',
+        'The email subject line, written in the language requested for this draft (Vietnamese by default), based on real receivable data',
     },
     bodyHtml: {
       type: 'string',
       maxLength: MAX_BODY_HTML_LENGTH,
       description:
-        'The email body as HTML, written in Vietnamese, using the real remaining amount and due date from a prior read tool call',
+        'The email body as HTML, written in the language and tone requested for this draft (Vietnamese, professional by default), using the real remaining amount and due date from a prior read tool call',
     },
   },
   required: ['receivableId', 'subject', 'bodyHtml'],
@@ -47,12 +48,16 @@ export interface DraftReminderEmailResult {
   recipientEmail: string;
   subject: string;
   bodyHtml: string;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
 }
 
 export interface DraftReminderEmailInput {
   receivableId: string;
   subject: string;
   bodyHtml: string;
+  tone?: DraftTone | null;
+  language?: DraftLanguage | null;
 }
 
 @Injectable()
@@ -126,6 +131,8 @@ export class DraftReminderEmailTool {
       recipientEmail: customer.email,
       subject,
       bodyHtml,
+      tone: input.tone ?? null,
+      language: input.language ?? null,
       createdAt: new Date(),
     });
 
@@ -135,6 +142,8 @@ export class DraftReminderEmailTool {
       recipientEmail: customer.email,
       subject,
       bodyHtml,
+      tone: input.tone ?? null,
+      language: input.language ?? null,
     };
   }
 }

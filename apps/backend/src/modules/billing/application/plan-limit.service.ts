@@ -54,6 +54,40 @@ export class PlanLimitService {
     }
   }
 
+  // Regenerations are billed against the same monthly Copilot budget as chat
+  // turns: turns are counted from USER messages (regeneration appends none),
+  // so regeneration usage-log rows are counted alongside them.
+  async enforceCopilotDraftRegenerationLimit(
+    manager: EntityManager,
+  ): Promise<void> {
+    const subscription = await this.lockActiveSubscription(manager);
+
+    const [chatTurnsThisMonth, regenerationsThisMonth] = await Promise.all([
+      this.repo.countCopilotChatTurnsInPeriod(
+        subscription.organizationId,
+        subscription.currentPeriodStart,
+        subscription.currentPeriodEnd,
+        manager,
+      ),
+      this.repo.countCopilotDraftRegenerationsInPeriod(
+        subscription.organizationId,
+        subscription.currentPeriodStart,
+        subscription.currentPeriodEnd,
+        manager,
+      ),
+    ]);
+
+    if (
+      subscription.isCopilotChatLimitReached(
+        chatTurnsThisMonth + regenerationsThisMonth,
+      )
+    ) {
+      this.throwPlanLimitExceeded(
+        `Đã đạt giới hạn gói ${subscription.planId}; vui lòng nâng cấp để tiếp tục.`,
+      );
+    }
+  }
+
   // Caller passes a deferred count so the ACTIVE-connection count is taken
   // AFTER the subscription lock is held — counting first would let two
   // concurrent exchanges both see 0 and both pass on a limit-1 plan

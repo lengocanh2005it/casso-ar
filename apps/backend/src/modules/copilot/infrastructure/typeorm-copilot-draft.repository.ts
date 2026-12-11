@@ -19,6 +19,8 @@ function toOrm(draft: CopilotDraft): CopilotDraftOrmEntity {
     recipientEmail: draft.recipientEmail,
     subject: draft.subject,
     bodyHtml: draft.bodyHtml,
+    tone: draft.tone,
+    language: draft.language,
     createdAt: draft.createdAt,
   };
 }
@@ -32,6 +34,8 @@ function toDomain(row: CopilotDraftOrmEntity): CopilotDraft {
     recipientEmail: row.recipientEmail,
     subject: row.subject,
     bodyHtml: row.bodyHtml,
+    tone: row.tone ?? null,
+    language: row.language ?? null,
     createdAt: row.createdAt,
   };
 }
