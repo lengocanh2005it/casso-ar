@@ -36,6 +36,7 @@ describe('RenewalReminderScannerService', () => {
       lockAndFindByOrganizationId: jest.fn(),
       countReceivablesInPeriod: jest.fn(),
       countCopilotChatTurnsInPeriod: jest.fn(),
+      countCopilotDraftRegenerationsInPeriod: jest.fn(),
       save: jest.fn(),
     };
     const paymentStatus = {

@@ -1,3 +1,4 @@
+import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import type {
   ConversationSummaryData,
   CopilotContextCursor,
@@ -521,15 +522,24 @@ export function renderChunkMessageForSummary(
 }
 
 export interface DraftChoiceNote {
-  tone: string | null;
-  language: string | null;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
 }
+
+export const DRAFT_TONE_GUIDANCE: Record<DraftTone, string> = {
+  POLITE:
+    'Polite and professional: respectful greeting, state the debt and due date clearly, close with thanks and a request to respond.',
+  FIRM: 'Firm and clear: state the exact remaining amount and due date and explicitly ask for payment or a concrete response by the due date. Never threaten legal action, never invent fees, penalties, discounts or consequences, and never use shaming language.',
+  FRIENDLY:
+    'Friendly and warm with a welcoming opening, while staying professional and respectful about the amount and due date. Never overly casual.',
+};
 
 export function renderDraftChoiceNote(choice: DraftChoiceNote): string {
   if (!choice.tone && !choice.language) return '';
-  return `[Lựa chọn nháp của người dùng cho lượt này: giọng điệu=${
-    choice.tone ?? 'mặc định'
-  }, ngôn ngữ=${
+  const toneText = choice.tone
+    ? `${choice.tone} — ${DRAFT_TONE_GUIDANCE[choice.tone]}`
+    : 'mặc định';
+  return `[Lựa chọn nháp của người dùng cho lượt này: giọng điệu=${toneText}, ngôn ngữ=${
     choice.language ?? 'mặc định'
   } — chỉ áp dụng cho subject/body email nháp, không áp dụng cho câu trả lời chat.]`;
 }

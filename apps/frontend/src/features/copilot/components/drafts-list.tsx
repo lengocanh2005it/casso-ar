@@ -178,15 +178,14 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
     <div className="motion-safe:animate-fade-up motion-reduce:animate-none space-y-3">
       {items.map((draft) => {
         const isDeleting = deletingDraftId === draft.id;
-        const choiceLabel = [
+        const choiceLabel = `${
           DRAFT_TONE_OPTIONS.find((option) => option.value === draft.tone)
-            ?.label,
+            ?.label ?? 'Mặc định'
+        } · ${
           DRAFT_LANGUAGE_OPTIONS.find(
             (option) => option.value === draft.language,
-          )?.label,
-        ]
-          .filter((label): label is string => !!label && label !== 'Mặc định')
-          .join(' · ');
+          )?.label ?? 'Mặc định'
+        }`;
 
         return (
           <Card
@@ -196,9 +195,7 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
             <CardHeader className="flex items-center justify-between gap-3 px-0 pb-0">
               <span className="text-xs font-medium text-muted-foreground">
                 Email nhắc thanh toán
-                {choiceLabel && (
-                  <span className="block font-normal">{choiceLabel}</span>
-                )}
+                <span className="block font-normal">{choiceLabel}</span>
               </span>
               <Badge variant="secondary">{STATUS_LABEL[draft.status]}</Badge>
             </CardHeader>

@@ -266,6 +266,102 @@ describe('DraftEditDialog', () => {
     );
   });
 
+  it('does not label a manually edited draft with the applied proposal choice (#544)', async () => {
+    vi.spyOn(draftsApi, 'regenerateCopilotDraft').mockResolvedValue({
+      subject: 'Payment reminder HD-9',
+      bodyHtml: '<p>Please pay 7,000,000 VND by 20/12/2026.</p>',
+      tone: 'FIRM',
+      language: 'EN',
+    } as never);
+    const updateDraft = vi
+      .spyOn(draftsApi, 'updateCopilotDraft')
+      .mockResolvedValue(DRAFT);
+    renderDialog({
+      ...DRAFT,
+      subject: 'Nhắc thanh toán',
+      bodyHtml: '<p>Trả nợ đi.</p>',
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Tạo lại với lựa chọn này' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Dùng bản mới' }),
+    );
+    fireEvent.change(screen.getByLabelText('Tiêu đề'), {
+      target: { value: 'Tiêu đề sửa tay' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+
+    await waitFor(() => expect(updateDraft).toHaveBeenCalledTimes(1));
+    const payload = updateDraft.mock.calls[0][1] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty('tone');
+    expect(payload).not.toHaveProperty('language');
+  });
+
+  it('restores the applied proposal choice when keeping current after a second regeneration (#544)', async () => {
+    const regenerate = vi
+      .spyOn(draftsApi, 'regenerateCopilotDraft')
+      .mockResolvedValueOnce({
+        subject: 'Payment reminder HD-9',
+        bodyHtml: '<p>Please pay 7,000,000 VND by 20/12/2026.</p>',
+        tone: 'FIRM',
+        language: 'EN',
+      } as never)
+      .mockResolvedValueOnce({
+        subject: 'Nhắc lại HD-9',
+        bodyHtml: '<p>Thanh toán 7.000.000 VNĐ trước 20/12/2026.</p>',
+        tone: 'POLITE',
+        language: 'VI',
+      } as never);
+    const updateDraft = vi
+      .spyOn(draftsApi, 'updateCopilotDraft')
+      .mockResolvedValue(DRAFT);
+    renderDialog({
+      ...DRAFT,
+      subject: 'Nhắc thanh toán',
+      bodyHtml: '<p>Trả nợ đi.</p>',
+    });
+
+    fireEvent.click(
+      await screen.findByRole('combobox', { name: 'Giọng điệu nháp' }),
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'Cương quyết' }));
+    fireEvent.click(
+      await screen.findByRole('combobox', { name: 'Ngôn ngữ nháp' }),
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'Tiếng Anh' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Tạo lại với lựa chọn này' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Dùng bản mới' }),
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Tạo lại với lựa chọn này' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Giữ bản hiện tại' }),
+    );
+
+    expect(screen.getByLabelText('Tiêu đề')).toHaveValue(
+      'Payment reminder HD-9',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(updateDraft).toHaveBeenCalledWith(
+        'draft-1',
+        expect.objectContaining({
+          subject: 'Payment reminder HD-9',
+          tone: 'FIRM',
+          language: 'EN',
+        }),
+      ),
+    );
+    expect(regenerate).toHaveBeenCalledTimes(2);
+  });
+
   it('announces when the regeneration does not change the content (#544)', async () => {
     vi.spyOn(draftsApi, 'regenerateCopilotDraft').mockResolvedValue({
       subject: 'Nhắc thanh toán',

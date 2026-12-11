@@ -28,6 +28,7 @@ import {
   AI_USAGE_LOG_REPOSITORY,
   type IAIUsageLogRepository,
 } from './ai-usage-log-repository.port';
+import { DRAFT_TONE_GUIDANCE } from './conversation-summary';
 import {
   COPILOT_DRAFT_REPOSITORY,
   type ICopilotDraftRepository,
@@ -60,15 +61,6 @@ const REGENERATE_TOOL = {
     required: ['subject', 'bodyHtml'],
     additionalProperties: false,
   },
-};
-
-const TONE_GUIDANCE: Record<DraftTone, string> = {
-  [DraftTone.POLITE]:
-    'Polite and professional: respectful greeting, state the debt and due date clearly, close with thanks and a request to respond.',
-  [DraftTone.FIRM]:
-    'Firm and clear: state the exact remaining amount and due date and explicitly ask for payment or a concrete response by the due date. Never threaten legal action, never invent fees, penalties, discounts or consequences, and never use shaming language.',
-  [DraftTone.FRIENDLY]:
-    'Friendly and warm with a welcoming opening, while staying professional and respectful about the amount and due date. Never overly casual.',
 };
 
 export interface RegenerateCopilotDraftInput {
@@ -150,15 +142,17 @@ export class RegenerateCopilotDraftUseCase {
     }
   }
 
+  // No conversation exists for a regeneration; the draft id scopes the usage
+  // row (and is what the regeneration quota counts).
   private async logUsage(
-    conversationId: string,
+    scopeId: string,
     result: AIChatCompletionResult | null,
     latencyMs: number,
     isError: boolean,
   ): Promise<void> {
     try {
       await this.usageLogRepo.log({
-        conversationId,
+        conversationId: scopeId,
         model: process.env.AI_PROVIDER_MODEL ?? 'gpt-4o-mini',
         promptVersion: REGENERATE_DRAFT_PROMPT_VERSION,
         inputTokens: result?.inputTokens ?? null,
@@ -191,7 +185,7 @@ export class RegenerateCopilotDraftUseCase {
       input.language !== undefined ? input.language : (draft.language ?? null);
 
     await this.dataSource.transaction((manager) =>
-      this.planLimitService.enforceCopilotChatLimit(manager),
+      this.planLimitService.enforceCopilotDraftRegenerationLimit(manager),
     );
 
     const receivable = await this.receivableRepo.findById(draft.receivableId);
@@ -201,23 +195,11 @@ export class RegenerateCopilotDraftUseCase {
         'Không tìm thấy khoản phải thu của bản nháp này.',
       );
     }
-    if (receivable.organizationId !== user.organizationId) {
-      throw new AppError(
-        ErrorCode.TENANT_MISMATCH,
-        'Khoản phải thu không thuộc tổ chức hiện tại.',
-      );
-    }
     const customer = await this.customerRepo.findById(receivable.customerId);
     if (!customer) {
       throw new AppError(
         ErrorCode.NOT_FOUND,
         'Không tìm thấy khách hàng của khoản phải thu này.',
-      );
-    }
-    if (customer.organizationId !== user.organizationId) {
-      throw new AppError(
-        ErrorCode.TENANT_MISMATCH,
-        'Khách hàng không thuộc tổ chức hiện tại.',
       );
     }
     const invoice = receivable.invoiceId
@@ -231,7 +213,7 @@ export class RegenerateCopilotDraftUseCase {
     const remainingAmount = receivable.remainingAmount;
     const dueDateIso = receivable.dueDate.toISOString().slice(0, 10);
     const dueDateDisplay = formatDueDateDisplay(receivable.dueDate);
-    const toneGuidance = tone ? TONE_GUIDANCE[tone] : null;
+    const toneGuidance = tone ? DRAFT_TONE_GUIDANCE[tone] : null;
     const languageGuidance =
       language === DraftLanguage.EN
         ? 'Write the subject and body entirely in English. Keep the amount formatted with Vietnamese thousand separators followed by VND.'
@@ -252,6 +234,7 @@ export class RegenerateCopilotDraftUseCase {
           role: 'user',
           content: JSON.stringify({
             customerName: customer.name,
+            customerEmail: customer.email,
             invoiceNumber,
             remainingAmount,
             remainingAmountFormatted: `${formatAmount(remainingAmount)} VNĐ`,
@@ -276,9 +259,8 @@ export class RegenerateCopilotDraftUseCase {
         .trim();
       const bodyHtml = sanitizeEmailHtml(rawBody);
       const plainText = `${subject} ${bodyHtml.replace(/<[^>]*>/g, ' ')}`;
-      const amountOk = plainText
-        .replace(/\D/g, '')
-        .includes(String(remainingAmount));
+      const amountPattern = new RegExp(`(^|\\D)${remainingAmount}(\\D|$)`);
+      const amountOk = amountPattern.test(plainText.replace(/[.,]/g, ''));
       const dueOk =
         plainText.includes(dueDateIso) || plainText.includes(dueDateDisplay);
       if (

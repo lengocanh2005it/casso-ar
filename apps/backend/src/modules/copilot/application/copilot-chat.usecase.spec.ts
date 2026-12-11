@@ -3165,7 +3165,10 @@ describe('CopilotChatUseCase', () => {
     );
     expect(
       contents.some(
-        (content: string) => content.includes('FIRM') && content.includes('EN')
+        (content: string) =>
+          content.includes('FIRM') &&
+          content.includes('EN') &&
+          content.includes('Never threaten legal action')
       )
     ).toBe(true);
     expect(deps.draftTool.execute).toHaveBeenCalledWith(

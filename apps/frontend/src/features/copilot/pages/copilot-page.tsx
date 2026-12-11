@@ -517,9 +517,11 @@ export function CopilotPage() {
                     value={draftTone ?? DRAFT_CHOICE_DEFAULT_VALUE}
                     onValueChange={(value) =>
                       setDraftTone(
-                        value === DRAFT_CHOICE_DEFAULT_VALUE
-                          ? null
-                          : (value as DraftTone),
+                        DRAFT_TONE_OPTIONS.find(
+                          (option) =>
+                            (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
+                            value,
+                        )?.value ?? null,
                       )
                     }
                   >
@@ -545,9 +547,11 @@ export function CopilotPage() {
                     value={draftLanguage ?? DRAFT_CHOICE_DEFAULT_VALUE}
                     onValueChange={(value) =>
                       setDraftLanguage(
-                        value === DRAFT_CHOICE_DEFAULT_VALUE
-                          ? null
-                          : (value as DraftLanguage),
+                        DRAFT_LANGUAGE_OPTIONS.find(
+                          (option) =>
+                            (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
+                            value,
+                        )?.value ?? null,
                       )
                     }
                   >

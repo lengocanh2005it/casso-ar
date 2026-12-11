@@ -79,6 +79,10 @@ export function DraftEditDialog({
   const [baseline, setBaseline] = useState<{
     subject: string;
     bodyHtml: string;
+    appliedChoice: {
+      tone: DraftTone | null;
+      language: DraftLanguage | null;
+    } | null;
   } | null>(null);
   const [appliedChoice, setAppliedChoice] = useState<{
     tone: DraftTone | null;
@@ -147,7 +151,11 @@ export function DraftEditDialog({
   function handleRegenerate() {
     if (!draft) return;
     const currentBodyHtml = editorRef.current?.innerHTML ?? bodyHtml;
-    const activeBaseline = baseline ?? { subject, bodyHtml: currentBodyHtml };
+    const activeBaseline = baseline ?? {
+      subject,
+      bodyHtml: currentBodyHtml,
+      appliedChoice,
+    };
     if (!baseline) setBaseline(activeBaseline);
     setUnchangedNotice(false);
     regenerate.mutate(
@@ -173,11 +181,19 @@ export function DraftEditDialog({
     setBodyHtml(baseline.bodyHtml);
     if (editorRef.current) editorRef.current.innerHTML = baseline.bodyHtml;
     setIsBodyEmpty(!htmlToPlainText(baseline.bodyHtml).trim());
-    setToneChoice(draft?.tone ?? null);
-    setLanguageChoice(draft?.language ?? null);
+    setToneChoice(
+      baseline.appliedChoice
+        ? baseline.appliedChoice.tone
+        : (draft?.tone ?? null),
+    );
+    setLanguageChoice(
+      baseline.appliedChoice
+        ? baseline.appliedChoice.language
+        : (draft?.language ?? null),
+    );
     setProposal(null);
     setBaseline(null);
-    setAppliedChoice(null);
+    setAppliedChoice(baseline.appliedChoice);
     setUnchangedNotice(false);
   }
 
@@ -242,6 +258,7 @@ export function DraftEditDialog({
     updateToolbarState();
     const nextBodyHtml = editorRef.current?.innerHTML ?? '';
     setBodyHtml(nextBodyHtml);
+    setAppliedChoice(null);
     setIsBodyEmpty(!(editorRef.current?.textContent ?? '').trim());
   }
 
@@ -270,6 +287,7 @@ export function DraftEditDialog({
     setLinkHref('');
     const nextBodyHtml = editorRef.current?.innerHTML ?? '';
     setBodyHtml(nextBodyHtml);
+    setAppliedChoice(null);
     setIsBodyEmpty(!(editorRef.current?.textContent ?? '').trim());
     updateToolbarState();
   }
@@ -277,6 +295,7 @@ export function DraftEditDialog({
   function handleEditorInput() {
     const nextBodyHtml = editorRef.current?.innerHTML ?? '';
     setBodyHtml(nextBodyHtml);
+    setAppliedChoice(null);
     setIsBodyEmpty(!(editorRef.current?.textContent ?? '').trim());
     if (invalidField === 'bodyHtml') {
       setInvalidField(null);
@@ -310,9 +329,11 @@ export function DraftEditDialog({
                   value={toneChoice ?? DRAFT_CHOICE_DEFAULT_VALUE}
                   onValueChange={(value) => {
                     const next =
-                      value === DRAFT_CHOICE_DEFAULT_VALUE
-                        ? null
-                        : (value as DraftTone);
+                      DRAFT_TONE_OPTIONS.find(
+                        (option) =>
+                          (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
+                          value,
+                      )?.value ?? null;
                     setToneChoice(next);
                     setUnchangedNotice(false);
                     if (appliedChoice && appliedChoice.tone !== next) {
@@ -345,9 +366,11 @@ export function DraftEditDialog({
                   value={languageChoice ?? DRAFT_CHOICE_DEFAULT_VALUE}
                   onValueChange={(value) => {
                     const next =
-                      value === DRAFT_CHOICE_DEFAULT_VALUE
-                        ? null
-                        : (value as DraftLanguage);
+                      DRAFT_LANGUAGE_OPTIONS.find(
+                        (option) =>
+                          (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
+                          value,
+                      )?.value ?? null;
                     setLanguageChoice(next);
                     setUnchangedNotice(false);
                     if (appliedChoice && appliedChoice.language !== next) {
@@ -430,6 +453,7 @@ export function DraftEditDialog({
                 value={subject}
                 onChange={(event) => {
                   setSubject(event.target.value);
+                  setAppliedChoice(null);
                   if (invalidField === 'subject') {
                     setInvalidField(null);
                     setValidationError(null);

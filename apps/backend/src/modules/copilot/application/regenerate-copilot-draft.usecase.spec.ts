@@ -54,7 +54,9 @@ function buildDeps(overrides: Record<string, unknown> = {}) {
     },
     aiProvider: { createChatCompletion: jest.fn() },
     usageLogRepo: { log: jest.fn() },
-    planLimitService: { enforceCopilotChatLimit: jest.fn() },
+    planLimitService: {
+      enforceCopilotDraftRegenerationLimit: jest.fn(),
+    },
     tenantContext: {
       getCurrentUser: jest.fn().mockReturnValue({
         userId: 'user-1',
@@ -127,7 +129,9 @@ describe('RegenerateCopilotDraftUseCase (#544)', () => {
     expect(result.language).toBe(DraftLanguage.EN);
     expect(result.subject).toContain('HD-9');
     expect(deps.draftRepo.save).not.toHaveBeenCalled();
-    expect(deps.planLimitService.enforceCopilotChatLimit).toHaveBeenCalled();
+    expect(
+      deps.planLimitService.enforceCopilotDraftRegenerationLimit,
+    ).toHaveBeenCalled();
     expect(deps.usageLogRepo.log).toHaveBeenCalledWith(
       expect.objectContaining({
         promptVersion: 'copilot-draft-regenerate-v1',
@@ -140,6 +144,7 @@ describe('RegenerateCopilotDraftUseCase (#544)', () => {
     expect(promptContent).toContain('7000000');
     expect(promptContent).toContain('20/12/2026');
     expect(promptContent).toContain('HD-9');
+    expect(promptContent).toContain('alpha@example.com');
   });
 
   it('defaults tone/language to the values stored on the draft', async () => {
@@ -167,6 +172,18 @@ describe('RegenerateCopilotDraftUseCase (#544)', () => {
       useCase.execute({ id: 'draft-1', tone: DraftTone.FIRM }),
     ).rejects.toMatchObject({ errorCode: ErrorCode.INTERNAL_SERVER_ERROR });
     expect(deps.draftRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects a proposal whose amount only appears inside a larger number', async () => {
+    const { useCase, deps } = buildDeps();
+    mockSummaryAnswer(
+      deps.aiProvider as any,
+      '<p>Please pay 17.000.000 VND by 20/12/2026.</p>',
+    );
+
+    await expect(
+      useCase.execute({ id: 'draft-1', tone: DraftTone.FIRM }),
+    ).rejects.toMatchObject({ errorCode: ErrorCode.INTERNAL_SERVER_ERROR });
   });
 
   it('blocks regeneration while a send confirmation is pending', async () => {
@@ -223,7 +240,7 @@ describe('RegenerateCopilotDraftUseCase (#544)', () => {
   it('surfaces the plan limit before calling the provider', async () => {
     const { useCase, deps } = buildDeps({
       planLimitService: {
-        enforceCopilotChatLimit: jest
+        enforceCopilotDraftRegenerationLimit: jest
           .fn()
           .mockRejectedValue(
             new AppError(ErrorCode.PLAN_LIMIT_EXCEEDED, 'hết quota'),

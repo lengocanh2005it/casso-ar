@@ -140,6 +140,27 @@ describe('PlanLimitService', () => {
     );
   });
 
+  it('counts draft regenerations against the same Copilot budget (#544)', async () => {
+    const subscription = activeSubscription(); // copilotChatMonthlyLimit = 5
+    const repo = {
+      lockAndFindByOrganizationId: jest.fn().mockResolvedValue(subscription),
+      countCopilotChatTurnsInPeriod: jest.fn().mockResolvedValue(4),
+      countCopilotDraftRegenerationsInPeriod: jest.fn().mockResolvedValue(1),
+      save: jest.fn(),
+    };
+    const service = new PlanLimitService(repo as any, tenant as any);
+
+    await expect(
+      service.enforceCopilotDraftRegenerationLimit(manager),
+    ).rejects.toMatchObject({ errorCode: 'PLAN_LIMIT_EXCEEDED' });
+    expect(repo.countCopilotDraftRegenerationsInPeriod).toHaveBeenCalledWith(
+      'org-1',
+      subscription.currentPeriodStart,
+      subscription.currentPeriodEnd,
+      manager,
+    );
+  });
+
   it('throws 402 PLAN_LIMIT_EXCEEDED when the ACTIVE connection count meets the plan limit', async () => {
     const subscription = activeSubscription(); // FREE: bankConnectionLimit = 1
     const repo = {

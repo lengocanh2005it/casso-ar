@@ -1,4 +1,4 @@
-import { diffWords } from 'diff';
+import { diffLines, diffWords } from 'diff';
 
 export function htmlToPlainText(html: string): string {
   if (typeof DOMParser === 'undefined') {
@@ -64,7 +64,7 @@ export function DraftRegenerationDiff({
   proposalSubject: string;
   proposalBodyText: string;
 }) {
-  const subjectParts = diffWords(baselineSubject, proposalSubject);
+  const subjectParts = diffLines(baselineSubject, proposalSubject);
   const bodyParts = diffWords(baselineBodyText, proposalBodyText);
   return (
     <section
