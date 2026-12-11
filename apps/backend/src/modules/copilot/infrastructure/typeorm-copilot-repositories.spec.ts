@@ -338,4 +338,164 @@ describe('Copilot TypeORM repositories', () => {
       }),
     );
   });
+
+  it('listRecentMessages returns only the newest N messages chronologically (#542)', async () => {
+    const messages = Array.from({ length: 25 }, (_, index) => ({
+      id: `message-${index + 1}`,
+      organizationId: 'org-1',
+      conversationId: 'conversation-1',
+      role: 'USER',
+      content: `message ${index + 1}`,
+      toolCalls: null,
+      createdAt: new Date(
+        `2026-08-09T00:${String(index).padStart(2, '0')}:00Z`,
+      ),
+      isPartial: false,
+    }));
+    const messageRepo = {
+      find: jest
+        .fn()
+        .mockImplementation(
+          (options: { order: { createdAt: string }; take: number }) =>
+            options.order.createdAt === 'DESC'
+              ? [...messages].reverse().slice(0, options.take)
+              : messages,
+        ),
+    };
+    const conversationRepo = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 'conversation-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      }),
+    };
+    const tenantContext = new TenantContextService();
+    const repository = new TypeOrmCopilotConversationRepository(
+      conversationRepo as any,
+      messageRepo as any,
+      tenantContext,
+    );
+
+    const result = await tenantContext.run(USER, () =>
+      repository.listRecentMessages('conversation-1', 12),
+    );
+
+    expect(result.map((message) => message.id)).toEqual(
+      Array.from({ length: 12 }, (_, index) => `message-${index + 14}`),
+    );
+    expect(messageRepo.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        order: { createdAt: 'DESC', id: 'DESC' },
+        take: 12,
+      }),
+    );
+  });
+
+  it('persistConversationSummary writes only when summaryVersion still matches (#542)', async () => {
+    const qb = {
+      update: jest.fn().mockReturnThis(),
+      set: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      execute: jest
+        .fn()
+        .mockResolvedValueOnce({ affected: 0 })
+        .mockResolvedValueOnce({ affected: 1 }),
+    };
+    const ormRepo = { createQueryBuilder: jest.fn().mockReturnValue(qb) };
+    const tenantContext = new TenantContextService();
+    const repository = new TypeOrmCopilotConversationRepository(
+      ormRepo as any,
+      { find: jest.fn(), save: jest.fn() } as any,
+      tenantContext,
+    );
+    const summary = {
+      version: 1 as const,
+      goal: 'Theo dõi công nợ',
+      conclusions: [],
+      openItems: [],
+      facts: [],
+      toolCalls: [],
+    };
+    const coveredThrough = {
+      id: 'message-9',
+      createdAt: new Date('2026-08-09T00:09:00Z'),
+    };
+
+    await tenantContext.run(USER, async () => {
+      await expect(
+        repository.persistConversationSummary(
+          'conversation-1',
+          2,
+          summary,
+          coveredThrough,
+        ),
+      ).resolves.toBe(false);
+      await expect(
+        repository.persistConversationSummary(
+          'conversation-1',
+          2,
+          summary,
+          coveredThrough,
+        ),
+      ).resolves.toBe(true);
+    });
+
+    expect(qb.andWhere).toHaveBeenCalledWith(
+      '"summaryVersion" = :expectedVersion',
+      { expectedVersion: 2 },
+    );
+    expect(qb.set).toHaveBeenCalledWith(
+      expect.objectContaining({ summaryVersion: 3 }),
+    );
+  });
+
+  it('findCurrentPending and findLatestResolved read the scoped conversation state (#542)', async () => {
+    const row = {
+      id: 'action-1',
+      organizationId: 'org-1',
+      conversationId: 'conversation-1',
+      actionType: 'SEND_REMINDER_EMAIL',
+      payload: { draftId: 'draft-1', receivableId: 'receivable-1' },
+      status: 'PENDING',
+      createdAt: new Date('2026-08-09'),
+      resolvedAt: null,
+      resolvedByUserId: null,
+    };
+    const ormRepo = { find: jest.fn().mockResolvedValue([row]) };
+    const tenantContext = new TenantContextService();
+    const repository = new TypeOrmCopilotPendingActionRepository(
+      ormRepo as any,
+      tenantContext,
+    );
+
+    await tenantContext.run(USER, async () => {
+      await expect(
+        repository.findCurrentPending('conversation-1'),
+      ).resolves.toMatchObject({ id: 'action-1', status: 'PENDING' });
+      await expect(
+        repository.findLatestResolved('conversation-1'),
+      ).resolves.toMatchObject({ id: 'action-1' });
+    });
+
+    expect(ormRepo.find).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        where: {
+          organizationId: 'org-1',
+          conversationId: 'conversation-1',
+          status: 'PENDING',
+        },
+        order: { createdAt: 'DESC' },
+        take: 1,
+      }),
+    );
+    expect(ormRepo.find).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        order: { resolvedAt: 'DESC', createdAt: 'DESC' },
+        take: 1,
+      }),
+    );
+  });
 });

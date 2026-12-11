@@ -83,26 +83,55 @@ function buildRegistry(): CopilotToolRegistry {
 }
 
 function buildDeps(overrides: Record<string, unknown> = {}) {
+  const repoOverrides = (overrides.conversationRepo ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const pendingOverrides = (overrides.pendingActionRepo ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const conversationRepo = {
+    getContextSummaryState: jest.fn().mockResolvedValue(null),
+    listRecentMessages: jest
+      .fn()
+      .mockImplementation(async (conversationId: string, limit: number) => {
+        const listMessages = repoOverrides.listMessages as
+          | ((id: string) => Promise<unknown[]>)
+          | undefined;
+        const all = listMessages ? await listMessages(conversationId) : [];
+        return all.slice(-limit);
+      }),
+    listMessagesAfterCursor: jest.fn().mockResolvedValue([]),
+    countMessagesAfterCursor: jest
+      .fn()
+      .mockResolvedValue({ count: 0, chars: 0 }),
+    persistConversationSummary: jest.fn().mockResolvedValue(true),
+    findOrCreate: jest
+      .fn()
+      .mockResolvedValue({ id: 'conversation-1', userId: 'user-1' }),
+    listMessages: jest.fn().mockResolvedValue([]),
+    appendMessage: jest.fn().mockImplementation((message) =>
+      Promise.resolve({
+        id: 'message-1',
+        organizationId: 'org-1',
+        ...message
+      })
+    ),
+    ...repoOverrides
+  };
+  const pendingActionRepo = {
+    create: jest.fn(),
+    findCurrentPending: jest.fn().mockResolvedValue(null),
+    findLatestResolved: jest.fn().mockResolvedValue(null),
+    ...pendingOverrides
+  };
   return {
     summaryTool: { execute: jest.fn() },
     timelineTool: { execute: jest.fn() },
     paymentHistoryTool: { execute: jest.fn() },
     findOverdueReceivablesTool: { execute: jest.fn() },
     draftTool: { execute: jest.fn() },
-    conversationRepo: {
-      findOrCreate: jest
-        .fn()
-        .mockResolvedValue({ id: 'conversation-1', userId: 'user-1' }),
-      listMessages: jest.fn().mockResolvedValue([]),
-      appendMessage: jest.fn().mockImplementation((message) =>
-        Promise.resolve({
-          id: 'message-1',
-          organizationId: 'org-1',
-          ...message
-        })
-      )
-    },
-    pendingActionRepo: { create: jest.fn() },
     receivableRepo: { findById: jest.fn().mockResolvedValue(null) },
     customerRepo: { findById: jest.fn().mockResolvedValue(null) },
     invoiceRepo: { findById: jest.fn().mockResolvedValue(null) },
@@ -118,7 +147,9 @@ function buildDeps(overrides: Record<string, unknown> = {}) {
         role: Role.FINANCE_MANAGER
       })
     },
-    ...overrides
+    ...overrides,
+    conversationRepo,
+    pendingActionRepo
   };
 }
 
@@ -2297,5 +2328,737 @@ describe('CopilotChatUseCase', () => {
         })
       ])
     );
+  });
+
+  it('sends recent tail plus live pending state in ModelContext instead of listMessages (#542)', async () => {
+    const base = Date.parse('2026-12-11T00:00:00Z');
+    const history = Array.from({ length: 15 }, (_, index) => ({
+      id: `m${index + 1}`,
+      organizationId: 'org-1',
+      conversationId: 'conversation-1',
+      role: index % 2 === 1 ? 'ASSISTANT' : 'USER',
+      content: `tin-${index + 1}`,
+      toolCalls:
+        index === 13
+          ? [
+              {
+                id: 'call-14',
+                name: 'getReceivableSummary',
+                input: { customerId: 'cust-1' },
+                output: { remainingAmount: 5000000 }
+              }
+            ]
+          : null,
+      createdAt: new Date(base + index * 60000)
+    }));
+    const conversationRepo = {
+      findOrCreate: jest
+        .fn()
+        .mockResolvedValue({ id: 'conversation-1', userId: 'user-1' }),
+      listMessages: jest.fn().mockResolvedValue([]),
+      getContextSummaryState: jest.fn().mockResolvedValue(null),
+      listRecentMessages: jest
+        .fn()
+        .mockImplementation((_id: string, limit: number) =>
+          Promise.resolve(history.slice(-limit))
+        ),
+      appendMessage: jest.fn().mockImplementation((message) =>
+        Promise.resolve({
+          id: 'message-1',
+          organizationId: 'org-1',
+          ...message
+        })
+      )
+    };
+    const pendingActionRepo = {
+      create: jest.fn(),
+      findCurrentPending: jest.fn().mockResolvedValue({
+        id: 'action-1',
+        organizationId: 'org-1',
+        conversationId: 'conversation-1',
+        actionType: 'SEND_REMINDER_EMAIL',
+        payload: {
+          draftId: 'draft-1',
+          receivableId: 'receivable-9',
+          customerName: 'Công ty Alpha',
+          invoiceNumber: 'HD-9'
+        },
+        status: 'PENDING',
+        createdAt: new Date(base),
+        resolvedAt: null,
+        resolvedByUserId: null
+      }),
+      findLatestResolved: jest.fn().mockResolvedValue({
+        id: 'action-0',
+        organizationId: 'org-1',
+        conversationId: 'conversation-1',
+        actionType: 'SEND_REMINDER_EMAIL',
+        payload: { draftId: 'draft-0', receivableId: 'receivable-8' },
+        status: 'CANCELLED',
+        createdAt: new Date(base),
+        resolvedAt: new Date(base + 3600000),
+        resolvedByUserId: 'user-1'
+      })
+    };
+    const aiProvider = {
+      createChatCompletion: jest.fn().mockResolvedValue({
+        content: 'Đã rõ.',
+        toolCalls: [],
+        inputTokens: 1,
+        outputTokens: 1
+      })
+    };
+    const deps = buildDeps({ conversationRepo, pendingActionRepo });
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any
+    );
+
+    await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'tin-15'
+    });
+
+    const sent = aiProvider.createChatCompletion.mock.calls[0][0];
+    const contents = sent.map((message: { content: string | null }) =>
+      typeof message.content === 'string' ? message.content : ''
+    );
+    expect(sent[0]).toEqual({ role: 'system', content: SYSTEM_PROMPT });
+    expect(conversationRepo.listMessages).not.toHaveBeenCalled();
+    expect(contents).not.toContain('tin-3');
+    expect(contents.indexOf('tin-4')).toBeGreaterThan(-1);
+    expect(contents.indexOf('tin-4')).toBeLessThan(contents.indexOf('tin-15'));
+    const pendingBlock = contents.find((content: string) =>
+      content.includes('SEND_REMINDER_EMAIL')
+    );
+    expect(pendingBlock).toContain('receivable-9');
+    expect(pendingBlock).toContain('CANCELLED');
+    expect(
+      sent.some(
+        (message: {
+          role: string;
+          toolCallId?: string;
+          content: string | null;
+        }) =>
+          message.role === 'tool' &&
+          message.toolCallId === 'call-14' &&
+          (message.content ?? '').includes('5000000')
+      )
+    ).toBe(true);
+  });
+
+  it('renders stored ConversationSummary into ModelContext (#542)', async () => {
+    const currentUser = {
+      id: 'm-current',
+      organizationId: 'org-1',
+      conversationId: 'conversation-1',
+      role: 'USER',
+      content: 'khoản đó sao rồi?',
+      toolCalls: null,
+      createdAt: new Date('2026-12-11T01:00:00Z')
+    };
+    const conversationRepo = {
+      findOrCreate: jest
+        .fn()
+        .mockResolvedValue({ id: 'conversation-1', userId: 'user-1' }),
+      listMessages: jest.fn().mockResolvedValue([]),
+      getContextSummaryState: jest.fn().mockResolvedValue({
+        summary: {
+          version: 1,
+          goal: 'Theo dõi công nợ Công ty Alpha',
+          conclusions: ['Ưu tiên thu HD-9 trước cuối tuần'],
+          openItems: ['Chờ xác nhận gửi email cho receivable-9'],
+          facts: [
+            {
+              key: 'receivable:receivable-9',
+              text: 'receivable receivable-9 — invoiceNumber=HD-9 remainingAmount=5000000 status=OPEN'
+            }
+          ],
+          toolCalls: [
+            {
+              key: 'findOverdueReceivables:receivable-9',
+              text: 'findOverdueReceivables (receivable-9)'
+            }
+          ]
+        },
+        coveredThroughMessageId: 'm1',
+        coveredThroughCreatedAt: new Date('2026-12-11T00:00:00Z'),
+        summaryUpdatedAt: new Date('2026-12-11T00:30:00Z'),
+        summaryVersion: 3
+      }),
+      listRecentMessages: jest.fn().mockResolvedValue([currentUser]),
+      appendMessage: jest.fn().mockImplementation((message) =>
+        Promise.resolve({
+          id: 'message-1',
+          organizationId: 'org-1',
+          ...message
+        })
+      )
+    };
+    const aiProvider = {
+      createChatCompletion: jest.fn().mockResolvedValue({
+        content: 'Còn 5.000.000.',
+        toolCalls: [],
+        inputTokens: 1,
+        outputTokens: 1
+      })
+    };
+    const deps = buildDeps({ conversationRepo });
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any
+    );
+
+    await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'khoản đó sao rồi?'
+    });
+
+    const sent = aiProvider.createChatCompletion.mock.calls[0][0];
+    const contents = sent.map((message: { content: string | null }) =>
+      typeof message.content === 'string' ? message.content : ''
+    );
+    const summaryBlock = contents.find((content: string) =>
+      content.includes('Tóm tắt hội thoại')
+    );
+    expect(summaryBlock).toContain('Theo dõi công nợ Công ty Alpha');
+    expect(summaryBlock).toContain('remainingAmount=5000000');
+    expect(summaryBlock).toContain('HD-9');
+    expect(summaryBlock).toContain('gọi lại tool');
+    expect(aiProvider.createChatCompletion).toHaveBeenCalledTimes(1);
+  });
+
+  it('maintains ConversationSummary after a turn once the batch floor is reached (#542)', async () => {
+    const chunk = [
+      {
+        id: 'chunk-1',
+        organizationId: 'org-1',
+        conversationId: 'conversation-1',
+        role: 'USER',
+        content: 'Khách Alpha nợ bao nhiêu?',
+        toolCalls: null,
+        createdAt: new Date('2026-12-11T00:00:00Z')
+      },
+      {
+        id: 'chunk-2',
+        organizationId: 'org-1',
+        conversationId: 'conversation-1',
+        role: 'ASSISTANT',
+        content: 'Alpha còn 7.000.000.',
+        toolCalls: [
+          {
+            id: 'call-1',
+            name: 'getReceivableSummary',
+            input: { customerId: 'cust-1' },
+            output: {
+              customerId: 'cust-1',
+              customerName: 'Công ty Alpha',
+              totalOutstanding: 7000000,
+              status: 'OPEN'
+            }
+          }
+        ],
+        createdAt: new Date('2026-12-11T00:01:00Z')
+      }
+    ];
+    const conversationRepo = {
+      findOrCreate: jest
+        .fn()
+        .mockResolvedValue({ id: 'conversation-1', userId: 'user-1' }),
+      listMessages: jest.fn().mockResolvedValue([]),
+      getContextSummaryState: jest.fn().mockResolvedValue({
+        summary: null,
+        coveredThroughMessageId: null,
+        coveredThroughCreatedAt: null,
+        summaryUpdatedAt: null,
+        summaryVersion: 0
+      }),
+      listRecentMessages: jest.fn().mockResolvedValue([
+        {
+          id: 'm-current',
+          organizationId: 'org-1',
+          conversationId: 'conversation-1',
+          role: 'USER',
+          content: 'tuần này nhắc ai trước?',
+          toolCalls: null,
+          createdAt: new Date('2026-12-11T01:00:00Z')
+        }
+      ]),
+      countMessagesAfterCursor: jest
+        .fn()
+        .mockResolvedValue({ count: 31, chars: 20000 }),
+      listMessagesAfterCursor: jest.fn().mockResolvedValue(chunk),
+      persistConversationSummary: jest.fn().mockResolvedValue(true),
+      appendMessage: jest.fn().mockImplementation((message) =>
+        Promise.resolve({
+          id: 'message-1',
+          organizationId: 'org-1',
+          ...message
+        })
+      )
+    };
+    const aiProvider = {
+      createChatCompletion: jest
+        .fn()
+        .mockImplementation(
+          async (_messages: unknown, tools: Array<{ name: string }>) => {
+            if (tools?.[0]?.name === 'recordConversationSummary') {
+              return {
+                content: null,
+                toolCalls: [
+                  {
+                    id: 'sum-1',
+                    name: 'recordConversationSummary',
+                    arguments: {
+                      goal: 'Theo dõi công nợ Công ty Alpha',
+                      conclusions: ['Alpha còn nợ 7.000.000'],
+                      openItems: ['Nhắc Alpha tuần này']
+                    }
+                  }
+                ],
+                inputTokens: 20,
+                outputTokens: 10
+              };
+            }
+            return {
+              content: 'Đã rõ.',
+              toolCalls: [],
+              inputTokens: 1,
+              outputTokens: 1
+            };
+          }
+        )
+    };
+    const deps = buildDeps({ conversationRepo });
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any
+    );
+
+    await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'tuần này nhắc ai trước?'
+    });
+    for (let i = 0; i < 10; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+
+    expect(conversationRepo.persistConversationSummary).toHaveBeenCalledTimes(
+      1
+    );
+    const persistArgs =
+      conversationRepo.persistConversationSummary.mock.calls[0];
+    expect(persistArgs[0]).toBe('conversation-1');
+    expect(persistArgs[1]).toBe(0);
+    expect(persistArgs[2]).toMatchObject({
+      version: 1,
+      goal: 'Theo dõi công nợ Công ty Alpha'
+    });
+    expect(JSON.stringify(persistArgs[2].facts)).toContain('7000000');
+    expect(JSON.stringify(persistArgs[2].facts)).toContain('Công ty Alpha');
+    expect(persistArgs[3]).toMatchObject({ id: 'chunk-2' });
+    expect(deps.usageLogRepo.log).toHaveBeenCalledWith(
+      expect.objectContaining({ promptVersion: 'copilot-summary-v1' })
+    );
+  });
+
+  const validSummaryState = {
+    summary: {
+      version: 1,
+      goal: 'Theo dõi công nợ',
+      conclusions: [],
+      openItems: [],
+      facts: [],
+      toolCalls: []
+    },
+    coveredThroughMessageId: 'chunk-2',
+    coveredThroughCreatedAt: new Date('2026-12-11T00:01:00Z'),
+    summaryUpdatedAt: new Date('2026-12-11T00:30:00Z'),
+    summaryVersion: 1
+  };
+
+  function setupSummaryScenario(
+    options: {
+      count?: { count: number; chars: number };
+      state?: unknown;
+      summaryError?: boolean;
+    } = {}
+  ) {
+    const conversationRepo = {
+      findOrCreate: jest
+        .fn()
+        .mockResolvedValue({ id: 'conversation-1', userId: 'user-1' }),
+      listMessages: jest.fn().mockResolvedValue([]),
+      getContextSummaryState: jest.fn().mockResolvedValue(
+        options.state ?? {
+          summary: null,
+          coveredThroughMessageId: null,
+          coveredThroughCreatedAt: null,
+          summaryUpdatedAt: null,
+          summaryVersion: 0
+        }
+      ),
+      listRecentMessages: jest.fn().mockResolvedValue([
+        {
+          id: 'm-current',
+          organizationId: 'org-1',
+          conversationId: 'conversation-1',
+          role: 'USER',
+          content: 'câu tiếp theo',
+          toolCalls: null,
+          createdAt: new Date('2026-12-11T01:00:00Z')
+        }
+      ]),
+      countMessagesAfterCursor: jest
+        .fn()
+        .mockResolvedValue(options.count ?? { count: 31, chars: 20000 }),
+      listMessagesAfterCursor: jest.fn().mockResolvedValue([
+        {
+          id: 'chunk-1',
+          organizationId: 'org-1',
+          conversationId: 'conversation-1',
+          role: 'USER',
+          content: 'Khách Alpha nợ bao nhiêu?',
+          toolCalls: null,
+          createdAt: new Date('2026-12-11T00:00:00Z')
+        }
+      ]),
+      persistConversationSummary: jest.fn().mockResolvedValue(true),
+      appendMessage: jest.fn().mockImplementation((message) =>
+        Promise.resolve({
+          id: 'message-1',
+          organizationId: 'org-1',
+          ...message
+        })
+      )
+    };
+    const aiProvider = {
+      createChatCompletion: jest
+        .fn()
+        .mockImplementation(
+          async (_messages: unknown, tools: Array<{ name: string }>) => {
+            if (tools?.[0]?.name === 'recordConversationSummary') {
+              if (options.summaryError) throw new Error('provider down');
+              return {
+                content: null,
+                toolCalls: [
+                  {
+                    id: 'sum-1',
+                    name: 'recordConversationSummary',
+                    arguments: {
+                      goal: 'Theo dõi công nợ',
+                      conclusions: [],
+                      openItems: []
+                    }
+                  }
+                ],
+                inputTokens: 5,
+                outputTokens: 5
+              };
+            }
+            return {
+              content: 'Đã rõ.',
+              toolCalls: [],
+              inputTokens: 1,
+              outputTokens: 1
+            };
+          }
+        )
+    };
+    const deps = buildDeps({ conversationRepo });
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any
+    );
+    return { useCase, deps, conversationRepo, aiProvider };
+  }
+
+  async function flushSummaryMaintenance(): Promise<void> {
+    for (let i = 0; i < 10; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  }
+
+  it('keeps chat working and the cursor unchanged when summarization fails (#542)', async () => {
+    const { useCase, deps, conversationRepo } = setupSummaryScenario({
+      summaryError: true
+    });
+
+    const result = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'câu tiếp theo'
+    });
+    await flushSummaryMaintenance();
+
+    expect(result.message.content).toBe('Đã rõ.');
+    expect(conversationRepo.persistConversationSummary).not.toHaveBeenCalled();
+    expect(deps.usageLogRepo.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        promptVersion: 'copilot-summary-v1',
+        isError: true
+      })
+    );
+  });
+
+  it('does not call the summarizer below the batch floor (#542)', async () => {
+    const { useCase, conversationRepo, aiProvider } = setupSummaryScenario({
+      state: validSummaryState,
+      count: { count: 1, chars: 100 }
+    });
+
+    await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'câu tiếp theo'
+    });
+    await flushSummaryMaintenance();
+
+    expect(conversationRepo.persistConversationSummary).not.toHaveBeenCalled();
+    const summaryCalls = aiProvider.createChatCompletion.mock.calls.filter(
+      (call) => call[1]?.[0]?.name === 'recordConversationSummary'
+    );
+    expect(summaryCalls).toHaveLength(0);
+  });
+
+  it('kill switch disables summary rendering and summarizer calls (#542)', async () => {
+    const previous = process.env.COPILOT_CONVERSATION_SUMMARY_ENABLED;
+    process.env.COPILOT_CONVERSATION_SUMMARY_ENABLED = 'false';
+    try {
+      const { useCase, conversationRepo, aiProvider } = setupSummaryScenario({
+        state: validSummaryState,
+        count: { count: 99, chars: 99999 }
+      });
+
+      await useCase.execute({
+        conversationId: 'conversation-1',
+        userMessage: 'câu tiếp theo'
+      });
+      await flushSummaryMaintenance();
+
+      const chatCall = aiProvider.createChatCompletion.mock.calls.find(
+        (call) => call[1]?.[0]?.name !== 'recordConversationSummary'
+      );
+      const contents = (chatCall?.[0] ?? []).map(
+        (message: { content: string | null }) =>
+          typeof message.content === 'string' ? message.content : ''
+      );
+      expect(
+        contents.some((content: string) =>
+          content.includes('Tóm tắt hội thoại')
+        )
+      ).toBe(false);
+      expect(
+        conversationRepo.persistConversationSummary
+      ).not.toHaveBeenCalled();
+    } finally {
+      if (previous === undefined) {
+        delete process.env.COPILOT_CONVERSATION_SUMMARY_ENABLED;
+      } else {
+        process.env.COPILOT_CONVERSATION_SUMMARY_ENABLED = previous;
+      }
+    }
+  });
+
+  function setupHardCapScenario(summaryError = false) {
+    const huge = 'x'.repeat(50000);
+    const conversationRepo = {
+      findOrCreate: jest
+        .fn()
+        .mockResolvedValue({ id: 'conversation-1', userId: 'user-1' }),
+      listMessages: jest.fn().mockResolvedValue([]),
+      getContextSummaryState: jest.fn().mockResolvedValue({
+        summary: null,
+        coveredThroughMessageId: null,
+        coveredThroughCreatedAt: null,
+        summaryUpdatedAt: null,
+        summaryVersion: 0
+      }),
+      listRecentMessages: jest.fn().mockResolvedValue([
+        {
+          id: 'm-huge',
+          organizationId: 'org-1',
+          conversationId: 'conversation-1',
+          role: 'ASSISTANT',
+          content: huge,
+          toolCalls: null,
+          createdAt: new Date('2026-12-11T00:00:00Z')
+        },
+        {
+          id: 'm-current',
+          organizationId: 'org-1',
+          conversationId: 'conversation-1',
+          role: 'USER',
+          content: 'câu hiện tại',
+          toolCalls: null,
+          createdAt: new Date('2026-12-11T01:00:00Z')
+        }
+      ]),
+      countMessagesAfterCursor: jest
+        .fn()
+        .mockResolvedValue({ count: 0, chars: 0 }),
+      listMessagesAfterCursor: jest.fn().mockResolvedValue([
+        {
+          id: 'chunk-1',
+          organizationId: 'org-1',
+          conversationId: 'conversation-1',
+          role: 'USER',
+          content: 'mục tiêu cũ',
+          toolCalls: null,
+          createdAt: new Date('2026-12-10T23:00:00Z')
+        }
+      ]),
+      persistConversationSummary: jest.fn().mockResolvedValue(true),
+      appendMessage: jest.fn().mockImplementation((message) =>
+        Promise.resolve({
+          id: 'message-1',
+          organizationId: 'org-1',
+          ...message
+        })
+      )
+    };
+    const aiProvider = {
+      createChatCompletion: jest
+        .fn()
+        .mockImplementation(
+          async (_messages: unknown, tools: Array<{ name: string }>) => {
+            if (tools?.[0]?.name === 'recordConversationSummary') {
+              if (summaryError) throw new Error('provider down');
+              return {
+                content: null,
+                toolCalls: [
+                  {
+                    id: 'sum-1',
+                    name: 'recordConversationSummary',
+                    arguments: {
+                      goal: 'Mục tiêu cũ',
+                      conclusions: [],
+                      openItems: []
+                    }
+                  }
+                ],
+                inputTokens: 5,
+                outputTokens: 5
+              };
+            }
+            return {
+              content: 'Đã rõ.',
+              toolCalls: [],
+              inputTokens: 1,
+              outputTokens: 1
+            };
+          }
+        )
+    };
+    const deps = buildDeps({ conversationRepo });
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any
+    );
+    return { useCase, aiProvider, huge };
+  }
+
+  it('summarizes synchronously before sending when context exceeds the hard cap (#542)', async () => {
+    const { useCase, aiProvider, huge } = setupHardCapScenario();
+
+    await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'câu hiện tại'
+    });
+
+    const calls = aiProvider.createChatCompletion.mock.calls;
+    const summaryIndex = calls.findIndex(
+      (call) => call[1]?.[0]?.name === 'recordConversationSummary'
+    );
+    const chatIndex = calls.findIndex(
+      (call) => call[1]?.[0]?.name !== 'recordConversationSummary'
+    );
+    expect(summaryIndex).toBeGreaterThanOrEqual(0);
+    expect(summaryIndex).toBeLessThan(chatIndex);
+    const sent = calls[chatIndex][0] as Array<{
+      content: string | null;
+    }>;
+    const totalChars = sent.reduce(
+      (sum, message) => sum + (message.content?.length ?? 0),
+      0
+    );
+    expect(totalChars).toBeLessThanOrEqual(48000);
+    expect(JSON.stringify(sent)).not.toContain(huge.slice(0, 1000));
+    expect(sent.map((m) => m.content)).toContain('câu hiện tại');
+  });
+
+  it('shrinks the tail instead of failing when emergency summarization fails (#542)', async () => {
+    const { useCase, aiProvider, huge } = setupHardCapScenario(true);
+
+    const result = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'câu hiện tại'
+    });
+
+    expect(result.message.content).toBe('Đã rõ.');
+    const chatCall = aiProvider.createChatCompletion.mock.calls.find(
+      (call) => call[1]?.[0]?.name !== 'recordConversationSummary'
+    );
+    const sent = chatCall?.[0] as Array<{ content: string | null }>;
+    const totalChars = sent.reduce(
+      (sum, message) => sum + (message.content?.length ?? 0),
+      0
+    );
+    expect(totalChars).toBeLessThanOrEqual(48000);
+    expect(JSON.stringify(sent)).not.toContain(huge.slice(0, 1000));
+    expect(sent.map((m) => m.content)).toContain('câu hiện tại');
   });
 });

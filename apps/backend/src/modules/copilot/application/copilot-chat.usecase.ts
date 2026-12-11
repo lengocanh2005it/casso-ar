@@ -36,9 +36,31 @@ import {
 } from './ai-usage-log-repository.port';
 import {
   COPILOT_CONVERSATION_REPOSITORY,
+  type ConversationSummaryData,
+  type CopilotContextCursor,
+  type CopilotConversationContextState,
   type CopilotMessageRecord,
   type ICopilotConversationRepository
 } from './conversation-repository.port';
+import {
+  compareCursor,
+  extractConversationFacts,
+  HARD_CONTEXT_MAX_CHARS,
+  mergeSummaryLines,
+  parseStoredSummary,
+  RECENT_TAIL_MAX_MESSAGES,
+  renderChunkMessageForSummary,
+  renderConversationSummaryBlock,
+  renderPendingActionBlock,
+  SUMMARY_BATCH_MIN_CHARS,
+  SUMMARY_BATCH_MIN_MESSAGES,
+  SUMMARY_PROMPT_VERSION,
+  SUMMARY_SOFT_TRIGGER_MAX_CHARS,
+  SUMMARY_SOFT_TRIGGER_MAX_MESSAGES,
+  sanitizeSummaryText,
+  selectRecentTail,
+  selectSummaryChunk
+} from './conversation-summary';
 import { CopilotToolRegistry } from './copilot-tool-registry';
 import { deriveConversationTitle } from './derive-conversation-title';
 import {
@@ -68,6 +90,28 @@ const MODEL_CALL_TIMEOUT_MS = 15_000;
 const MODEL_CALL_RETRY_BACKOFF_MS = 500;
 const MAX_OUTPUT_TOKENS = 2048;
 const MAX_TOOL_ITERATIONS = 5;
+const SUMMARY_TOOL_NAME = 'recordConversationSummary';
+const SUMMARY_TOOL = {
+  name: SUMMARY_TOOL_NAME,
+  description:
+    'Record the updated narrative summary of an older Copilot conversation chunk.',
+  parameters: {
+    type: 'object',
+    properties: {
+      goal: { type: 'string' },
+      conclusions: { type: 'array', items: { type: 'string' } },
+      openItems: { type: 'array', items: { type: 'string' } }
+    },
+    required: ['goal', 'conclusions', 'openItems'],
+    additionalProperties: false
+  }
+};
+const SUMMARY_SYSTEM_PROMPT = [
+  'You maintain an internal summary of an older part of a Copilot accounts-receivable conversation.',
+  'Merge the existing summary (when provided) with the new messages and return the complete updated narrative through the tool.',
+  'Write goal, conclusions and openItems in Vietnamese, concise and factual. Preserve exact customer names, invoice numbers, identifiers, amounts and dates that appear in the messages; never invent facts.',
+  'Keep only durable goals, conclusions and unresolved items; drop greetings and transient chatter.'
+].join(' ');
 export const SYSTEM_PROMPT = [
   'You are Casso AR Copilot, the Casso AR assistant for accounts receivable and collections. When greeting or asked who you are, identify yourself by that exact name and concisely explain your purpose in Vietnamese: tra cứu khoản phải thu, theo dõi công nợ quá hạn, xem lịch sử thanh toán và soạn email nhắc thanh toán.',
   'Vietnamese is the default response language, including greetings and English-language input. Switch to English only when the user explicitly asks for English.',
@@ -638,6 +682,298 @@ export class CopilotChatUseCase {
     });
   }
 
+  private conversationSummaryEnabled(): boolean {
+    return (
+      (process.env.COPILOT_CONVERSATION_SUMMARY_ENABLED ?? '')
+        .trim()
+        .toLowerCase() !== 'false'
+    );
+  }
+
+  private async buildModelContext(
+    conversationId: string
+  ): Promise<AIChatMessage[]> {
+    const enabled = this.conversationSummaryEnabled();
+    let summaryBlock = '';
+    if (enabled) {
+      const state =
+        await this.conversationRepo.getContextSummaryState(conversationId);
+      const summary = parseStoredSummary(state?.summary);
+      summaryBlock = summary ? renderConversationSummaryBlock(summary) : '';
+    }
+    const [currentPending, latestResolved] = await Promise.all([
+      this.pendingActionRepo.findCurrentPending(conversationId),
+      this.pendingActionRepo.findLatestResolved(conversationId)
+    ]);
+    const pendingBlock = renderPendingActionBlock(
+      currentPending,
+      latestResolved
+    );
+    const recent = await this.conversationRepo.listRecentMessages(
+      conversationId,
+      RECENT_TAIL_MAX_MESSAGES
+    );
+    let tail = selectRecentTail(recent);
+    const assemble = (): AIChatMessage[] => {
+      const messages: AIChatMessage[] = [
+        { role: 'system', content: SYSTEM_PROMPT }
+      ];
+      if (summaryBlock) {
+        messages.push({ role: 'system', content: summaryBlock });
+      }
+      if (pendingBlock) {
+        messages.push({ role: 'system', content: pendingBlock });
+      }
+      messages.push(...this.toAiHistory(tail));
+      return messages;
+    };
+    const totalChars = (messages: AIChatMessage[]): number =>
+      messages.reduce(
+        (sum, message) =>
+          sum +
+          (message.content?.length ?? 0) +
+          (message.toolCalls ? JSON.stringify(message.toolCalls).length : 0),
+        0
+      );
+    let messages = assemble();
+    if (enabled && totalChars(messages) > HARD_CONTEXT_MAX_CHARS) {
+      await this.maintainConversationSummary(conversationId, 'emergency');
+      const refreshedState = await this.conversationRepo
+        .getContextSummaryState(conversationId)
+        .catch(() => null);
+      const refreshedSummary = parseStoredSummary(refreshedState?.summary);
+      summaryBlock = refreshedSummary
+        ? renderConversationSummaryBlock(refreshedSummary)
+        : summaryBlock;
+      messages = assemble();
+      while (totalChars(messages) > HARD_CONTEXT_MAX_CHARS && tail.length > 1) {
+        tail = tail.slice(1);
+        messages = assemble();
+      }
+    }
+    return messages;
+  }
+
+  private contextCursorFromState(
+    state: CopilotConversationContextState
+  ): CopilotContextCursor | null {
+    if (!state.coveredThroughMessageId || !state.coveredThroughCreatedAt) {
+      return null;
+    }
+    return {
+      id: state.coveredThroughMessageId,
+      createdAt: new Date(state.coveredThroughCreatedAt)
+    };
+  }
+
+  private async summarizeChunk(
+    existing: ConversationSummaryData | null,
+    chunk: CopilotMessageRecord[],
+    conversationId: string
+  ): Promise<{
+    goal: string;
+    conclusions: string[];
+    openItems: string[];
+  }> {
+    const startedAt = Date.now();
+    const model = process.env.AI_PROVIDER_MODEL ?? 'gpt-4o-mini';
+    try {
+      const response = await withTimeout(
+        this.aiProvider.createChatCompletion(
+          [
+            { role: 'system', content: SUMMARY_SYSTEM_PROMPT },
+            {
+              role: 'user',
+              content: JSON.stringify({
+                existingSummary: existing
+                  ? {
+                      goal: existing.goal,
+                      conclusions: existing.conclusions,
+                      openItems: existing.openItems
+                    }
+                  : null,
+                newMessages: chunk.map(renderChunkMessageForSummary)
+              })
+            }
+          ],
+          [SUMMARY_TOOL],
+          { toolChoice: 'required', maxOutputTokens: 1024 }
+        ),
+        MODEL_CALL_TIMEOUT_MS
+      );
+      try {
+        await this.usageLogRepo.log({
+          conversationId,
+          model,
+          promptVersion: SUMMARY_PROMPT_VERSION,
+          inputTokens: response.inputTokens,
+          outputTokens: response.outputTokens,
+          latencyMs: Date.now() - startedAt,
+          toolCallsCount: response.toolCalls.length,
+          isError: false
+        });
+      } catch {
+        // Usage logging is best-effort for summary calls; it must not fail maintenance.
+      }
+      const call = response.toolCalls.find(
+        (toolCall) => toolCall.name === SUMMARY_TOOL_NAME
+      );
+      const args = call ? asArguments(call.arguments) : {};
+      const toTextList = (value: unknown): string[] | null => {
+        if (!Array.isArray(value)) return null;
+        if (!value.every((item) => typeof item === 'string')) return null;
+        return value
+          .map((item) => sanitizeSummaryText(item, 300))
+          .filter(Boolean)
+          .slice(0, 20);
+      };
+      const goal =
+        typeof args.goal === 'string'
+          ? sanitizeSummaryText(args.goal, 1000)
+          : '';
+      const conclusions = toTextList(args.conclusions);
+      const openItems = toTextList(args.openItems);
+      if (!call || !goal || !conclusions || !openItems) {
+        throw new Error('Invalid conversation summary response');
+      }
+      return { goal, conclusions, openItems };
+    } catch (error) {
+      try {
+        await this.usageLogRepo.log({
+          conversationId,
+          model,
+          promptVersion: SUMMARY_PROMPT_VERSION,
+          inputTokens: null,
+          outputTokens: null,
+          latencyMs: Date.now() - startedAt,
+          toolCallsCount: 0,
+          isError: true
+        });
+      } catch {
+        // Best-effort only; the original summary error is what matters.
+      }
+      throw error;
+    }
+  }
+
+  private async maintainOneSummaryChunk(
+    conversationId: string,
+    mode: 'post-turn' | 'emergency'
+  ): Promise<boolean> {
+    const state =
+      await this.conversationRepo.getContextSummaryState(conversationId);
+    if (!state) return false;
+    const existingSummary = parseStoredSummary(state.summary);
+    const cursor =
+      state.summary != null && existingSummary === null
+        ? null
+        : this.contextCursorFromState(state);
+    if (mode === 'post-turn') {
+      const stats = await this.conversationRepo.countMessagesAfterCursor(
+        conversationId,
+        cursor
+      );
+      const softTriggered =
+        existingSummary !== null ||
+        stats.count > SUMMARY_SOFT_TRIGGER_MAX_MESSAGES ||
+        stats.chars > SUMMARY_SOFT_TRIGGER_MAX_CHARS;
+      const batchReady =
+        stats.count >= SUMMARY_BATCH_MIN_MESSAGES ||
+        stats.chars >= SUMMARY_BATCH_MIN_CHARS;
+      if (!softTriggered || !batchReady) return false;
+    }
+    const recent = await this.conversationRepo.listRecentMessages(
+      conversationId,
+      RECENT_TAIL_MAX_MESSAGES
+    );
+    const tail = selectRecentTail(recent);
+    const tailStart = tail[0];
+    const after = await this.conversationRepo.listMessagesAfterCursor(
+      conversationId,
+      cursor,
+      200
+    );
+    const candidates = tailStart
+      ? after.filter(
+          (message) =>
+            compareCursor(
+              { id: message.id, createdAt: new Date(message.createdAt) },
+              {
+                id: tailStart.id,
+                createdAt: new Date(tailStart.createdAt)
+              }
+            ) < 0
+        )
+      : after;
+    const chunk = selectSummaryChunk(candidates);
+    if (chunk.length === 0) return false;
+
+    const latestResolved = await this.pendingActionRepo
+      .findLatestResolved(conversationId)
+      .catch(() => null);
+    const extracted = extractConversationFacts(chunk, latestResolved);
+    const narrative = await this.summarizeChunk(
+      existingSummary,
+      chunk,
+      conversationId
+    );
+    const summary: ConversationSummaryData = {
+      version: 1,
+      goal: narrative.goal,
+      conclusions: narrative.conclusions,
+      openItems: narrative.openItems,
+      facts: mergeSummaryLines(existingSummary?.facts ?? [], extracted.facts),
+      toolCalls: mergeSummaryLines(
+        existingSummary?.toolCalls ?? [],
+        extracted.toolCalls
+      )
+    };
+    const last = chunk[chunk.length - 1];
+    return this.conversationRepo.persistConversationSummary(
+      conversationId,
+      state.summaryVersion,
+      summary,
+      { id: last.id, createdAt: new Date(last.createdAt) }
+    );
+  }
+
+  private async maintainConversationSummary(
+    conversationId: string,
+    mode: 'post-turn' | 'emergency'
+  ): Promise<boolean> {
+    if (!this.conversationSummaryEnabled()) return false;
+    try {
+      const maxChunks = mode === 'emergency' ? 3 : 1;
+      let maintained = false;
+      for (let index = 0; index < maxChunks; index += 1) {
+        const didMaintain = await this.maintainOneSummaryChunk(
+          conversationId,
+          mode
+        );
+        if (!didMaintain) break;
+        maintained = true;
+      }
+      return maintained;
+    } catch (error) {
+      const user = this.tenantContext.getCurrentUser();
+      this.logger.warn({
+        message: 'Copilot conversation summary maintenance failed',
+        conversationId,
+        organizationId: user?.organizationId,
+        userId: user?.userId,
+        error: error instanceof Error ? error.stack : String(error)
+      });
+      return false;
+    }
+  }
+
+  private triggerConversationSummaryMaintenance(conversationId: string): void {
+    if (!this.conversationSummaryEnabled()) return;
+    void this.maintainConversationSummary(conversationId, 'post-turn').catch(
+      () => undefined
+    );
+  }
+
   async execute(input: CopilotChatInput): Promise<CopilotChatResult> {
     const user = this.tenantContext.getCurrentUser();
     if (!user) {
@@ -652,12 +988,9 @@ export class CopilotChatUseCase {
 
     await this.persistUserMessage(input, user);
 
-    const messages: AIChatMessage[] = [
-      { role: 'system', content: SYSTEM_PROMPT },
-      ...this.toAiHistory(
-        await this.conversationRepo.listMessages(input.conversationId)
-      )
-    ];
+    const messages: AIChatMessage[] = await this.buildModelContext(
+      input.conversationId
+    );
     const tools = this.toolRegistry.getTools(
       canSendReminders,
       canAllocatePayments
@@ -718,6 +1051,7 @@ export class CopilotChatUseCase {
             return { pendingAction: action, saved: message };
           }
         );
+        this.triggerConversationSummaryMaintenance(input.conversationId);
         return { message: saved, pendingAction };
       }
 
@@ -732,6 +1066,7 @@ export class CopilotChatUseCase {
               : null,
           createdAt: new Date()
         });
+        this.triggerConversationSummaryMaintenance(input.conversationId);
         return { message: saved, pendingAction: null };
       }
 
@@ -805,12 +1140,9 @@ export class CopilotChatUseCase {
         Permission.PAYMENT_ALLOCATE
       );
 
-      const messages: AIChatMessage[] = [
-        { role: 'system', content: SYSTEM_PROMPT },
-        ...this.toAiHistory(
-          await this.conversationRepo.listMessages(input.conversationId)
-        )
-      ];
+      const messages: AIChatMessage[] = await this.buildModelContext(
+        input.conversationId
+      );
       const tools = this.toolRegistry.getTools(
         canSendReminders,
         canAllocatePayments
@@ -907,6 +1239,7 @@ export class CopilotChatUseCase {
               return { pendingAction: action, saved: message };
             }
           );
+          this.triggerConversationSummaryMaintenance(input.conversationId);
           yield { type: 'done', message: saved, pendingAction };
           return;
         }
@@ -922,6 +1255,7 @@ export class CopilotChatUseCase {
                 : null,
             createdAt: new Date()
           });
+          this.triggerConversationSummaryMaintenance(input.conversationId);
           yield { type: 'done', message: saved, pendingAction: null };
           return;
         }

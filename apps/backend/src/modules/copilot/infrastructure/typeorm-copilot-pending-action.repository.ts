@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager } from 'typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { BaseRepository } from '../../../common/tenancy/base.repository';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import type {
@@ -142,5 +142,55 @@ export class TypeOrmCopilotPendingActionRepository
       map.set(row.payload.draftId, toDomain(row));
     }
     return map;
+  }
+
+  async findCurrentPending(
+    conversationId: string,
+  ): Promise<CopilotPendingAction | null> {
+    const organizationId = this.tenantContext.getOrganizationId();
+    const rows = await this.ormRepo.find({
+      select: {
+        id: true,
+        organizationId: true,
+        conversationId: true,
+        actionType: true,
+        payload: true,
+        status: true,
+        createdAt: true,
+        resolvedAt: true,
+        resolvedByUserId: true,
+      },
+      where: { organizationId, conversationId, status: 'PENDING' },
+      order: { createdAt: 'DESC' },
+      take: 1,
+    });
+    return rows[0] ? toDomain(rows[0]) : null;
+  }
+
+  async findLatestResolved(
+    conversationId: string,
+  ): Promise<CopilotPendingAction | null> {
+    const organizationId = this.tenantContext.getOrganizationId();
+    const rows = await this.ormRepo.find({
+      select: {
+        id: true,
+        organizationId: true,
+        conversationId: true,
+        actionType: true,
+        payload: true,
+        status: true,
+        createdAt: true,
+        resolvedAt: true,
+        resolvedByUserId: true,
+      },
+      where: {
+        organizationId,
+        conversationId,
+        status: Not('PENDING'),
+      },
+      order: { resolvedAt: 'DESC', createdAt: 'DESC' },
+      take: 1,
+    });
+    return rows[0] ? toDomain(rows[0]) : null;
   }
 }

@@ -35,6 +35,33 @@ export interface CopilotMessageRecord {
   isPartial?: boolean;
 }
 
+export interface CopilotSummaryLine {
+  key: string;
+  text: string;
+}
+
+export interface ConversationSummaryData {
+  version: 1;
+  goal: string;
+  conclusions: string[];
+  openItems: string[];
+  facts: CopilotSummaryLine[];
+  toolCalls: CopilotSummaryLine[];
+}
+
+export interface CopilotContextCursor {
+  id: string;
+  createdAt: Date;
+}
+
+export interface CopilotConversationContextState {
+  summary: unknown;
+  coveredThroughMessageId: string | null;
+  coveredThroughCreatedAt: Date | null;
+  summaryUpdatedAt: Date | null;
+  summaryVersion: number;
+}
+
 export interface ICopilotConversationRepository {
   findOrCreate(
     conversationId: string,
@@ -49,6 +76,28 @@ export interface ICopilotConversationRepository {
     limit: number,
   ): Promise<{ items: CopilotConversationSummary[]; total: number }>;
   listMessages(conversationId: string): Promise<CopilotMessageRecord[]>;
+  getContextSummaryState(
+    conversationId: string,
+  ): Promise<CopilotConversationContextState | null>;
+  listRecentMessages(
+    conversationId: string,
+    limit: number,
+  ): Promise<CopilotMessageRecord[]>;
+  listMessagesAfterCursor(
+    conversationId: string,
+    cursor: CopilotContextCursor | null,
+    limit: number,
+  ): Promise<CopilotMessageRecord[]>;
+  countMessagesAfterCursor(
+    conversationId: string,
+    cursor: CopilotContextCursor | null,
+  ): Promise<{ count: number; chars: number }>;
+  persistConversationSummary(
+    conversationId: string,
+    expectedVersion: number,
+    summary: ConversationSummaryData,
+    coveredThrough: CopilotContextCursor,
+  ): Promise<boolean>;
   appendMessage(
     message: Omit<CopilotMessageRecord, 'id' | 'organizationId'>,
     manager?: EntityManager,
