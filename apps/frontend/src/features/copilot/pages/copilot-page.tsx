@@ -486,7 +486,7 @@ export function CopilotPage() {
             <form
               onSubmit={onSubmit}
               data-testid="copilot-composer"
-              className="mx-3 mb-3 mt-3 flex gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
+              className="mx-3 mb-3 mt-3 flex gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
             >
               <Input
                 ref={composerRef}

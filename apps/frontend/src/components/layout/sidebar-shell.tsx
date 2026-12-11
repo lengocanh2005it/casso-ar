@@ -90,7 +90,7 @@ export function SidebarShell({
           const Icon = item.icon;
           const previewActive = activePath === item.to;
           const baseLinkClassName =
-            'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 transition-[background-color,color] duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:bg-primary/5 pointer-hover:hover:text-primary';
+            'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 transition-[background-color,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none pointer-hover:hover:bg-primary/5 pointer-hover:hover:text-primary';
           const activeLinkClassName =
             'bg-primary/10 font-medium text-primary ring-1 ring-primary/15';
           const linkContent = (
