@@ -47,6 +47,8 @@ import {
   extractConversationFacts,
   HARD_CONTEXT_MAX_CHARS,
   mergeSummaryLines,
+  messageCharLength,
+  normalizeSummaryText,
   parseStoredSummary,
   RECENT_TAIL_MAX_MESSAGES,
   renderChunkMessageForSummary,
@@ -57,7 +59,6 @@ import {
   SUMMARY_PROMPT_VERSION,
   SUMMARY_SOFT_TRIGGER_MAX_CHARS,
   SUMMARY_SOFT_TRIGGER_MAX_MESSAGES,
-  sanitizeSummaryText,
   selectRecentTail,
   selectSummaryChunk
 } from './conversation-summary';
@@ -695,9 +696,11 @@ export class CopilotChatUseCase {
   ): Promise<AIChatMessage[]> {
     const enabled = this.conversationSummaryEnabled();
     let summaryBlock = '';
+    let hasCoveredHistory = false;
     if (enabled) {
       const state =
         await this.conversationRepo.getContextSummaryState(conversationId);
+      hasCoveredHistory = state?.coveredThroughMessageId != null;
       const summary = parseStoredSummary(state?.summary);
       summaryBlock = summary ? renderConversationSummaryBlock(summary) : '';
     }
@@ -709,11 +712,16 @@ export class CopilotChatUseCase {
       currentPending,
       latestResolved
     );
+    // Before any history is covered by a summary, keep the pre-feature window
+    // (newest 20) so short conversations behave exactly as they did before.
+    const useLegacyWindow = !summaryBlock && !hasCoveredHistory;
     const recent = await this.conversationRepo.listRecentMessages(
       conversationId,
-      RECENT_TAIL_MAX_MESSAGES
+      useLegacyWindow ? 20 : RECENT_TAIL_MAX_MESSAGES
     );
-    let tail = selectRecentTail(recent);
+    let tail = useLegacyWindow
+      ? selectRecentTail(recent, 20, HARD_CONTEXT_MAX_CHARS)
+      : selectRecentTail(recent);
     const assemble = (): AIChatMessage[] => {
       const messages: AIChatMessage[] = [
         { role: 'system', content: SYSTEM_PROMPT }
@@ -736,16 +744,20 @@ export class CopilotChatUseCase {
         0
       );
     let messages = assemble();
-    if (enabled && totalChars(messages) > HARD_CONTEXT_MAX_CHARS) {
-      await this.maintainConversationSummary(conversationId, 'emergency');
-      const refreshedState = await this.conversationRepo
-        .getContextSummaryState(conversationId)
-        .catch(() => null);
-      const refreshedSummary = parseStoredSummary(refreshedState?.summary);
-      summaryBlock = refreshedSummary
-        ? renderConversationSummaryBlock(refreshedSummary)
-        : summaryBlock;
-      messages = assemble();
+    if (totalChars(messages) > HARD_CONTEXT_MAX_CHARS) {
+      if (enabled) {
+        await this.maintainConversationSummary(conversationId, 'emergency');
+        const refreshedState = await this.conversationRepo
+          .getContextSummaryState(conversationId)
+          .catch(() => null);
+        const refreshedSummary = parseStoredSummary(refreshedState?.summary);
+        summaryBlock = refreshedSummary
+          ? renderConversationSummaryBlock(refreshedSummary)
+          : summaryBlock;
+        messages = assemble();
+      }
+      // The hard cap holds even with the kill switch off: shrink the tail at
+      // message boundaries until the assembled context fits.
       while (totalChars(messages) > HARD_CONTEXT_MAX_CHARS && tail.length > 1) {
         tail = tail.slice(1);
         messages = assemble();
@@ -822,19 +834,17 @@ export class CopilotChatUseCase {
       const toTextList = (value: unknown): string[] | null => {
         if (!Array.isArray(value)) return null;
         if (!value.every((item) => typeof item === 'string')) return null;
-        return value
-          .map((item) => sanitizeSummaryText(item, 300))
-          .filter(Boolean)
-          .slice(0, 20);
+        return value.map((item) => normalizeSummaryText(item)).filter(Boolean);
       };
       const goal =
-        typeof args.goal === 'string'
-          ? sanitizeSummaryText(args.goal, 1000)
-          : '';
+        typeof args.goal === 'string' ? normalizeSummaryText(args.goal) : '';
       const conclusions = toTextList(args.conclusions);
       const openItems = toTextList(args.openItems);
       if (!call || !goal || !conclusions || !openItems) {
-        throw new Error('Invalid conversation summary response');
+        throw new AppError(
+          ErrorCode.INTERNAL_SERVER_ERROR,
+          'Invalid conversation summary response'
+        );
       }
       return { goal, conclusions, openItems };
     } catch (error) {
@@ -868,26 +878,39 @@ export class CopilotChatUseCase {
       state.summary != null && existingSummary === null
         ? null
         : this.contextCursorFromState(state);
-    if (mode === 'post-turn') {
-      const stats = await this.conversationRepo.countMessagesAfterCursor(
-        conversationId,
-        cursor
-      );
-      const softTriggered =
-        existingSummary !== null ||
-        stats.count > SUMMARY_SOFT_TRIGGER_MAX_MESSAGES ||
-        stats.chars > SUMMARY_SOFT_TRIGGER_MAX_CHARS;
-      const batchReady =
-        stats.count >= SUMMARY_BATCH_MIN_MESSAGES ||
-        stats.chars >= SUMMARY_BATCH_MIN_CHARS;
-      if (!softTriggered || !batchReady) return false;
-    }
     const recent = await this.conversationRepo.listRecentMessages(
       conversationId,
       RECENT_TAIL_MAX_MESSAGES
     );
     const tail = selectRecentTail(recent);
     const tailStart = tail[0];
+    if (mode === 'post-turn') {
+      // The batch floor counts only the not-yet-summarized segment before the
+      // tail; counting the tail too would call the summarizer every turn once
+      // a summary exists.
+      const eligible = await this.conversationRepo.countMessagesAfterCursor(
+        conversationId,
+        cursor,
+        tailStart
+          ? {
+              id: tailStart.id,
+              createdAt: new Date(tailStart.createdAt)
+            }
+          : null
+      );
+      const tailChars = tail.reduce(
+        (sum, message) => sum + messageCharLength(message),
+        0
+      );
+      const softTriggered =
+        existingSummary !== null ||
+        eligible.count + tail.length > SUMMARY_SOFT_TRIGGER_MAX_MESSAGES ||
+        eligible.chars + tailChars > SUMMARY_SOFT_TRIGGER_MAX_CHARS;
+      const batchReady =
+        eligible.count >= SUMMARY_BATCH_MIN_MESSAGES ||
+        eligible.chars >= SUMMARY_BATCH_MIN_CHARS;
+      if (!softTriggered || !batchReady) return false;
+    }
     const after = await this.conversationRepo.listMessagesAfterCursor(
       conversationId,
       cursor,
@@ -908,33 +931,52 @@ export class CopilotChatUseCase {
     const chunk = selectSummaryChunk(candidates);
     if (chunk.length === 0) return false;
 
-    const latestResolved = await this.pendingActionRepo
-      .findLatestResolved(conversationId)
-      .catch(() => null);
-    const extracted = extractConversationFacts(chunk, latestResolved);
-    const narrative = await this.summarizeChunk(
-      existingSummary,
-      chunk,
-      conversationId
-    );
-    const summary: ConversationSummaryData = {
-      version: 1,
-      goal: narrative.goal,
-      conclusions: narrative.conclusions,
-      openItems: narrative.openItems,
-      facts: mergeSummaryLines(existingSummary?.facts ?? [], extracted.facts),
-      toolCalls: mergeSummaryLines(
-        existingSummary?.toolCalls ?? [],
-        extracted.toolCalls
-      )
-    };
-    const last = chunk[chunk.length - 1];
-    return this.conversationRepo.persistConversationSummary(
-      conversationId,
-      state.summaryVersion,
-      summary,
-      { id: last.id, createdAt: new Date(last.createdAt) }
-    );
+    try {
+      const latestResolved = await this.pendingActionRepo
+        .findLatestResolved(conversationId)
+        .catch(() => null);
+      const extracted = extractConversationFacts(chunk, latestResolved);
+      const narrative = await this.summarizeChunk(
+        existingSummary,
+        chunk,
+        conversationId
+      );
+      const summary: ConversationSummaryData = {
+        version: 1,
+        goal: narrative.goal,
+        conclusions: narrative.conclusions,
+        openItems: narrative.openItems,
+        facts: mergeSummaryLines(existingSummary?.facts ?? [], extracted.facts),
+        toolCalls: mergeSummaryLines(
+          existingSummary?.toolCalls ?? [],
+          extracted.toolCalls
+        )
+      };
+      const last = chunk[chunk.length - 1];
+      return await this.conversationRepo.persistConversationSummary(
+        conversationId,
+        state.summaryVersion,
+        summary,
+        { id: last.id, createdAt: new Date(last.createdAt) }
+      );
+    } catch (error) {
+      const user = this.tenantContext.getCurrentUser();
+      this.logger.warn({
+        message: 'Copilot conversation summary chunk failed',
+        conversationId,
+        organizationId: user?.organizationId,
+        userId: user?.userId,
+        requestId: user?.requestId,
+        mode,
+        chunkMessages: chunk.length,
+        chunkChars: chunk.reduce(
+          (sum, message) => sum + messageCharLength(message),
+          0
+        ),
+        error: error instanceof Error ? error.stack : String(error)
+      });
+      return false;
+    }
   }
 
   private async maintainConversationSummary(
@@ -961,6 +1003,8 @@ export class CopilotChatUseCase {
         conversationId,
         organizationId: user?.organizationId,
         userId: user?.userId,
+        requestId: user?.requestId,
+        mode,
         error: error instanceof Error ? error.stack : String(error)
       });
       return false;

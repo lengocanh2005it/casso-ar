@@ -1,4 +1,4 @@
-import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryColumn, VersionColumn } from 'typeorm';
 import type { ConversationSummaryData } from '../application/conversation-repository.port';
 
 @Entity({ name: 'copilot_conversations' })
@@ -34,6 +34,6 @@ export class CopilotConversationOrmEntity {
   @Column({ type: 'timestamptz', nullable: true })
   summaryUpdatedAt: Date | null;
 
-  @Column({ type: 'int', default: 0 })
+  @VersionColumn()
   summaryVersion: number;
 }

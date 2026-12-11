@@ -2330,19 +2330,19 @@ describe('CopilotChatUseCase', () => {
     );
   });
 
-  it('sends recent tail plus live pending state in ModelContext instead of listMessages (#542)', async () => {
+  it('sends legacy newest-20 window plus live pending state before any summary exists (#542)', async () => {
     const base = Date.parse('2026-12-11T00:00:00Z');
-    const history = Array.from({ length: 15 }, (_, index) => ({
+    const history = Array.from({ length: 25 }, (_, index) => ({
       id: `m${index + 1}`,
       organizationId: 'org-1',
       conversationId: 'conversation-1',
       role: index % 2 === 1 ? 'ASSISTANT' : 'USER',
       content: `tin-${index + 1}`,
       toolCalls:
-        index === 13
+        index === 23
           ? [
               {
-                id: 'call-14',
+                id: 'call-24',
                 name: 'getReceivableSummary',
                 input: { customerId: 'cust-1' },
                 output: { remainingAmount: 5000000 }
@@ -2384,7 +2384,7 @@ describe('CopilotChatUseCase', () => {
           invoiceNumber: 'HD-9'
         },
         status: 'PENDING',
-        createdAt: new Date(base),
+        createdAt: new Date(),
         resolvedAt: null,
         resolvedByUserId: null
       }),
@@ -2427,7 +2427,7 @@ describe('CopilotChatUseCase', () => {
 
     await useCase.execute({
       conversationId: 'conversation-1',
-      userMessage: 'tin-15'
+      userMessage: 'tin-25'
     });
 
     const sent = aiProvider.createChatCompletion.mock.calls[0][0];
@@ -2436,9 +2436,9 @@ describe('CopilotChatUseCase', () => {
     );
     expect(sent[0]).toEqual({ role: 'system', content: SYSTEM_PROMPT });
     expect(conversationRepo.listMessages).not.toHaveBeenCalled();
-    expect(contents).not.toContain('tin-3');
-    expect(contents.indexOf('tin-4')).toBeGreaterThan(-1);
-    expect(contents.indexOf('tin-4')).toBeLessThan(contents.indexOf('tin-15'));
+    expect(contents).not.toContain('tin-5');
+    expect(contents.indexOf('tin-6')).toBeGreaterThan(-1);
+    expect(contents.indexOf('tin-6')).toBeLessThan(contents.indexOf('tin-25'));
     const pendingBlock = contents.find((content: string) =>
       content.includes('SEND_REMINDER_EMAIL')
     );
@@ -2452,7 +2452,7 @@ describe('CopilotChatUseCase', () => {
           content: string | null;
         }) =>
           message.role === 'tool' &&
-          message.toolCallId === 'call-14' &&
+          message.toolCallId === 'call-24' &&
           (message.content ?? '').includes('5000000')
       )
     ).toBe(true);
@@ -2857,6 +2857,11 @@ describe('CopilotChatUseCase', () => {
     await flushSummaryMaintenance();
 
     expect(conversationRepo.persistConversationSummary).not.toHaveBeenCalled();
+    expect(conversationRepo.countMessagesAfterCursor).toHaveBeenCalledWith(
+      'conversation-1',
+      expect.objectContaining({ id: 'chunk-2' }),
+      expect.objectContaining({ id: 'm-current' })
+    );
     const summaryCalls = aiProvider.createChatCompletion.mock.calls.filter(
       (call) => call[1]?.[0]?.name === 'recordConversationSummary'
     );
@@ -3060,5 +3065,39 @@ describe('CopilotChatUseCase', () => {
     expect(totalChars).toBeLessThanOrEqual(48000);
     expect(JSON.stringify(sent)).not.toContain(huge.slice(0, 1000));
     expect(sent.map((m) => m.content)).toContain('câu hiện tại');
+  });
+
+  it('still shrinks the tail at the hard cap when the kill switch is off (#542)', async () => {
+    const previous = process.env.COPILOT_CONVERSATION_SUMMARY_ENABLED;
+    process.env.COPILOT_CONVERSATION_SUMMARY_ENABLED = 'false';
+    try {
+      const { useCase, aiProvider, huge } = setupHardCapScenario();
+
+      await useCase.execute({
+        conversationId: 'conversation-1',
+        userMessage: 'câu hiện tại'
+      });
+
+      const summaryCalls = aiProvider.createChatCompletion.mock.calls.filter(
+        (call) => call[1]?.[0]?.name === 'recordConversationSummary'
+      );
+      expect(summaryCalls).toHaveLength(0);
+      const sent = aiProvider.createChatCompletion.mock.calls[0][0] as Array<{
+        content: string | null;
+      }>;
+      const totalChars = sent.reduce(
+        (sum, message) => sum + (message.content?.length ?? 0),
+        0
+      );
+      expect(totalChars).toBeLessThanOrEqual(48000);
+      expect(JSON.stringify(sent)).not.toContain(huge.slice(0, 1000));
+      expect(sent.map((m) => m.content)).toContain('câu hiện tại');
+    } finally {
+      if (previous === undefined) {
+        delete process.env.COPILOT_CONVERSATION_SUMMARY_ENABLED;
+      } else {
+        process.env.COPILOT_CONVERSATION_SUMMARY_ENABLED = previous;
+      }
+    }
   });
 });

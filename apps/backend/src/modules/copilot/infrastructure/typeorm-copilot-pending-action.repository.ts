@@ -12,6 +12,18 @@ import type {
 } from '../application/pending-action-repository.port';
 import { CopilotPendingActionOrmEntity } from './copilot-pending-action.orm-entity';
 
+const PENDING_ACTION_SELECT = {
+  id: true,
+  organizationId: true,
+  conversationId: true,
+  actionType: true,
+  payload: true,
+  status: true,
+  createdAt: true,
+  resolvedAt: true,
+  resolvedByUserId: true,
+} as const;
+
 function toDomain(row: CopilotPendingActionOrmEntity): CopilotPendingAction {
   return {
     id: row.id,
@@ -147,50 +159,28 @@ export class TypeOrmCopilotPendingActionRepository
   async findCurrentPending(
     conversationId: string,
   ): Promise<CopilotPendingAction | null> {
-    const organizationId = this.tenantContext.getOrganizationId();
-    const rows = await this.ormRepo.find({
-      select: {
-        id: true,
-        organizationId: true,
-        conversationId: true,
-        actionType: true,
-        payload: true,
-        status: true,
-        createdAt: true,
-        resolvedAt: true,
-        resolvedByUserId: true,
+    const rows = await this.scopedFindMany(
+      { conversationId, status: 'PENDING' },
+      {
+        select: PENDING_ACTION_SELECT,
+        order: { createdAt: 'DESC' },
+        take: 1,
       },
-      where: { organizationId, conversationId, status: 'PENDING' },
-      order: { createdAt: 'DESC' },
-      take: 1,
-    });
+    );
     return rows[0] ? toDomain(rows[0]) : null;
   }
 
   async findLatestResolved(
     conversationId: string,
   ): Promise<CopilotPendingAction | null> {
-    const organizationId = this.tenantContext.getOrganizationId();
-    const rows = await this.ormRepo.find({
-      select: {
-        id: true,
-        organizationId: true,
-        conversationId: true,
-        actionType: true,
-        payload: true,
-        status: true,
-        createdAt: true,
-        resolvedAt: true,
-        resolvedByUserId: true,
+    const rows = await this.scopedFindMany(
+      { conversationId, status: Not('PENDING') },
+      {
+        select: PENDING_ACTION_SELECT,
+        order: { resolvedAt: 'DESC', createdAt: 'DESC' },
+        take: 1,
       },
-      where: {
-        organizationId,
-        conversationId,
-        status: Not('PENDING'),
-      },
-      order: { resolvedAt: 'DESC', createdAt: 'DESC' },
-      take: 1,
-    });
+    );
     return rows[0] ? toDomain(rows[0]) : null;
   }
 }

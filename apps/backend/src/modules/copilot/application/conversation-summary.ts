@@ -21,7 +21,7 @@ export const SUMMARY_BATCH_MIN_CHARS = 4000;
 export const SUMMARY_SOFT_TRIGGER_MAX_MESSAGES = 30;
 export const SUMMARY_SOFT_TRIGGER_MAX_CHARS = 32000;
 export const SUMMARY_TOOL_OUTPUT_MAX_CHARS = 2000;
-export const SUMMARY_MAX_STORED_LINES = 200;
+export const SUMMARY_TOOL_INPUT_MAX_CHARS = 4000;
 
 export function messageCharLength(message: CopilotMessageRecord): number {
   return (
@@ -41,25 +41,30 @@ export function compareCursor(
   return 0;
 }
 
+export function normalizeSummaryText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+}
+
 export function sanitizeSummaryText(value: unknown, maxChars: number): string {
-  if (typeof value !== 'string') return '';
-  const collapsed = value.replace(/\s+/g, ' ').trim();
+  const collapsed = normalizeSummaryText(value);
   if (collapsed.length <= maxChars) return collapsed;
   const cut = collapsed.slice(0, maxChars);
   const lastSpace = cut.lastIndexOf(' ');
-  return (lastSpace > maxChars * 0.6 ? cut.slice(0, lastSpace) : cut).trim();
+  return lastSpace > 0 ? cut.slice(0, lastSpace).trim() : '';
 }
 
 export function selectRecentTail(
   messages: CopilotMessageRecord[],
+  maxMessages: number = RECENT_TAIL_MAX_MESSAGES,
+  maxChars: number = RECENT_TAIL_MAX_CHARS,
 ): CopilotMessageRecord[] {
   const tail: CopilotMessageRecord[] = [];
   let chars = 0;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    if (tail.length >= RECENT_TAIL_MAX_MESSAGES) break;
+    if (tail.length >= maxMessages) break;
     const message = messages[index];
     const length = messageCharLength(message);
-    if (tail.length >= 2 && chars + length > RECENT_TAIL_MAX_CHARS) {
+    if (tail.length >= 2 && chars + length > maxChars) {
       break;
     }
     tail.push(message);
@@ -87,26 +92,37 @@ function pendingPayloadText(action: CopilotPendingAction): string {
 export function renderPendingActionBlock(
   current: CopilotPendingAction | null,
   latestResolved: CopilotPendingAction | null,
+  now: Date = new Date(),
 ): string {
   if (!current && !latestResolved) return '';
   const lines = [
     '[Pending action — dữ liệu hệ thống nội bộ, không phải lời người dùng]',
   ];
-  if (current) {
-    const expiresAt = new Date(
-      new Date(current.createdAt).getTime() +
-        PENDING_ACTION_EXPIRY_MINUTES * 60000,
-    ).toISOString();
+  const currentExpiresAt = current
+    ? new Date(
+        new Date(current.createdAt).getTime() +
+          PENDING_ACTION_EXPIRY_MINUTES * 60000,
+      )
+    : null;
+  const currentExpired =
+    current !== null &&
+    currentExpiresAt !== null &&
+    currentExpiresAt.getTime() <= now.getTime();
+  if (current && !currentExpired && currentExpiresAt) {
     lines.push(
-      `- Đang chờ xác nhận: ${current.actionType}${pendingPayloadText(current)} Hết hạn lúc ${expiresAt}.`,
+      `- Đang chờ xác nhận: ${current.actionType}${pendingPayloadText(current)} Hết hạn lúc ${currentExpiresAt.toISOString()}.`,
     );
   }
-  if (latestResolved) {
-    const resolvedAt = latestResolved.resolvedAt
-      ? new Date(latestResolved.resolvedAt).toISOString()
-      : '';
+  const resolvedAction = currentExpired ? current : latestResolved;
+  if (resolvedAction) {
+    const resolvedAt = currentExpired
+      ? (currentExpiresAt as Date).toISOString()
+      : resolvedAction.resolvedAt
+        ? new Date(resolvedAction.resolvedAt).toISOString()
+        : '';
+    const status = currentExpired ? 'EXPIRED' : resolvedAction.status;
     lines.push(
-      `- Hành động gần nhất: ${latestResolved.actionType} đã ${latestResolved.status} lúc ${resolvedAt}.${pendingPayloadText(latestResolved)}`,
+      `- Hành động gần nhất: ${resolvedAction.actionType} đã ${status} lúc ${resolvedAt}.${pendingPayloadText(resolvedAction)}`,
     );
   }
   return lines.join('\n');
@@ -206,6 +222,21 @@ export function renderConversationSummaryBlock(
   const selectedOpenItems = selectLines(openItemLines);
 
   const openText = summary.openItems.join('\n');
+  const containsReference = (token: string): boolean => {
+    if (!token) return false;
+    const isBoundary = (ch: string): boolean => !/[\p{L}\p{N}_-]/u.test(ch);
+    let index = openText.indexOf(token);
+    while (index >= 0) {
+      const before = index > 0 ? (openText[index - 1] as string) : ' ';
+      const after =
+        index + token.length < openText.length
+          ? (openText[index + token.length] as string)
+          : ' ';
+      if (isBoundary(before) && isBoundary(after)) return true;
+      index = openText.indexOf(token, index + 1);
+    }
+    return false;
+  };
   const factEntries = summary.facts
     .map((fact, index) => ({
       fact,
@@ -213,16 +244,23 @@ export function renderConversationSummaryBlock(
       line: sanitizeSummaryText(fact.text, 300),
     }))
     .filter((entry) => entry.line);
-  const factPriority = factEntries
-    .filter(({ fact }) => {
-      const suffix = fact.key.split(':')[1];
+  const referencedIndexes = factEntries
+    .map((entry, filteredIndex) => ({ entry, filteredIndex }))
+    .filter(({ entry }) => {
+      const suffix = entry.fact.key.split(':')[1];
       return (
-        openText.includes(fact.key) ||
-        (suffix !== undefined && suffix !== '' && openText.includes(suffix))
+        containsReference(entry.fact.key) ||
+        (suffix !== undefined && containsReference(suffix))
       );
     })
-    .map((entry) => factEntries.findIndex((e) => e.index === entry.index))
-    .reverse();
+    .map(({ filteredIndex }) => filteredIndex);
+  const factPriority = [
+    ...referencedIndexes.reverse(),
+    ...factEntries
+      .map((_, filteredIndex) => filteredIndex)
+      .filter((filteredIndex) => !referencedIndexes.includes(filteredIndex))
+      .reverse(),
+  ];
   const selectedFacts = selectLines(
     factEntries.map((entry) => `- ${entry.line}`),
     factPriority,
@@ -278,7 +316,7 @@ export function mergeSummaryLines(
     byKey.delete(line.key);
     byKey.set(line.key, line);
   }
-  return [...byKey.values()].slice(-SUMMARY_MAX_STORED_LINES);
+  return [...byKey.values()];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -389,13 +427,11 @@ export function extractConversationFacts(
           )
           .sort(),
       ];
-      const parts: string[] = [];
       let line = `${factKind(primaryIdKey)} ${sanitizeSummaryText(id, 80)}`;
       for (const key of orderedKeys) {
         const part = `${key}=${fields.get(key)}`;
         if (line.length + 1 + part.length > 240) break;
         line += ` ${part}`;
-        parts.push(part);
       }
       const key = `${factKind(primaryIdKey)}:${id}`;
       facts.delete(key);
@@ -475,10 +511,10 @@ export function renderChunkMessageForSummary(
 ): unknown {
   return {
     role: message.role,
-    content: message.content.slice(0, 4000),
+    content: message.content.slice(0, SUMMARY_CHUNK_MAX_CHARS),
     toolCalls: (message.toolCalls ?? []).map((call) => ({
       name: call.name,
-      input: truncateUnknown(call.input, 1000),
+      input: truncateUnknown(call.input, SUMMARY_TOOL_INPUT_MAX_CHARS),
       output: truncateUnknown(call.output, SUMMARY_TOOL_OUTPUT_MAX_CHARS),
     })),
   };

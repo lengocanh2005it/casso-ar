@@ -44,6 +44,22 @@ function toMessage(row: CopilotMessageOrmEntity): CopilotMessageRecord {
   };
 }
 
+const MESSAGE_SELECT = {
+  id: true,
+  organizationId: true,
+  conversationId: true,
+  role: true,
+  content: true,
+  toolCalls: true,
+  createdAt: true,
+  isPartial: true,
+} as const;
+
+const CURSOR_AFTER_PREDICATE =
+  '(message.createdAt > :cursorCreatedAt OR (message.createdAt = :cursorCreatedAt AND message.id > :cursorId))';
+const CURSOR_BEFORE_PREDICATE =
+  '(message.createdAt < :beforeCreatedAt OR (message.createdAt = :beforeCreatedAt AND message.id < :beforeId))';
+
 @Injectable()
 export class TypeOrmCopilotConversationRepository
   extends BaseRepository<CopilotConversationOrmEntity>
@@ -183,16 +199,7 @@ export class TypeOrmCopilotConversationRepository
     if (!conversation) return [];
 
     const rows = await this.messageRepo.find({
-      select: {
-        id: true,
-        organizationId: true,
-        conversationId: true,
-        role: true,
-        content: true,
-        toolCalls: true,
-        createdAt: true,
-        isPartial: true,
-      },
+      select: MESSAGE_SELECT,
       where: { conversationId, organizationId },
       order: { createdAt: 'DESC' },
       take: 20,
@@ -203,34 +210,34 @@ export class TypeOrmCopilotConversationRepository
   private async findOwnedConversation(
     conversationId: string,
   ): Promise<boolean> {
-    const organizationId = this.tenantContext.getOrganizationId();
     const userId = this.tenantContext.getCurrentUser()?.userId;
     if (!userId) {
       throw new AppError(ErrorCode.UNAUTHORIZED, 'Yêu cầu đăng nhập.');
     }
-    const conversation = await this.ormRepo.findOne({
-      select: { id: true },
-      where: { id: conversationId, organizationId, userId },
-    });
+    const conversation = await this.scopedFindOne(
+      { id: conversationId, userId },
+      { id: true },
+    );
     return conversation !== null;
   }
 
   async getContextSummaryState(
     conversationId: string,
   ): Promise<CopilotConversationContextState | null> {
-    if (!(await this.findOwnedConversation(conversationId))) return null;
-    const organizationId = this.tenantContext.getOrganizationId();
     const userId = this.tenantContext.getCurrentUser()?.userId;
-    const row = await this.ormRepo.findOne({
-      select: {
+    if (!userId) {
+      throw new AppError(ErrorCode.UNAUTHORIZED, 'Yêu cầu đăng nhập.');
+    }
+    const row = await this.scopedFindOne(
+      { id: conversationId, userId },
+      {
         conversationSummary: true,
         summaryCoveredThroughMessageId: true,
         summaryCoveredThroughCreatedAt: true,
         summaryUpdatedAt: true,
         summaryVersion: true,
       },
-      where: { id: conversationId, organizationId, userId },
-    });
+    );
     if (!row) return null;
     return {
       summary: row.conversationSummary,
@@ -248,16 +255,7 @@ export class TypeOrmCopilotConversationRepository
     if (!(await this.findOwnedConversation(conversationId))) return [];
     const organizationId = this.tenantContext.getOrganizationId();
     const rows = await this.messageRepo.find({
-      select: {
-        id: true,
-        organizationId: true,
-        conversationId: true,
-        role: true,
-        content: true,
-        toolCalls: true,
-        createdAt: true,
-        isPartial: true,
-      },
+      select: MESSAGE_SELECT,
       where: { conversationId, organizationId },
       order: { createdAt: 'DESC', id: 'DESC' },
       take: limit,
@@ -287,10 +285,10 @@ export class TypeOrmCopilotConversationRepository
         organizationId,
       });
     if (cursor) {
-      qb.andWhere(
-        '(message.createdAt > :cursorCreatedAt OR (message.createdAt = :cursorCreatedAt AND message.id > :cursorId))',
-        { cursorCreatedAt: cursor.createdAt, cursorId: cursor.id },
-      );
+      qb.andWhere(CURSOR_AFTER_PREDICATE, {
+        cursorCreatedAt: cursor.createdAt,
+        cursorId: cursor.id,
+      });
     }
     const rows = await qb
       .orderBy('message.createdAt', 'ASC')
@@ -303,6 +301,7 @@ export class TypeOrmCopilotConversationRepository
   async countMessagesAfterCursor(
     conversationId: string,
     cursor: CopilotContextCursor | null,
+    beforeCursor?: CopilotContextCursor | null,
   ): Promise<{ count: number; chars: number }> {
     if (!(await this.findOwnedConversation(conversationId))) {
       return { count: 0, chars: 0 };
@@ -320,10 +319,16 @@ export class TypeOrmCopilotConversationRepository
         organizationId,
       });
     if (cursor) {
-      qb.andWhere(
-        '(message.createdAt > :cursorCreatedAt OR (message.createdAt = :cursorCreatedAt AND message.id > :cursorId))',
-        { cursorCreatedAt: cursor.createdAt, cursorId: cursor.id },
-      );
+      qb.andWhere(CURSOR_AFTER_PREDICATE, {
+        cursorCreatedAt: cursor.createdAt,
+        cursorId: cursor.id,
+      });
+    }
+    if (beforeCursor) {
+      qb.andWhere(CURSOR_BEFORE_PREDICATE, {
+        beforeCreatedAt: beforeCursor.createdAt,
+        beforeId: beforeCursor.id,
+      });
     }
     const row = await qb.getRawOne<{ count: string; chars: string }>();
     return {
@@ -351,7 +356,6 @@ export class TypeOrmCopilotConversationRepository
         summaryCoveredThroughMessageId: coveredThrough.id,
         summaryCoveredThroughCreatedAt: coveredThrough.createdAt,
         summaryUpdatedAt: new Date(),
-        summaryVersion: expectedVersion + 1,
       })
       .where('id = :id', { id: conversationId })
       .andWhere('"organizationId" = :organizationId', { organizationId })

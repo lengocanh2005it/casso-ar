@@ -445,9 +445,9 @@ describe('Copilot TypeORM repositories', () => {
       '"summaryVersion" = :expectedVersion',
       { expectedVersion: 2 },
     );
-    expect(qb.set).toHaveBeenCalledWith(
-      expect.objectContaining({ summaryVersion: 3 }),
-    );
+    // The @VersionColumn is incremented by TypeORM's update builder itself;
+    // the CAS guard is the version predicate above, not a manual set.
+    expect(qb.set.mock.calls[0][0]).not.toHaveProperty('summaryVersion');
   });
 
   it('findCurrentPending and findLatestResolved read the scoped conversation state (#542)', async () => {

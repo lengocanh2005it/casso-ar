@@ -91,6 +91,7 @@ export interface ICopilotConversationRepository {
   countMessagesAfterCursor(
     conversationId: string,
     cursor: CopilotContextCursor | null,
+    beforeCursor?: CopilotContextCursor | null,
   ): Promise<{ count: number; chars: number }>;
   persistConversationSummary(
     conversationId: string,
