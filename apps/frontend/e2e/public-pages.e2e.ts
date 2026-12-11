@@ -42,6 +42,12 @@ test.describe('landing page', () => {
       /viewport-fit=cover/u,
     );
   });
+
+  test('never scrolls horizontally at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await openRoute(page, '/', LANDING_READY);
+    await assertNoHorizontalScroll(page);
+  });
 });
 
 test.describe('login page', () => {

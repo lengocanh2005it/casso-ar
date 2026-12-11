@@ -114,6 +114,20 @@ describe('LoginPage', () => {
     );
   });
 
+  it('shows an inline error instead of submitting when fields are empty', async () => {
+    renderLogin();
+
+    await waitFor(() => expect(screen.getByLabelText(/email/i)).toBeVisible());
+    fireEvent.click(screen.getByRole('button', { name: /đăng nhập/i }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('Vui lòng nhập email và mật khẩu.'),
+      ).toBeVisible(),
+    );
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
+
   it('tells a rate-limited user to wait instead of blaming their password', async () => {
     apiRequest.mockRejectedValue({
       response: { status: 429, data: { errorCode: 'RATE_LIMIT_EXCEEDED' } },

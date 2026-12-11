@@ -126,12 +126,14 @@ describe('ProductShowcase', () => {
   it('sizes the tab bar to fit its triggers so the pills are not clipped', () => {
     // The base TabsList pins itself to `h-9` (36px) and clips overflow on Y.
     // The pill triggers are 38px tall, so the top and bottom 1px of every
-    // pill was cut off and they read as squashed together. The bar now lets
-    // its height follow the triggers and stops clipping them.
+    // pill was cut off and they read as squashed together. The bar lets its
+    // height follow the triggers (h-auto), so nothing clips vertically;
+    // horizontally it scrolls inside the bar below ~320px instead of
+    // pushing the whole page wider.
     render(<ProductShowcase />);
 
     const list = screen.getByRole('tablist');
-    expect(list).toHaveClass('overflow-visible');
+    expect(list).toHaveClass('overflow-x-auto');
     expect(list).toHaveClass('group-data-[orientation=horizontal]/tabs:h-auto');
   });
 
