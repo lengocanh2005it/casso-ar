@@ -5,6 +5,8 @@ import {
   Delete,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -178,6 +180,7 @@ export class CopilotController {
   }
 
   @Post('drafts/:id/regenerate')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Regenerate a Copilot email draft proposal' })
   @ApiIdempotencyKey()
   @ApiOkResponse({ type: RegenerateCopilotDraftResponseDto })

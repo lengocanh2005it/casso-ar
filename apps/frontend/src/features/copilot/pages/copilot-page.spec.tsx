@@ -336,6 +336,7 @@ describe('CopilotPage', () => {
     fireEvent.change(composer, {
       target: { value: 'Soạn email nhắc cho An Phát' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn nháp' }));
     fireEvent.click(
       await screen.findByRole('combobox', { name: 'Giọng điệu nháp' }),
     );

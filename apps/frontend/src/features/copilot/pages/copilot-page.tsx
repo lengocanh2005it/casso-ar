@@ -12,6 +12,7 @@ import {
   Lock,
   Mail,
   PanelLeftOpen,
+  SlidersHorizontal,
   Sparkles,
   Square,
   X,
@@ -22,6 +23,12 @@ import { PageHeading } from '@/components/layout/page-heading';
 import { TooltipLabel } from '@/components/shared/tooltip-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import {
   Select,
   SelectContent,
@@ -509,71 +516,99 @@ export function CopilotPage() {
             <form
               onSubmit={onSubmit}
               data-testid="copilot-composer"
-              className="mx-3 mb-3 mt-3 flex flex-wrap gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+              className="mx-3 mb-3 mt-3 flex gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
             >
               {canSendManual && (
-                <>
-                  <Select
-                    value={draftTone ?? DRAFT_CHOICE_DEFAULT_VALUE}
-                    onValueChange={(value) =>
-                      setDraftTone(
-                        DRAFT_TONE_OPTIONS.find(
-                          (option) =>
-                            (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
-                            value,
-                        )?.value ?? null,
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      aria-label="Giọng điệu nháp"
-                      size="sm"
-                      className="w-40 shrink-0"
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Tùy chọn nháp"
+                      className="shrink-0"
                     >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DRAFT_TONE_OPTIONS.map((option) => (
-                        <SelectItem
-                          key={option.label}
-                          value={option.value ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                      <SlidersHorizontal
+                        aria-hidden="true"
+                        className="size-4"
+                      />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-56 space-y-3 p-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="composer-tone-select">
+                        Giọng điệu nháp
+                      </Label>
+                      <Select
+                        value={draftTone ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                        onValueChange={(value) =>
+                          setDraftTone(
+                            DRAFT_TONE_OPTIONS.find(
+                              (option) =>
+                                (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
+                                value,
+                            )?.value ?? null,
+                          )
+                        }
+                      >
+                        <SelectTrigger
+                          id="composer-tone-select"
+                          aria-label="Giọng điệu nháp"
+                          size="sm"
+                          className="w-full"
                         >
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Select
-                    value={draftLanguage ?? DRAFT_CHOICE_DEFAULT_VALUE}
-                    onValueChange={(value) =>
-                      setDraftLanguage(
-                        DRAFT_LANGUAGE_OPTIONS.find(
-                          (option) =>
-                            (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
-                            value,
-                        )?.value ?? null,
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      aria-label="Ngôn ngữ nháp"
-                      size="sm"
-                      className="w-40 shrink-0"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DRAFT_LANGUAGE_OPTIONS.map((option) => (
-                        <SelectItem
-                          key={option.label}
-                          value={option.value ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {DRAFT_TONE_OPTIONS.map((option) => (
+                            <SelectItem
+                              key={option.label}
+                              value={option.value ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                            >
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="composer-language-select">
+                        Ngôn ngữ nháp
+                      </Label>
+                      <Select
+                        value={draftLanguage ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                        onValueChange={(value) =>
+                          setDraftLanguage(
+                            DRAFT_LANGUAGE_OPTIONS.find(
+                              (option) =>
+                                (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
+                                value,
+                            )?.value ?? null,
+                          )
+                        }
+                      >
+                        <SelectTrigger
+                          id="composer-language-select"
+                          aria-label="Ngôn ngữ nháp"
+                          size="sm"
+                          className="w-full"
                         >
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {DRAFT_LANGUAGE_OPTIONS.map((option) => (
+                            <SelectItem
+                              key={option.label}
+                              value={option.value ?? DRAFT_CHOICE_DEFAULT_VALUE}
+                            >
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </PopoverContent>
+                </Popover>
               )}
               <Input
                 ref={composerRef}
