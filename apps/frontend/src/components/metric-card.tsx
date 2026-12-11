@@ -20,7 +20,7 @@ const BORDER_COLORS = {
 
 const LABEL_COLORS = {
   default: 'text-foreground',
-  success: 'text-success',
+  success: 'text-success-strong',
   warning: 'text-warning-strong',
   danger: 'text-destructive',
 } as const;

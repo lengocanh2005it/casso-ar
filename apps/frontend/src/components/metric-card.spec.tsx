@@ -29,7 +29,7 @@ describe('MetricCard', () => {
       />,
     );
 
-    expect(screen.getByText('Đã thu')).toHaveClass('text-success');
+    expect(screen.getByText('Đã thu')).toHaveClass('text-success-strong');
     expect(screen.getByText('30.000.000 ₫')).toBeInTheDocument();
   });
 
