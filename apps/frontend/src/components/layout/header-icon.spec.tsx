@@ -17,7 +17,7 @@ describe('HeaderIcon', () => {
 
     // The two used to resolve to the same classes, which made analytics and
     // AI pages read as the same surface as the landing page.
-    expect(screen.getByTestId('header-icon')).toHaveClass('text-info');
+    expect(screen.getByTestId('header-icon')).toHaveClass('text-info-strong');
     expect(screen.getByTestId('header-icon')).not.toHaveClass('text-primary');
     unmount();
 

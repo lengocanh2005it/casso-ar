@@ -30,9 +30,9 @@ function getInitials(name: string): string {
 // new color system.
 const TONE_CLASSES = [
   'bg-primary/10 text-primary',
-  'bg-success/10 text-success',
+  'bg-success/10 text-success-strong',
   'bg-warning/10 text-warning-strong',
-  'bg-info/10 text-info',
+  'bg-info/10 text-info-strong',
 ];
 
 function toneForName(name: string): string {

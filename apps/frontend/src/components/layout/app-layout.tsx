@@ -34,8 +34,8 @@ export function AppLayout() {
       >
         Đi tới nội dung
       </a>
-      <div className="fixed inset-0 flex h-dvh w-full overflow-hidden bg-app-canvas">
-        <div className="hidden h-full md:block">
+      <div className="fixed inset-0 flex h-dvh w-full overflow-hidden bg-app-canvas print:static print:h-auto print:overflow-visible print:bg-white">
+        <div className="hidden h-full print:hidden md:block">
           <Sidebar
             collapsed={collapsed}
             onToggleCollapsed={() => setCollapsed((v) => !v)}
@@ -46,7 +46,7 @@ export function AppLayout() {
           <nav
             data-testid="mobile-app-header"
             aria-label="Thanh điều hướng di động"
-            className="flex items-center gap-3 border-b border-border px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:hidden"
+            className="flex items-center gap-3 border-b border-border px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] print:hidden md:hidden"
           >
             <MobileSidebarWrapper />
             <span className="text-base font-semibold text-primary">
@@ -60,7 +60,7 @@ export function AppLayout() {
 
           <main
             id="main-content"
-            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 md:p-6 xl:p-8"
+            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 print:overflow-visible print:bg-white md:p-6 xl:p-8"
           >
             <div
               className={cn(

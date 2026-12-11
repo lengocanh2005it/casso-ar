@@ -14,11 +14,11 @@ export type HeaderIconTone =
 // pages stay distinguishable at a glance.
 const toneClasses: Record<HeaderIconTone, string> = {
   brand: 'bg-primary/10 text-primary',
-  info: 'bg-info/10 text-info',
-  success: 'bg-success/10 text-success',
+  info: 'bg-info/10 text-info-strong',
+  success: 'bg-success/10 text-success-strong',
   warning: 'bg-warning/15 text-warning-strong',
   danger: 'bg-destructive/10 text-destructive',
-  ai: 'bg-info/15 text-info',
+  ai: 'bg-info/15 text-info-strong',
 };
 
 export function HeaderIcon({
