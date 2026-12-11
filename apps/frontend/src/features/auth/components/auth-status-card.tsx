@@ -16,7 +16,7 @@ export function AuthStatusCard({
 }: AuthStatusCardProps) {
   return (
     <main className="flex min-h-svh items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/30 p-4 sm:p-6">
-      <div className="grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
+      <div className="grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
         <AuthPromiseAside />
         <div
           className={`mx-auto w-full space-y-5 rounded-xl border border-primary/10 bg-card p-6 text-center shadow-raised backdrop-blur sm:p-7 ${widthClassName}`}
