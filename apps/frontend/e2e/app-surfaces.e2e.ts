@@ -859,6 +859,7 @@ async function openCopilot(
   count: number,
   theme: 'light' | 'dark',
   bankingLinked = true,
+  turnsUsed = 2,
 ) {
   await page.addInitScript((conversationId) => {
     crypto.randomUUID = () =>
@@ -869,7 +870,9 @@ async function openCopilot(
     '/copilot',
     async (readyPage) => {
       await expect(
-        readyPage.getByText('Đã dùng 2/50 lượt Copilot trong tháng này'),
+        readyPage.getByText(
+          `Đã dùng ${turnsUsed}/50 lượt Copilot trong tháng này`,
+        ),
         // Attached, not visible: at short heights the pill is hidden by
         // design so the composer stays in the viewport.
       ).toBeAttached();
@@ -877,7 +880,7 @@ async function openCopilot(
     {
       'v1/copilot/usage': {
         body: {
-          turnsUsed: 2,
+          turnsUsed,
           turnsLimit: 50,
           periodStart: '2026-10-01',
           periodEnd: '2026-10-31',
@@ -1179,6 +1182,19 @@ test.describe('Copilot viewport layout', () => {
       ratio: 1,
     });
     await assertNoHorizontalScroll(page);
+  });
+
+  test('full quota disables the composer before sending', async ({ page }) => {
+    await openCopilot(page, 0, 'light', true, 50);
+    await expect(
+      page.getByText('Đã đạt giới hạn lượt Copilot trong tháng này.'),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: 'Nhập câu hỏi' }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Gửi', exact: true }),
+    ).toBeDisabled();
   });
 });
 
