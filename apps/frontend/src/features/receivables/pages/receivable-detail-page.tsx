@@ -108,7 +108,7 @@ export function ReceivableDetailPage() {
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                 <Link
                   to={`/customers/${receivable.customerId}`}
-                  className="min-w-0 font-medium wrap-anywhere text-foreground pointer-hover:hover:underline"
+                  className="inline-flex min-h-6 min-w-0 items-center font-medium wrap-anywhere text-foreground pointer-hover:hover:underline"
                 >
                   {customerName}
                 </Link>

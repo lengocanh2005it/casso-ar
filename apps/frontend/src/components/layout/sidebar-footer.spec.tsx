@@ -50,5 +50,8 @@ describe('SidebarFooter', () => {
     expect(
       screen.getByRole('button', { name: 'Đăng xuất' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Thông báo' }),
+    ).toBeInTheDocument();
   });
 });

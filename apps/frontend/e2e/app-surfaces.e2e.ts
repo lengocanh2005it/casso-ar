@@ -314,6 +314,24 @@ test.describe('account dialog', () => {
       ).toBeHidden();
     });
   }
+
+  test('keeps the notifications bell reachable in the desktop sidebar', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip(
+      (viewport?.width ?? 0) < 768,
+      'the sidebar bell is desktop-only; mobile uses the header bell',
+    );
+    await openDashboard(page, 0);
+    const bell = page
+      .getByRole('button', { name: 'Thông báo', exact: true })
+      .filter({ visible: true });
+    await expect(bell).toBeVisible();
+    await assertMinTapTarget(page, 'button[aria-label="Thông báo"]', 44);
+    await bell.click();
+    await expect(page.getByText('Không có thông báo mới.')).toBeVisible();
+  });
 });
 
 test.describe('dashboard viewport layout', () => {
@@ -347,6 +365,11 @@ test.describe('dashboard viewport layout', () => {
       if (theme === 'dark') await assertDarkModeContrast(page);
     });
   }
+
+  test('activity type link keeps a 24px target', async ({ page }) => {
+    await openDashboard(page, 1);
+    await assertMinTapTarget(page, 'a:text-is("Hoạt động khác")', 24);
+  });
 
   test('keeps exact large VND totals inside dashboard cards', async ({
     page,
@@ -847,7 +870,9 @@ async function openCopilot(
     async (readyPage) => {
       await expect(
         readyPage.getByText('Đã dùng 2/50 lượt Copilot trong tháng này'),
-      ).toBeVisible();
+        // Attached, not visible: at short heights the pill is hidden by
+        // design so the composer stays in the viewport.
+      ).toBeAttached();
     },
     {
       'v1/copilot/usage': {
@@ -1144,6 +1169,17 @@ test.describe('Copilot viewport layout', () => {
         .toBe(true);
     }
   });
+
+  test('composer stays in viewport at a short landscape height', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 360 });
+    await openCopilot(page, 0, 'light');
+    await expect(page.getByTestId('copilot-composer')).toBeInViewport({
+      ratio: 1,
+    });
+    await assertNoHorizontalScroll(page);
+  });
 });
 
 test.describe('notification panel interactions', () => {
@@ -1226,7 +1262,7 @@ test.describe('notification panel interactions', () => {
       await openNotifications(page, theme);
       await assertMinTapTarget(
         page,
-        'button[aria-label="Thông báo, 20 chưa đọc"]',
+        'button[aria-label="Thông báo, 20 chưa đọc"]:visible',
         44,
       );
       await assertMinTapTarget(
@@ -1788,6 +1824,11 @@ test.describe('operator viewport layout', () => {
         await expect(
           page.getByRole('link', { name: 'Thành viên' }).last(),
         ).toHaveAttribute('href', `/admin/organizations/org-${count}/members`);
+        await assertMinTapTarget(
+          page,
+          'a[href="/admin/organizations/org-1/members"]',
+          24,
+        );
       }
       await assertNoHorizontalScroll(page);
 
@@ -1795,6 +1836,7 @@ test.describe('operator viewport layout', () => {
       await expect(
         page.getByRole('heading', { name: 'Tổ chức 1' }),
       ).toBeVisible();
+      await assertMinTapTarget(page, 'a:text-is("← Tổ chức")', 24);
       if (count === 0) {
         await expect(page.getByText('Chưa có thành viên.')).toBeVisible();
       } else {

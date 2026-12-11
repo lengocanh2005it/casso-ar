@@ -184,8 +184,8 @@ export function CustomerDetailPage() {
                         to={`/receivables/${receivable.id}`}
                         className={
                           receivable.invoiceNumber
-                            ? 'min-w-0 font-medium wrap-anywhere text-primary pointer-hover:hover:underline'
-                            : 'min-w-0 font-medium wrap-anywhere text-muted-foreground pointer-hover:hover:underline'
+                            ? 'inline-flex min-h-6 min-w-0 items-center font-medium wrap-anywhere text-primary pointer-hover:hover:underline'
+                            : 'inline-flex min-h-6 min-w-0 items-center font-medium wrap-anywhere text-muted-foreground pointer-hover:hover:underline'
                         }
                       >
                         {getReceivableDisplayName(receivable.invoiceNumber)}

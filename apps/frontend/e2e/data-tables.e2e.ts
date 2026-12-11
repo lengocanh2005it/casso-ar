@@ -235,4 +235,32 @@ test.describe('data tables', () => {
     }
     await assertLongNameTooltip(page);
   });
+
+  test('customer and invoice name links keep a 24px target', async ({
+    page,
+  }) => {
+    await openDataTable(page, '/customers');
+    await assertMinTapTarget(page, 'a[href^="/customers/"]', 24);
+    await openDataTable(page, '/receivables');
+    await assertMinTapTarget(page, 'a[href^="/receivables/"]', 24);
+  });
+
+  test('customer detail bank-account actions stay inside the viewport', async ({
+    page,
+    viewport,
+  }) => {
+    await installDataTableApiFixture(page);
+    await openRoute(page, '/customers/viewport-customer-1', 'h1');
+    const deactivate = page.getByRole('button', { name: /Vô hiệu hóa/u });
+    await expect(deactivate).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await deactivate.boundingBox();
+        return box ? box.x + box.width : Number.MAX_SAFE_INTEGER;
+      })
+      .toBeLessThanOrEqual(viewport?.width ?? 0);
+    await assertMinTapTarget(page, 'a:text-is("VIEW-1")', 24);
+    await assertMinTapTarget(page, 'a:text-is("Hoạt động khác")', 24);
+    await assertNoHorizontalScroll(page);
+  });
 });

@@ -192,9 +192,9 @@ export function CustomerBankAccountsCard({
               {query.data.items.map((account) => (
                 <li
                   key={account.id}
-                  className="flex items-center justify-between gap-4 rounded-lg border p-3"
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border p-3"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-3">
                     <span className="font-mono text-sm font-medium">
                       {account.accountNumberMasked}
                     </span>
@@ -203,7 +203,7 @@ export function CustomerBankAccountsCard({
                     </Badge>
                   </div>
                   {canManage && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         variant="ghost"
                         size="sm"

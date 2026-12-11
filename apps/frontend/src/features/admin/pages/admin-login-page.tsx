@@ -54,6 +54,7 @@ export function AdminLoginPage() {
       >
         <div className="w-full max-w-sm space-y-5 rounded-xl border border-primary/10 bg-card/95 p-6 text-center shadow-raised backdrop-blur sm:p-7">
           <div className="space-y-1">
+            <h1 className="sr-only">Đăng nhập quản trị viên</h1>
             <Logo className="h-7" wordmarkClassName="text-primary" />
             <p className="text-sm text-muted-foreground">
               Trang đăng nhập dành cho quản trị viên.

@@ -129,12 +129,12 @@ export function ReceivableTable({
                   to={`/receivables/${receivable.id}`}
                   className={
                     receivable.invoiceNumber
-                      ? 'block max-w-48 font-medium text-primary pointer-hover:hover:underline max-md:max-w-full'
-                      : 'block max-w-48 font-medium text-muted-foreground pointer-hover:hover:underline max-md:max-w-full'
+                      ? 'flex min-h-6 max-w-48 items-center font-medium text-primary pointer-hover:hover:underline max-md:max-w-full'
+                      : 'flex min-h-6 max-w-48 items-center font-medium text-muted-foreground pointer-hover:hover:underline max-md:max-w-full'
                   }
                 >
                   <TruncatedText
-                    className="block truncate"
+                    className="block min-w-0 flex-1 truncate"
                     value={getReceivableDisplayName(receivable.invoiceNumber)}
                   >
                     {getReceivableDisplayName(receivable.invoiceNumber)}

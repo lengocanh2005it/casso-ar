@@ -69,7 +69,7 @@ export function CustomerTable({
                 <InitialsAvatar name={customer.name} size="sm" />
                 <Link
                   to={`/customers/${customer.id}`}
-                  className="min-w-0 font-medium text-primary pointer-hover:hover:underline"
+                  className="inline-flex min-h-6 min-w-0 items-center font-medium text-primary pointer-hover:hover:underline"
                 >
                   <TruncatedName name={customer.name} />
                 </Link>

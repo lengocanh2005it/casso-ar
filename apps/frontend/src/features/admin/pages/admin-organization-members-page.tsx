@@ -208,7 +208,7 @@ export function AdminOrganizationMembersPage() {
           <span className="flex flex-wrap items-center gap-2">
             <Link
               to="/admin/organizations"
-              className="rounded-md text-muted-foreground transition-colors duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-6 items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               ← Tổ chức
             </Link>
