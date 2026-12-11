@@ -177,7 +177,7 @@ export function PolicyDialog({
               </SelectContent>
             </Select>
           </Label>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex min-h-6 cursor-pointer items-center gap-2 text-sm max-md:min-h-11">
             <input
               name="isActive"
               type="checkbox"

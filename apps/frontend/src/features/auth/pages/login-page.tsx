@@ -38,6 +38,10 @@ export function LoginPage() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!email.trim() || !password) {
+      setError('Vui lòng nhập email và mật khẩu.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
 
@@ -66,7 +70,7 @@ export function LoginPage() {
 
   return (
     <AuthStatusCard>
-      <form onSubmit={onSubmit} className="space-y-5 text-left">
+      <form onSubmit={onSubmit} noValidate className="space-y-5 text-left">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold">Đăng nhập</h1>
           <p className="text-sm text-muted-foreground">

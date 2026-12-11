@@ -118,7 +118,7 @@ export function ProductShowcase() {
             <div className="mx-auto flex max-w-full items-center justify-center gap-2">
               <TabsList
                 aria-label="Chọn màn hình Casso AR để xem"
-                className="flex h-auto w-fit max-w-full flex-nowrap items-center justify-center gap-1 overflow-visible rounded-full border border-border/70 bg-muted/40 p-1 sm:gap-1.5 sm:p-1.5 group-data-[orientation=horizontal]/tabs:h-auto"
+                className="tabs-scrollable flex h-auto w-fit max-w-full flex-nowrap items-center justify-center gap-1 overflow-x-auto rounded-full border border-border/70 bg-muted/40 p-1 sm:gap-1.5 sm:p-1.5 group-data-[orientation=horizontal]/tabs:h-auto"
               >
                 {LANDING_SHOWCASE_SCREENS.map((screen) => {
                   const Icon = screen.icon;
