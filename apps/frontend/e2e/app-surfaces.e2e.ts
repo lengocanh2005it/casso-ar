@@ -332,6 +332,26 @@ test.describe('account dialog', () => {
     await bell.click();
     await expect(page.getByText('Không có thông báo mới.')).toBeVisible();
   });
+
+  test('sidebar links show the brand focus ring', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip(
+      (viewport?.width ?? 0) < 768,
+      'the sidebar is hidden below md; mobile uses the drawer',
+    );
+    await openDashboard(page, 0);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const firstLink = page.getByRole('link', { name: 'Khách hàng' });
+    await expect(firstLink).toBeFocused();
+    await expect
+      .poll(() => firstLink.evaluate((el) => getComputedStyle(el).boxShadow))
+      .not.toBe('none');
+  });
 });
 
 test.describe('dashboard viewport layout', () => {
@@ -1231,6 +1251,20 @@ test.describe('Copilot viewport layout', () => {
     await expect(
       page.getByRole('button', { name: 'Gửi', exact: true }),
     ).toBeDisabled();
+  });
+
+  test('composer form shows a focus ring while its input is focused', async ({
+    page,
+  }) => {
+    await openCopilot(page, 0, 'light');
+    await page.getByRole('textbox', { name: 'Nhập câu hỏi' }).focus();
+    await expect
+      .poll(() =>
+        page
+          .getByTestId('copilot-composer')
+          .evaluate((el) => getComputedStyle(el).boxShadow),
+      )
+      .not.toBe('none');
   });
 });
 
