@@ -45,6 +45,13 @@ function buildUseCase(overrides: Record<string, unknown> = {}) {
     conversationRepo: {
       findOrCreate: jest.fn(),
       listMessages: jest.fn().mockResolvedValue([]),
+      getContextSummaryState: jest.fn().mockResolvedValue(null),
+      listRecentMessages: jest.fn().mockResolvedValue([]),
+      listMessagesAfterCursor: jest.fn().mockResolvedValue([]),
+      countMessagesAfterCursor: jest
+        .fn()
+        .mockResolvedValue({ count: 0, chars: 0 }),
+      persistConversationSummary: jest.fn().mockResolvedValue(true),
       appendMessage: jest.fn().mockImplementation((message) =>
         Promise.resolve({
           id: 'message-1',
@@ -53,7 +60,11 @@ function buildUseCase(overrides: Record<string, unknown> = {}) {
         }),
       ),
     },
-    pendingActionRepo: { create: jest.fn() },
+    pendingActionRepo: {
+      create: jest.fn(),
+      findCurrentPending: jest.fn().mockResolvedValue(null),
+      findLatestResolved: jest.fn().mockResolvedValue(null),
+    },
     usageLogRepo: { log: jest.fn() },
     planLimitService: { enforceCopilotChatLimit: jest.fn() },
     dataSource: { transaction: jest.fn().mockImplementation((cb) => cb({})) },
@@ -510,5 +521,208 @@ describe('CopilotChatUseCase.executeStreaming', () => {
       status: 'PENDING_REVIEW',
     });
     expect(events.at(-1)).toMatchObject({ type: 'done' });
+  });
+
+  it('sends recent tail plus live pending state in streaming ModelContext (#542)', async () => {
+    const { useCase, deps } = buildUseCase();
+    deps.conversationRepo.listRecentMessages.mockResolvedValue([
+      {
+        id: 'm1',
+        organizationId: 'org-1',
+        conversationId: 'conversation-1',
+        role: 'USER',
+        content: 'câu hỏi trước',
+        toolCalls: null,
+        createdAt: new Date('2026-12-11T00:00:00Z'),
+      },
+      {
+        id: 'm2',
+        organizationId: 'org-1',
+        conversationId: 'conversation-1',
+        role: 'USER',
+        content: 'tin hiện tại',
+        toolCalls: null,
+        createdAt: new Date('2026-12-11T00:01:00Z'),
+      },
+    ]);
+    deps.pendingActionRepo.findCurrentPending.mockResolvedValue({
+      id: 'action-1',
+      organizationId: 'org-1',
+      conversationId: 'conversation-1',
+      actionType: 'SEND_REMINDER_EMAIL',
+      payload: { draftId: 'draft-1', receivableId: 'receivable-7' },
+      status: 'PENDING',
+      createdAt: new Date('2026-12-11T00:00:00Z'),
+      resolvedAt: null,
+      resolvedByUserId: null,
+    });
+    deps.aiProvider.streamChatCompletion.mockReturnValue(
+      stream([
+        {
+          contentDelta: 'Đã rõ.',
+          toolCalls: null,
+          inputTokens: 1,
+          outputTokens: 1,
+        },
+      ]),
+    );
+
+    for await (const _event of useCase.executeStreaming(
+      { conversationId: 'conversation-1', userMessage: 'tin hiện tại' },
+      () => false,
+    )) {
+      // drain
+    }
+
+    const sent = deps.aiProvider.streamChatCompletion.mock.calls[0][0];
+    const contents = sent.map((message: { content: string | null }) =>
+      typeof message.content === 'string' ? message.content : '',
+    );
+    expect(deps.conversationRepo.listMessages).not.toHaveBeenCalled();
+    expect(contents).toContain('tin hiện tại');
+    expect(
+      contents.some((content: string) => content.includes('receivable-7')),
+    ).toBe(true);
+  });
+
+  function mockSummaryMaintenance(
+    deps: ReturnType<typeof buildUseCase>['deps'],
+  ) {
+    deps.conversationRepo.getContextSummaryState.mockResolvedValue({
+      summary: null,
+      coveredThroughMessageId: null,
+      coveredThroughCreatedAt: null,
+      summaryUpdatedAt: null,
+      summaryVersion: 0,
+    });
+    deps.conversationRepo.countMessagesAfterCursor.mockResolvedValue({
+      count: 31,
+      chars: 20000,
+    });
+    deps.conversationRepo.listMessagesAfterCursor.mockResolvedValue([
+      {
+        id: 'chunk-1',
+        organizationId: 'org-1',
+        conversationId: 'conversation-1',
+        role: 'USER',
+        content: 'Khách Alpha nợ bao nhiêu?',
+        toolCalls: null,
+        createdAt: new Date('2026-12-11T00:00:00Z'),
+      },
+    ]);
+    deps.aiProvider.createChatCompletion.mockImplementation(
+      async (_messages: unknown, tools: Array<{ name: string }>) => {
+        if (tools?.[0]?.name === 'recordConversationSummary') {
+          return {
+            content: null,
+            toolCalls: [
+              {
+                id: 'sum-1',
+                name: 'recordConversationSummary',
+                arguments: {
+                  goal: 'Theo dõi công nợ Alpha',
+                  conclusions: [],
+                  openItems: [],
+                },
+              },
+            ],
+            inputTokens: 5,
+            outputTokens: 5,
+          };
+        }
+        return {
+          content: 'Đã rõ.',
+          toolCalls: [],
+          inputTokens: 1,
+          outputTokens: 1,
+        };
+      },
+    );
+  }
+
+  async function flushMaintenance(): Promise<void> {
+    for (let i = 0; i < 10; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  }
+
+  it('maintains ConversationSummary after a completed streaming turn (#542)', async () => {
+    const { useCase, deps } = buildUseCase();
+    mockSummaryMaintenance(deps);
+    deps.conversationRepo.listRecentMessages.mockResolvedValue([
+      {
+        id: 'm-current',
+        organizationId: 'org-1',
+        conversationId: 'conversation-1',
+        role: 'USER',
+        content: 'câu hiện tại',
+        toolCalls: null,
+        createdAt: new Date('2026-12-11T01:00:00Z'),
+      },
+    ]);
+    deps.aiProvider.streamChatCompletion.mockReturnValue(
+      stream([
+        {
+          contentDelta: 'Đã rõ.',
+          toolCalls: null,
+          inputTokens: 1,
+          outputTokens: 1,
+        },
+      ]),
+    );
+
+    const events = [];
+    for await (const event of useCase.executeStreaming(
+      { conversationId: 'conversation-1', userMessage: 'câu hiện tại' },
+      () => false,
+    )) {
+      events.push(event);
+    }
+    await flushMaintenance();
+
+    expect(events.at(-1)).toMatchObject({ type: 'done' });
+    expect(
+      deps.conversationRepo.persistConversationSummary,
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      deps.conversationRepo.persistConversationSummary.mock.calls[0][2],
+    ).toMatchObject({ goal: 'Theo dõi công nợ Alpha' });
+  });
+
+  it('does not maintain ConversationSummary for an aborted streaming turn (#542)', async () => {
+    const { useCase, deps } = buildUseCase();
+    mockSummaryMaintenance(deps);
+    let aborted = false;
+    async function* streamThenAbort() {
+      yield {
+        contentDelta: 'một phần',
+        toolCalls: null,
+        inputTokens: null,
+        outputTokens: null,
+      };
+      aborted = true;
+      yield {
+        contentDelta: 'thêm',
+        toolCalls: null,
+        inputTokens: null,
+        outputTokens: null,
+      };
+    }
+    deps.aiProvider.streamChatCompletion.mockReturnValue(streamThenAbort());
+
+    for await (const _event of useCase.executeStreaming(
+      { conversationId: 'conversation-1', userMessage: 'câu hiện tại' },
+      () => aborted,
+    )) {
+      // drain
+    }
+    await flushMaintenance();
+
+    expect(deps.conversationRepo.appendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ isPartial: true }),
+    );
+    expect(
+      deps.conversationRepo.persistConversationSummary,
+    ).not.toHaveBeenCalled();
   });
 });

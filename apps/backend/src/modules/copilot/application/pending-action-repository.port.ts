@@ -84,6 +84,12 @@ export interface ICopilotPendingActionRepository {
     draftIds: string[],
     manager?: EntityManager,
   ): Promise<Map<string, CopilotPendingAction>>;
+  findCurrentPending(
+    conversationId: string,
+  ): Promise<CopilotPendingAction | null>;
+  findLatestResolved(
+    conversationId: string,
+  ): Promise<CopilotPendingAction | null>;
 }
 
 export const COPILOT_PENDING_ACTION_REPOSITORY = Symbol(

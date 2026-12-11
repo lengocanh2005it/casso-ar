@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager } from 'typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { BaseRepository } from '../../../common/tenancy/base.repository';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import type {
@@ -11,6 +11,18 @@ import type {
   SendReminderEmailPayload,
 } from '../application/pending-action-repository.port';
 import { CopilotPendingActionOrmEntity } from './copilot-pending-action.orm-entity';
+
+const PENDING_ACTION_SELECT = {
+  id: true,
+  organizationId: true,
+  conversationId: true,
+  actionType: true,
+  payload: true,
+  status: true,
+  createdAt: true,
+  resolvedAt: true,
+  resolvedByUserId: true,
+} as const;
 
 function toDomain(row: CopilotPendingActionOrmEntity): CopilotPendingAction {
   return {
@@ -142,5 +154,33 @@ export class TypeOrmCopilotPendingActionRepository
       map.set(row.payload.draftId, toDomain(row));
     }
     return map;
+  }
+
+  async findCurrentPending(
+    conversationId: string,
+  ): Promise<CopilotPendingAction | null> {
+    const rows = await this.scopedFindMany(
+      { conversationId, status: 'PENDING' },
+      {
+        select: PENDING_ACTION_SELECT,
+        order: { createdAt: 'DESC' },
+        take: 1,
+      },
+    );
+    return rows[0] ? toDomain(rows[0]) : null;
+  }
+
+  async findLatestResolved(
+    conversationId: string,
+  ): Promise<CopilotPendingAction | null> {
+    const rows = await this.scopedFindMany(
+      { conversationId, status: Not('PENDING') },
+      {
+        select: PENDING_ACTION_SELECT,
+        order: { resolvedAt: 'DESC', createdAt: 'DESC' },
+        take: 1,
+      },
+    );
+    return rows[0] ? toDomain(rows[0]) : null;
   }
 }

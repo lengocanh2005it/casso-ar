@@ -7,7 +7,10 @@ import { ErrorCode } from '../../../common/errors/error-code';
 import { BaseRepository } from '../../../common/tenancy/base.repository';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import type {
+  ConversationSummaryData,
+  CopilotContextCursor,
   CopilotConversation,
+  CopilotConversationContextState,
   CopilotConversationSummary,
   CopilotMessageRecord,
   ICopilotConversationRepository,
@@ -40,6 +43,22 @@ function toMessage(row: CopilotMessageOrmEntity): CopilotMessageRecord {
     isPartial: row.isPartial,
   };
 }
+
+const MESSAGE_SELECT = {
+  id: true,
+  organizationId: true,
+  conversationId: true,
+  role: true,
+  content: true,
+  toolCalls: true,
+  createdAt: true,
+  isPartial: true,
+} as const;
+
+const CURSOR_AFTER_PREDICATE =
+  '(message.createdAt > :cursorCreatedAt OR (message.createdAt = :cursorCreatedAt AND message.id > :cursorId))';
+const CURSOR_BEFORE_PREDICATE =
+  '(message.createdAt < :beforeCreatedAt OR (message.createdAt = :beforeCreatedAt AND message.id < :beforeId))';
 
 @Injectable()
 export class TypeOrmCopilotConversationRepository
@@ -180,21 +199,170 @@ export class TypeOrmCopilotConversationRepository
     if (!conversation) return [];
 
     const rows = await this.messageRepo.find({
-      select: {
-        id: true,
-        organizationId: true,
-        conversationId: true,
-        role: true,
-        content: true,
-        toolCalls: true,
-        createdAt: true,
-        isPartial: true,
-      },
+      select: MESSAGE_SELECT,
       where: { conversationId, organizationId },
       order: { createdAt: 'DESC' },
       take: 20,
     });
     return rows.reverse().map(toMessage);
+  }
+
+  private async findOwnedConversation(
+    conversationId: string,
+  ): Promise<boolean> {
+    const userId = this.tenantContext.getCurrentUser()?.userId;
+    if (!userId) {
+      throw new AppError(ErrorCode.UNAUTHORIZED, 'Yêu cầu đăng nhập.');
+    }
+    const conversation = await this.scopedFindOne(
+      { id: conversationId, userId },
+      { id: true },
+    );
+    return conversation !== null;
+  }
+
+  async getContextSummaryState(
+    conversationId: string,
+  ): Promise<CopilotConversationContextState | null> {
+    const userId = this.tenantContext.getCurrentUser()?.userId;
+    if (!userId) {
+      throw new AppError(ErrorCode.UNAUTHORIZED, 'Yêu cầu đăng nhập.');
+    }
+    const row = await this.scopedFindOne(
+      { id: conversationId, userId },
+      {
+        conversationSummary: true,
+        summaryCoveredThroughMessageId: true,
+        summaryCoveredThroughCreatedAt: true,
+        summaryUpdatedAt: true,
+        summaryVersion: true,
+      },
+    );
+    if (!row) return null;
+    return {
+      summary: row.conversationSummary,
+      coveredThroughMessageId: row.summaryCoveredThroughMessageId,
+      coveredThroughCreatedAt: row.summaryCoveredThroughCreatedAt,
+      summaryUpdatedAt: row.summaryUpdatedAt,
+      summaryVersion: row.summaryVersion ?? 0,
+    };
+  }
+
+  async listRecentMessages(
+    conversationId: string,
+    limit: number,
+  ): Promise<CopilotMessageRecord[]> {
+    if (!(await this.findOwnedConversation(conversationId))) return [];
+    const organizationId = this.tenantContext.getOrganizationId();
+    const rows = await this.messageRepo.find({
+      select: MESSAGE_SELECT,
+      where: { conversationId, organizationId },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      take: limit,
+    });
+    return rows.reverse().map(toMessage);
+  }
+
+  async listMessagesAfterCursor(
+    conversationId: string,
+    cursor: CopilotContextCursor | null,
+    limit: number,
+  ): Promise<CopilotMessageRecord[]> {
+    if (!(await this.findOwnedConversation(conversationId))) return [];
+    const organizationId = this.tenantContext.getOrganizationId();
+    const qb = this.messageRepo
+      .createQueryBuilder('message')
+      .select('message.id', 'id')
+      .addSelect('message.organizationId', 'organizationId')
+      .addSelect('message.conversationId', 'conversationId')
+      .addSelect('message.role', 'role')
+      .addSelect('message.content', 'content')
+      .addSelect('message.toolCalls', 'toolCalls')
+      .addSelect('message.createdAt', 'createdAt')
+      .addSelect('message.isPartial', 'isPartial')
+      .where('message.conversationId = :conversationId', { conversationId })
+      .andWhere('message.organizationId = :organizationId', {
+        organizationId,
+      });
+    if (cursor) {
+      qb.andWhere(CURSOR_AFTER_PREDICATE, {
+        cursorCreatedAt: cursor.createdAt,
+        cursorId: cursor.id,
+      });
+    }
+    const rows = await qb
+      .orderBy('message.createdAt', 'ASC')
+      .addOrderBy('message.id', 'ASC')
+      .take(limit)
+      .getMany();
+    return rows.map(toMessage);
+  }
+
+  async countMessagesAfterCursor(
+    conversationId: string,
+    cursor: CopilotContextCursor | null,
+    beforeCursor?: CopilotContextCursor | null,
+  ): Promise<{ count: number; chars: number }> {
+    if (!(await this.findOwnedConversation(conversationId))) {
+      return { count: 0, chars: 0 };
+    }
+    const organizationId = this.tenantContext.getOrganizationId();
+    const qb = this.messageRepo
+      .createQueryBuilder('message')
+      .select('COUNT(message.id)', 'count')
+      .addSelect(
+        `COALESCE(SUM(LENGTH(message.content) + COALESCE(LENGTH(CAST(message."toolCalls" AS text)), 0)), 0)`,
+        'chars',
+      )
+      .where('message.conversationId = :conversationId', { conversationId })
+      .andWhere('message.organizationId = :organizationId', {
+        organizationId,
+      });
+    if (cursor) {
+      qb.andWhere(CURSOR_AFTER_PREDICATE, {
+        cursorCreatedAt: cursor.createdAt,
+        cursorId: cursor.id,
+      });
+    }
+    if (beforeCursor) {
+      qb.andWhere(CURSOR_BEFORE_PREDICATE, {
+        beforeCreatedAt: beforeCursor.createdAt,
+        beforeId: beforeCursor.id,
+      });
+    }
+    const row = await qb.getRawOne<{ count: string; chars: string }>();
+    return {
+      count: Number(row?.count ?? 0),
+      chars: Number(row?.chars ?? 0),
+    };
+  }
+
+  async persistConversationSummary(
+    conversationId: string,
+    expectedVersion: number,
+    summary: ConversationSummaryData,
+    coveredThrough: CopilotContextCursor,
+  ): Promise<boolean> {
+    const organizationId = this.tenantContext.getOrganizationId();
+    const userId = this.tenantContext.getCurrentUser()?.userId;
+    if (!userId) {
+      throw new AppError(ErrorCode.UNAUTHORIZED, 'Yêu cầu đăng nhập.');
+    }
+    const result = await this.ormRepo
+      .createQueryBuilder()
+      .update(CopilotConversationOrmEntity)
+      .set({
+        conversationSummary: summary,
+        summaryCoveredThroughMessageId: coveredThrough.id,
+        summaryCoveredThroughCreatedAt: coveredThrough.createdAt,
+        summaryUpdatedAt: new Date(),
+      })
+      .where('id = :id', { id: conversationId })
+      .andWhere('"organizationId" = :organizationId', { organizationId })
+      .andWhere('"userId" = :userId', { userId })
+      .andWhere('"summaryVersion" = :expectedVersion', { expectedVersion })
+      .execute();
+    return (result.affected ?? 0) > 0;
   }
 
   async appendMessage(
