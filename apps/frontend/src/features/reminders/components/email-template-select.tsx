@@ -97,12 +97,16 @@ export function EmailTemplateSelect({
       <SelectContent>
         {hasOrphanedValue && (
           <SelectItem value={value} disabled>
-            {`Mẫu email đã bị xóa (mã kỹ thuật: ${value})`}
+            <span className="block min-w-0 flex-1 truncate">
+              {`Mẫu email đã bị xóa (mã kỹ thuật: ${value})`}
+            </span>
           </SelectItem>
         )}
         {list.map((template) => (
           <SelectItem key={template.id} value={template.id}>
-            {templateLabel(template)}
+            <span className="block min-w-0 flex-1 truncate">
+              {templateLabel(template)}
+            </span>
           </SelectItem>
         ))}
       </SelectContent>

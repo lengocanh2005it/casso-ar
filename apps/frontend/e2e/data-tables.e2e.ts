@@ -245,6 +245,24 @@ test.describe('data tables', () => {
     await assertMinTapTarget(page, 'a[href^="/receivables/"]', 24);
   });
 
+  test('create-receivable customer options truncate long names to one line', async ({
+    page,
+  }) => {
+    await openDataTable(page, '/receivables');
+    await page.getByRole('button', { name: 'Tạo khoản phải thu' }).click();
+    await page.getByLabel('Tìm khách hàng').fill('a');
+    await page.getByRole('combobox', { name: 'Khách hàng' }).click();
+    const firstOption = page.getByRole('option').first();
+    await expect(firstOption).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await firstOption.boundingBox();
+        return box ? box.height : 999;
+      })
+      .toBeLessThanOrEqual(48);
+    await assertNoHorizontalScroll(page);
+  });
+
   test('customer detail bank-account actions stay inside the viewport', async ({
     page,
     viewport,
