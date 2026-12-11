@@ -15,8 +15,8 @@ export function AdminLayout() {
       >
         Đi tới nội dung
       </a>
-      <div className="flex h-dvh w-full overflow-hidden bg-app-canvas">
-        <div className="hidden h-full md:block">
+      <div className="flex h-dvh w-full overflow-hidden bg-app-canvas print:h-auto print:overflow-visible print:bg-white">
+        <div className="hidden h-full print:hidden md:block">
           <AdminSidebar
             collapsed={collapsed}
             onToggleCollapsed={() => setCollapsed((v) => !v)}
@@ -26,7 +26,7 @@ export function AdminLayout() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <nav
             aria-label="Thanh điều hướng quản trị di động"
-            className="flex items-center gap-3 border-b border-border px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:hidden"
+            className="flex items-center gap-3 border-b border-border px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] print:hidden md:hidden"
           >
             <MobileSidebarWrapper>
               <AdminSidebar />
@@ -44,7 +44,7 @@ export function AdminLayout() {
 
           <main
             id="admin-main-content"
-            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 md:p-6 xl:p-8"
+            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 print:overflow-visible print:bg-white md:p-6 xl:p-8"
           >
             <div className="mx-auto w-full min-h-full max-w-[1600px]">
               <Outlet />

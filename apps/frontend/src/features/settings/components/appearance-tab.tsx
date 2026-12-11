@@ -50,7 +50,7 @@ function AppearancePreview({
             className="size-4 text-muted-foreground"
             aria-hidden="true"
           />
-          <h4 className="text-sm font-medium">Bản xem trước</h4>
+          <h2 className="text-sm font-medium">Bản xem trước</h2>
         </div>
         <span className="text-xs text-muted-foreground">
           Đang hiển thị: {resolvedTheme === 'dark' ? 'Tối' : 'Sáng'}

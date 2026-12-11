@@ -335,6 +335,42 @@ test.describe('account dialog', () => {
 });
 
 test.describe('dashboard viewport layout', () => {
+  test('a crashed page shows the error card without taking the shell down', async ({
+    page,
+    viewport,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('casso:has-session', '1');
+    });
+    await stubApi(page, {
+      routes: {
+        'v1/alerts': { body: { items: [], total: 0, unreadCount: 0 } },
+        'v1/bank-transactions/pending-review-count': { body: { count: 0 } },
+        'v1/alerts/stream': async (route) => {
+          await route.abort();
+        },
+        'v1/reports/dashboard-summary': { body: {} },
+        'v1/reports/trend': { body: { months: 6, items: [] } },
+        'v1/activity': {
+          body: { items: [], total: 0, page: 1, limit: 10 },
+        },
+      },
+    });
+    await openRoute(page, '/dashboard', 'h1');
+    await expect(
+      page.getByRole('heading', { name: 'Đã xảy ra lỗi' }),
+    ).toBeVisible();
+    if ((viewport?.width ?? 0) >= 768) {
+      await expect(
+        page.getByRole('link', { name: 'Khách hàng' }),
+      ).toBeVisible();
+    } else {
+      await expect(
+        page.getByRole('button', { name: 'Mở menu điều hướng' }),
+      ).toBeVisible();
+    }
+  });
+
   for (const [label, count] of [
     ['empty', 0],
     ['one item', 1],
@@ -1522,6 +1558,21 @@ async function waitForSettingsFixture(
 }
 
 test.describe('settings viewport layout', () => {
+  test('appearance preview heading follows the page heading order', async ({
+    page,
+  }) => {
+    await openAppSurface(
+      page,
+      '/settings?tab=appearance',
+      async (readyPage) => waitForSettingsFixture(readyPage, 'appearance', 0),
+      settingsRoutes(0),
+    );
+    await expect(page.getByRole('heading', { level: 4 })).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Bản xem trước' }),
+    ).toBeVisible();
+  });
+
   test('copy identifiers retain a comfortable target inside table rows', async ({
     page,
   }) => {
@@ -1833,6 +1884,9 @@ test.describe('operator viewport layout', () => {
       await openRoute(page, '/admin/organizations', 'h1');
       await expect(
         page.getByRole('heading', { name: 'Tổ chức' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('combobox', { name: 'Trạng thái tổ chức' }),
       ).toBeVisible();
       if (count === 0) {
         await expect(page.getByText('Chưa có tổ chức nào.')).toBeVisible();

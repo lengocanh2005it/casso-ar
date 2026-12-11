@@ -1,6 +1,7 @@
 import { Permission } from '@casso-ar/shared-types';
 import { lazy, type ReactNode, Suspense } from 'react';
 import { Navigate, type RouteObject } from 'react-router-dom';
+import { ErrorBoundary } from '@/components/error-boundary';
 import { Spinner } from '@/components/ui/spinner';
 import {
   CardsLoadingSkeleton,
@@ -150,7 +151,15 @@ export function withPageSuspense(
   element: ReactNode,
   fallback: ReactNode = defaultFallback,
 ): ReactNode {
-  return <Suspense fallback={fallback}>{element}</Suspense>;
+  // Per-route boundary, inside Suspense so lazy-chunk failures land here
+  // too: a crashed page shows the error card in place while the surrounding
+  // shell (sidebar/header) stays alive for navigation. The root boundary in
+  // main.tsx remains for provider/layout crashes.
+  return (
+    <Suspense fallback={fallback}>
+      <ErrorBoundary>{element}</ErrorBoundary>
+    </Suspense>
+  );
 }
 
 export const authRoutes: RouteObject[] = [

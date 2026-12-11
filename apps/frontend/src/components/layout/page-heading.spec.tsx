@@ -45,6 +45,6 @@ describe('PageHeading', () => {
     expect(
       screen.getByRole('heading', { name: 'Báo cáo' }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('header-icon')).toHaveClass('text-info');
+    expect(screen.getByTestId('header-icon')).toHaveClass('text-info-strong');
   });
 });

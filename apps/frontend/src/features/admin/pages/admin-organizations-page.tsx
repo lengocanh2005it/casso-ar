@@ -202,7 +202,7 @@ export function AdminOrganizationsPage() {
         className="flex w-fit flex-wrap items-center gap-3 rounded-xl border bg-card p-3 sm:p-4"
       >
         <Select value={status} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-56">
+          <SelectTrigger aria-label="Trạng thái tổ chức" className="w-56">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

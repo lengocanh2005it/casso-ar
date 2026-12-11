@@ -157,7 +157,7 @@ describe('AdminAiUsagePage', () => {
     // Every admin page used `info`, which flattened the whole portal into one
     // visual register. AI usage now gets its own tone rather than aliasing the
     // brand green that the landing page uses.
-    expect(screen.getByTestId('header-icon')).toHaveClass('text-info');
+    expect(screen.getByTestId('header-icon')).toHaveClass('text-info-strong');
     expect(screen.getByTestId('header-icon')).toHaveClass('bg-info/15');
   });
 

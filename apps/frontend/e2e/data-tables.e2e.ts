@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import {
   installDataTableApiFixture,
@@ -189,6 +190,11 @@ test.describe('data tables', () => {
     await assertTableGeometry(page, viewport?.width ?? 0);
     await assertResponsiveGrid(page, viewport?.width ?? 0);
     await assertLongNameTooltip(page);
+    const { violations } = await new AxeBuilder({ page })
+      .include(TABLE)
+      .withRules(['color-contrast'])
+      .analyze();
+    expect(violations).toEqual([]);
   });
 
   test('receivables table clips and reveals the full long name', async ({
@@ -234,6 +240,21 @@ test.describe('data tables', () => {
       );
     }
     await assertLongNameTooltip(page);
+  });
+
+  test('print media hides app chrome and releases the fixed shell', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openDataTable(page, '/receivables');
+    await expect(page.locator('aside').first()).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('aside').first()).toBeHidden();
+    await expect(
+      page.locator('[data-testid="mobile-app-header"]'),
+    ).toBeHidden();
+    await page.emulateMedia({ media: 'screen' });
+    await assertNoHorizontalScroll(page);
   });
 
   test('customer and invoice name links keep a 24px target', async ({
