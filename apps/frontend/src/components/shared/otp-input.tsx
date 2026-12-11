@@ -8,9 +8,10 @@ interface OtpInputProps {
 }
 
 export function OtpInput({ length = 6, value, onChange }: OtpInputProps) {
-  // `size-11`, not `size-10`: a 40px field is under the 44px tap-target
-  // floor the auth viewport suite asserts. `size-11` also keeps six fields
-  // plus five gaps inside the narrowest auth card.
+  // `size-11` per field: 44px is the tap-target floor the auth viewport
+  // suite asserts. The fields flex (`flex-1 basis-11 max-w-11`) so the row
+  // still fits the narrowest auth card instead of pushing the page wider
+  // than the viewport below ~360px; at 44px each they stay capped.
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   function handleChange(index: number, digit: string) {
@@ -57,7 +58,7 @@ export function OtpInput({ length = 6, value, onChange }: OtpInputProps) {
             inputRefs.current[Math.min(pasted.length, length) - 1]?.focus();
           }}
           onKeyDown={(e) => handleKeyDown(i, e)}
-          className="size-11 shrink-0 text-center text-lg"
+          className="h-11 min-w-0 flex-1 basis-11 max-w-11 text-center text-lg"
         />
       ))}
     </div>

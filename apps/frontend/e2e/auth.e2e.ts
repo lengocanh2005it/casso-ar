@@ -338,6 +338,12 @@ test.describe('signup — OTP step', () => {
   test('keeps the OTP row inside the card at every width', async ({ page }) => {
     await assertInsideContainer(page, AUTH_CARD, cardContents(AUTH_CARD));
   });
+
+  test('keeps the OTP row inside the card at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await assertInsideContainer(page, AUTH_CARD, cardContents(AUTH_CARD));
+    await assertNoHorizontalScroll(page);
+  });
 });
 
 test.describe('email verification', () => {

@@ -23,6 +23,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { hasPlanAccess } from '@/lib/plan-access';
 import { hasPermission } from '@/lib/rbac';
 import { cn } from '@/lib/utils';
+import { useCopilotUsage } from '../api/copilot-api';
 import { useCopilotChat } from '../api/use-copilot';
 import { useCopilotConversations } from '../api/use-copilot-conversations';
 import { CopilotHistorySidebar } from '../components/copilot-history-sidebar';
@@ -125,10 +126,19 @@ export function CopilotPage() {
     },
   });
 
+  // Gate on the known usage up front: waiting for the server to reject the
+  // turn lets users type and send into a dead end. The server message still
+  // wins when it arrives (e.g. the plan limit changed mid-session).
+  const { data: usage } = useCopilotUsage();
+  const quotaExhausted =
+    !!usage && usage.turnsLimit > 0 && usage.turnsUsed >= usage.turnsLimit;
+  const quotaBlocked = quotaExhausted || !!quotaExceededMessage;
+
   // Shared by the composer and the welcome suggestions: a question the server
   // rejected comes back only into the conversation it was asked in, and only
   // when nothing was typed there meanwhile.
   function submitQuestion(content: string) {
+    if (quotaBlocked) return;
     // Sending is an explicit request to see the answer, unlike an incoming
     // delta: follow it even when the reader had scrolled up.
     stickToBottomRef.current = true;
@@ -140,12 +150,7 @@ export function CopilotPage() {
   }
 
   function selectInsightPrompt(prompt: string) {
-    if (
-      isSending ||
-      isLoadingHistory ||
-      blockedByPendingAction ||
-      quotaExceededMessage
-    )
+    if (isSending || isLoadingHistory || blockedByPendingAction || quotaBlocked)
       return;
     setDraft((current) => (current.trim() ? `${current} ${prompt}` : prompt));
     composerRef.current?.focus();
@@ -154,12 +159,7 @@ export function CopilotPage() {
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     const content = draft.trim();
-    if (
-      !content ||
-      isSending ||
-      blockedByPendingAction ||
-      quotaExceededMessage
-    ) {
+    if (!content || isSending || blockedByPendingAction || quotaBlocked) {
       return;
     }
     setDraft('');
@@ -454,7 +454,7 @@ export function CopilotPage() {
                     isSending ||
                     isLoadingHistory ||
                     blockedByPendingAction ||
-                    !!quotaExceededMessage
+                    quotaBlocked
                   }
                   canSendManual={canSendManual}
                 />
@@ -469,7 +469,7 @@ export function CopilotPage() {
                 />
               )}
             </div>
-            {quotaExceededMessage && (
+            {(quotaExceededMessage || quotaExhausted) && (
               <StatusSurface
                 tone="danger"
                 role="alert"
@@ -477,7 +477,8 @@ export function CopilotPage() {
               >
                 <CircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
                 <span>
-                  {quotaExceededMessage}
+                  {quotaExceededMessage ??
+                    'Đã đạt giới hạn lượt Copilot trong tháng này.'}
                   {!canUpgrade && ' Liên hệ quản trị viên để nâng cấp gói.'}
                 </span>
               </StatusSurface>
@@ -500,7 +501,7 @@ export function CopilotPage() {
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 className="min-w-0 flex-1 border-0 bg-transparent shadow-none"
-                disabled={blockedByPendingAction || !!quotaExceededMessage}
+                disabled={blockedByPendingAction || quotaBlocked}
               />
               <div className="relative min-h-9 min-w-20 shrink-0">
                 <Button
@@ -508,7 +509,7 @@ export function CopilotPage() {
                   disabled={
                     isSending ||
                     blockedByPendingAction ||
-                    !!quotaExceededMessage ||
+                    quotaBlocked ||
                     !draft.trim()
                   }
                   aria-hidden={isSending}
