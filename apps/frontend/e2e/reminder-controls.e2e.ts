@@ -62,3 +62,41 @@ for (const theme of ['light', 'dark'] as const) {
     await assertNoHorizontalScroll(page);
   });
 }
+
+test('policy dialog keeps footer actions and checkbox label reachable', async ({
+  page,
+  viewport,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('casso:has-session', '1');
+  });
+  await stubApi(page, {
+    routes: {
+      'v1/alerts': { body: { items: [], total: 0, unreadCount: 0 } },
+      'v1/alerts/stream': async (route) => {
+        await route.abort();
+      },
+      'v1/bank-transactions/pending-review-count': { body: { count: 0 } },
+      'v1/reminder-policies': { body: [] },
+      'v1/reminder-executions': { body: { items: [], total: 0 } },
+      'v1/email-templates': { body: [] },
+    },
+  });
+  await openRoute(page, '/reminders', 'h1');
+  await page.getByRole('button', { name: 'Tạo chính sách' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await assertHitTestable(
+    page,
+    '[data-slot="dialog-footer"] button:text-is("Hủy")',
+  );
+  await assertHitTestable(
+    page,
+    '[data-slot="dialog-footer"] button:text-is("Lưu chính sách")',
+  );
+  await assertMinTapTarget(
+    page,
+    'label:text-is("Kích hoạt chính sách")',
+    (viewport?.width ?? 0) < 768 ? 44 : 24,
+  );
+  await assertNoHorizontalScroll(page);
+});
