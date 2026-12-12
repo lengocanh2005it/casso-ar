@@ -70,6 +70,14 @@ An immutable timeline entry about collection work or a receivable change. It exp
 **Reminder execution**:
 One dated attempt to send a payment reminder for a receivable under a reminder rule. Its outcome is sent, skipped, or failed.
 
+**Payment reminder draft**:
+Email content prepared for one eligible receivable and shown for review before a reminder is sent.
+_Avoid_: Reminder execution, sent reminder
+
+**Guided reminder flow**:
+A structured Copilot interaction where a user selects one customer and one eligible receivable, reviews the reminder choices and draft, then approves or cancels sending it.
+_Avoid_: Automatic reminder, auto-send
+
 **Reminder minimum interval**:
 The minimum elapsed time between successful reminder emails for one receivable. Every successful reminder for that receivable, including manual or Copilot reminders, starts the interval; an automated reminder uses the value configured on its matched rule.
 
