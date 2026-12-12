@@ -99,7 +99,13 @@ export function AllocateCreditDialog({
             phân bổ.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
           <div className="block space-y-2 text-sm">
             <span id="receivable-label">Khoản phải thu</span>
             <Select
@@ -165,7 +171,7 @@ export function AllocateCreditDialog({
               {error}
             </p>
           )}
-        </div>
+        </form>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Hủy
