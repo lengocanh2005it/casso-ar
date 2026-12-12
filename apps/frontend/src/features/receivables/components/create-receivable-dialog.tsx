@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select';
 import { useAuth } from '@/contexts/auth-context';
 import { useCustomers } from '@/features/customers/api/use-customers';
+import { parseVndInput } from '@/lib/format';
 import { hasPermission } from '@/lib/rbac';
 import { useCreateReceivable } from '../api/use-receivables';
 
@@ -73,7 +74,7 @@ export function CreateReceivableDialog() {
             mutation.mutate(
               {
                 customerId,
-                originalAmount: Number(originalAmount),
+                originalAmount: parseVndInput(originalAmount),
                 dueDate,
               },
               {
@@ -122,14 +123,13 @@ export function CreateReceivableDialog() {
               name="originalAmount"
               autoComplete="off"
               required
-              type="number"
-              min={1}
-              step={1}
+              type="text"
+              inputMode="numeric"
               value={originalAmount}
               onChange={(event) => setOriginalAmount(event.target.value)}
             />
             <span className="block text-xs font-normal text-muted-foreground">
-              Nguyên đồng, ví dụ: 12500000 (không dùng dấu chấm phân cách)
+              Nguyên đồng, ví dụ: 12.500.000 (chấp nhận dấu chấm phân cách)
             </span>
           </Label>
           <Label className="block space-y-2">

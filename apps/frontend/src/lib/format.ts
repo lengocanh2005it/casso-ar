@@ -9,6 +9,13 @@ export function formatVND(amount: number | string | bigint): string {
   );
 }
 
+// Money fields accept the way Vietnamese users actually type amounts —
+// "12.500.000", "12,500,000" or with the ₫ sign — which a type=number
+// input silently mangles. Digits only; empty/junk reads as 0 like Number('').
+export function parseVndInput(value: string): number {
+  return Number(value.replace(/\D/g, ''));
+}
+
 const compactNumberFormatter = new Intl.NumberFormat('vi-VN', {
   maximumFractionDigits: 1,
 });

@@ -239,7 +239,7 @@ describe('SplitMatchDialog', () => {
 
     expect(await screen.findByText('Gợi ý AI · Vừa')).toBeInTheDocument();
     expect(screen.getByText('Tên và số tiền phù hợp.')).toBeInTheDocument();
-    expect(screen.getAllByLabelText(/số tiền phân bổ/i)[0]).toHaveValue(null);
+    expect(screen.getAllByLabelText(/số tiền phân bổ/i)[0]).toHaveValue('');
   });
 
   it.each([
@@ -328,10 +328,17 @@ describe('SplitMatchDialog', () => {
     );
     expect(
       screen.getByLabelText('Số tiền phân bổ cho INV-2026-003'),
-    ).toHaveValue(20_000_000);
+    ).toHaveValue('20000000');
     expect(
       screen.getByLabelText('Số tiền phân bổ cho INV-2026-004'),
-    ).toHaveValue(30_000_000);
+    ).toHaveValue('30000000');
+    // Vietnamese thousand separators typed by hand parse to the same amount.
+    fireEvent.change(
+      screen.getByLabelText('Số tiền phân bổ cho INV-2026-003'),
+      {
+        target: { value: '20.000.000' },
+      },
+    );
     expect(
       apiRequest.mock.calls.some(
         ([cfg]) =>
