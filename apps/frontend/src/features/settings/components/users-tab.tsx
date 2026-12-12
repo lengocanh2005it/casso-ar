@@ -409,6 +409,12 @@ export function UsersTab() {
                 spellCheck={false}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    submit();
+                  }
+                }}
                 placeholder="email@example.com"
               />
             </label>
