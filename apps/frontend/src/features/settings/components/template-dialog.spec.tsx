@@ -1,10 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { EmailTemplate } from '@/lib/use-email-templates';
 import { TemplateDialog } from './template-dialog';
 
+const { createMutate } = vi.hoisted(() => ({ createMutate: vi.fn() }));
+
 vi.mock('../api/use-settings', () => ({
-  useCreateTemplate: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreateTemplate: () => ({ mutate: createMutate, isPending: false }),
   useDeleteTemplateAttachment: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateTemplate: () => ({ mutate: vi.fn(), isPending: false }),
   useUploadTemplateAttachment: () => ({ mutate: vi.fn(), isPending: false }),
@@ -58,6 +60,31 @@ describe('TemplateDialog', () => {
       '<p>Chào ABC Company Ltd.</p>',
     );
     expect(screen.getByText('Nhắc hóa đơn INV-2026-0088')).toBeTruthy();
+  });
+
+  it('submits when Enter is pressed in the subject input', async () => {
+    render(<TemplateDialog template={null} open onOpenChange={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText('Tên mẫu'), {
+      target: { value: 'Nhắc thanh toán' },
+    });
+    const subject = screen.getByRole('textbox', { name: /tiêu đề/i });
+    fireEvent.change(subject, { target: { value: 'Nhắc hóa đơn' } });
+    const editor = screen.getByRole('textbox', { name: /nội dung/i });
+    editor.innerHTML = '<p>Chào bạn</p>';
+    fireEvent.input(editor);
+    fireEvent.submit(subject.closest('form') as HTMLFormElement);
+
+    await waitFor(() =>
+      expect(createMutate).toHaveBeenCalledWith(
+        {
+          name: 'Nhắc thanh toán',
+          subject: 'Nhắc hóa đơn',
+          bodyHtml: '<p>Chào bạn</p>',
+        },
+        expect.anything(),
+      ),
+    );
   });
 
   it('leaves unsupported variable names intact in the preview', () => {
