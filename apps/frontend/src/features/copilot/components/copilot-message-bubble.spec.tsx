@@ -366,6 +366,32 @@ describe('CopilotMessageBubble', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent('HD-2026-0037');
   });
 
+  it('keeps the weekly collection plan reason lines as prose (#541)', () => {
+    const content = [
+      '📋 Kế hoạch thu hồi tuần này:',
+      '',
+      '1. Công ty Alpha - Số hóa đơn: HD-1 - Số tiền còn lại: 10.000.000 - Hạn thanh toán: 01/12/2026',
+      '   Lý do: quá hạn 11 ngày, rủi ro cao. Tiếp theo: xem lịch sử thanh toán.',
+      '2. Công ty Beta - Số hóa đơn: HD-2 - Số tiền còn lại: 5.000.000 - Hạn thanh toán: 05/12/2026',
+      '   Lý do: rủi ro trung bình. Tiếp theo: soạn nháp nhắc thanh toán.',
+    ].join('\n');
+
+    render(
+      <CopilotMessageBubble
+        message={{ role: 'ASSISTANT', content, isPartial: false }}
+      />,
+    );
+
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Công ty Alpha');
+    expect(items[0]).not.toHaveTextContent('Lý do');
+    expect(screen.getByText(/Lý do: quá hạn 11 ngày/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Tiếp theo: soạn nháp nhắc thanh toán/),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     ['1)', '1) Công ty A - Số hóa đơn: HD-1 - Số tiền còn lại: 1.000.000'],
     ['N)', 'N) Công ty A - Số hóa đơn: HD-1 - Số tiền còn lại: 1.000.000'],
