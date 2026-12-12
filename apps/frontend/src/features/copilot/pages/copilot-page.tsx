@@ -143,6 +143,7 @@ export function CopilotPage() {
     stop,
     confirm,
     cancel,
+    applyTurnResult,
     isActiveConversation,
     busy,
     busyAction,
@@ -488,7 +489,8 @@ export function CopilotPage() {
                     conversationId={activeConversationId}
                     onCancel={() => setGuidedFlowOpen(false)}
                     onExit={() => setGuidedFlowOpen(false)}
-                    onComplete={() => {
+                    onComplete={(result) => {
+                      applyTurnResult(result);
                       setGuidedFlowOpen(false);
                     }}
                   />
@@ -516,7 +518,10 @@ export function CopilotPage() {
                   conversationId={activeConversationId}
                   onCancel={() => setGuidedFlowOpen(false)}
                   onExit={() => setGuidedFlowOpen(false)}
-                  onComplete={() => setGuidedFlowOpen(false)}
+                  onComplete={(result) => {
+                    applyTurnResult(result);
+                    setGuidedFlowOpen(false);
+                  }}
                 />
               )}
               {pendingAction && canSendManual && (
