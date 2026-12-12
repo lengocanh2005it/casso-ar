@@ -59,6 +59,13 @@ export function DisputeDialog({
     return null;
   }
 
+  const activeMutation = isDisputed ? resolveMutation : openMutation;
+  const mutationError = activeMutation.isError
+    ? isDisputed
+      ? 'Không thể đóng tranh chấp. Vui lòng thử lại.'
+      : 'Không thể mở tranh chấp. Vui lòng thử lại.'
+    : null;
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -77,14 +84,24 @@ export function DisputeDialog({
               : 'Ghi lại lý do để mọi người cùng theo dõi khoản phải thu này.'}
           </DialogDescription>
         </DialogHeader>
+        {mutationError && (
+          <p role="alert" className="text-sm text-destructive">
+            {mutationError}
+          </p>
+        )}
         {isDisputed ? (
-          <Button
-            variant="destructive"
-            disabled={resolveMutation.isPending || disputeId === null}
-            onClick={() => resolveMutation.mutate()}
-          >
-            Xác nhận đóng tranh chấp
-          </Button>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Hủy
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={resolveMutation.isPending || disputeId === null}
+              onClick={() => resolveMutation.mutate()}
+            >
+              Xác nhận đóng tranh chấp
+            </Button>
+          </div>
         ) : (
           <div className="space-y-3">
             <Label className="block space-y-2">
@@ -97,12 +114,17 @@ export function DisputeDialog({
                 onChange={(event) => setReason(event.target.value)}
               />
             </Label>
-            <Button
-              disabled={!reason.trim() || openMutation.isPending}
-              onClick={() => openMutation.mutate()}
-            >
-              Xác nhận mở tranh chấp
-            </Button>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                Hủy
+              </Button>
+              <Button
+                disabled={!reason.trim() || openMutation.isPending}
+                onClick={() => openMutation.mutate()}
+              >
+                Xác nhận mở tranh chấp
+              </Button>
+            </div>
           </div>
         )}
       </DialogContent>

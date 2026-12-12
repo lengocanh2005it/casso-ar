@@ -69,6 +69,23 @@ describe('DisputeDialog', () => {
     ).toBeDisabled();
   });
 
+  it('shows an inline error when opening a dispute fails', async () => {
+    apiRequest.mockRejectedValue(new Error('boom'));
+    renderDialog({ isDisputed: false, disputeId: null });
+
+    fireEvent.click(screen.getByText('Mở tranh chấp'));
+    fireEvent.change(screen.getByLabelText(/lý do tranh chấp/i), {
+      target: { value: 'Khiếu nại' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Xác nhận mở tranh chấp' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /không thể mở tranh chấp/i,
+    );
+  });
+
   it('resolves the existing dispute via the dispute endpoint', async () => {
     apiRequest.mockResolvedValue({ id: 'd1' });
     renderDialog({ isDisputed: true, disputeId: 'd1' });
