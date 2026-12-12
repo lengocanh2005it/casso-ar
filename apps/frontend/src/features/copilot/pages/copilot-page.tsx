@@ -58,6 +58,7 @@ import { GuidedReminderFlow } from '../components/guided-reminder-flow';
 import { MessageList } from '../components/message-list';
 import { PendingActionCard } from '../components/pending-action-card';
 import { UsageIndicator } from '../components/usage-indicator';
+import type { CopilotInsightPrompt } from '../types';
 import {
   DRAFT_CHOICE_DEFAULT_VALUE,
   DRAFT_LANGUAGE_OPTIONS,
@@ -221,10 +222,16 @@ export function CopilotPage() {
     );
   }
 
-  function selectInsightPrompt(prompt: string) {
+  function selectInsightPrompt(prompt: CopilotInsightPrompt) {
     if (isSending || isLoadingHistory || blockedByPendingAction || quotaBlocked)
       return;
-    setDraft((current) => (current.trim() ? `${current} ${prompt}` : prompt));
+    if (prompt.intent === 'EXPLAIN') {
+      submitQuestion(prompt.prompt);
+      return;
+    }
+    setDraft((current) =>
+      current.trim() ? `${current} ${prompt.prompt}` : prompt.prompt,
+    );
     composerRef.current?.focus();
   }
 

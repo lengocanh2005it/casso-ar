@@ -11,7 +11,7 @@ import type {
 
 interface CopilotInsightCardsProps {
   cards: CopilotInsightCard[];
-  onPromptSelect?: (prompt: string) => void;
+  onPromptSelect?: (prompt: CopilotInsightPrompt) => void;
   promptsDisabled?: boolean;
   canSendManual?: boolean;
 }
@@ -37,7 +37,8 @@ function isPrompt(value: unknown): value is CopilotInsightPrompt {
     object(value) &&
     (value.intent === 'PAYMENT_HISTORY' ||
       value.intent === 'DRAFT_REMINDER' ||
-      value.intent === 'CONTINUE') &&
+      value.intent === 'CONTINUE' ||
+      value.intent === 'EXPLAIN') &&
     text(value.label) &&
     text(value.prompt)
   );
@@ -185,7 +186,7 @@ function InsightCard({
             size="sm"
             className="h-auto min-h-9 max-w-full whitespace-normal text-left"
             disabled={promptsDisabled || !onPromptSelect}
-            onClick={() => onPromptSelect?.(prompt.prompt)}
+            onClick={() => onPromptSelect?.(prompt)}
           >
             {prompt.label}
           </Button>

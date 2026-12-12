@@ -1713,6 +1713,21 @@ describe('CopilotChatUseCase', () => {
     expect(SYSTEM_PROMPT).toContain('Không xác định được từ dữ liệu hiện có');
   });
 
+  it('guides the model to re-call the source read tool when explaining an insight card item', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      'explain ("giải thích") a specific item shown in an insight card'
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'call the source read tool again in this same turn'
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'Never explain from tool output already in the conversation alone'
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'never invent a reason when the fresh result is empty or errors'
+    );
+  });
+
   it('dispatches flagUnusualPaymentPatterns with a bounded limit', async () => {
     const aiProvider = { createChatCompletion: jest.fn() };
     aiProvider.createChatCompletion

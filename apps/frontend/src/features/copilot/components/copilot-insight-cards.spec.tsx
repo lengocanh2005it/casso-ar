@@ -21,6 +21,12 @@ const card: CopilotOverdueInsightCard = {
           prompt:
             'Xem lịch sử thanh toán của khách hàng "An Phát", hóa đơn "HD-001".',
         },
+        {
+          intent: 'EXPLAIN',
+          label: 'Giải thích',
+          prompt:
+            'Giải thích khoản phải thu của khách hàng "An Phát", hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại.',
+        },
       ],
     },
   ],
@@ -34,7 +40,9 @@ describe('CopilotInsightCards', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Xem lịch sử thanh toán' }),
     );
-    expect(select).toHaveBeenCalledWith(card.items[0].prompts[0].prompt);
+    expect(select).toHaveBeenCalledWith(card.items[0].prompts[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Giải thích' }));
+    expect(select).toHaveBeenCalledWith(card.items[0].prompts[1]);
   });
 });
 
@@ -63,7 +71,11 @@ it('bounds returned rows and keeps continuation separate', () => {
   expect(screen.queryByText('Khách 4')).not.toBeInTheDocument();
   expect(select).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Xem tiếp' }));
-  expect(select).toHaveBeenCalledWith('Xem tiếp công nợ quá hạn.');
+  expect(select).toHaveBeenCalledWith({
+    intent: 'CONTINUE',
+    label: 'Xem tiếp',
+    prompt: 'Xem tiếp công nợ quá hạn.',
+  });
 });
 it('ignores unknown kinds and malformed entries while keeping valid siblings', () => {
   const cards = JSON.parse(
@@ -220,4 +232,59 @@ it.each([
     />,
   );
   expect(screen.getByText(label)).toBeVisible();
+});
+it('passes the explain prompt object for risk and unusual cards', () => {
+  const select = vi.fn();
+  const riskExplain = {
+    intent: 'EXPLAIN' as const,
+    label: 'Giải thích',
+    prompt:
+      'Giải thích khoản phải thu của khách hàng "An Phát", hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại.',
+  };
+  const unusualExplain = { ...riskExplain };
+  render(
+    <CopilotInsightCards
+      cards={[
+        {
+          kind: 'RISK',
+          title: 'Rủi ro công nợ',
+          items: [
+            {
+              customerName: 'An Phát',
+              invoiceNumber: 'HD-001',
+              remainingAmount: 13000000,
+              dueDate: '2026-12-01T00:00:00Z',
+              prompts: [riskExplain],
+              riskScore: 75,
+              riskBand: 'HIGH',
+              reasons: ['Có tranh chấp đang mở'],
+            },
+          ],
+        },
+        {
+          kind: 'UNUSUAL_PAYMENT',
+          title: 'Thanh toán bất thường',
+          warnings: [],
+          items: [
+            {
+              kind: 'SHORTFALL',
+              customerName: 'An Phát',
+              invoiceNumber: 'HD-001',
+              description:
+                'Đã thanh toán 9.000.000 VNĐ, còn thiếu 1.000.000 VNĐ.',
+              prompts: [unusualExplain],
+            },
+          ],
+        },
+      ]}
+      onPromptSelect={select}
+    />,
+  );
+  const explainButtons = screen.getAllByRole('button', {
+    name: 'Giải thích',
+  });
+  fireEvent.click(explainButtons[0]);
+  expect(select).toHaveBeenCalledWith(riskExplain);
+  fireEvent.click(explainButtons[1]);
+  expect(select).toHaveBeenCalledWith(unusualExplain);
 });

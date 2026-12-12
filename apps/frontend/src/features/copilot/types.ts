@@ -49,7 +49,7 @@ export interface CopilotMessage {
 }
 
 export interface CopilotInsightPrompt {
-  intent: 'PAYMENT_HISTORY' | 'DRAFT_REMINDER' | 'CONTINUE';
+  intent: 'PAYMENT_HISTORY' | 'DRAFT_REMINDER' | 'CONTINUE' | 'EXPLAIN';
   label: string;
   prompt: string;
 }

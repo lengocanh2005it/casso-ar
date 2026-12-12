@@ -100,6 +100,8 @@ function renderPage({ withLocationProbe = false } = {}) {
 
 const INSIGHT_PROMPT =
   'Xem lịch sử thanh toán của khách hàng "An Phát", hóa đơn "HD-001".';
+const INSIGHT_EXPLAIN_PROMPT =
+  'Giải thích khoản phải thu của khách hàng "An Phát", hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại.';
 const INSIGHT_DATE = '2026-12-03T10:00:00Z';
 const INSIGHT_CARD = {
   kind: 'OVERDUE' as const,
@@ -122,6 +124,11 @@ const INSIGHT_CARD = {
           intent: 'DRAFT_REMINDER' as const,
           label: 'Soạn email nhắc',
           prompt: 'Soạn email nhắc cho An Phát.',
+        },
+        {
+          intent: 'EXPLAIN' as const,
+          label: 'Giải thích',
+          prompt: INSIGHT_EXPLAIN_PROMPT,
         },
       ],
     },
@@ -309,6 +316,46 @@ describe('CopilotPage', () => {
     expect(composer).toHaveValue(INSIGHT_PROMPT);
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  });
+
+  it('sends the explain prompt immediately instead of filling the composer', async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        sseResponse([
+          { event: 'delta', data: { text: 'Kết quả.' } },
+          {
+            event: 'done',
+            data: {
+              message: {
+                id: 'm-explain',
+                role: 'ASSISTANT',
+                content: 'Kết quả.',
+                createdAt: INSIGHT_DATE,
+                insightCards: [INSIGHT_CARD],
+              },
+              pendingAction: null,
+            },
+          },
+        ]),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    const composer = screen.getByRole('textbox', { name: 'Nhập câu hỏi' });
+    fireEvent.change(composer, { target: { value: 'Công nợ quá hạn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+    const explainButton = await screen.findByRole('button', {
+      name: 'Giải thích',
+    });
+    await waitFor(() => expect(explainButton).toBeEnabled());
+    fetchMock.mockClear();
+    fireEvent.change(composer, { target: { value: 'Ghi chú đang viết' } });
+    fireEvent.click(explainButton);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(
+      JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body).content,
+    ).toBe(INSIGHT_EXPLAIN_PROMPT);
+    expect(composer).toHaveValue('Ghi chú đang viết');
   });
 
   it('sends the chosen draft tone/language with the composer message (#544)', async () => {

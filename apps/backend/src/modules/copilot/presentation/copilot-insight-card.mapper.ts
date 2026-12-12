@@ -78,6 +78,14 @@ function iso(value: unknown): value is string {
   );
 }
 
+function explainPrompt(context: string): CopilotInsightPromptDto {
+  return {
+    intent: 'EXPLAIN',
+    label: 'Giải thích',
+    prompt: `Giải thích khoản phải thu của ${context} trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại.`,
+  };
+}
+
 function prompts(
   customer: string,
   invoice: string | null,
@@ -95,6 +103,7 @@ function prompts(
       label: 'Soạn email nhắc',
       prompt: `${checkCurrent ? 'Kiểm tra khoản phải thu hiện tại trước, sau đó soạn' : 'Soạn'} email nhắc thanh toán cho ${context}.`,
     },
+    explainPrompt(context),
   ];
 }
 
@@ -181,9 +190,14 @@ function unusual(
     description,
     prompts: customerName
       ? prompts(customerName, invoiceNumber, true).filter(
-          (prompt) => invoiceNumber || prompt.intent === 'PAYMENT_HISTORY',
+          (prompt) =>
+            invoiceNumber ||
+            prompt.intent === 'PAYMENT_HISTORY' ||
+            prompt.intent === 'EXPLAIN',
         )
-      : [],
+      : invoiceNumber
+        ? [explainPrompt(`hóa đơn ${JSON.stringify(invoiceNumber)}`)]
+        : [],
   };
 }
 
