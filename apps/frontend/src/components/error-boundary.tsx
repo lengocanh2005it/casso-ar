@@ -156,11 +156,6 @@ export class ErrorBoundary extends Component<Props, State> {
         title="Đã xảy ra lỗi"
         description="Ứng dụng gặp sự cố không mong muốn. Vui lòng thử lại."
       >
-        {import.meta.env.DEV && (
-          <pre className="mt-4 max-h-40 overflow-auto rounded-md bg-muted p-4 text-left text-xs text-muted-foreground">
-            {error.message}
-          </pre>
-        )}
         <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
           <Button size="lg" className="gap-2" onClick={this.handleReset}>
             Thử lại
