@@ -43,7 +43,7 @@ export function ExecutionsTable({
 
   return (
     <Table>
-      <TableHeader>
+      <TableHeader className="max-md:hidden">
         <TableRow>
           <TableHead>Khoản phải thu</TableHead>
           <TableHead>Kênh</TableHead>
@@ -58,17 +58,27 @@ export function ExecutionsTable({
             : getReceivableDisplayName(execution.invoiceNumber);
 
           return (
-            <TableRow key={execution.id}>
-              <TableCell className="max-w-64 font-medium">
+            // Below md: receivable as the title line with the status badge
+            // opposite, channel + sent time as labelled secondary fields —
+            // the same card pattern as the other list tables, instead of a
+            // squeezed table the user must swipe sideways to read.
+            <TableRow
+              key={execution.id}
+              className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1.5 max-md:border-b-0 max-md:border-t max-md:px-1 max-md:py-3"
+            >
+              <TableCell className="max-w-64 font-medium max-md:col-start-1 max-md:row-start-1 max-md:max-w-none max-md:p-0">
                 <TruncatedText
-                  className="block min-w-0 truncate"
+                  className="block min-w-0 truncate max-md:whitespace-normal max-md:break-words"
                   value={receivableLabel}
                 >
                   {receivableLabel}
                 </TruncatedText>
               </TableCell>
-              <TableCell>Email</TableCell>
-              <TableCell>
+              <TableCell className="max-md:col-start-1 max-md:row-start-2 max-md:p-0 max-md:text-sm max-md:text-muted-foreground">
+                <span className="mb-1 block text-xs md:hidden">Kênh</span>
+                Email
+              </TableCell>
+              <TableCell className="max-md:col-start-2 max-md:row-start-1 max-md:p-0 max-md:justify-self-end">
                 <Badge
                   variant={
                     execution.status === 'SENT'
@@ -88,7 +98,10 @@ export function ExecutionsTable({
                   {statusLabel(execution.status)}
                 </Badge>
               </TableCell>
-              <TableCell>
+              <TableCell className="max-md:col-start-2 max-md:row-start-2 max-md:p-0 max-md:text-sm max-md:text-muted-foreground max-md:text-right">
+                <span className="mb-1 block text-xs md:hidden text-right">
+                  Thời điểm gửi
+                </span>
                 {execution.sentAt ? formatDateTime(execution.sentAt) : '—'}
               </TableCell>
             </TableRow>

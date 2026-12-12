@@ -50,6 +50,29 @@ describe('ExecutionsTable', () => {
     expect(screen.queryByText('FUTURE_STATUS')).not.toBeInTheDocument();
   });
 
+  it('stacks each execution into a card on phones instead of squeezing columns', () => {
+    const execution: ReminderExecution = {
+      id: 'execution-1',
+      receivableId: 'receivable-1',
+      reminderRuleId: null,
+      status: 'SENT',
+      sentAt: '2026-08-20T08:00:00Z',
+      skipReason: null,
+      providerMessageId: null,
+      invoiceNumber: 'INV-2026-001',
+      customerName: 'Công ty An Phát',
+    };
+
+    render(<ExecutionsTable executions={[execution]} />);
+
+    // Same card pattern as the other list tables: below md the header row
+    // hides and each row becomes a grid card, so nothing needs a sideways
+    // swipe to reach the status badge (previously clipped off-screen).
+    const rows = screen.getAllByRole('row');
+    expect(rows[0].closest('thead')).toHaveClass('max-md:hidden');
+    expect(rows[1]).toHaveClass('max-md:grid');
+  });
+
   it('clips a long customer name so the row stays one line tall', async () => {
     const longName = `Công ty TNHH Công nghệ ${'X'.repeat(200)}`;
     const execution: ReminderExecution = {
