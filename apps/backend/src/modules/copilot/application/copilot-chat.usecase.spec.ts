@@ -1726,7 +1726,79 @@ describe('CopilotChatUseCase', () => {
     expect(SYSTEM_PROMPT).toContain(
       'never invent a reason when the fresh result is empty or errors'
     );
+    expect(SYSTEM_PROMPT).toContain(
+      'matching the finding by its kind and figures named in the question'
+    );
   });
+
+  it.each(['empty', 'error'] as const)(
+    're-calls findOverdueReceivables for an explain question when the fresh result is %s',
+    async (outcome) => {
+      const finalText =
+        outcome === 'empty'
+          ? 'Không tìm thấy khoản phải thu quá hạn phù hợp.'
+          : 'Không xác định được từ dữ liệu hiện có.';
+      const aiProvider = { createChatCompletion: jest.fn() };
+      aiProvider.createChatCompletion
+        .mockResolvedValueOnce({
+          content: null,
+          toolCalls: [
+            {
+              id: 'tool-explain',
+              name: 'findOverdueReceivables',
+              arguments: { search: 'An Phát', limit: 5 }
+            }
+          ],
+          inputTokens: 10,
+          outputTokens: 5
+        })
+        .mockResolvedValueOnce({
+          content: finalText,
+          toolCalls: [],
+          inputTokens: 20,
+          outputTokens: 10
+        });
+      const deps = buildDeps();
+      if (outcome === 'empty') {
+        deps.findOverdueReceivablesTool.execute.mockResolvedValue({
+          items: [],
+          hasMore: false,
+          nextCursor: null
+        });
+      } else {
+        deps.findOverdueReceivablesTool.execute.mockRejectedValue(
+          new Error('read source down')
+        );
+      }
+      const useCase = new CopilotChatUseCase(
+        aiProvider as any,
+        buildRegistry(),
+        deps.summaryTool as any,
+        deps.timelineTool as any,
+        deps.paymentHistoryTool as any,
+        deps.findOverdueReceivablesTool as any,
+        deps.draftTool as any,
+        deps.conversationRepo as any,
+        deps.pendingActionRepo as any,
+        deps.usageLogRepo as any,
+        deps.planLimitService as any,
+        deps.dataSource as any,
+        deps.tenantContext as any
+      );
+
+      const result = await useCase.execute({
+        conversationId: 'conversation-1',
+        userMessage:
+          'Giải thích khoản phải thu của khách hàng "An Phát", hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại. Số ngày quá hạn ghi trong thẻ: 2 ngày.'
+      });
+
+      expect(deps.findOverdueReceivablesTool.execute).toHaveBeenCalledWith({
+        search: 'An Phát',
+        limit: 5
+      });
+      expect(result.message.content).toContain(finalText);
+    }
+  );
 
   it('dispatches flagUnusualPaymentPatterns with a bounded limit', async () => {
     const aiProvider = { createChatCompletion: jest.fn() };

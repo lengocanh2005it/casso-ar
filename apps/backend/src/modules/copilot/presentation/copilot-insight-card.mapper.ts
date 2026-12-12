@@ -78,11 +78,11 @@ function iso(value: unknown): value is string {
   );
 }
 
-function explainPrompt(context: string): CopilotInsightPromptDto {
+function explainPrompt(context: string, suffix = ''): CopilotInsightPromptDto {
   return {
     intent: 'EXPLAIN',
     label: 'Giải thích',
-    prompt: `Giải thích khoản phải thu của ${context} trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại.`,
+    prompt: `Giải thích khoản phải thu của ${context} trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại.${suffix}`,
   };
 }
 
@@ -90,6 +90,7 @@ function prompts(
   customer: string,
   invoice: string | null,
   checkCurrent = false,
+  explainSuffix = '',
 ): CopilotInsightPromptDto[] {
   const context = `khách hàng ${JSON.stringify(customer)}${invoice ? `, hóa đơn ${JSON.stringify(invoice)}` : ''}`;
   return [
@@ -103,7 +104,7 @@ function prompts(
       label: 'Soạn email nhắc',
       prompt: `${checkCurrent ? 'Kiểm tra khoản phải thu hiện tại trước, sau đó soạn' : 'Soạn'} email nhắc thanh toán cho ${context}.`,
     },
-    explainPrompt(context),
+    explainPrompt(context, explainSuffix),
   ];
 }
 
@@ -124,16 +125,22 @@ function overdue(
   const invoiceNumber = clean(value.invoiceNumber, ids) || null;
   const day = (date: string) =>
     Date.parse(`${formatInTimeZone(date, TIMEZONE, 'yyyy-MM-dd')}T00:00:00Z`);
+  const overdueDays = Math.max(
+    0,
+    Math.round((day(recordedAt) - day(value.dueDate)) / 86400000),
+  );
   return {
     customerName,
     invoiceNumber,
     remainingAmount: value.remainingAmount,
     dueDate: value.dueDate,
-    overdueDays: Math.max(
-      0,
-      Math.round((day(recordedAt) - day(value.dueDate)) / 86400000),
+    overdueDays,
+    prompts: prompts(
+      customerName,
+      invoiceNumber,
+      false,
+      ` Số ngày quá hạn ghi trong thẻ: ${overdueDays} ngày.`,
     ),
-    prompts: prompts(customerName, invoiceNumber),
   };
 }
 
@@ -183,20 +190,31 @@ function unusual(
     });
     description = `Lần thanh toán gần nhất chậm ${number.format(value.latestDelayDays)} ngày, trung vị lịch sử ${number.format(value.historicalMedianDelayDays)} ngày, chậm hơn ${number.format(value.excessDelayDays)} ngày.`;
   } else return null;
+  const kindLabels: Record<string, string> = {
+    SHORTFALL: 'thanh toán thiếu',
+    NEAR_DUPLICATE: 'hai giao dịch gần trùng',
+    HISTORICAL_LATE: 'thanh toán chậm hơn lịch sử',
+  };
+  const explainSuffix = ` Dấu hiệu bất thường (${kindLabels[value.kind] ?? value.kind}): ${description}`;
   return {
     kind: value.kind,
     customerName,
     invoiceNumber,
     description,
     prompts: customerName
-      ? prompts(customerName, invoiceNumber, true).filter(
+      ? prompts(customerName, invoiceNumber, true, explainSuffix).filter(
           (prompt) =>
             invoiceNumber ||
             prompt.intent === 'PAYMENT_HISTORY' ||
             prompt.intent === 'EXPLAIN',
         )
       : invoiceNumber
-        ? [explainPrompt(`hóa đơn ${JSON.stringify(invoiceNumber)}`)]
+        ? [
+            explainPrompt(
+              `hóa đơn ${JSON.stringify(invoiceNumber)}`,
+              explainSuffix,
+            ),
+          ]
         : [],
   };
 }
