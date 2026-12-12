@@ -1,5 +1,5 @@
 import { ReceivableStatus } from '@casso-ar/shared-types';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CHANGE_SOURCE_OPTIONS,
@@ -11,14 +11,16 @@ const values: ReceivableBalanceHistoryFilterValues = {
   from: '',
   to: '',
   receivableId: '',
+  search: '',
   status: ReceivableStatus.OPEN,
   changeSource: '',
 };
 
 describe('ReceivableBalanceHistoryFilters', () => {
-  it('does not ask business users to type a technical id and localizes the baseline source', () => {
+  it('searches by invoice number or customer name instead of a technical id', () => {
+    const onChange = vi.fn();
     render(
-      <ReceivableBalanceHistoryFilters values={values} onChange={vi.fn()} />,
+      <ReceivableBalanceHistoryFilters values={values} onChange={onChange} />,
     );
 
     // Filtering by the internal receivable UUID is not actionable for
@@ -28,6 +30,15 @@ describe('ReceivableBalanceHistoryFilters', () => {
     expect(
       screen.queryByPlaceholderText(/mã kỹ thuật/),
     ).not.toBeInTheDocument();
+    const search = screen.getByLabelText('Số hóa đơn hoặc khách hàng');
+    expect(search).toHaveAttribute(
+      'placeholder',
+      'Tìm số hóa đơn hoặc tên khách hàng…',
+    );
+    fireEvent.change(search, { target: { value: 'INV-1' } });
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ search: 'INV-1' }),
+    );
     expect(CHANGE_SOURCE_OPTIONS).toContainEqual({
       value: 'ROLLOUT_BASELINE',
       label: 'Dữ liệu khởi tạo',

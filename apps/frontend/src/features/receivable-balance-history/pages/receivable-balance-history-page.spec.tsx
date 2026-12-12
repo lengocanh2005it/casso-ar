@@ -263,7 +263,7 @@ describe('ReceivableBalanceHistoryPage', () => {
     mockLoadedData();
 
     renderPage([
-      '/receivable-balance-history?status=OPEN&changeSource=UNDO&page=2',
+      '/receivable-balance-history?status=OPEN&changeSource=UNDO&page=2&search=INV-1',
     ]);
 
     expect(useListMock).toHaveBeenCalledWith(
@@ -272,6 +272,7 @@ describe('ReceivableBalanceHistoryPage', () => {
         limit: 20,
         status: 'OPEN',
         changeSource: 'UNDO',
+        search: 'INV-1',
       }),
     );
     const calledWith = useListMock.mock.calls[0][0] as {
@@ -281,7 +282,11 @@ describe('ReceivableBalanceHistoryPage', () => {
     expect(calledWith.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(calledWith.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(useSummaryMock).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'OPEN', changeSource: 'UNDO' }),
+      expect.objectContaining({
+        status: 'OPEN',
+        changeSource: 'UNDO',
+        search: 'INV-1',
+      }),
     );
   });
 

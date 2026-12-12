@@ -15,6 +15,7 @@ export interface ReceivableBalanceHistoryFilterValues {
   from: string;
   to: string;
   receivableId: string;
+  search: string;
   status: ReceivableStatus | '';
   changeSource: ReceivableBalanceHistoryChangeSource | '';
 }
@@ -48,7 +49,7 @@ export function ReceivableBalanceHistoryFilters({
   onChange,
 }: FiltersProps) {
   return (
-    <div className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
       <div className="space-y-2">
         <Label htmlFor="audit-from">Từ ngày</Label>
         <Input
@@ -71,6 +72,19 @@ export function ReceivableBalanceHistoryFilters({
           autoComplete="off"
           value={values.to}
           onChange={(event) => onChange({ ...values, to: event.target.value })}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="audit-search">Số hóa đơn hoặc khách hàng</Label>
+        <Input
+          id="audit-search"
+          name="search"
+          autoComplete="off"
+          placeholder="Tìm số hóa đơn hoặc tên khách hàng…"
+          value={values.search}
+          onChange={(event) =>
+            onChange({ ...values, search: event.target.value })
+          }
         />
       </div>
       <div className="space-y-2">
