@@ -14,7 +14,7 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   EmailTemplate: 'Mẫu email',
   INVOICE_IMPORT: 'Nhập hóa đơn',
   CustomerBankAccount: 'Tài khoản ngân hàng KH',
-  SmtpConfig: 'Cấu hình SMTP',
+  SmtpConfig: 'Cấu hình email riêng',
   ReceivableBalanceHistory: 'Lịch sử công nợ',
   WebhookInbox: 'Webhook nhận về',
 };
@@ -54,8 +54,8 @@ export const ACTION_TYPE_LABELS: Record<string, string> = {
   CUSTOMER_BANK_ACCOUNT_CREATE: 'Tạo tài khoản ngân hàng KH',
   CUSTOMER_BANK_ACCOUNT_UPDATE: 'Cập nhật tài khoản ngân hàng KH',
   CUSTOMER_BANK_ACCOUNT_DEACTIVATE: 'Vô hiệu tài khoản ngân hàng KH',
-  SMTP_CONFIG_SAVE: 'Lưu cấu hình SMTP',
-  SMTP_CONFIG_DELETE: 'Xóa cấu hình SMTP',
+  SMTP_CONFIG_SAVE: 'Lưu cấu hình email riêng',
+  SMTP_CONFIG_DELETE: 'Xóa cấu hình email riêng',
   RECEIVABLE_BALANCE_HISTORY_EXPORT: 'Xuất lịch sử công nợ',
   WEBHOOK_REPROCESS: 'Xử lý lại webhook',
 };

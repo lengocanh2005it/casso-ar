@@ -36,24 +36,11 @@ function DetailRow({ item }: { item: WebhookInboxItem }) {
   return (
     <TableRow className="block bg-muted/30 lg:table-row">
       <TableCell colSpan={6} className="block px-3 py-3 lg:table-cell lg:px-2">
-        <dl className="grid min-w-0 gap-3 text-sm lg:grid-cols-2">
+        <dl className="grid min-w-0 gap-3 text-sm">
           <div>
             <dt className="text-muted-foreground">Lỗi</dt>
             <dd className="min-w-0 whitespace-pre-wrap break-words">
               {item.errorMessage ?? '—'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Thông tin nhận được</dt>
-            <dd className="min-w-0">
-              <details className="group">
-                <summary className="cursor-pointer text-sm font-medium text-primary pointer-hover:hover:underline">
-                  Xem dữ liệu chi tiết
-                </summary>
-                <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-background p-3 font-mono text-xs">
-                  {JSON.stringify(item.rawPayload, null, 2)}
-                </pre>
-              </details>
             </dd>
           </div>
         </dl>
@@ -160,11 +147,11 @@ export function WebhookInboxTable({ items }: WebhookInboxTableProps) {
                       <AlertDialogContent>
                         <AlertDialogHeader>
                           <AlertDialogTitle>
-                            Xử lý lại webhook này?
+                            Xử lý lại giao dịch này?
                           </AlertDialogTitle>
                           <AlertDialogDescription>
-                            Hệ thống sẽ thử xử lý lại webhook này với dữ liệu đã
-                            nhận. Không xoá dữ liệu hiện có.
+                            Hệ thống sẽ thử xử lý lại giao dịch này với dữ liệu
+                            đã nhận. Không xóa dữ liệu hiện có.
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

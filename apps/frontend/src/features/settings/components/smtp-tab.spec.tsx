@@ -68,8 +68,11 @@ describe('SmtpTab', () => {
       screen.queryByText('Cấu hình máy chủ gửi email nhắc nợ của tổ chức.'),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /cấu hình smtp/i }),
+      screen.getByRole('button', { name: /cấu hình email riêng/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /smtp/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows the CONNECTED status and its domain-sending explanation', async () => {
