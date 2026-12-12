@@ -274,7 +274,7 @@ describe('SplitMatchDialog', () => {
       expect(screen.queryByText(/Gợi ý AI ·/)).not.toBeInTheDocument();
     },
   );
-  it('shows the candidate invoice and customer before its technical id', async () => {
+  it('shows the candidate invoice and customer without internal ids', async () => {
     apiRequest.mockResolvedValue(candidates);
     renderDialog();
 
@@ -283,10 +283,10 @@ describe('SplitMatchDialog', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Còn lại: 50\.000\.000/)).toBeInTheDocument();
     expect(screen.getAllByText(/Hạn thanh toán: 31\/08\/2026/)).toHaveLength(2);
-    // The reveal moved from the native `title` bubble to the app tooltip.
+    expect(screen.queryByText(/Mã kỹ thuật:/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /sao chép mã r1/i }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: /sao chép mã/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('prefills an exact combination suggestion and allocates only after confirmation', async () => {
@@ -589,12 +589,14 @@ describe('SplitMatchDialog', () => {
     await waitFor(() => expect(screen.getByText('80/100')).toBeInTheDocument());
 
     const providerId = screen.getByText(providerTransactionId);
-    const receivable = screen.getByRole('button', {
-      name: `Sao chép mã ${receivableId}`,
-    });
     expect(providerId).toHaveClass('truncate');
     expect(providerId).not.toHaveAttribute('title');
-    expect(receivable).not.toHaveAttribute('title');
+    // Candidates are identified by invoice/customer; the internal
+    // receivable UUID adds only jargon ("Mã kỹ thuật") for business users.
+    expect(
+      screen.queryByRole('button', { name: `Sao chép mã ${receivableId}` }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mã kỹ thuật:/)).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /ghi nhận công nợ/i }).parentElement,
     ).toHaveClass('flex-col');

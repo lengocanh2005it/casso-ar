@@ -3,7 +3,6 @@ import { Fragment } from 'react';
 import { EmptyState } from '@/components/layout/empty-state';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
 import { TooltipLabel } from '@/components/shared/tooltip-label';
-import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
 import { TruncatedText } from '@/components/shared/truncated-text';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,17 +45,7 @@ function DetailRow({ item }: { item: ReceivableBalanceHistoryListItem }) {
   return (
     <TableRow className="bg-muted/30 max-md:grid">
       <TableCell colSpan={7} className="max-md:col-span-2">
-        <dl className="grid gap-2 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-muted-foreground">Mã tham chiếu</dt>
-            <dd>
-              {item.transitionReferenceId ? (
-                <TruncatedCopyId id={item.transitionReferenceId} />
-              ) : (
-                '—'
-              )}
-            </dd>
-          </div>
+        <dl className="grid gap-2 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">Lý do</dt>
             <dd>

@@ -1,6 +1,5 @@
 import { History } from 'lucide-react';
 import { EmptyState } from '@/components/layout/empty-state';
-import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
 import { TruncatedText } from '@/components/shared/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -67,9 +66,6 @@ export function ExecutionsTable({
                 >
                   {receivableLabel}
                 </TruncatedText>
-                <p className="text-xs font-normal text-muted-foreground">
-                  Mã kỹ thuật: <TruncatedCopyId id={execution.receivableId} />
-                </p>
               </TableCell>
               <TableCell>Email</TableCell>
               <TableCell>

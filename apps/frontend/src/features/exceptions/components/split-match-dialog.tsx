@@ -1,7 +1,6 @@
 import { Permission, ReceivableStatus } from '@casso-ar/shared-types';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
 import { TruncatedText } from '@/components/shared/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -542,9 +541,6 @@ export function SplitMatchDialog({
                     {row.dueDate
                       ? formatDate(row.dueDate)
                       : 'Chưa có hạn thanh toán'}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Mã kỹ thuật: <TruncatedCopyId id={row.receivableId} />
                   </p>
                 </div>
                 <div className="shrink-0 space-y-2">

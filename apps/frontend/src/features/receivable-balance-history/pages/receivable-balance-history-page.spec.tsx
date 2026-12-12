@@ -258,7 +258,9 @@ describe('ReceivableBalanceHistoryPage', () => {
     expect(screen.getByText(/FM A/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /chi tiết/i }));
-    expect(screen.getByText('alloc-1…')).toBeInTheDocument();
+    // The internal transition reference id is not shown to business users.
+    expect(screen.queryByText('alloc-1…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mã tham chiếu')).not.toBeInTheDocument();
     expect(screen.getByText('Hoàn tác phân bổ thanh toán')).toBeInTheDocument();
     expect(screen.getByText('Nhập sai số tiền')).toBeInTheDocument();
   });
