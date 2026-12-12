@@ -328,6 +328,38 @@ describe('AuditLogTab', () => {
     expect(screen.queryByText(/"aiRecommendation"/)).not.toBeInTheDocument();
   });
 
+  it('hides raw enum codes behind plain fallbacks for unknown actions and entities', () => {
+    useAuthMock.mockReturnValue({
+      user: { role: 'OWNER', organizationId: 'org-1' },
+    } as never);
+    useAuditLogsMock.mockReturnValue({
+      data: {
+        items: [
+          {
+            ...logItem,
+            actionType: 'FUTURE_ACTION',
+            entityType: 'FutureEntity',
+          },
+        ],
+        total: 1,
+      },
+      isLoading: false,
+      isError: false,
+    });
+    useOrganizationMembersMock.mockReturnValue({
+      data: { items: [knownMember], total: 1, page: 1, limit: 100 },
+      isLoading: false,
+      isError: false,
+    });
+
+    renderTab();
+
+    expect(screen.getByText('Hoạt động khác')).toBeInTheDocument();
+    expect(screen.getByText(/Đối tượng khác/)).toBeInTheDocument();
+    expect(screen.queryByText('FUTURE_ACTION')).not.toBeInTheDocument();
+    expect(screen.queryByText('FutureEntity')).not.toBeInTheDocument();
+  });
+
   it('uses Vietnamese labels for bank transaction audit fields', () => {
     useAuthMock.mockReturnValue({
       user: { role: 'OWNER', organizationId: 'org-1' },
