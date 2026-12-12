@@ -110,7 +110,7 @@ export function PricingSection() {
                           {PLAN_LABELS[plan.planId]}
                         </CardTitle>
                         <div className="mt-2">
-                          <span className="text-[1.75rem] font-bold leading-none tracking-tight tabular-nums">
+                          <span className="text-[1.75rem] font-bold leading-none tracking-tight tabular-nums lg:text-2xl xl:text-[1.75rem]">
                             {plan.priceVnd > 0
                               ? formatPlanPrice(plan.priceVnd)
                               : formatVND(0)}
