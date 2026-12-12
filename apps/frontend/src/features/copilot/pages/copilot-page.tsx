@@ -17,7 +17,13 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeading } from '@/components/layout/page-heading';
 import { TooltipLabel } from '@/components/shared/tooltip-label';
@@ -119,6 +125,38 @@ export function CopilotPage() {
       setActiveDrawer(null);
     }
   }, [hasCopilotAccess]);
+
+  // The gate claims aria-modal, so Tab must cycle inside it instead of
+  // escaping to the app chrome behind the inert workspace.
+  function trapGateTab(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Tab') return;
+    const focusables = Array.from(
+      gateRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    );
+    if (focusables.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables.at(-1);
+    if (event.shiftKey) {
+      if (
+        document.activeElement === gateRef.current ||
+        document.activeElement === first
+      ) {
+        event.preventDefault();
+        last?.focus();
+      }
+    } else if (
+      document.activeElement === gateRef.current ||
+      document.activeElement === last
+    ) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
 
   const {
     conversations,
@@ -434,7 +472,11 @@ export function CopilotPage() {
             <span className="sr-only" role="status">
               {isWaitingForResponse ? 'Copilot đang trả lời…' : ''}
             </span>
-            <div className="flex min-h-12 items-center justify-between gap-2 px-3 py-2">
+            <div
+              role="toolbar"
+              aria-label="Lịch sử và bản nháp"
+              className="flex min-h-12 items-center justify-between gap-2 px-3 py-2"
+            >
               <TooltipLabel label="Mở lịch sử trò chuyện">
                 <Button
                   type="button"
@@ -702,6 +744,7 @@ export function CopilotPage() {
             aria-labelledby="copilot-gate-title"
             aria-modal="true"
             className="w-full max-w-md rounded-xl border bg-card p-6 text-center"
+            onKeyDown={trapGateTab}
             ref={gateRef}
             role="dialog"
             tabIndex={-1}

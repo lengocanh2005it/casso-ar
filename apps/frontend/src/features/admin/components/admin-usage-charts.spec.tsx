@@ -81,6 +81,43 @@ describe('AdminUsageCharts', () => {
     ]);
   });
 
+  it('exposes both charts as images with screen-reader tables', () => {
+    render(
+      <AdminUsageCharts
+        topOrganizations={[
+          usage('org-a', 'Alpha', 'm', 7),
+          usage('org-b', 'Beta', 'm', 2),
+        ]}
+        trend={[
+          { date: '2026-12-01', requestCount: 3, totalTokens: 300 },
+          { date: '2026-12-02', requestCount: 5, totalTokens: 500 },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByRole('img', {
+        name: /tổ chức dùng ai nhiều nhất trong 7 ngày/i,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', {
+        name: /xu hướng dùng ai theo ngày trong 7 ngày/i,
+      }),
+    ).toBeInTheDocument();
+
+    const organizationTable = screen.getByRole('table', {
+      name: /tổ chức dùng ai nhiều nhất/i,
+    });
+    expect(organizationTable.textContent).toContain('Alpha');
+    expect(organizationTable.textContent).toContain('7');
+    const trendTable = screen.getByRole('table', {
+      name: /xu hướng dùng ai theo ngày/i,
+    });
+    expect(trendTable.textContent).toContain('01-12');
+    expect(trendTable.textContent).toContain('5');
+  });
+
   it('keeps the full organization name for the horizontal axis', () => {
     const legalName =
       'Công ty Cổ phần Thương mại Dịch vụ Xuất Nhập Khẩu Tổng hợp Perf Test Rất Dài';

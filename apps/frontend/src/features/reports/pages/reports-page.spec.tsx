@@ -172,6 +172,39 @@ describe('ReportsPage', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('keeps the page heading while the summary is loading', async () => {
+    apiRequest.mockImplementation(() => new Promise(() => {}));
+    renderPage();
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('status', { name: 'Đang tải báo cáo' }),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Báo cáo' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the page heading when the summary fails to load', async () => {
+    apiRequest.mockImplementation(({ url }: { url: string }) => {
+      if (url === '/api/v1/reports/aging') {
+        return Promise.resolve({ buckets: [] });
+      }
+      return Promise.reject(new Error('boom'));
+    });
+    renderPage();
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('Không thể tải dữ liệu báo cáo.'),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Báo cáo' }),
+    ).toBeInTheDocument();
+  });
+
   it('exports the aging report as CSV', async () => {
     mockReports();
     renderPage();
