@@ -132,15 +132,17 @@ describe('ProfileDialog', () => {
         files: [new File(['photo'], 'avatar.png', { type: 'image/png' })],
       },
     });
-    expect(screen.getByRole('img', { name: 'Nguyễn Văn A' })).toHaveAttribute(
-      'src',
-      'blob:avatar-preview',
-    );
+    // InitialsAvatar is decorative (adjacent name text carries the info),
+    // so the preview img has no accessible name; assert its src directly.
+    // (The dialog portals outside the RTL container, hence document.)
+    expect(
+      document.querySelector('img[src="blob:avatar-preview"]'),
+    ).not.toBeNull();
 
     rerender(<ProfileDialog open={false} onOpenChange={onOpenChange} />);
     rerender(<ProfileDialog open onOpenChange={onOpenChange} />);
 
-    expect(screen.queryByRole('img', { name: 'Nguyễn Văn A' })).toBeNull();
+    expect(document.querySelector('img[src="blob:avatar-preview"]')).toBeNull();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:avatar-preview');
     expect(uploadMutateAsync).not.toHaveBeenCalled();
   });
