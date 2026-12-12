@@ -102,9 +102,9 @@ Success = a single document a new developer can read and know exactly what to pi
 
 ## Ticket Index
 
-**43 tracked tickets** | status snapshot (2026-12-12):
+**44 tracked tickets** | status snapshot (2026-12-12):
 - 🟢 done (40): Plan #1, Plan #2, Plan #3, Plan #4, Plan #5, Plan #6, Plan #7, Plan #8, Plan #9, Plan #10, Plan #11, Plan #12, Plan #13, Plan #14, Plan #15, Plan #16, Plan #17, Plan #18, Plan #19, Plan #20, Plan #21, Plan #22, Plan #23, Application Layer Boundary Enforcement, Customer Bank Account Management, Credit Balance Management, Spec-Plan Reconciliation, Org-Branded Reminder Emails via Custom SMTP (BYO-SMTP), SMTP Settings UI (Frontend), In-App Alerts (#137), Public Landing Page (#143), Issue #233 — manual payment allocation UI (Shipped: 2026-08-19 — PR #260), Issue #320 — Copilot Overdue Receivable Context (Shipped: 2026-08-23 — PR #325), Issue #321 — Casso AR Copilot Persona and Response Policy (Shipped: 2026-08-23 — PR #326), Issue #236 — audit log viewer UI (Shipped: 2026-08-23 — PR #327), Issue #454 — Playwright viewport harness for the frontend (Shipped: 2026-10-06 — PR #479), Issue #455 — viewport coverage for auth and onboarding (Shipped: 2026-10-07 — PR #480), Issue #456 — data-table viewport coverage (Shipped: 2026-10-07 — PR #481), Issue #457 — remaining app viewport coverage and required CI gate (Shipped: 2026-10-07 — PR #483), Issue #542 — Copilot conversation summary for long conversations (Shipped: 2026-12-11 — PR #547), Issue #544 — Copilot draft tone and language choices (Shipped: 2026-12-12 — PR #555)
-- 🟡 in-progress (3): Copilot risk ranking tool (spec 2026-11-22), Copilot cash-flow snapshot tool (spec 2026-11-22), Issue #513 — Copilot exact-sum receivable groups (started 2026-11-26)
+- 🟡 in-progress (4): Copilot risk ranking tool (spec 2026-11-22), Copilot cash-flow snapshot tool (spec 2026-11-22), Issue #513 — Copilot exact-sum receivable groups (started 2026-11-26), Issue #549 — Copilot guided reminder flow (started 2026-12-12)
 - 🔴 open/not started (0): none
 
 ---
@@ -852,8 +852,10 @@ Success = a single document a new developer can read and know exactly what to pi
 
 - #513 — Copilot exact-sum receivable groups in Exception Queue. **Status: in-progress (started 2026-11-26).** Add a read-only Copilot tool that finds two or more open receivables of one customer whose remaining balances sum exactly to an actionable transfer amount. Copilot explains the groups in Vietnamese; allocation stays a separate user-confirmed action in the Exception Queue UI.
 - #544 — Copilot: tuỳ chọn giọng điệu và ngôn ngữ khi soạn nháp email. **Status: done. Shipped: 2026-12-12 — PR #555 (open for review). Blockers: none.** Structured tone/language choice in composer and draft dialog; proposal-only regeneration with before/after diff; send-confirmation flow unchanged.
+- #549 — Copilot: chế độ dẫn dắt theo quy trình soạn nhắc thanh toán. **Status: in-progress (started 2026-12-12). Blockers: none.** Approved spec and ADR are in `docs/superpowers/specs/2026-12-12-copilot-guided-reminder-flow-design.md` and `docs/adr/0038-copilot-guided-reminder-flow.md`; implementation uses deterministic tenant-scoped pickers, persisted redacted guided events, structured draft creation, pending-action restore and snapshot revalidation.
 - #542 — Copilot: tóm tắt hội thoại dài để giữ ngữ cảnh. **Status: done. Shipped: 2026-12-11 — PR #547 (open for review). Blockers: none.** Persisted ConversationSummary + recent tail + live pending injection build ModelContext for both chat flows; DisplayedHistory unchanged.
 - #503 — Suggest same-customer receivable combinations for one transfer. **Status: done. Shipped: 2026-10-20 — PR #504 (open for review).** Implement bounded exact-sum suggestions in the Exception Queue, requiring one customer scope and operator confirmation through the existing split flow.
+- #541 — Copilot: kế hoạch thu hồi theo tuần. **Status: done. Shipped: 2026-12-12 — branch `feat/copilot-weekly-collection-plan` (PR #558). Blockers: none.** Prompt-guided plan built in one turn from existing read tools (`findOverdueReceivables` + `rankReceivablesByRisk`), grouped by customer with priority reason and next action, no send or write, bounded to 10 items.
 
 **2026-08-23 update:** PR #325 shipped #320 and PR #326 shipped #321.
 

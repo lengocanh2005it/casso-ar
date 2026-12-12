@@ -3177,4 +3177,149 @@ describe('CopilotChatUseCase', () => {
       'user-1'
     );
   });
+
+  it('guides the model to build a prioritized weekly collection plan (#541)', () => {
+    expect(SYSTEM_PROMPT).toContain('lập kế hoạch thu hồi');
+    expect(SYSTEM_PROMPT).toContain('findOverdueReceivables');
+    expect(SYSTEM_PROMPT).toContain(RankReceivablesByRiskTool.NAME);
+    expect(SYSTEM_PROMPT).toContain('next action');
+    expect(SYSTEM_PROMPT).toContain('never send');
+  });
+
+  it('dispatches a weekly collection plan across read tools without drafting (#541)', async () => {
+    const aiProvider = { createChatCompletion: jest.fn() };
+    aiProvider.createChatCompletion
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-overdue',
+            name: 'findOverdueReceivables',
+            arguments: { limit: 10 }
+          }
+        ],
+        inputTokens: 10,
+        outputTokens: 5
+      })
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-rank',
+            name: RankReceivablesByRiskTool.NAME,
+            arguments: { limit: 10 }
+          }
+        ],
+        inputTokens: 10,
+        outputTokens: 5
+      })
+      .mockResolvedValueOnce({
+        content:
+          'Kế hoạch thu hồi tuần này: **Công ty Alpha** - ưu tiên nhắc trước.',
+        toolCalls: [],
+        inputTokens: 20,
+        outputTokens: 10
+      });
+    const deps = buildDeps();
+    const overdueTool = {
+      execute: jest
+        .fn()
+        .mockResolvedValue({ items: [], hasMore: false, nextCursor: null })
+    };
+    const rankTool = { execute: jest.fn().mockResolvedValue({ items: [] }) };
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      overdueTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any,
+      undefined,
+      undefined,
+      undefined,
+      rankTool as any
+    );
+
+    const result = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'Lập kế hoạch thu hồi tuần này'
+    });
+
+    expect(overdueTool.execute).toHaveBeenCalledWith({
+      search: undefined,
+      limit: 10,
+      cursor: undefined,
+      sortBy: undefined
+    });
+    expect(rankTool.execute).toHaveBeenCalledWith({
+      search: undefined,
+      limit: 10
+    });
+    expect(result.message.content).toContain('Công ty Alpha');
+    expect(deps.draftTool.execute).not.toHaveBeenCalled();
+  });
+
+  it('keeps the weekly plan bounded and answers when nothing is overdue (#541)', async () => {
+    const aiProvider = { createChatCompletion: jest.fn() };
+    aiProvider.createChatCompletion
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-overdue-empty',
+            name: 'findOverdueReceivables',
+            arguments: { limit: 10 }
+          }
+        ],
+        inputTokens: 5,
+        outputTokens: 5
+      })
+      .mockResolvedValueOnce({
+        content: 'Tuần này không có khoản nào quá hạn để thu hồi.',
+        toolCalls: [],
+        inputTokens: 5,
+        outputTokens: 5
+      });
+    const deps = buildDeps();
+    const overdueTool = {
+      execute: jest.fn().mockResolvedValue({
+        items: [],
+        hasMore: false,
+        nextCursor: null
+      })
+    };
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      overdueTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any
+    );
+
+    const result = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'Lập kế hoạch thu hồi tuần này'
+    });
+
+    expect(overdueTool.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 10 })
+    );
+    expect(result.message.content).toContain('không có khoản nào quá hạn');
+    expect(SYSTEM_PROMPT).toContain('list at most 10 items');
+  });
 });

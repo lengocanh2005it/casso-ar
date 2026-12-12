@@ -7,6 +7,12 @@ import {
   type CopilotMessageRecord,
   type ICopilotConversationRepository,
 } from './conversation-repository.port';
+import {
+  COPILOT_PENDING_ACTION_REPOSITORY,
+  type CopilotPendingAction,
+  type ICopilotPendingActionRepository,
+  PENDING_ACTION_EXPIRY_MINUTES,
+} from './pending-action-repository.port';
 
 @Injectable()
 export class GetCopilotConversationMessagesUseCase {
@@ -14,9 +20,14 @@ export class GetCopilotConversationMessagesUseCase {
     @Inject(COPILOT_CONVERSATION_REPOSITORY)
     private readonly conversationRepo: ICopilotConversationRepository,
     private readonly tenantContext: TenantContextService,
+    @Inject(COPILOT_PENDING_ACTION_REPOSITORY)
+    private readonly pendingActionRepo: ICopilotPendingActionRepository,
   ) {}
 
-  async execute(conversationId: string): Promise<CopilotMessageRecord[]> {
+  async execute(conversationId: string): Promise<{
+    messages: CopilotMessageRecord[];
+    pendingAction: CopilotPendingAction | null;
+  }> {
     const user = this.tenantContext.getCurrentUser();
     if (!user) {
       throw new AppError(ErrorCode.UNAUTHORIZED, 'Yêu cầu đăng nhập.');
@@ -34,6 +45,23 @@ export class GetCopilotConversationMessagesUseCase {
         'Bạn không có quyền truy cập cuộc hội thoại này.',
       );
     }
-    return this.conversationRepo.listMessages(conversationId);
+    const pendingAction =
+      await this.pendingActionRepo.findCurrentPending(conversationId);
+    if (
+      pendingAction &&
+      Date.now() - pendingAction.createdAt.getTime() >
+        PENDING_ACTION_EXPIRY_MINUTES * 60 * 1000
+    ) {
+      await this.pendingActionRepo.markExpired(pendingAction.id);
+      return {
+        messages: await this.conversationRepo.listMessages(conversationId),
+        pendingAction:
+          await this.pendingActionRepo.findLatestResolved(conversationId),
+      };
+    }
+    return {
+      messages: await this.conversationRepo.listMessages(conversationId),
+      pendingAction,
+    };
   }
 }

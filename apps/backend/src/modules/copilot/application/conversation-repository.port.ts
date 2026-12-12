@@ -1,6 +1,46 @@
+import type {
+  DraftLanguage,
+  DraftTone,
+  ReceivableStatus,
+} from '@casso-ar/shared-types';
 import type { EntityManager } from 'typeorm';
 
-export type CopilotMessageRole = 'USER' | 'ASSISTANT' | 'TOOL';
+export type CopilotGuidedEventStep =
+  | 'STARTED'
+  | 'CUSTOMER_SELECTED'
+  | 'RECEIVABLE_SELECTED'
+  | 'OPTIONS_SELECTED'
+  | 'DRAFT_CREATED'
+  | 'SEND_PROPOSED'
+  | 'CANCELLED'
+  | 'EXITED'
+  | 'COMPLETED';
+
+export type CopilotGuidedEventStatus =
+  | 'ACTIVE'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'EXITED';
+
+export interface CopilotGuidedEventRecord {
+  flowId: string;
+  step: CopilotGuidedEventStep;
+  status: CopilotGuidedEventStatus;
+  customerId?: string | null;
+  receivableId?: string | null;
+  draftId?: string | null;
+  customerName?: string | null;
+  invoiceNumber?: string | null;
+  remainingAmount?: number | null;
+  dueDate?: string | null;
+  receivableStatus?: ReceivableStatus | null;
+  isDisputed?: boolean | null;
+  tone?: DraftTone | null;
+  language?: DraftLanguage | null;
+  reason?: string | null;
+}
+
+export type CopilotMessageRole = 'USER' | 'ASSISTANT' | 'TOOL' | 'GUIDED';
 
 export interface CopilotConversation {
   id: string;
@@ -30,6 +70,7 @@ export interface CopilotMessageRecord {
     input: unknown;
     output: unknown;
   }> | null;
+  guidedEvent?: CopilotGuidedEventRecord | null;
   createdAt: Date;
   /** Set when the assistant's answer was cut short by a client-initiated abort mid-stream. */
   isPartial?: boolean;
@@ -101,6 +142,13 @@ export interface ICopilotConversationRepository {
   ): Promise<boolean>;
   appendMessage(
     message: Omit<CopilotMessageRecord, 'id' | 'organizationId'>,
+    manager?: EntityManager,
+  ): Promise<CopilotMessageRecord>;
+  appendGuidedEvent(
+    message: Omit<CopilotMessageRecord, 'id' | 'organizationId'> & {
+      role: 'GUIDED';
+      guidedEvent: CopilotGuidedEventRecord;
+    },
     manager?: EntityManager,
   ): Promise<CopilotMessageRecord>;
 }

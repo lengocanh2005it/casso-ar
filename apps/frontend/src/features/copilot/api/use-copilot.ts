@@ -6,6 +6,7 @@ import type {
   CopilotMessage,
   CopilotPendingAction,
 } from '../types';
+import type { CopilotTurnResult } from './copilot-api';
 import {
   CopilotStreamRequestError,
   cancelCopilotAction,
@@ -107,6 +108,7 @@ export function useCopilotChat(
         historyBaselineAppliedRef.current = true;
         messagesRef.current = page.items;
         setMessages(page.items);
+        setPendingAction(page.pendingAction ?? null);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -479,6 +481,11 @@ export function useCopilotChat(
     await resolvePendingAction('cancel');
   }
 
+  function applyTurnResult(result: CopilotTurnResult) {
+    setMessages((current) => [...current, result.message]);
+    setPendingAction(result.pendingAction);
+  }
+
   return {
     messages,
     pendingAction,
@@ -489,6 +496,7 @@ export function useCopilotChat(
     streamingContent,
     confirm,
     cancel,
+    applyTurnResult,
     isActiveConversation,
     busy,
     busyAction,

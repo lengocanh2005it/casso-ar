@@ -20,11 +20,20 @@ function cancelledAction(
 }
 
 describe('CancelPendingActionUseCase', () => {
+  const dataSource = {
+    transaction: (callback: (manager: object) => unknown) => callback({}),
+  };
+  const conversationRepo = { appendGuidedEvent: jest.fn() };
+
   it('returns the action after atomically cancelling it', async () => {
     const pendingActionRepo = {
       cancelIfPending: jest.fn().mockResolvedValue(cancelledAction()),
     };
-    const useCase = new CancelPendingActionUseCase(pendingActionRepo as any);
+    const useCase = new CancelPendingActionUseCase(
+      pendingActionRepo as any,
+      conversationRepo as any,
+      dataSource as any,
+    );
 
     const result = await useCase.execute('action-1', 'user-1');
 
@@ -32,13 +41,22 @@ describe('CancelPendingActionUseCase', () => {
     expect(pendingActionRepo.cancelIfPending).toHaveBeenCalledWith(
       'action-1',
       'user-1',
+      {},
+    );
+    expect(conversationRepo.appendGuidedEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        guidedEvent: expect.objectContaining({ step: 'CANCELLED' }),
+      }),
+      {},
     );
   });
 
   it('rejects when the atomic cancellation claim fails', async () => {
-    const useCase = new CancelPendingActionUseCase({
-      cancelIfPending: jest.fn().mockResolvedValue(null),
-    } as any);
+    const useCase = new CancelPendingActionUseCase(
+      { cancelIfPending: jest.fn().mockResolvedValue(null) } as any,
+      conversationRepo as any,
+      dataSource as any,
+    );
 
     await expect(useCase.execute('action-1', 'user-1')).rejects.toMatchObject({
       errorCode: ErrorCode.CONFLICT,
@@ -54,7 +72,11 @@ describe('CancelPendingActionUseCase', () => {
         ),
       markExpired: jest.fn().mockResolvedValue(undefined),
     };
-    const useCase = new CancelPendingActionUseCase(pendingActionRepo as any);
+    const useCase = new CancelPendingActionUseCase(
+      pendingActionRepo as any,
+      conversationRepo as any,
+      dataSource as any,
+    );
 
     await expect(useCase.execute('action-1', 'user-1')).rejects.toMatchObject({
       errorCode: ErrorCode.CONFLICT,

@@ -298,7 +298,7 @@ export function selectSummaryChunk(
 ): CopilotMessageRecord[] {
   const chunk: CopilotMessageRecord[] = [];
   let chars = 0;
-  for (const message of messages) {
+  for (const message of messages.filter((item) => item.role !== 'GUIDED')) {
     if (chunk.length >= SUMMARY_CHUNK_MAX_MESSAGES) break;
     const length = messageCharLength(message);
     if (chunk.length > 0 && chars + length > SUMMARY_CHUNK_MAX_CHARS) break;

@@ -2,6 +2,7 @@ import { ErrorCode } from '../../../common/errors/error-code';
 import { Role } from '../../organizations/domain/membership';
 import { CopilotChatUseCase } from './copilot-chat.usecase';
 import { CopilotToolRegistry } from './copilot-tool-registry';
+import { RankReceivablesByRiskTool } from './tools/rank-receivables-by-risk.tool';
 
 function buildRegistry(): CopilotToolRegistry {
   const registry = new CopilotToolRegistry();
@@ -21,6 +22,12 @@ function buildRegistry(): CopilotToolRegistry {
   registry.register({
     name: 'findOverdueReceivables',
     description: 'overdue',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    requiresReminderPermission: false,
+  });
+  registry.register({
+    name: RankReceivablesByRiskTool.NAME,
+    description: 'risk ranking',
     inputSchema: { type: 'object', properties: {}, required: [] },
     requiresReminderPermission: false,
   });
@@ -724,5 +731,134 @@ describe('CopilotChatUseCase.executeStreaming', () => {
     expect(
       deps.conversationRepo.persistConversationSummary,
     ).not.toHaveBeenCalled();
+  });
+
+  it('builds a weekly collection plan across tool iterations (#541)', async () => {
+    const { deps } = buildUseCase();
+    const overdueTool = {
+      execute: jest.fn().mockResolvedValue({
+        items: [
+          {
+            receivableId: 'r1',
+            customerId: 'c1',
+            customerName: 'Công ty Alpha',
+            invoiceNumber: 'HD-1',
+            remainingAmount: 1_000_000,
+            dueDate: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      }),
+    };
+    const rankTool = {
+      execute: jest.fn().mockResolvedValue({
+        items: [
+          {
+            receivableId: 'r1',
+            customerId: 'c1',
+            customerName: 'Công ty Alpha',
+            invoiceNumber: 'HD-1',
+            remainingAmount: 1_000_000,
+            dueDate: '2026-12-01T00:00:00.000Z',
+            riskScore: 70,
+            riskBand: 'HIGH',
+            reasons: [{ code: 'OVERDUE_DEPTH', message: 'Quá hạn 11 ngày' }],
+          },
+        ],
+      }),
+    };
+    const streamingUseCase = new CopilotChatUseCase(
+      deps.aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      overdueTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any,
+      undefined,
+      undefined,
+      undefined,
+      rankTool as any,
+    );
+    deps.aiProvider.streamChatCompletion
+      .mockReturnValueOnce(
+        stream([
+          {
+            contentDelta: null,
+            toolCalls: [
+              {
+                id: 'call-overdue',
+                name: 'findOverdueReceivables',
+                arguments: { limit: 10 },
+              },
+            ],
+            inputTokens: 2,
+            outputTokens: 1,
+          },
+        ]),
+      )
+      .mockReturnValueOnce(
+        stream([
+          {
+            contentDelta: null,
+            toolCalls: [
+              {
+                id: 'call-rank',
+                name: RankReceivablesByRiskTool.NAME,
+                arguments: { limit: 10 },
+              },
+            ],
+            inputTokens: 2,
+            outputTokens: 1,
+          },
+        ]),
+      )
+      .mockReturnValueOnce(
+        stream([
+          {
+            contentDelta:
+              'Kế hoạch thu hồi tuần này: **Công ty Alpha** ưu tiên nhắc trước.',
+            toolCalls: null,
+            inputTokens: 2,
+            outputTokens: 2,
+          },
+        ]),
+      );
+
+    const events = [];
+    for await (const event of streamingUseCase.executeStreaming(
+      {
+        conversationId: 'conversation-1',
+        userMessage: 'Lập kế hoạch thu hồi tuần này',
+      },
+      () => false,
+    )) {
+      events.push(event);
+    }
+
+    expect(overdueTool.execute).toHaveBeenCalledWith({
+      search: undefined,
+      limit: 10,
+      cursor: undefined,
+      sortBy: undefined,
+    });
+    expect(rankTool.execute).toHaveBeenCalledWith({
+      search: undefined,
+      limit: 10,
+    });
+    expect(events.at(-1)).toMatchObject({
+      type: 'done',
+      message: expect.objectContaining({
+        content: expect.stringContaining('Công ty Alpha'),
+      }),
+    });
+    expect(deps.draftTool.execute).not.toHaveBeenCalled();
   });
 });

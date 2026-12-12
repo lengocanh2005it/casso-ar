@@ -26,6 +26,9 @@ export class CopilotMessageOrmEntity {
   @Column({ type: 'jsonb', nullable: true })
   toolCalls: CopilotMessageRecord['toolCalls'];
 
+  @Column({ type: 'jsonb', nullable: true })
+  guidedEvent: CopilotMessageRecord['guidedEvent'];
+
   @Column({ type: 'timestamptz' })
   createdAt: Date;
 

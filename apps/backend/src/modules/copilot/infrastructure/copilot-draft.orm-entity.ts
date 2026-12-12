@@ -1,5 +1,6 @@
 import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
+import type { ReminderConfirmationSnapshot } from '../application/draft-repository.port';
 
 @Entity({ name: 'copilot_drafts' })
 @Index(['organizationId', 'receivableId'])
@@ -34,4 +35,6 @@ export class CopilotDraftOrmEntity {
 
   @Column({ type: 'timestamptz' })
   createdAt: Date;
+  @Column({ type: 'jsonb', nullable: true })
+  snapshot: ReminderConfirmationSnapshot | null;
 }

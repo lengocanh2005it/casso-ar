@@ -39,6 +39,7 @@ function toMessage(row: CopilotMessageOrmEntity): CopilotMessageRecord {
     role: row.role,
     content: row.content,
     toolCalls: row.toolCalls,
+    guidedEvent: row.guidedEvent ?? null,
     createdAt: row.createdAt,
     isPartial: row.isPartial,
   };
@@ -51,6 +52,7 @@ const MESSAGE_SELECT = {
   role: true,
   content: true,
   toolCalls: true,
+  guidedEvent: true,
   createdAt: true,
   isPartial: true,
 } as const;
@@ -278,6 +280,7 @@ export class TypeOrmCopilotConversationRepository
       .addSelect('message.role', 'role')
       .addSelect('message.content', 'content')
       .addSelect('message.toolCalls', 'toolCalls')
+      .addSelect('message.guidedEvent', 'guidedEvent')
       .addSelect('message.createdAt', 'createdAt')
       .addSelect('message.isPartial', 'isPartial')
       .where('message.conversationId = :conversationId', { conversationId })
@@ -392,5 +395,15 @@ export class TypeOrmCopilotConversationRepository
       : this.messageRepo;
     const row = await repo.save({ organizationId, ...message });
     return toMessage(row);
+  }
+
+  appendGuidedEvent(
+    message: Omit<CopilotMessageRecord, 'id' | 'organizationId'> & {
+      role: 'GUIDED';
+      guidedEvent: NonNullable<CopilotMessageRecord['guidedEvent']>;
+    },
+    manager?: EntityManager,
+  ): Promise<CopilotMessageRecord> {
+    return this.appendMessage(message, manager);
   }
 }

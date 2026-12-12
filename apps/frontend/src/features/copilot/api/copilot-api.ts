@@ -84,7 +84,10 @@ export function listCopilotConversations(
 export function getCopilotConversationMessages(
   conversationId: string,
   signal?: AbortSignal,
-): Promise<{ items: CopilotMessage[] }> {
+): Promise<{
+  items: CopilotMessage[];
+  pendingAction?: CopilotPendingAction | null;
+}> {
   return apiRequest<{ items: CopilotMessage[] }>({
     url: `/api/v1/copilot/conversations/${conversationId}/messages`,
     method: 'GET',
