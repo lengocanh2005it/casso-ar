@@ -16,13 +16,13 @@ export function MobileSidebarWrapper({
   // Navigation from a menu link changes the route but not this state —
   // without closing here the drawer stays open over the new page.
   const navigatedRef = useRef(false);
-  const isFirstPathRef = useRef(true);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger, not a value the effect reads
+  const lastPathnameRef = useRef(pathname);
   useEffect(() => {
-    if (isFirstPathRef.current) {
-      isFirstPathRef.current = false;
-      return;
-    }
+    // Compare against the last seen path rather than a first-run flag:
+    // StrictMode double-invokes effects in dev, which would burn the flag
+    // and wrongly suppress focus-restore on the next manual close.
+    if (lastPathnameRef.current === pathname) return;
+    lastPathnameRef.current = pathname;
     navigatedRef.current = true;
     setOpen(false);
   }, [pathname]);

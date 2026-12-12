@@ -24,13 +24,13 @@ export function AppLayout() {
   // (or lose focus entirely when it unmounts) while the new page renders.
   // Land focus on main and reset its scroll, like a fresh document load.
   const mainRef = useRef<HTMLElement>(null);
-  const isFirstPathRef = useRef(true);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger, not a value the effect reads
+  const lastPathnameRef = useRef(pathname);
   useEffect(() => {
-    if (isFirstPathRef.current) {
-      isFirstPathRef.current = false;
-      return;
-    }
+    // Compare against the last seen path rather than a first-run flag:
+    // StrictMode double-invokes effects in dev, which would burn the flag
+    // and steal focus on the second pass.
+    if (lastPathnameRef.current === pathname) return;
+    lastPathnameRef.current = pathname;
     const main = mainRef.current;
     if (!main) return;
     main.scrollTop = 0;
