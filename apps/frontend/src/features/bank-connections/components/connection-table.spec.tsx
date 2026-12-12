@@ -54,6 +54,15 @@ describe('ConnectionTable', () => {
 
     expect(screen.getByText('Casso Bank')).toBeInTheDocument();
     expect(screen.getByText('0123456789')).toBeInTheDocument();
+    // At md–xl widths the five min-width columns overflow the card and the
+    // actions column disappears behind the scrollport; the last-sync
+    // column (still shown on mobile cards and xl+) yields instead.
+    expect(
+      screen.getByRole('columnheader', { name: 'Đồng bộ gần nhất' }),
+    ).toHaveClass('md:max-xl:hidden');
+    expect(screen.getByText(/10\/08\/2026/).closest('td')).toHaveClass(
+      'md:max-xl:hidden',
+    );
     expect(
       screen.getByRole('button', { name: /ngắt kết nối/i }),
     ).toBeInTheDocument();
