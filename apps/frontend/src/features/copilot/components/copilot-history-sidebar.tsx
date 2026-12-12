@@ -117,9 +117,12 @@ export function CopilotHistorySidebar({
               className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
             />
             <Input
+              name="copilot-history-search"
+              type="search"
+              autoComplete="off"
               aria-label="Tìm trong lịch sử trò chuyện"
               className="h-8 bg-background pl-8 text-sm"
-              placeholder="Tìm cuộc trò chuyện"
+              placeholder="Tìm cuộc trò chuyện…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />

@@ -34,7 +34,10 @@ import type { WebhookInboxItem } from '../types';
 
 function DetailRow({ item }: { item: WebhookInboxItem }) {
   return (
-    <TableRow className="block bg-muted/30 lg:table-row">
+    <TableRow
+      id={`webhook-detail-${item.id}`}
+      className="block bg-muted/30 lg:table-row"
+    >
       <TableCell colSpan={6} className="block px-3 py-3 lg:table-cell lg:px-2">
         <dl className="grid min-w-0 gap-3 text-sm">
           <div>
@@ -127,6 +130,8 @@ export function WebhookInboxTable({ items }: WebhookInboxTableProps) {
                     variant="ghost"
                     size="sm"
                     aria-expanded={expandedId === item.id}
+                    aria-controls={`webhook-detail-${item.id}`}
+                    aria-label={`Chi tiết giao dịch nhận lúc ${formatDateTime(item.receivedAt)}`}
                     onClick={() => toggleExpanded(item.id)}
                   >
                     Chi tiết
@@ -140,6 +145,7 @@ export function WebhookInboxTable({ items }: WebhookInboxTableProps) {
                           variant="outline"
                           size="sm"
                           disabled={reprocess.isPending}
+                          aria-label={`Xử lý lại giao dịch nhận lúc ${formatDateTime(item.receivedAt)}`}
                         >
                           Xử lý lại
                         </Button>
@@ -159,7 +165,7 @@ export function WebhookInboxTable({ items }: WebhookInboxTableProps) {
                           <AlertDialogAction
                             onClick={() => reprocess.mutate(item.id)}
                           >
-                            Xác nhận
+                            Xử lý lại giao dịch
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>

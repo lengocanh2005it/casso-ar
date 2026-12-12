@@ -144,11 +144,7 @@ export function CreateReceivableDialog() {
             />
           </Label>
           {mutation.isError && (
-            <p
-              role="alert"
-              aria-live="polite"
-              className="text-sm text-destructive"
-            >
+            <p role="alert" className="text-sm text-destructive">
               Không thể tạo khoản phải thu.
             </p>
           )}

@@ -4,8 +4,16 @@ import { Logo } from './logo';
 
 describe('Logo', () => {
   it('renders the icon plus the "Casso AR" wordmark by default', () => {
-    render(<Logo />);
-    expect(screen.getByTitle('CASSO')).toBeInTheDocument();
+    const { container } = render(<Logo />);
+    // The icon is decorative next to the wordmark: AT must not announce a
+    // second "CASSO" image beside the visible text.
+    expect(container.querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(
+      screen.queryByRole('img', { name: 'CASSO' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Casso AR')).toBeInTheDocument();
   });
 

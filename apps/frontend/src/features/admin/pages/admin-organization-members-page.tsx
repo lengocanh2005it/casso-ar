@@ -384,11 +384,7 @@ export function AdminOrganizationMembersPage() {
         {membersQuery.isPending ? (
           <TableSkeleton rows={3} />
         ) : membersQuery.isError ? (
-          <p
-            role="alert"
-            aria-live="polite"
-            className="text-sm text-destructive"
-          >
+          <p role="alert" className="text-sm text-destructive">
             Không thể tải lời mời đang chờ. Vui lòng thử lại.
           </p>
         ) : (pendingInvites?.items.length ?? 0) === 0 ? (
@@ -537,7 +533,7 @@ export function AdminOrganizationMembersPage() {
       )}
 
       {actionError && (
-        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {actionError}
         </p>
       )}

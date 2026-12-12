@@ -115,7 +115,7 @@ export function PolicyTable({
                 >
                   <Switch
                     id={`${policyControlId}-${policy.id}`}
-                    aria-label={`Bật chính sách ${customerGroupLabel(policy.customerGroup)}`}
+                    aria-label={`${policy.isActive ? 'Tắt' : 'Bật'} chính sách ${customerGroupLabel(policy.customerGroup)}`}
                     checked={policy.isActive}
                     disabled={update.isPending}
                     onCheckedChange={() =>

@@ -178,7 +178,7 @@ describe('CopilotHistorySidebar', () => {
     );
 
     fireEvent.change(
-      screen.getByRole('textbox', { name: 'Tìm trong lịch sử trò chuyện' }),
+      screen.getByRole('searchbox', { name: 'Tìm trong lịch sử trò chuyện' }),
       {
         target: { value: 'email' },
       },

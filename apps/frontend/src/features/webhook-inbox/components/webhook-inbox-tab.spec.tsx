@@ -113,9 +113,9 @@ describe('WebhookInboxTab', () => {
     expect(screen.getByText('Thất bại')).toBeInTheDocument();
     expect(screen.getByText('Đã xử lý')).toBeInTheDocument();
     expect(screen.getAllByText('TXN-001…')).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: 'Xử lý lại' })).toHaveLength(
-      1,
-    );
+    expect(
+      screen.getAllByRole('button', { name: /xử lý lại giao dịch nhận lúc/i }),
+    ).toHaveLength(1);
   });
 
   it('renders mobile field labels alongside webhook data and row actions', () => {
@@ -143,15 +143,17 @@ describe('WebhookInboxTab', () => {
       screen.getAllByText('Số lần thử lại', { exact: true }).length,
     ).toBeGreaterThan(1);
     expect(
-      screen.getByRole('button', { name: 'Chi tiết' }),
+      screen.getByRole('button', { name: /chi tiết giao dịch nhận lúc/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Xử lý lại' }),
+      screen.getByRole('button', { name: /xử lý lại giao dịch nhận lúc/i }),
     ).toBeInTheDocument();
 
     // Expanding a row explains the failure in business terms; the raw
     // provider JSON payload is debugging data business users cannot act on.
-    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /chi tiết giao dịch nhận lúc/i }),
+    );
     expect(screen.queryByText(/"amount"/)).not.toBeInTheDocument();
   });
 
@@ -168,10 +170,14 @@ describe('WebhookInboxTab', () => {
 
     renderTab();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xử lý lại' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /xử lý lại giao dịch nhận lúc/i }),
+    );
     expect(screen.getByText('Xử lý lại giao dịch này?')).toBeInTheDocument();
     expect(screen.queryByText(/webhook này/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Xử lý lại giao dịch' }),
+    );
 
     await waitFor(() =>
       expect(apiRequest).toHaveBeenCalledWith(

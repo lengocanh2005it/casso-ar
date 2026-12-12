@@ -41,8 +41,11 @@ export function OtpInput({ length = 6, value, onChange }: OtpInputProps) {
             inputRefs.current[i] = el;
           }}
           type="text"
+          name={i === 0 ? 'otp-code' : undefined}
           aria-label={`Chữ số ${i + 1} trong mã OTP`}
           inputMode="numeric"
+          autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          spellCheck={false}
           maxLength={1}
           value={value[i] ?? ''}
           onChange={(e) => handleChange(i, e.target.value)}

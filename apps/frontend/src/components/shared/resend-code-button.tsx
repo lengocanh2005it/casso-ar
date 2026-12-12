@@ -36,11 +36,10 @@ export function ResendCodeButton({
             : label}
       </Button>
       {remainingSeconds > 0 && (
-        <p
-          className="text-xs text-muted-foreground"
-          role="status"
-          aria-live="polite"
-        >
+        // Visual countdown only: a live region here would announce every
+        // second tick to screen-reader users. The button text carries the
+        // same information for anyone who navigates to it.
+        <p aria-hidden="true" className="text-xs text-muted-foreground">
           Bạn có thể gửi lại sau {remainingSeconds} giây.
         </p>
       )}

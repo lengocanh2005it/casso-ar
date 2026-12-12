@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { InitialsAvatar } from './initials-avatar';
 
@@ -38,21 +38,17 @@ describe('InitialsAvatar', () => {
   });
 
   it('still renders an image when avatarUrl is provided, ignoring color', () => {
-    render(
+    const { container } = render(
       <InitialsAvatar name="Công ty A" avatarUrl="https://x.test/a.png" />,
     );
 
-    expect(screen.getByRole('img', { name: 'Công ty A' })).toHaveAttribute(
-      'src',
-      'https://x.test/a.png',
-    );
-    expect(screen.getByRole('img', { name: 'Công ty A' })).toHaveAttribute(
-      'width',
-      '56',
-    );
-    expect(screen.getByRole('img', { name: 'Công ty A' })).toHaveAttribute(
-      'height',
-      '56',
-    );
+    // Decorative: the adjacent visible name carries the information, so
+    // the image stays out of the accessibility tree.
+    const img = container.querySelector('img');
+    expect(img).toHaveAttribute('src', 'https://x.test/a.png');
+    expect(img).toHaveAttribute('alt', '');
+    expect(img).toHaveAttribute('aria-hidden', 'true');
+    expect(img).toHaveAttribute('width', '56');
+    expect(img).toHaveAttribute('height', '56');
   });
 });

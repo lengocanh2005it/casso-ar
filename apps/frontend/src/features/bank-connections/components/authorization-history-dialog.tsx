@@ -107,7 +107,7 @@ export function AuthorizationHistoryDialog({
           </p>
         )}
         {isError && (
-          <p role="alert" aria-live="polite" className="text-destructive">
+          <p role="alert" className="text-destructive">
             Không thể tải lịch sử.
           </p>
         )}

@@ -19,7 +19,7 @@ export function ReceivableTimeline({ receivableId }: { receivableId: string }) {
     );
   if (isError) {
     return (
-      <p role="alert" aria-live="polite" className="text-destructive">
+      <p role="alert" className="text-destructive">
         Không thể tải hoạt động.
       </p>
     );

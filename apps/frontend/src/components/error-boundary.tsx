@@ -1,5 +1,11 @@
 import { CloudCog, ServerCrash } from 'lucide-react';
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import {
+  Component,
+  type ErrorInfo,
+  type ReactNode,
+  useEffect,
+  useRef,
+} from 'react';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -35,6 +41,14 @@ function ErrorPageShell({
   description: string;
   children: ReactNode;
 }) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // The failing subtree unmounts its focused element; move focus to the
+  // error heading so keyboard/screen-reader users land on the message.
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <div className="relative min-h-svh overflow-hidden bg-background">
       <div className="pointer-events-none absolute inset-0 -z-10">
@@ -66,7 +80,11 @@ function ErrorPageShell({
                 {icon}
               </div>
 
-              <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="text-2xl font-semibold tracking-tight text-foreground outline-none"
+              >
                 {title}
               </h1>
               <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">

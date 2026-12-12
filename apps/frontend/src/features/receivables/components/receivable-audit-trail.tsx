@@ -24,7 +24,7 @@ export function ReceivableAuditTrail({
   if (logsQuery.isLoading) return <TableSkeleton rows={5} />;
   if (logsQuery.isError) {
     return (
-      <p role="alert" aria-live="polite" className="text-destructive">
+      <p role="alert" className="text-destructive">
         Không thể tải nhật ký kiểm toán.
       </p>
     );

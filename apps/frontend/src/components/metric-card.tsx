@@ -55,7 +55,10 @@ export function MetricCard({
     >
       <CardHeader className="gap-1.5 pb-1">
         <div className="flex items-center gap-2">
-          <Icon className={`size-4 ${ICON_COLORS[variant]}`} />
+          <Icon
+            aria-hidden="true"
+            className={`size-4 ${ICON_COLORS[variant]}`}
+          />
           <CardTitle className={`text-sm font-medium ${LABEL_COLORS[variant]}`}>
             {label}
           </CardTitle>
