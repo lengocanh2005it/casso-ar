@@ -130,6 +130,22 @@ describe('RevealApiKeyDialog', () => {
     },
   );
 
+  it('shows an inline error when password verification fails', async () => {
+    revealCassoFlowApiKey.mockRejectedValueOnce(new Error('Request failed'));
+    renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: /hiện mã kết nối/i }));
+    const passwordInput = screen.getByLabelText(/mật khẩu/i);
+    fireEvent.change(passwordInput, {
+      target: { value: 'wrong-password' },
+    });
+    fireEvent.submit(passwordInput.closest('form') as HTMLFormElement);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /không thể hiện mã kết nối/i,
+    );
+    expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('keeps password verification usable after a rejected request', async () => {
     revealCassoFlowApiKey.mockRejectedValueOnce(new Error('Request failed'));
     renderDialog();
@@ -140,7 +156,9 @@ describe('RevealApiKeyDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /xác nhận/i }));
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Không thể hiện mã kết nối.'),
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /không thể hiện mã kết nối/i,
+      ),
     );
     expect(screen.getByLabelText(/mật khẩu/i)).toHaveValue('correct-password');
     fireEvent.click(screen.getByRole('button', { name: /xác nhận/i }));
