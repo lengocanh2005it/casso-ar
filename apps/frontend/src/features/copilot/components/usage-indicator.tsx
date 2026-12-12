@@ -36,7 +36,7 @@ export function UsageIndicator() {
         className="h-1 overflow-hidden rounded-full bg-primary/15"
       >
         <div
-          className={`h-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${
+          className={`h-full transition-[width] duration-300 ease-out motion-reduce:transition-none ${
             isNearLimit ? 'bg-destructive' : 'bg-primary'
           }`}
           style={{ width: `${percentUsed}%` }}
