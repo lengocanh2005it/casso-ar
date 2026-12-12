@@ -48,7 +48,7 @@ export function ReceivableBalanceHistoryFilters({
   onChange,
 }: FiltersProps) {
   return (
-    <div className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
       <div className="space-y-2">
         <Label htmlFor="audit-from">Từ ngày</Label>
         <Input
@@ -71,19 +71,6 @@ export function ReceivableBalanceHistoryFilters({
           autoComplete="off"
           value={values.to}
           onChange={(event) => onChange({ ...values, to: event.target.value })}
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="audit-receivable">Khoản phải thu</Label>
-        <Input
-          id="audit-receivable"
-          name="receivableId"
-          autoComplete="off"
-          placeholder="Nhập mã kỹ thuật khoản phải thu"
-          value={values.receivableId}
-          onChange={(event) =>
-            onChange({ ...values, receivableId: event.target.value })
-          }
         />
       </div>
       <div className="space-y-2">

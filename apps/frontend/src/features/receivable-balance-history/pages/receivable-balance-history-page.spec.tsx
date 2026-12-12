@@ -175,14 +175,8 @@ describe('ReceivableBalanceHistoryPage', () => {
       'autocomplete',
       'off',
     );
-    expect(screen.getByLabelText('Khoản phải thu')).toHaveAttribute(
-      'name',
-      'receivableId',
-    );
-    expect(screen.getByLabelText('Khoản phải thu')).toHaveAttribute(
-      'placeholder',
-      'Nhập mã kỹ thuật khoản phải thu',
-    );
+    // No filter asks business users to type the internal receivable id.
+    expect(screen.queryByLabelText('Khoản phải thu')).not.toBeInTheDocument();
   });
 
   it('shows a visible legend for source distribution', async () => {

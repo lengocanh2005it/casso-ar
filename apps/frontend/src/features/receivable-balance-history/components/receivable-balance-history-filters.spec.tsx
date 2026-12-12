@@ -16,15 +16,18 @@ const values: ReceivableBalanceHistoryFilterValues = {
 };
 
 describe('ReceivableBalanceHistoryFilters', () => {
-  it('labels the technical receivable filter honestly and localizes the baseline source', () => {
+  it('does not ask business users to type a technical id and localizes the baseline source', () => {
     render(
       <ReceivableBalanceHistoryFilters values={values} onChange={vi.fn()} />,
     );
 
-    expect(screen.getByLabelText('Khoản phải thu')).toHaveAttribute(
-      'placeholder',
-      'Nhập mã kỹ thuật khoản phải thu',
-    );
+    // Filtering by the internal receivable UUID is not actionable for
+    // business users (the id is shown nowhere in the UI); deep links with
+    // ?receivableId= still work through the page's URL plumbing.
+    expect(screen.queryByLabelText('Khoản phải thu')).not.toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText(/mã kỹ thuật/),
+    ).not.toBeInTheDocument();
     expect(CHANGE_SOURCE_OPTIONS).toContainEqual({
       value: 'ROLLOUT_BASELINE',
       label: 'Dữ liệu khởi tạo',
