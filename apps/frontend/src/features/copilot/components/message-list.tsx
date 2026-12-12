@@ -39,14 +39,16 @@ export function MessageList({
             key={message.id}
             className="motion-safe:animate-fade-up motion-reduce:animate-none space-y-2"
           >
-            <CopilotMessageBubble
-              message={message}
-              hasStructuredOverdueCard={
-                message.role === 'ASSISTANT' &&
-                Array.isArray(message.insightCards) &&
-                message.insightCards.some((card) => card?.kind === 'OVERDUE')
-              }
-            />
+            {message.role !== 'GUIDED' && (
+              <CopilotMessageBubble
+                message={message}
+                hasStructuredOverdueCard={
+                  message.role === 'ASSISTANT' &&
+                  Array.isArray(message.insightCards) &&
+                  message.insightCards.some((card) => card?.kind === 'OVERDUE')
+                }
+              />
+            )}
             {message.role === 'GUIDED' && message.guidedEvent && (
               <GuidedEventTimeline events={[message.guidedEvent]} />
             )}

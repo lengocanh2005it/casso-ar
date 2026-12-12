@@ -104,10 +104,11 @@ export class TypeOrmSubscriptionRepository
     periodStart: Date,
     periodEnd: Date,
     manager: EntityManager,
+    promptVersions: string[] = ['copilot-draft-regenerate-v1'],
   ): Promise<number> {
     const rows: Array<{ count: string }> = await manager.query(
-      'SELECT COUNT(*) as count FROM ai_usage_logs WHERE "organizationId" = $1 AND "promptVersion" = $2 AND "createdAt" >= $3 AND "createdAt" < $4',
-      [organizationId, 'copilot-draft-regenerate-v1', periodStart, periodEnd],
+      'SELECT COUNT(*) as count FROM ai_usage_logs WHERE "organizationId" = $1 AND "promptVersion" = ANY($2) AND "createdAt" >= $3 AND "createdAt" < $4',
+      [organizationId, promptVersions, periodStart, periodEnd],
     );
     return Number(rows[0]?.count ?? 0);
   }

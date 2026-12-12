@@ -41,6 +41,16 @@ export class RecordGuidedEventUseCase {
         'Bạn không có quyền truy cập cuộc hội thoại này.',
       );
     }
+    if (
+      event.step === 'STARTED' &&
+      (await this.conversationRepo.listMessages(conversationId)).some(
+        (message) =>
+          message.guidedEvent?.step === 'STARTED' &&
+          message.guidedEvent.flowId === event.flowId,
+      )
+    ) {
+      throw new AppError(ErrorCode.CONFLICT, 'Guided flow đã được khởi động.');
+    }
     return this.conversationRepo.appendGuidedEvent({
       conversationId,
       role: 'GUIDED',

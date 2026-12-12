@@ -19,6 +19,10 @@ import {
   type IEmailTemplateRepository,
 } from '../../email-templates/application/email-template-repository.port';
 import { EmailTemplate } from '../../email-templates/domain/email-template';
+import {
+  type IInvoiceRepository,
+  INVOICE_REPOSITORY,
+} from '../../invoices/application/invoice-repository.port';
 import { EmailService } from '../../notifications/application/email.service';
 import {
   type IReceivableRepository,
@@ -61,6 +65,8 @@ export class ConfirmPendingActionUseCase {
     private readonly customerRepo?: ICustomerRepository,
     @Inject(DISPUTE_REPOSITORY)
     private readonly disputeRepo?: IDisputeRepository,
+    @Inject(INVOICE_REPOSITORY)
+    private readonly invoiceRepo?: IInvoiceRepository,
   ) {}
 
   async execute(
@@ -203,6 +209,14 @@ export class ConfirmPendingActionUseCase {
       : null;
     if (!receivable || receivable.organizationId !== action.organizationId)
       throw this.conflict('RECEIVABLE_TENANT_MISMATCH');
+    const invoice =
+      receivable.invoiceId && this.invoiceRepo
+        ? await this.invoiceRepo.findById(receivable.invoiceId)
+        : null;
+    const invoiceNumber =
+      invoice?.organizationId === action.organizationId
+        ? invoice.invoiceNumber
+        : null;
     if (
       ![ReceivableStatus.OPEN, ReceivableStatus.PARTIALLY_PAID].includes(
         receivable.status,
@@ -225,6 +239,7 @@ export class ConfirmPendingActionUseCase {
         snapshot,
         receivable,
         customer.email,
+        invoiceNumber,
         Boolean(dispute),
       )
     )
@@ -236,16 +251,20 @@ export class ConfirmPendingActionUseCase {
     receivable: {
       organizationId: string;
       id: string;
+      dueDate: Date;
       status: string;
       remainingAmount: number;
     },
     customerEmail: string,
+    invoiceNumber: string | null,
     hasOpenDispute: boolean,
   ): boolean {
     return (
       snapshot.organizationId === receivable.organizationId &&
       snapshot.receivableId === receivable.id &&
       snapshot.customerEmail === customerEmail &&
+      snapshot.invoiceNumber === invoiceNumber &&
+      snapshot.dueDate === receivable.dueDate.toISOString() &&
       snapshot.receivableStatus === receivable.status &&
       snapshot.remainingAmount === receivable.remainingAmount &&
       snapshot.hasOpenDispute === hasOpenDispute

@@ -1,5 +1,5 @@
 import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CopilotTurnResult } from '../api/copilot-api';
 import {
   createGuidedDraft,
@@ -32,6 +32,9 @@ export function GuidedReminderFlow({
   const [creating, setCreating] = useState(false);
   const customers = useGuidedCustomers('', 1);
   const receivables = useGuidedReceivables(customer?.id ?? '', '', 1);
+  useEffect(() => {
+    void recordGuidedEvent(conversationId, { flowId, step: 'STARTED' });
+  }, [conversationId, flowId]);
   if (step === 'customer')
     return (
       <section aria-label="Chọn khách hàng" className="space-y-3">

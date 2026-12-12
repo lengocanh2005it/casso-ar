@@ -1,6 +1,7 @@
 import { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsUUID } from 'class-validator';
+import type { CopilotGuidedEventStep } from '../../application/conversation-repository.port';
 export class GuidedReminderCustomerDto {
   @ApiProperty() id: string;
   @ApiProperty() name: string;
@@ -26,7 +27,15 @@ export class GuidedReminderPageDto {
 
 export class RecordGuidedEventDto {
   @IsUUID() flowId!: string;
-  @IsUUID() step!: string;
+  @IsIn([
+    'STARTED',
+    'CUSTOMER_SELECTED',
+    'RECEIVABLE_SELECTED',
+    'OPTIONS_SELECTED',
+    'EXITED',
+    'CANCELLED',
+  ])
+  step!: CopilotGuidedEventStep;
   @IsOptional() @IsUUID() customerId?: string;
   @IsOptional() @IsUUID() receivableId?: string;
   @IsOptional() @IsEnum(DraftTone) tone?: DraftTone | null;

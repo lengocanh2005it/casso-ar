@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { AppError } from '../../../../common/errors/app-error';
 import { ErrorCode } from '../../../../common/errors/error-code';
@@ -8,6 +8,14 @@ import {
   CUSTOMER_REPOSITORY,
   type ICustomerRepository,
 } from '../../../customers/application/customer-repository.port';
+import {
+  DISPUTE_REPOSITORY,
+  type IDisputeRepository,
+} from '../../../disputes/application/dispute-repository.port';
+import {
+  type IInvoiceRepository,
+  INVOICE_REPOSITORY,
+} from '../../../invoices/application/invoice-repository.port';
 import type { IReceivableRepository } from '../../../receivables/application/receivable-repository.port';
 import { RECEIVABLE_REPOSITORY } from '../../../receivables/application/receivable-repository.port';
 import type { CopilotJsonSchema } from '../copilot-tool-registry';
@@ -72,6 +80,12 @@ export class DraftReminderEmailTool {
     private readonly customerRepo: ICustomerRepository,
     @Inject(COPILOT_DRAFT_REPOSITORY)
     private readonly draftRepo: ICopilotDraftRepository,
+    @Optional()
+    @Inject(INVOICE_REPOSITORY)
+    private readonly invoiceRepo?: IInvoiceRepository,
+    @Optional()
+    @Inject(DISPUTE_REPOSITORY)
+    private readonly disputeRepo?: IDisputeRepository,
   ) {}
 
   async execute(
@@ -121,6 +135,13 @@ export class DraftReminderEmailTool {
       );
     }
 
+    const invoice =
+      receivable.invoiceId && this.invoiceRepo
+        ? await this.invoiceRepo.findById(receivable.invoiceId)
+        : null;
+    const dispute = this.disputeRepo
+      ? await this.disputeRepo.findOpenDispute(receivable.id)
+      : null;
     const subject = input.subject.trim();
     const bodyHtml = sanitizeEmailHtml(input.bodyHtml);
     const draftId = randomUUID();
@@ -140,9 +161,14 @@ export class DraftReminderEmailTool {
         organizationId,
         receivableId: receivable.id,
         customerEmail: customer.email,
+        invoiceNumber:
+          invoice?.organizationId === organizationId
+            ? invoice.invoiceNumber
+            : null,
+        dueDate: receivable.dueDate.toISOString(),
         receivableStatus: receivable.status,
         remainingAmount: receivable.remainingAmount,
-        hasOpenDispute: false,
+        hasOpenDispute: Boolean(dispute),
       },
     };
     if (manager) await this.draftRepo.save(draftRecord, manager);

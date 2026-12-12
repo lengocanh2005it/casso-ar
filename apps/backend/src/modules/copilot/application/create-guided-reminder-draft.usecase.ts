@@ -16,14 +16,27 @@ import {
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
+import { PlanLimitService } from '../../billing/application/plan-limit.service';
 import {
   CUSTOMER_REPOSITORY,
   type ICustomerRepository,
 } from '../../customers/application/customer-repository.port';
 import {
+  DISPUTE_REPOSITORY,
+  type IDisputeRepository,
+} from '../../disputes/application/dispute-repository.port';
+import {
+  type IInvoiceRepository,
+  INVOICE_REPOSITORY,
+} from '../../invoices/application/invoice-repository.port';
+import {
   type IReceivableRepository,
   RECEIVABLE_REPOSITORY,
 } from '../../receivables/application/receivable-repository.port';
+import {
+  AI_USAGE_LOG_REPOSITORY,
+  type IAIUsageLogRepository,
+} from './ai-usage-log-repository.port';
 import {
   COPILOT_CONVERSATION_REPOSITORY,
   type ICopilotConversationRepository,
@@ -65,10 +78,17 @@ export class CreateGuidedReminderDraftUseCase {
     private readonly receivableRepo: IReceivableRepository,
     @Inject(CUSTOMER_REPOSITORY)
     private readonly customerRepo: ICustomerRepository,
+    @Inject(DISPUTE_REPOSITORY)
+    private readonly disputeRepo: IDisputeRepository,
+    @Inject(INVOICE_REPOSITORY)
+    private readonly invoiceRepo: IInvoiceRepository,
     @Inject(AI_CHAT_PROVIDER) private readonly aiProvider: IAIChatProvider,
     private readonly tenantContext: TenantContextService,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly draftTool: DraftReminderEmailTool,
+    private readonly planLimitService: PlanLimitService,
+    @Inject(AI_USAGE_LOG_REPOSITORY)
+    private readonly usageLogRepo: IAIUsageLogRepository,
   ) {}
 
   async execute(input: CreateGuidedReminderDraftInput) {
@@ -100,6 +120,12 @@ export class CreateGuidedReminderDraftUseCase {
     const customer = receivable
       ? await this.customerRepo.findById(receivable.customerId)
       : null;
+    const dispute = receivable
+      ? await this.disputeRepo.findOpenDispute(receivable.id)
+      : null;
+    const invoice = receivable?.invoiceId
+      ? await this.invoiceRepo.findById(receivable.invoiceId)
+      : null;
     if (
       !receivable ||
       receivable.organizationId !== user.organizationId ||
@@ -107,6 +133,7 @@ export class CreateGuidedReminderDraftUseCase {
       !customer ||
       customer.organizationId !== user.organizationId ||
       !customer.email.trim() ||
+      dispute ||
       ![ReceivableStatus.OPEN, ReceivableStatus.PARTIALLY_PAID].includes(
         receivable.status,
       ) ||
@@ -117,6 +144,10 @@ export class CreateGuidedReminderDraftUseCase {
         'Khoản phải thu đã thay đổi hoặc không còn đủ điều kiện.',
         { reason: 'GUIDED_FACTS_CHANGED' },
       );
+    await this.dataSource.transaction((manager) =>
+      this.planLimitService.enforceCopilotGuidedDraftLimit(manager),
+    );
+    const startedAt = Date.now();
     const response = await this.aiProvider.createChatCompletion(
       [
         {
@@ -129,6 +160,10 @@ export class CreateGuidedReminderDraftUseCase {
           content: JSON.stringify({
             customerName: customer.name,
             customerEmail: customer.email,
+            invoiceNumber:
+              invoice?.organizationId === user.organizationId
+                ? invoice.invoiceNumber
+                : null,
             remainingAmount: receivable.remainingAmount,
             dueDate: receivable.dueDate.toISOString().slice(0, 10),
             tone: input.tone ?? null,
@@ -139,6 +174,16 @@ export class CreateGuidedReminderDraftUseCase {
       [GUIDED_TOOL],
       { toolChoice: 'required', maxOutputTokens: 4096 },
     );
+    await this.usageLogRepo.log({
+      conversationId: input.conversationId,
+      model: process.env.AI_PROVIDER_MODEL ?? 'gpt-4o-mini',
+      promptVersion: 'copilot-guided-draft-v1',
+      inputTokens: response.inputTokens,
+      outputTokens: response.outputTokens,
+      latencyMs: Date.now() - startedAt,
+      toolCallsCount: response.toolCalls.length,
+      isError: false,
+    });
     const toolCall = response.toolCalls.find(
       (call) => call.name === GUIDED_TOOL.name,
     );
@@ -178,9 +223,14 @@ export class CreateGuidedReminderDraftUseCase {
             organizationId: user.organizationId,
             receivableId: input.receivableId,
             customerEmail: customer.email,
+            invoiceNumber:
+              invoice?.organizationId === user.organizationId
+                ? invoice.invoiceNumber
+                : null,
+            dueDate: receivable.dueDate.toISOString(),
             receivableStatus: receivable.status,
             remainingAmount: receivable.remainingAmount,
-            hasOpenDispute: false,
+            hasOpenDispute: Boolean(dispute),
           },
         },
         manager,

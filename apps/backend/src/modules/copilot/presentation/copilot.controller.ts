@@ -158,7 +158,7 @@ export class CopilotController {
         return toCopilotMessageDto(
           await this.recordGuidedEventUseCase.execute(conversationId, {
             ...dto,
-            step: dto.step as never,
+            step: dto.step,
             status: 'ACTIVE',
           }),
         );

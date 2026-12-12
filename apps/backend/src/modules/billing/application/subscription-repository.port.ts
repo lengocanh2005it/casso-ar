@@ -31,6 +31,7 @@ export interface ISubscriptionRepository {
     periodStart: Date,
     periodEnd: Date,
     manager: EntityManager,
+    promptVersions?: string[],
   ): Promise<number>;
   save(
     subscription: Subscription,

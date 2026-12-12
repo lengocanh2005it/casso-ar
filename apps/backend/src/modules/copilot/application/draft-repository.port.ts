@@ -18,6 +18,8 @@ export interface ReminderConfirmationSnapshot extends Record<string, unknown> {
   organizationId: string;
   receivableId: string;
   customerEmail: string;
+  invoiceNumber: string | null;
+  dueDate: string;
   receivableStatus: string;
   remainingAmount: number;
   hasOpenDispute: boolean;
