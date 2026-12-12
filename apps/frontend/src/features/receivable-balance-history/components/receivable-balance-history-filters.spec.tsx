@@ -31,7 +31,7 @@ describe('ReceivableBalanceHistoryFilters', () => {
       screen.queryByPlaceholderText(/mã kỹ thuật/),
     ).not.toBeInTheDocument();
     const search = screen.getByLabelText('Số hóa đơn hoặc khách hàng');
-    expect(search).toHaveAttribute('placeholder', 'Tìm hóa đơn/khách…');
+    expect(search).toHaveAttribute('placeholder', 'Tìm hóa đơn…');
     fireEvent.change(search, { target: { value: 'INV-1' } });
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ search: 'INV-1' }),

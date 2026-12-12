@@ -80,7 +80,7 @@ export function ReceivableBalanceHistoryFilters({
           id="audit-search"
           name="search"
           autoComplete="off"
-          placeholder="Tìm hóa đơn/khách…"
+          placeholder="Tìm hóa đơn…"
           value={values.search}
           onChange={(event) =>
             onChange({ ...values, search: event.target.value })

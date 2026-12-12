@@ -89,6 +89,55 @@ describe('ReceivableBalanceHistoryTable', () => {
     expect(balanceCell?.className).toContain('max-md:text-right');
   });
 
+  it('separates change source and actor into their own columns', () => {
+    render(
+      <MemoryRouter>
+        <ReceivableBalanceHistoryTable
+          items={[
+            {
+              id: 'history-1',
+              sequence: 1,
+              receivableId: '77b1de38-2ace-4b6d-b6b3-cf81d70b1024',
+              invoiceNumber: 'HD-2026-0046',
+              customerId: 'customer-1',
+              customerName: 'Công ty TNHH ABC',
+              status: ReceivableStatus.OPEN,
+              remainingAmount: '16500000',
+              effectiveAt: '2026-08-26T01:00:00.000Z',
+              changeSource: 'CREATE',
+              reasonCode: 'RECEIVABLE_CREATED',
+              actorType: 'USER',
+              actorUserId: 'user-1',
+              actorDisplayName: 'Nguyễn Minh Anh',
+              transitionReferenceId: null,
+              note: null,
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole('columnheader', { name: 'Nguồn thay đổi' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('columnheader', { name: 'Tác nhân' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('columnheader', { name: 'Nguồn / Tác nhân' }),
+    ).not.toBeInTheDocument();
+    const sourceCell = screen.getByText('Tạo mới').closest('td');
+    const actorCell = screen.getByText(/Nguyễn Minh Anh/).closest('td');
+    expect(sourceCell).not.toBe(actorCell);
+    expect(sourceCell).not.toHaveTextContent('Nguyễn Minh Anh');
+    // Eight columns no longer fit an lg card: the actor column yields in
+    // the md–xl range (mobile card and xl+ keep it), like the other lists.
+    expect(screen.getByRole('columnheader', { name: 'Tác nhân' })).toHaveClass(
+      'md:max-xl:hidden',
+    );
+    expect(actorCell).toHaveClass('md:max-xl:hidden');
+  });
+
   it('lets long customer and source names wrap on a card instead of truncating', () => {
     render(
       <MemoryRouter>
@@ -132,9 +181,10 @@ describe('ReceivableBalanceHistoryTable', () => {
     // columns there) and is overridden by the max-md:* classes above md.
     expect(nameWrapper?.className).toContain('max-md:max-w-none');
 
-    // Same for the "source • actor" line, which was clipped mid-name.
-    const source = screen.getByText(/Tạo mới/);
-    expect(source.closest('div')?.className).toContain(
+    // Same for the actor name, which was clipped mid-name when source and
+    // actor shared one truncated line.
+    const actor = screen.getByText(/Nguyễn Minh Anh/);
+    expect(actor.closest('span')?.className).toContain(
       'max-md:whitespace-normal',
     );
   });
@@ -230,7 +280,8 @@ describe('ReceivableBalanceHistoryTable', () => {
       'Mã hóa đơn',
       'Khách hàng',
       'Trạng thái',
-      'Nguồn / Tác nhân',
+      'Nguồn thay đổi',
+      'Tác nhân',
     ]);
 
     // "Thời điểm" and "Số dư còn lại" are the card's title line — labelling
