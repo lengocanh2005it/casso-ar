@@ -109,21 +109,23 @@ export function CopilotHistorySidebar({
           )}
         </div>
       </div>
-      <div className="border-b border-border px-3 py-2">
-        <div className="relative">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            aria-label="Tìm trong lịch sử trò chuyện"
-            className="h-8 bg-background pl-8 text-sm"
-            placeholder="Tìm cuộc trò chuyện"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+      {(isLoading || conversations.length > 0) && (
+        <div className="border-b border-border px-3 py-2">
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              aria-label="Tìm trong lịch sử trò chuyện"
+              className="h-8 bg-background pl-8 text-sm"
+              placeholder="Tìm cuộc trò chuyện"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
         </div>
-      </div>
+      )}
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
         {isLoading && conversations.length === 0 && (
           <div

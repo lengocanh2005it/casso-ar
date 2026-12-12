@@ -30,7 +30,7 @@ export function CopilotWelcomeState({
   onSuggestionClick: (text: string) => void;
 }) {
   return (
-    <div className="relative isolate flex max-h-full flex-1 flex-col justify-start gap-4 overflow-y-auto rounded-lg border border-primary/10 bg-gradient-to-br from-primary/5 via-background to-secondary/35 px-4 py-5 sm:justify-center sm:px-6">
+    <div className="relative isolate flex min-h-0 flex-1 flex-col justify-start gap-4 overflow-y-auto rounded-lg border border-primary/10 bg-gradient-to-br from-primary/5 via-background to-secondary/35 px-4 py-4 sm:justify-center sm:px-6 sm:py-5 max-sm:overflow-visible @container">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-lg"
@@ -38,16 +38,13 @@ export function CopilotWelcomeState({
         <div className="absolute -right-16 -top-20 size-64 rounded-full bg-primary/5 blur-3xl" />
       </div>
       <div className="flex flex-col items-center text-center">
-        <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-chart-2 text-primary-foreground shadow-card ring-8 ring-primary/5">
-          <Sparkles className="size-6" aria-hidden="true" />
+        <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-chart-2 text-primary-foreground shadow-card ring-4 ring-primary/5 sm:mb-3 sm:size-12 sm:rounded-2xl sm:ring-8">
+          <Sparkles className="size-5 sm:size-6" aria-hidden="true" />
         </div>
-        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-primary">
-          TRỢ LÝ THU HỒI
-        </p>
-        <h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
+        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
           Bạn muốn xử lý công nợ nào?
         </h2>
-        <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
+        <p className="mt-1.5 max-w-lg text-sm leading-6 text-muted-foreground max-sm:max-w-sm [@media(max-height:700px)]:hidden">
           Tra cứu khoản cần ưu tiên, xem tình trạng khách hàng hoặc soạn nháp
           nhắc thanh toán.
         </p>
@@ -57,7 +54,7 @@ export function CopilotWelcomeState({
         <p className="mb-3 text-center text-xs font-medium text-muted-foreground">
           Gợi ý câu hỏi
         </p>
-        <div className="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
+        <div className="grid w-full gap-3 @3xl:grid-cols-3 @sm:max-3xl:grid-cols-2 @sm:max-3xl:[&>*]:col-span-1 @sm:max-3xl:[&>*:last-child:nth-child(odd)]:col-span-2">
           {SUGGESTIONS.map(({ question, detail, icon: Icon }) => (
             <button
               key={question}

@@ -84,6 +84,7 @@ export function CopilotPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottomRef = useRef(true);
   const previousMessageCountRef = useRef(0);
+  const hasRunInitialScrollRef = useRef(false);
   const programmaticScrollRef = useRef(false);
   const lastScrollTopRef = useRef(0);
   const programmaticScrollTimerRef = useRef<ReturnType<
@@ -281,9 +282,14 @@ export function CopilotPage() {
   }
 
   // Stick to the bottom only while the user is already there: scrolling up to
-  // re-read must not be yanked back by the next streaming token.
+  // re-read must not be yanked back by the next streaming token. The empty
+  // welcome state is not a conversation tail, so only its first render may
+  // settle the scroll; later resizes must not yank it to the bottom.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-run whenever new content can grow the list
   useEffect(() => {
+    const isEmptyConversation = messages.length === 0 && !streamingContent;
+    if (isEmptyConversation && hasRunInitialScrollRef.current) return;
+    hasRunInitialScrollRef.current = true;
     const container = scrollRef.current;
     if (!container) return;
     const addedCount = messages.length - previousMessageCountRef.current;
@@ -384,19 +390,19 @@ export function CopilotPage() {
           eyebrow="TRỢ LÝ THU HỒI"
           title="Copilot"
           description={
-            /* At short heights (landscape phones, split-screen windows) the
-               fixed chrome above the workspace pushes the composer below
-               the fold with no way to scroll to it — the exact-height shell
-               clips instead. Drop the description under 430px tall so the
-               composer stays reachable; it returns at normal heights. */
-            <span className="[@media(max-height:430px)]:hidden">
+            /* At short heights and on phones the fixed chrome above the
+               workspace pushes the composer below the fold with no way to
+               scroll to it — the exact-height shell clips instead. Drop the
+               description on small screens so the composer stays reachable;
+               it returns at normal widths and heights. */
+            <span className="max-sm:hidden [@media(max-height:430px)]:hidden">
               Tra cứu công nợ và soạn email nhắc thanh toán.
             </span>
           }
           icon={Bot}
           tone="ai"
           actions={
-            <span className="[@media(max-height:430px)]:hidden">
+            <span className="max-sm:hidden [@media(max-height:430px)]:hidden">
               <UsageIndicator />
             </span>
           }
@@ -433,22 +439,26 @@ export function CopilotPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon"
+                  size="sm"
                   onClick={() => setActiveDrawer('history')}
                   aria-label="Mở lịch sử trò chuyện"
+                  className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-0"
                 >
                   <PanelLeftOpen aria-hidden="true" className="size-4" />
+                  <span className="hidden sm:inline">Lịch sử</span>
                 </Button>
               </TooltipLabel>
               <TooltipLabel label="Mở bản nháp email">
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon"
+                  size="sm"
                   onClick={() => setActiveDrawer('drafts')}
                   aria-label="Mở bản nháp email"
+                  className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-0"
                 >
                   <Mail aria-hidden="true" className="size-4" />
+                  <span className="hidden sm:inline">Bản nháp</span>
                 </Button>
               </TooltipLabel>
             </div>
@@ -460,7 +470,7 @@ export function CopilotPage() {
               data-testid="copilot-scroll"
               className={
                 isEmptyConversation
-                  ? 'mx-3 flex min-h-0 flex-1 flex-col overflow-hidden'
+                  ? 'mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto'
                   : 'mx-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5'
               }
             >
@@ -524,14 +534,15 @@ export function CopilotPage() {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="sm"
                       aria-label="Tùy chọn nháp"
-                      className="shrink-0"
+                      className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-0"
                     >
                       <SlidersHorizontal
                         aria-hidden="true"
                         className="size-4"
                       />
+                      <span className="hidden sm:inline">Tùy chọn nháp</span>
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent align="start" className="w-56 space-y-3 p-3">
