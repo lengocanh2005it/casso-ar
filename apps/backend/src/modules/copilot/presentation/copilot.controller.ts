@@ -149,6 +149,7 @@ export class CopilotController {
   @Post('conversations/:id/guided-events')
   @ApiOperation({ summary: 'Record a Copilot guided reminder step' })
   @ApiCreatedResponse({ type: CopilotMessageDto })
+  @ApiIdempotencyKey()
   @ApiErrorResponse(
     ErrorCode.VALIDATION_ERROR,
     ErrorCode.UNAUTHORIZED,
@@ -156,7 +157,6 @@ export class CopilotController {
     ErrorCode.CONFLICT,
     ErrorCode.IDEMPOTENCY_KEY_REUSED,
   )
-  @ApiIdempotencyKey()
   @RequirePermission(Permission.REMINDER_SEND_MANUAL)
   async guidedEvent(
     @Param('id') conversationId: string,
@@ -189,6 +189,7 @@ export class CopilotController {
     summary: 'Create a guided Copilot reminder draft and send proposal',
   })
   @ApiCreatedResponse({ type: CopilotChatResponseDto })
+  @ApiIdempotencyKey()
   @ApiErrorResponse(
     ErrorCode.VALIDATION_ERROR,
     ErrorCode.UNAUTHORIZED,
@@ -198,7 +199,6 @@ export class CopilotController {
     ErrorCode.INTERNAL_SERVER_ERROR,
     ErrorCode.IDEMPOTENCY_KEY_REUSED,
   )
-  @ApiIdempotencyKey()
   @RequirePermission(Permission.REMINDER_SEND_MANUAL)
   async guidedDraft(
     @Param('id') conversationId: string,
