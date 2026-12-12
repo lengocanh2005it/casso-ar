@@ -1,8 +1,12 @@
-import type { ConversationSummaryData } from './conversation-repository.port';
+import type {
+  ConversationSummaryData,
+  CopilotMessageRecord,
+} from './conversation-repository.port';
 import {
   renderConversationSummaryBlock,
   renderPendingActionBlock,
   sanitizeSummaryText,
+  selectSummaryChunk,
 } from './conversation-summary';
 import type { CopilotPendingAction } from './pending-action-repository.port';
 
@@ -59,5 +63,36 @@ describe('renderPendingActionBlock expiry (#542 review fix)', () => {
 
     expect(block).toContain('EXPIRED');
     expect(block).not.toContain('Đang chờ xác nhận');
+  });
+});
+
+describe('guided event context boundary (#549)', () => {
+  it('excludes guided events from summary chunks', () => {
+    const guided: CopilotMessageRecord = {
+      id: 'guided-1',
+      organizationId: 'org-1',
+      conversationId: 'conversation-1',
+      role: 'GUIDED',
+      content: 'Đã chọn khách hàng.',
+      toolCalls: null,
+      guidedEvent: {
+        flowId: 'flow-1',
+        step: 'CUSTOMER_SELECTED',
+        status: 'COMPLETED',
+        customerId: 'customer-1',
+      },
+      createdAt: new Date('2026-12-12T00:00:00Z'),
+    };
+    const assistant: CopilotMessageRecord = {
+      id: 'assistant-1',
+      organizationId: 'org-1',
+      conversationId: 'conversation-1',
+      role: 'ASSISTANT',
+      content: 'Đã xem xong.',
+      toolCalls: null,
+      createdAt: new Date('2026-12-12T00:01:00Z'),
+    };
+
+    expect(selectSummaryChunk([guided, assistant])).toEqual([assistant]);
   });
 });

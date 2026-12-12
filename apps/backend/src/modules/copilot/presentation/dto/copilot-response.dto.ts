@@ -6,6 +6,7 @@ import {
 } from '@nestjs/swagger';
 import type {
   CopilotConversationSummary,
+  CopilotGuidedEventRecord,
   CopilotMessageRecord,
 } from '../../application/conversation-repository.port';
 import type { CopilotDraftListItem } from '../../application/list-copilot-drafts.usecase';
@@ -50,7 +51,7 @@ function isDraftReminderEmailOutput(
 )
 export class CopilotMessageDto {
   id: string;
-  role: 'USER' | 'ASSISTANT';
+  role: 'USER' | 'ASSISTANT' | 'GUIDED';
   content: string;
   createdAt: string;
   isPartial: boolean;
@@ -67,6 +68,19 @@ export class CopilotMessageDto {
     },
   })
   insightCards?: CopilotInsightCardDto[];
+  guidedEvent?: CopilotGuidedEventDto;
+}
+
+export class CopilotGuidedEventDto {
+  step: CopilotGuidedEventRecord['step'];
+  status: CopilotGuidedEventRecord['status'];
+  customerName: string | null;
+  invoiceNumber: string | null;
+  remainingAmount: number | null;
+  dueDate: string | null;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
+  reason: string | null;
 }
 
 export class CopilotDraftDto {
@@ -123,18 +137,36 @@ export class ReopenCopilotDraftResponseDto {
 
 export const toCopilotMessageDto = (
   message: CopilotMessageRecord,
-): CopilotMessageDto => ({
-  id: message.id,
-  role: message.role === 'TOOL' ? 'ASSISTANT' : message.role,
-  content: message.content,
-  createdAt: message.createdAt.toISOString(),
-  isPartial: message.isPartial ?? false,
-  insightCards: toCopilotInsightCards(message),
-  drafts: (message.toolCalls ?? [])
-    .filter((call) => call?.name === DraftReminderEmailTool.NAME)
-    .map((call) => call.output)
-    .filter(isDraftReminderEmailOutput),
-});
+): CopilotMessageDto => {
+  const guidedEvent = message.guidedEvent;
+  return {
+    id: message.id,
+    role: message.role === 'TOOL' ? 'ASSISTANT' : message.role,
+    content: message.content,
+    createdAt: message.createdAt.toISOString(),
+    isPartial: message.isPartial ?? false,
+    insightCards: toCopilotInsightCards(message),
+    drafts: (message.toolCalls ?? [])
+      .filter((call) => call?.name === DraftReminderEmailTool.NAME)
+      .map((call) => call.output)
+      .filter(isDraftReminderEmailOutput),
+    ...(guidedEvent
+      ? {
+          guidedEvent: {
+            step: guidedEvent.step,
+            status: guidedEvent.status,
+            customerName: guidedEvent.customerName ?? null,
+            invoiceNumber: guidedEvent.invoiceNumber ?? null,
+            remainingAmount: guidedEvent.remainingAmount ?? null,
+            dueDate: guidedEvent.dueDate ?? null,
+            tone: guidedEvent.tone ?? null,
+            language: guidedEvent.language ?? null,
+            reason: guidedEvent.reason ?? null,
+          },
+        }
+      : {}),
+  };
+};
 
 export const toCopilotPendingActionDto = (
   action: CopilotPendingAction,
