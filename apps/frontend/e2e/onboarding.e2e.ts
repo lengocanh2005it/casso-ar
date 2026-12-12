@@ -99,7 +99,7 @@ test.describe('onboarding — account picker', () => {
     await page.locator(API_KEY_READY).fill('AK_CS.test');
     await assertReachable(page, [
       API_KEY_READY,
-      'button[aria-label="Hiện mã API Key"]',
+      'button[aria-label="Hiện mã kết nối"]',
       'button:has-text("Xem tài khoản")',
       'button:has-text("Bỏ qua, đến trang chủ")',
     ]);
@@ -158,7 +158,7 @@ test.describe('onboarding — previewed accounts', () => {
       TAP_TARGET_PX,
     );
     for (const selector of [
-      'button:has-text("Sửa API Key")',
+      'button:has-text("Đổi mã kết nối")',
       'button:has-text("Xác nhận")',
       'button:has-text("Bỏ qua, đến trang chủ")',
     ]) {

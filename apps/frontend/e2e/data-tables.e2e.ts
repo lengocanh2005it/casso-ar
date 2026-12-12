@@ -224,21 +224,9 @@ test.describe('data tables', () => {
     const viewportWidth = viewport?.width ?? 0;
     await openDataTable(page, '/reminders');
     await assertTableGeometry(page, viewportWidth);
-    await expect(page.locator(`${TABLE} thead`)).toBeVisible();
-    await expect
-      .poll(() =>
-        page
-          .locator(TABLE_ROWS)
-          .first()
-          .evaluate((row) => getComputedStyle(row).display),
-      )
-      .toBe('table-row');
-    if (viewportWidth < 768) {
-      await expect(page.locator('[data-slot="table-container"]')).toHaveCSS(
-        'overflow-x',
-        'auto',
-      );
-    }
+    // Below md each execution is a card (header hidden, row is a grid);
+    // from md up it is a plain table again.
+    await assertResponsiveGrid(page, viewportWidth);
     await assertLongNameTooltip(page);
   });
 
