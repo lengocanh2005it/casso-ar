@@ -184,8 +184,8 @@ export function CustomerDetailPage() {
                         to={`/receivables/${receivable.id}`}
                         className={
                           receivable.invoiceNumber
-                            ? 'inline-flex min-h-6 min-w-0 items-center font-medium wrap-anywhere text-primary pointer-hover:hover:underline'
-                            : 'inline-flex min-h-6 min-w-0 items-center font-medium wrap-anywhere text-muted-foreground pointer-hover:hover:underline'
+                            ? 'inline-flex min-h-6 min-w-0 items-center rounded-sm font-medium wrap-anywhere text-primary pointer-hover:hover:underline max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                            : 'inline-flex min-h-6 min-w-0 items-center rounded-sm font-medium wrap-anywhere text-muted-foreground pointer-hover:hover:underline max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                         }
                       >
                         {getReceivableDisplayName(receivable.invoiceNumber)}
@@ -222,7 +222,7 @@ export function CustomerDetailPage() {
         {receivablesQuery.data && receivablesQuery.data.total > 5 && (
           <Link
             to={`/receivables?customerId=${encodeURIComponent(id)}`}
-            className="inline-block font-medium text-primary pointer-hover:hover:underline"
+            className="inline-flex min-h-6 items-center rounded-sm font-medium text-primary pointer-hover:hover:underline max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Xem tất cả {receivablesQuery.data.total} khoản →
           </Link>

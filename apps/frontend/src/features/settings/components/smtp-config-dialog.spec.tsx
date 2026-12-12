@@ -100,6 +100,6 @@ describe('SmtpConfigDialog', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(/không thể kết nối/i),
     );
-    expect(screen.getByRole('alert')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('alert')).not.toHaveAttribute('aria-live');
   });
 });

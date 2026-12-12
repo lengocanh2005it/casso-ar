@@ -186,6 +186,7 @@ export function CassoFlowAccountPicker({
                   >
                     <input
                       type="checkbox"
+                      aria-label={account.accountNumber}
                       checked={selected.includes(account.accountNumber)}
                       disabled={!selectable || isPending}
                       onChange={(event) =>
