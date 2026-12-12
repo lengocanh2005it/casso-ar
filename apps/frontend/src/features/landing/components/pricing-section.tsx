@@ -24,7 +24,11 @@ export function PricingSection() {
   const reducedMotion = useReducedMotion();
 
   return (
-    <section id="bang-gia" className="scroll-mt-24 bg-muted/20 py-16 sm:py-20">
+    <section
+      id="bang-gia"
+      tabIndex={-1}
+      className="scroll-mt-24 bg-muted/20 py-16 outline-none sm:py-20"
+    >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">

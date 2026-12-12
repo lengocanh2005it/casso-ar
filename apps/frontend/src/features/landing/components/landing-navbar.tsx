@@ -1,23 +1,32 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Menu } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { LANDING_NAV_LINKS } from '../landing-data';
 import { EASE_OUT } from '../motion-variants';
 
 function scrollToSection(href: string) {
   const id = href.replace('#', '');
-  document.getElementById(id)?.scrollIntoView({
+  const target = document.getElementById(id);
+  target?.scrollIntoView({
     behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
       ? 'auto'
       : 'smooth',
     block: 'start',
   });
+  // Sections carry tabIndex={-1} so keyboard focus follows the anchor
+  // instead of staying on the navbar link.
+  target?.focus({ preventScroll: true });
   window.history.replaceState(null, '', href);
 }
 
@@ -131,7 +140,15 @@ export function LandingNavbar() {
                         iconClassName="h-7 w-7"
                         wordmarkClassName="text-lg font-semibold"
                       />
-                      <ThemeToggle className="size-9" />
+                      <div className="flex items-center gap-1">
+                        <ThemeToggle className="size-9" />
+                        <SheetClose
+                          aria-label="Đóng menu"
+                          className="flex min-h-11 min-w-11 items-center justify-center rounded-md transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-accent active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                        >
+                          <X aria-hidden="true" className="size-5" />
+                        </SheetClose>
+                      </div>
                     </div>
                     <div className="mt-6 flex flex-col gap-2">
                       {LANDING_NAV_LINKS.map((link) => (
