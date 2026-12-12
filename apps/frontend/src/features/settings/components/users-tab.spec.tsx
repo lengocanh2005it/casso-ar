@@ -506,5 +506,8 @@ describe('UsersTab', () => {
     expect(
       screen.getByRole('button', { name: 'Chuyển quyền sở hữu' }),
     ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Chuyển quyền sở hữu' }).className,
+    ).toMatch(/(^|\s)min-h-9(\s|$)/);
   });
 });

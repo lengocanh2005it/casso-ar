@@ -27,6 +27,25 @@ function buildReceivable(overrides: Partial<Receivable>): Receivable {
 }
 
 describe('ReceivableTable', () => {
+  it('gives the row-selection label a 36px hit area on desktop widths', () => {
+    render(
+      <MemoryRouter>
+        <ReceivableTable
+          receivables={[buildReceivable({})]}
+          selectedIds={[]}
+          onToggle={vi.fn()}
+          onToggleAll={vi.fn()}
+          allSelected={false}
+        />
+      </MemoryRouter>,
+    );
+
+    const label = screen
+      .getByRole('checkbox', { name: 'Chọn INV-1' })
+      .closest('label');
+    expect(label?.className).toMatch(/(^|\s)min-h-9(\s|$)/);
+  });
+
   it('does not point read-only roles at buttons they cannot see', () => {
     render(
       <MemoryRouter>
