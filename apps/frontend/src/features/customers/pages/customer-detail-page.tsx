@@ -244,78 +244,85 @@ export function CustomerDetailPage() {
       </div>
       {/* md: is viewport-based, and the 256px sidebar leaves each of these
           cards ~220px at 768px, too narrow for a two-column meta grid. */}
-      <div className="@container grid gap-4 @3xl:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Users aria-hidden="true" className="size-4 text-info" />
-              <CardTitle>Thông tin liên hệ</CardTitle>
-            </div>
-          </CardHeader>
-          {/* Container query, not sm: at 1024px this card is only ~350px wide
+      <div className="@container">
+        <div className="grid gap-4 @3xl:grid-cols-2">
+          <Card className="@container">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Users aria-hidden="true" className="size-4 text-info" />
+                <CardTitle>Thông tin liên hệ</CardTitle>
+              </div>
+            </CardHeader>
+            {/* Container query, not sm: at 1024px this card is only ~350px wide
               and a viewport-based 2-column grid truncates email and amounts. */}
-          <CardContent className="@container grid gap-x-4 gap-y-3 text-sm @md/grid-cols-2">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Email</p>
-              <TruncatedText
-                value={customer.email}
-                className="mt-1 block truncate"
-              >
-                {customer.email ?? '—'}
-              </TruncatedText>
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Số điện thoại</p>
-              <TruncatedText
-                value={customer.phone}
-                className="mt-1 block truncate"
-              >
-                {customer.phone ?? '—'}
-              </TruncatedText>
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Mã số thuế</p>
-              <TruncatedText
-                value={customer.taxCode}
-                className="mt-1 block truncate"
-              >
-                {customer.taxCode ?? '—'}
-              </TruncatedText>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Ngày tạo</p>
-              <p className="mt-1">{formatDateTime(customer.createdAt)}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <CreditCard aria-hidden="true" className="size-4 text-primary" />
-              <CardTitle>Điều khoản công nợ</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent className="@container grid gap-x-4 gap-y-3 text-sm @md/grid-cols-3">
-            <div>
-              <p className="text-xs text-muted-foreground">Hạn thanh toán</p>
-              <Badge variant="outline" className="mt-1">
-                {customer.defaultPaymentTermDays} ngày
-              </Badge>
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Hạn mức tín dụng</p>
-              <p className="mt-1 wrap-anywhere">
-                {customer.creditLimit === null
-                  ? 'Không giới hạn'
-                  : formatVND(customer.creditLimit)}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Mức ưu tiên</p>
-              <p className="mt-1">{customer.priority ?? '—'}</p>
-            </div>
-          </CardContent>
-        </Card>
+            <CardContent className="grid gap-x-4 gap-y-3 text-sm @min-[28rem]:grid-cols-2">
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">Email</p>
+                <TruncatedText
+                  value={customer.email}
+                  className="mt-1 block truncate"
+                >
+                  {customer.email ?? '—'}
+                </TruncatedText>
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">Số điện thoại</p>
+                <TruncatedText
+                  value={customer.phone}
+                  className="mt-1 block truncate"
+                >
+                  {customer.phone ?? '—'}
+                </TruncatedText>
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">Mã số thuế</p>
+                <TruncatedText
+                  value={customer.taxCode}
+                  className="mt-1 block truncate"
+                >
+                  {customer.taxCode ?? '—'}
+                </TruncatedText>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Ngày tạo</p>
+                <p className="mt-1">{formatDateTime(customer.createdAt)}</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="@container">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <CreditCard
+                  aria-hidden="true"
+                  className="size-4 text-primary"
+                />
+                <CardTitle>Điều khoản công nợ</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent className="grid gap-x-4 gap-y-3 text-sm @min-[28rem]:grid-cols-3">
+              <div>
+                <p className="text-xs text-muted-foreground">Hạn thanh toán</p>
+                <Badge variant="outline" className="mt-1">
+                  {customer.defaultPaymentTermDays} ngày
+                </Badge>
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">
+                  Hạn mức tín dụng
+                </p>
+                <p className="mt-1 wrap-anywhere">
+                  {customer.creditLimit === null
+                    ? 'Không giới hạn'
+                    : formatVND(customer.creditLimit)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Mức ưu tiên</p>
+                <p className="mt-1">{customer.priority ?? '—'}</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
       {/* Split into 3 columns only from xl: below that the 256px sidebar
           leaves ~700px, i.e. 224px per column — too narrow to read. */}

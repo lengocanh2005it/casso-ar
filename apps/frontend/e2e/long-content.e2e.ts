@@ -200,6 +200,20 @@ test('customer profile keeps a long invoice and exact credit limit inside their 
     page.getByText('9.000.000.000.000.000 ₫', { exact: true }),
     'p',
   );
+  // The contact/credit meta cards lay fields out in two columns whenever
+  // the card itself is wide enough — a one-column stack wastes half the
+  // card (this regressed silently when the container query stopped matching).
+  const metaGrid = await page
+    .locator('[data-slot="card-content"]')
+    .filter({ hasText: 'Email' })
+    .first()
+    .evaluate((el) => ({
+      cols: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+      w: el.getBoundingClientRect().width,
+    }));
+  if (metaGrid.w > 460) {
+    expect(metaGrid.cols).toBe(2);
+  }
   const creditCard = page
     .locator('[data-slot="card"]')
     .filter({ hasText: 'Số dư tín dụng' })
