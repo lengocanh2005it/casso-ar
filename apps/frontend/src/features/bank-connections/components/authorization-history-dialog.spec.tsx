@@ -40,7 +40,7 @@ describe('AuthorizationHistoryDialog', () => {
     render(<AuthorizationHistoryDialog authorizationId="auth-1" />);
     fireEvent.click(screen.getByRole('button', { name: /lịch sử/i }));
 
-    expect(screen.getByText('Đổi API Key')).toBeInTheDocument();
+    expect(screen.getByText('Đổi mã kết nối')).toBeInTheDocument();
     expect(screen.getByText(/••••1111.*••••2222/)).toBeInTheDocument();
     expect(screen.getByText(/Old Bank.*New Bank/)).toBeInTheDocument();
   });

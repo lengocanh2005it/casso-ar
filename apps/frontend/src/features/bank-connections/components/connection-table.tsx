@@ -103,16 +103,16 @@ function AuthorizationActions({
         <Dialog open={rotationOpen} onOpenChange={setRotationOpen}>
           <DialogTrigger asChild>
             <Button variant="outline" size="sm">
-              Đổi API Key
+              Đổi mã kết nối
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                Đổi API Key <span className="text-primary">Casso Flow</span>
+                Đổi mã kết nối <span className="text-primary">Casso Flow</span>
               </DialogTitle>
               <DialogDescription>
-                Nhập API Key mới để cập nhật quyền truy cập cho các tài khoản
+                Nhập mã kết nối mới để cập nhật quyền truy cập cho các tài khoản
                 trong nhóm này.
               </DialogDescription>
             </DialogHeader>

@@ -26,16 +26,16 @@ describe('CassoFlowAccountPicker', () => {
       />,
     );
 
-    const apiKeyInput = screen.getByLabelText(/Casso Flow API Key/i);
+    const apiKeyInput = screen.getByLabelText(/mã kết nối Casso Flow/i);
     fireEvent.change(apiKeyInput, { target: { value: 'first-key' } });
     fireEvent.click(screen.getByRole('button', { name: /xem tài khoản/i }));
 
     expect(await screen.findByRole('status')).toHaveTextContent(
       /không tìm thấy tài khoản ngân hàng/i,
     );
-    fireEvent.click(screen.getByRole('button', { name: /sửa API Key/i }));
+    fireEvent.click(screen.getByRole('button', { name: /đổi mã kết nối/i }));
 
-    expect(screen.getByLabelText(/Casso Flow API Key/i)).toHaveValue(
+    expect(screen.getByLabelText(/mã kết nối Casso Flow/i)).toHaveValue(
       'first-key',
     );
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -71,7 +71,7 @@ describe('CassoFlowAccountPicker', () => {
       <CassoFlowAccountPicker onPreview={onPreview} onConfirm={onConfirm} />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Casso Flow API Key/i), {
+    fireEvent.change(screen.getByLabelText(/mã kết nối Casso Flow/i), {
       target: { value: 'test-key' },
     });
     fireEvent.click(screen.getByRole('button', { name: /xem tài khoản/i }));
@@ -114,7 +114,7 @@ describe('CassoFlowAccountPicker', () => {
       <CassoFlowAccountPicker onPreview={onPreview} onConfirm={onConfirm} />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Casso Flow API Key/i), {
+    fireEvent.change(screen.getByLabelText(/mã kết nối Casso Flow/i), {
       target: { value: 'test-key' },
     });
     fireEvent.click(screen.getByRole('button', { name: /xem tài khoản/i }));
@@ -146,14 +146,14 @@ describe('CassoFlowAccountPicker', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Casso Flow API Key/i), {
+    fireEvent.change(screen.getByLabelText(/mã kết nối Casso Flow/i), {
       target: { value: 'replacement-key' },
     });
     fireEvent.click(screen.getByRole('button', { name: /xem tài khoản/i }));
 
     expect(
       await screen.findByText(
-        /999.*không tìm thấy trong API Key mới, sẽ giữ nguyên trạng thái hiện tại/i,
+        /999.*không tìm thấy trong mã kết nối mới, sẽ giữ nguyên trạng thái hiện tại/i,
       ),
     ).toBeInTheDocument();
   });
@@ -180,7 +180,7 @@ describe('CassoFlowAccountPicker', () => {
       <CassoFlowAccountPicker onPreview={onPreview} onConfirm={onConfirm} />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Casso Flow API Key/i), {
+    fireEvent.change(screen.getByLabelText(/mã kết nối Casso Flow/i), {
       target: { value: 'test-key' },
     });
     fireEvent.click(screen.getByRole('button', { name: /xem tài khoản/i }));
@@ -216,7 +216,7 @@ describe('CassoFlowAccountPicker', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/Casso Flow API Key/i), {
+    fireEvent.change(screen.getByLabelText(/mã kết nối Casso Flow/i), {
       target: { value: 'test-key' },
     });
     fireEvent.click(screen.getByRole('button', { name: /xem tài khoản/i }));
