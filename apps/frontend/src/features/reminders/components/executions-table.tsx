@@ -68,7 +68,7 @@ export function ExecutionsTable({
             >
               <TableCell className="max-w-64 font-medium max-md:col-start-1 max-md:row-start-1 max-md:max-w-none max-md:p-0">
                 <TruncatedText
-                  className="block min-w-0 truncate max-md:whitespace-normal max-md:break-words"
+                  className="block min-w-0 truncate"
                   value={receivableLabel}
                 >
                   {receivableLabel}
