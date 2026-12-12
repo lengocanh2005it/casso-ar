@@ -661,6 +661,7 @@ export class CopilotChatUseCase {
     // followed by one 'tool' message per call, or the provider rejects the
     // request (tool_calls without matching tool results).
     return messages.flatMap((message): AIChatMessage[] => {
+      if (message.role === 'GUIDED') return [];
       if (message.role === 'TOOL') {
         return [
           {

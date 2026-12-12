@@ -2,6 +2,9 @@ import type { EntityManager } from 'typeorm';
 import type { ICustomerRepository } from '../../customers/application/customer-repository.port';
 import type { IInvoiceRepository } from '../../invoices/application/invoice-repository.port';
 import type { IReceivableRepository } from '../../receivables/application/receivable-repository.port';
+import type { ReminderConfirmationSnapshot } from './draft-repository.port';
+
+export type { ReminderConfirmationSnapshot } from './draft-repository.port';
 
 export const PENDING_ACTION_EXPIRY_MINUTES = 10;
 
@@ -14,8 +17,10 @@ export type CopilotPendingActionStatus =
 export interface SendReminderEmailPayload {
   draftId: string;
   receivableId: string;
+  flowId?: string | null;
   customerName?: string | null;
   invoiceNumber?: string | null;
+  snapshot?: ReminderConfirmationSnapshot | null;
 }
 
 export async function enrichSendReminderEmailPayload(
@@ -75,10 +80,12 @@ export interface ICopilotPendingActionRepository {
   confirmIfPending(
     id: string,
     resolvedByUserId: string,
+    manager?: EntityManager,
   ): Promise<CopilotPendingAction | null>;
   cancelIfPending(
     id: string,
     resolvedByUserId: string,
+    manager?: EntityManager,
   ): Promise<CopilotPendingAction | null>;
   findLatestForDraftIds(
     draftIds: string[],

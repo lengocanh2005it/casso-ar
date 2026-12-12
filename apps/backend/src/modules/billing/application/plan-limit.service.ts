@@ -88,6 +88,30 @@ export class PlanLimitService {
     }
   }
 
+  async enforceCopilotGuidedDraftLimit(manager: EntityManager): Promise<void> {
+    const subscription = await this.lockActiveSubscription(manager);
+    const [chatTurns, guidedDrafts] = await Promise.all([
+      this.repo.countCopilotChatTurnsInPeriod(
+        subscription.organizationId,
+        subscription.currentPeriodStart,
+        subscription.currentPeriodEnd,
+        manager,
+      ),
+      this.repo.countCopilotDraftRegenerationsInPeriod(
+        subscription.organizationId,
+        subscription.currentPeriodStart,
+        subscription.currentPeriodEnd,
+        manager,
+        ['copilot-guided-draft-v1'],
+      ),
+    ]);
+    if (subscription.isCopilotChatLimitReached(chatTurns + guidedDrafts)) {
+      this.throwPlanLimitExceeded(
+        `Đã đạt giới hạn gói ${subscription.planId}; vui lòng nâng cấp để tiếp tục.`,
+      );
+    }
+  }
+
   // Caller passes a deferred count so the ACTIVE-connection count is taken
   // AFTER the subscription lock is held — counting first would let two
   // concurrent exchanges both see 0 and both pass on a limit-1 plan

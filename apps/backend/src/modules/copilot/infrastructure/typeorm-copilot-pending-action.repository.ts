@@ -95,24 +95,30 @@ export class TypeOrmCopilotPendingActionRepository
   confirmIfPending(
     id: string,
     resolvedByUserId: string,
+    manager?: EntityManager,
   ): Promise<CopilotPendingAction | null> {
-    return this.resolveIfPending(id, resolvedByUserId, 'CONFIRMED');
+    return this.resolveIfPending(id, resolvedByUserId, 'CONFIRMED', manager);
   }
 
   cancelIfPending(
     id: string,
     resolvedByUserId: string,
+    manager?: EntityManager,
   ): Promise<CopilotPendingAction | null> {
-    return this.resolveIfPending(id, resolvedByUserId, 'CANCELLED');
+    return this.resolveIfPending(id, resolvedByUserId, 'CANCELLED', manager);
   }
 
   private async resolveIfPending(
     id: string,
     resolvedByUserId: string,
     status: 'CONFIRMED' | 'CANCELLED',
+    manager?: EntityManager,
   ): Promise<CopilotPendingAction | null> {
     const organizationId = this.tenantContext.getOrganizationId();
-    const result = await this.ormRepo
+    const repo = manager
+      ? manager.getRepository(CopilotPendingActionOrmEntity)
+      : this.ormRepo;
+    const result = await repo
       .createQueryBuilder()
       .update(CopilotPendingActionOrmEntity)
       .set({ status, resolvedAt: new Date(), resolvedByUserId })

@@ -21,13 +21,18 @@ import { ConfirmPendingActionUseCase } from './application/confirm-pending-actio
 import { COPILOT_CONVERSATION_REPOSITORY } from './application/conversation-repository.port';
 import { CopilotChatUseCase } from './application/copilot-chat.usecase';
 import { CopilotToolRegistry } from './application/copilot-tool-registry';
+import { CreateGuidedReminderDraftUseCase } from './application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from './application/delete-copilot-draft.usecase';
 import { COPILOT_DRAFT_REPOSITORY } from './application/draft-repository.port';
 import { GetCopilotConversationMessagesUseCase } from './application/get-copilot-conversation-messages.usecase';
 import { GetCopilotUsageUseCase } from './application/get-copilot-usage.usecase';
+import { GUIDED_REMINDER_REPOSITORY } from './application/guided-reminder-repository.port';
 import { ListCopilotConversationsUseCase } from './application/list-copilot-conversations.usecase';
 import { ListCopilotDraftsUseCase } from './application/list-copilot-drafts.usecase';
+import { ListGuidedCustomersUseCase } from './application/list-guided-customers.usecase';
+import { ListGuidedReceivablesUseCase } from './application/list-guided-receivables.usecase';
 import { COPILOT_PENDING_ACTION_REPOSITORY } from './application/pending-action-repository.port';
+import { RecordGuidedEventUseCase } from './application/record-guided-event.usecase';
 import { RegenerateCopilotDraftUseCase } from './application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from './application/reopen-copilot-draft.usecase';
 import {
@@ -73,6 +78,7 @@ import { TypeOrmAIUsageLogRepository } from './infrastructure/typeorm-ai-usage-l
 import { TypeOrmCopilotConversationRepository } from './infrastructure/typeorm-copilot-conversation.repository';
 import { TypeOrmCopilotDraftRepository } from './infrastructure/typeorm-copilot-draft.repository';
 import { TypeOrmCopilotPendingActionRepository } from './infrastructure/typeorm-copilot-pending-action.repository';
+import { TypeOrmGuidedReminderRepository } from './infrastructure/typeorm-guided-reminder.repository';
 import { CopilotController } from './presentation/copilot.controller';
 
 function copilotToolRegistryFactory(): CopilotToolRegistry {
@@ -227,6 +233,10 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
       provide: COPILOT_DRAFT_REPOSITORY,
       useClass: TypeOrmCopilotDraftRepository
     },
+    {
+      provide: GUIDED_REMINDER_REPOSITORY,
+      useClass: TypeOrmGuidedReminderRepository
+    },
     { provide: AI_USAGE_LOG_REPOSITORY, useClass: TypeOrmAIUsageLogRepository },
     { provide: CopilotToolRegistry, useFactory: copilotToolRegistryFactory },
     GetReceivableSummaryTool,
@@ -238,6 +248,10 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     GetCashFlowSnapshotTool,
     GetExceptionQueueItemsTool,
     GetReceivableCombinationSuggestionsTool,
+    ListGuidedCustomersUseCase,
+    ListGuidedReceivablesUseCase,
+    RecordGuidedEventUseCase,
+    CreateGuidedReminderDraftUseCase,
     DraftReminderEmailTool,
     SendReminderEmailTool,
     CopilotChatUseCase,
