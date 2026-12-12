@@ -172,7 +172,7 @@ export function ProductShowcase() {
               <TabsContent
                 key={screen.id}
                 value={screen.id}
-                className="mt-8 outline-none"
+                className="mt-8 outline-none data-[state=active]:animate-none"
               >
                 <ShowcasePanel screen={screen} reducedMotion={reducedMotion} />
               </TabsContent>

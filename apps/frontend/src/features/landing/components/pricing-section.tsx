@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePlans } from '@/features/plans/hooks/use-plans';
 import { PLAN_FEATURE_COPY, PLAN_LABELS } from '@/features/plans/plans-data';
-import { formatPlanPrice } from '@/lib/format';
+import { formatPlanPrice, formatVND } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
   FADE_UP_ITEM_VARIANTS,
@@ -111,7 +111,9 @@ export function PricingSection() {
                         </CardTitle>
                         <div className="mt-2">
                           <span className="text-[1.75rem] font-bold leading-none tracking-tight tabular-nums">
-                            {formatPlanPrice(plan.priceVnd)}
+                            {plan.priceVnd > 0
+                              ? formatPlanPrice(plan.priceVnd)
+                              : formatVND(0)}
                           </span>
                           {plan.priceVnd > 0 ? (
                             <span className="text-base text-muted-foreground">
