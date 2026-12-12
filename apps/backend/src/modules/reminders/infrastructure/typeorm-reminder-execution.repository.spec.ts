@@ -1,6 +1,42 @@
 import { ReminderSkipReason } from '../domain/reminder-execution';
 import { TypeOrmReminderExecutionRepository } from './typeorm-reminder-execution.repository';
 
+describe('TypeOrmReminderExecutionRepository.findPage', () => {
+  it('matches a business search term against invoice number and customer name', async () => {
+    const queryBuilder = {
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getManyAndCount: jest.fn().mockResolvedValue([[], 0] as const),
+    };
+    const getRepository = jest.fn().mockReturnValue({
+      createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
+    });
+    const repo = new TypeOrmReminderExecutionRepository(
+      { getRepository } as any,
+      { getOrganizationId: jest.fn().mockReturnValue('org-current') } as any,
+    );
+
+    const result = await repo.findPage({
+      search: 'INV_1%',
+      page: 1,
+      limit: 20,
+    });
+
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('i."invoiceNumber" ILIKE :search'),
+      { search: '%INV\\_1\\%%' },
+    );
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('c.name ILIKE :search'),
+      { search: '%INV\\_1\\%%' },
+    );
+    expect(result).toEqual({ items: [], total: 0 });
+  });
+});
+
 describe('TypeOrmReminderExecutionRepository.findPendingAutomatedBefore', () => {
   it('loads the oldest pending rule-based executions for the current tenant within the limit', async () => {
     const rows = [

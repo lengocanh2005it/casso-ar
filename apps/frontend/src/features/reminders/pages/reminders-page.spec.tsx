@@ -42,13 +42,13 @@ describe('RemindersPage', () => {
     expect(screen.getByText('Lịch sử thực thi')).toBeTruthy();
     expect(
       await screen.findByRole('textbox', {
-        name: 'Lọc theo khoản phải thu',
+        name: 'Tìm theo số hóa đơn hoặc khách hàng',
       }),
     ).toBeTruthy();
     expect(await screen.findAllByTestId('empty-state')).toHaveLength(2);
   });
 
-  it('replaces the history entry when the receivableId filter changes, so fast typing does not drop keystrokes', async () => {
+  it('replaces the history entry when the search filter changes, so fast typing does not drop keystrokes', async () => {
     apiRequest.mockImplementation((config: { url: string }) =>
       config.url === '/api/v1/reminder-policies'
         ? Promise.resolve([])
@@ -67,14 +67,14 @@ describe('RemindersPage', () => {
 
     fireEvent.change(
       await screen.findByRole('textbox', {
-        name: 'Lọc theo khoản phải thu',
+        name: 'Tìm theo số hóa đơn hoặc khách hàng',
       }),
       { target: { value: 'a' } },
     );
 
     await waitFor(() => expect(setParam).toHaveBeenCalled());
     expect(setParam).toHaveBeenCalledWith(
-      'receivableId',
+      'search',
       expect.any(String),
       expect.objectContaining({ replace: true }),
     );

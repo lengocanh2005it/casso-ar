@@ -29,6 +29,7 @@ export interface IReminderExecutionRepository {
   save(execution: ReminderExecution, manager?: EntityManager): Promise<void>;
   findPage(input: {
     receivableId?: string;
+    search?: string;
     status?: ReminderExecutionStatus;
     page: number;
     limit: number;
