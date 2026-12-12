@@ -86,6 +86,17 @@ describe('CreateReceivableDialog', () => {
     expect(screen.queryByLabelText(/mã khách hàng/i)).not.toBeInTheDocument();
   });
 
+  it('hints the plain-number format for the amount field', async () => {
+    mockCustomerSearch(() => Promise.resolve({ id: 'r1' }));
+    renderDialog();
+
+    fireEvent.click(screen.getByText('Tạo khoản phải thu'));
+
+    expect(
+      screen.getByText(/không dùng dấu chấm phân cách/),
+    ).toBeInTheDocument();
+  });
+
   it('hides the previous customer options once the search box is cleared', async () => {
     mockCustomerSearch(() => Promise.resolve({ id: 'r1' }));
     renderDialog();

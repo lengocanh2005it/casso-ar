@@ -128,6 +128,9 @@ export function CreateReceivableDialog() {
               value={originalAmount}
               onChange={(event) => setOriginalAmount(event.target.value)}
             />
+            <span className="block text-xs font-normal text-muted-foreground">
+              Nguyên đồng, ví dụ: 12500000 (không dùng dấu chấm phân cách)
+            </span>
           </Label>
           <Label className="block space-y-2">
             <span className="block text-sm">Hạn thanh toán</span>
