@@ -21,6 +21,7 @@ import { ConfirmPendingActionUseCase } from './application/confirm-pending-actio
 import { COPILOT_CONVERSATION_REPOSITORY } from './application/conversation-repository.port';
 import { CopilotChatUseCase } from './application/copilot-chat.usecase';
 import { CopilotToolRegistry } from './application/copilot-tool-registry';
+import { CreateGuidedReminderDraftUseCase } from './application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from './application/delete-copilot-draft.usecase';
 import { COPILOT_DRAFT_REPOSITORY } from './application/draft-repository.port';
 import { GetCopilotConversationMessagesUseCase } from './application/get-copilot-conversation-messages.usecase';
@@ -31,6 +32,7 @@ import { ListCopilotDraftsUseCase } from './application/list-copilot-drafts.usec
 import { ListGuidedCustomersUseCase } from './application/list-guided-customers.usecase';
 import { ListGuidedReceivablesUseCase } from './application/list-guided-receivables.usecase';
 import { COPILOT_PENDING_ACTION_REPOSITORY } from './application/pending-action-repository.port';
+import { RecordGuidedEventUseCase } from './application/record-guided-event.usecase';
 import { RegenerateCopilotDraftUseCase } from './application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from './application/reopen-copilot-draft.usecase';
 import {
@@ -248,6 +250,8 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     GetReceivableCombinationSuggestionsTool,
     ListGuidedCustomersUseCase,
     ListGuidedReceivablesUseCase,
+    RecordGuidedEventUseCase,
+    CreateGuidedReminderDraftUseCase,
     DraftReminderEmailTool,
     SendReminderEmailTool,
     CopilotChatUseCase,

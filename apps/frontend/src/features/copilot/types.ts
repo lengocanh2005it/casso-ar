@@ -1,5 +1,6 @@
 import { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 
+export { DraftLanguage, DraftTone };
 export interface CopilotDraftChoiceInput {
   tone?: DraftTone | null;
   language?: DraftLanguage | null;
@@ -38,7 +39,8 @@ export interface CopilotMessageDraft {
 
 export interface CopilotMessage {
   id: string;
-  role: 'USER' | 'ASSISTANT';
+  role: 'USER' | 'ASSISTANT' | 'GUIDED';
+  guidedEvent?: GuidedEvent;
   content: string;
   createdAt: string;
   isPartial?: boolean;
@@ -151,3 +153,51 @@ export interface CopilotConversationsPage {
   items: CopilotConversationSummary[];
   total: number;
 }
+
+export interface GuidedCustomer {
+  id: string;
+  name: string;
+  email: string;
+  eligibleReceivableCount: number;
+}
+export interface GuidedReceivable {
+  id: string;
+  customerId: string;
+  invoiceNumber: string | null;
+  remainingAmount: number;
+  dueDate: string;
+  status: string;
+  isDisputed: boolean;
+}
+export interface GuidedPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+export type GuidedStep =
+  | 'STARTED'
+  | 'CUSTOMER_SELECTED'
+  | 'RECEIVABLE_SELECTED'
+  | 'OPTIONS_SELECTED'
+  | 'DRAFT_CREATED'
+  | 'SEND_PROPOSED'
+  | 'CANCELLED'
+  | 'EXITED'
+  | 'COMPLETED';
+export interface GuidedEvent {
+  step: GuidedStep;
+  status?: string;
+  customerName?: string;
+  invoiceNumber?: string | null;
+  remainingAmount?: number;
+  dueDate?: string;
+  tone?: DraftTone | null;
+  language?: DraftLanguage | null;
+  reason?: string;
+}
+export type GuidedEventData = GuidedEvent & {
+  flowId?: string;
+  customerId?: string;
+  receivableId?: string;
+};

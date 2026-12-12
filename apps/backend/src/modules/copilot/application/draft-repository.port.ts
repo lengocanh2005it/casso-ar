@@ -12,6 +12,15 @@ export interface CopilotDraft {
   tone: DraftTone | null;
   language: DraftLanguage | null;
   createdAt: Date;
+  snapshot?: ReminderConfirmationSnapshot | null;
+}
+export interface ReminderConfirmationSnapshot extends Record<string, unknown> {
+  organizationId: string;
+  receivableId: string;
+  customerEmail: string;
+  receivableStatus: string;
+  remainingAmount: number;
+  hasOpenDispute: boolean;
 }
 
 export interface ICopilotDraftRepository {

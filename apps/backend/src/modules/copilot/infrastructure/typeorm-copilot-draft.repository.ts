@@ -22,6 +22,7 @@ function toOrm(draft: CopilotDraft): CopilotDraftOrmEntity {
     tone: draft.tone,
     language: draft.language,
     createdAt: draft.createdAt,
+    snapshot: draft.snapshot ?? null,
   };
 }
 
@@ -37,6 +38,7 @@ function toDomain(row: CopilotDraftOrmEntity): CopilotDraft {
     tone: row.tone ?? null,
     language: row.language ?? null,
     createdAt: row.createdAt,
+    snapshot: row.snapshot,
   };
 }
 

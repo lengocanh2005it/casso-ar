@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import { Inject, Injectable } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
 import { AppError } from '../../../../common/errors/app-error';
 import { ErrorCode } from '../../../../common/errors/error-code';
 import {
@@ -77,6 +78,7 @@ export class DraftReminderEmailTool {
     input: DraftReminderEmailInput,
     organizationId: string,
     userId: string,
+    manager?: EntityManager,
   ): Promise<DraftReminderEmailResult> {
     if (!input.subject || input.subject.length > MAX_SUBJECT_LENGTH) {
       throw new AppError(
@@ -123,7 +125,7 @@ export class DraftReminderEmailTool {
     const bodyHtml = sanitizeEmailHtml(input.bodyHtml);
     const draftId = randomUUID();
 
-    await this.draftRepo.save({
+    const draftRecord = {
       id: draftId,
       organizationId,
       userId,
@@ -134,7 +136,17 @@ export class DraftReminderEmailTool {
       tone: input.tone ?? null,
       language: input.language ?? null,
       createdAt: new Date(),
-    });
+      snapshot: {
+        organizationId,
+        receivableId: receivable.id,
+        customerEmail: customer.email,
+        receivableStatus: receivable.status,
+        remainingAmount: receivable.remainingAmount,
+        hasOpenDispute: false,
+      },
+    };
+    if (manager) await this.draftRepo.save(draftRecord, manager);
+    else await this.draftRepo.save(draftRecord);
 
     return {
       draftId,

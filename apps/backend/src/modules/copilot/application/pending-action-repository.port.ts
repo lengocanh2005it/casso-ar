@@ -2,6 +2,9 @@ import type { EntityManager } from 'typeorm';
 import type { ICustomerRepository } from '../../customers/application/customer-repository.port';
 import type { IInvoiceRepository } from '../../invoices/application/invoice-repository.port';
 import type { IReceivableRepository } from '../../receivables/application/receivable-repository.port';
+import type { ReminderConfirmationSnapshot } from './draft-repository.port';
+
+export type { ReminderConfirmationSnapshot } from './draft-repository.port';
 
 export const PENDING_ACTION_EXPIRY_MINUTES = 10;
 
@@ -16,6 +19,7 @@ export interface SendReminderEmailPayload {
   receivableId: string;
   customerName?: string | null;
   invoiceNumber?: string | null;
+  snapshot?: ReminderConfirmationSnapshot | null;
 }
 
 export async function enrichSendReminderEmailPayload(

@@ -2,6 +2,7 @@ import type { CopilotMessage } from '../types';
 import { CopilotInsightCards } from './copilot-insight-cards';
 import { CopilotMessageBubble } from './copilot-message-bubble';
 import { EmailDraftPreview } from './email-draft-preview';
+import { GuidedEventTimeline } from './guided-event-timeline';
 
 export function MessageList({
   messages,
@@ -46,6 +47,9 @@ export function MessageList({
                 message.insightCards.some((card) => card?.kind === 'OVERDUE')
               }
             />
+            {message.role === 'GUIDED' && message.guidedEvent && (
+              <GuidedEventTimeline events={[message.guidedEvent]} />
+            )}
             {message.role === 'ASSISTANT' && message.insightCards && (
               <CopilotInsightCards
                 cards={message.insightCards}

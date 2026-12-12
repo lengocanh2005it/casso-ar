@@ -7,6 +7,7 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  Optional,
   Param,
   Patch,
   Post,
@@ -37,11 +38,15 @@ import { successResponseSchema } from '../../../common/swagger/success-response-
 import { CancelPendingActionUseCase } from '../application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from '../application/confirm-pending-action.usecase';
 import { CopilotChatUseCase } from '../application/copilot-chat.usecase';
+import { CreateGuidedReminderDraftUseCase } from '../application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from '../application/delete-copilot-draft.usecase';
 import { GetCopilotConversationMessagesUseCase } from '../application/get-copilot-conversation-messages.usecase';
 import { GetCopilotUsageUseCase } from '../application/get-copilot-usage.usecase';
 import { ListCopilotConversationsUseCase } from '../application/list-copilot-conversations.usecase';
 import { ListCopilotDraftsUseCase } from '../application/list-copilot-drafts.usecase';
+import { ListGuidedCustomersUseCase } from '../application/list-guided-customers.usecase';
+import { ListGuidedReceivablesUseCase } from '../application/list-guided-receivables.usecase';
+import { RecordGuidedEventUseCase } from '../application/record-guided-event.usecase';
 import { RegenerateCopilotDraftUseCase } from '../application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from '../application/reopen-copilot-draft.usecase';
 import { UpdateCopilotDraftUseCase } from '../application/update-copilot-draft.usecase';
@@ -53,6 +58,7 @@ import {
   CopilotConversationsPageDto,
   CopilotDraftDto,
   CopilotDraftsPageDto,
+  CopilotMessageDto,
   CopilotPendingActionDto,
   CopilotUsageResponseDto,
   RegenerateCopilotDraftResponseDto,
@@ -64,6 +70,11 @@ import {
   toCopilotMessageDto,
   toCopilotPendingActionDto,
 } from './dto/copilot-response.dto';
+import {
+  CreateGuidedDraftDto,
+  RecordGuidedEventDto,
+} from './dto/guided-reminder.dto';
+import { GuidedReminderQueryDto } from './dto/guided-reminder-query.dto';
 import { PostCopilotMessageDto } from './dto/post-copilot-message.dto';
 import { RegenerateCopilotDraftDto } from './dto/regenerate-copilot-draft.dto';
 import { UpdateCopilotDraftDto } from './dto/update-copilot-draft.dto';
@@ -85,7 +96,109 @@ export class CopilotController {
     private readonly getCopilotConversationMessagesUseCase: GetCopilotConversationMessagesUseCase,
     private readonly idempotency: IdempotencyService,
     private readonly regenerateCopilotDraftUseCase: RegenerateCopilotDraftUseCase,
+    @Optional()
+    private readonly listGuidedCustomersUseCase?: ListGuidedCustomersUseCase,
+    @Optional()
+    private readonly listGuidedReceivablesUseCase?: ListGuidedReceivablesUseCase,
+    @Optional()
+    private readonly recordGuidedEventUseCase?: RecordGuidedEventUseCase,
+    @Optional()
+    private readonly createGuidedReminderDraftUseCase?: CreateGuidedReminderDraftUseCase,
   ) {}
+
+  @Get('guided/customers')
+  @ApiOperation({ summary: 'List customers eligible for guided reminders' })
+  @ApiOkResponse()
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async guidedCustomers(@Query() query: GuidedReminderQueryDto) {
+    if (!this.listGuidedCustomersUseCase)
+      throw new AppError(
+        ErrorCode.INTERNAL_SERVER_ERROR,
+        'Guided reminder chưa được cấu hình.',
+      );
+    return this.listGuidedCustomersUseCase.execute(query);
+  }
+
+  @Get('guided/customers/:customerId/receivables')
+  @ApiOperation({ summary: 'List receivables eligible for a guided reminder' })
+  @ApiOkResponse()
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async guidedReceivables(
+    @Param('customerId') customerId: string,
+    @Query() query: GuidedReminderQueryDto,
+  ) {
+    if (!this.listGuidedReceivablesUseCase)
+      throw new AppError(
+        ErrorCode.INTERNAL_SERVER_ERROR,
+        'Guided reminder chưa được cấu hình.',
+      );
+    return this.listGuidedReceivablesUseCase.execute({ customerId, ...query });
+  }
+
+  @Post('conversations/:id/guided-events')
+  @ApiOperation({ summary: 'Record a Copilot guided reminder step' })
+  @ApiCreatedResponse({ type: CopilotMessageDto })
+  @ApiIdempotencyKey()
+  @RequirePermission(Permission.REMINDER_SEND_MANUAL)
+  async guidedEvent(
+    @Param('id') conversationId: string,
+    @Body() dto: RecordGuidedEventDto,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    return this.idempotency.execute(
+      `POST /copilot/conversations/${conversationId}/guided-events`,
+      key,
+      dto,
+      async () => {
+        if (!this.recordGuidedEventUseCase)
+          throw new AppError(
+            ErrorCode.INTERNAL_SERVER_ERROR,
+            'Guided reminder chưa được cấu hình.',
+          );
+        return toCopilotMessageDto(
+          await this.recordGuidedEventUseCase.execute(conversationId, {
+            ...dto,
+            step: dto.step as never,
+            status: 'ACTIVE',
+          }),
+        );
+      },
+    );
+  }
+
+  @Post('conversations/:id/guided-draft')
+  @ApiOperation({
+    summary: 'Create a guided Copilot reminder draft and send proposal',
+  })
+  @ApiCreatedResponse({ type: CopilotChatResponseDto })
+  @ApiIdempotencyKey()
+  @RequirePermission(Permission.REMINDER_SEND_MANUAL)
+  async guidedDraft(
+    @Param('id') conversationId: string,
+    @Body() dto: CreateGuidedDraftDto,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    return this.idempotency.execute(
+      `POST /copilot/conversations/${conversationId}/guided-draft`,
+      key,
+      dto,
+      async () => {
+        if (!this.createGuidedReminderDraftUseCase)
+          throw new AppError(
+            ErrorCode.INTERNAL_SERVER_ERROR,
+            'Guided reminder chưa được cấu hình.',
+          );
+        const result = await this.createGuidedReminderDraftUseCase.execute({
+          conversationId,
+          ...dto,
+        });
+        return {
+          message: toCopilotMessageDto(result.message),
+          pendingAction: toCopilotPendingActionDto(result.pendingAction),
+        };
+      },
+    );
+  }
 
   @Get('usage')
   @ApiOperation({ summary: 'Get Copilot usage against the plan limit' })

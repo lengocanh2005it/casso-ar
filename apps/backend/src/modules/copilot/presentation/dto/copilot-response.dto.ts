@@ -220,6 +220,7 @@ export class CopilotConversationsPageDto {
 
 export class CopilotConversationMessagesDto {
   items: CopilotMessageDto[];
+  pendingAction?: CopilotPendingActionDto | null;
 }
 
 export const toCopilotConversationSummaryDto = (
@@ -242,7 +243,20 @@ export const toCopilotConversationsPageResponse = (page: {
 });
 
 export const toCopilotConversationMessagesDto = (
-  messages: CopilotMessageRecord[],
-): CopilotConversationMessagesDto => ({
-  items: messages.map(toCopilotMessageDto),
-});
+  result:
+    | CopilotMessageRecord[]
+    | {
+        messages: CopilotMessageRecord[];
+        pendingAction: CopilotPendingAction | null;
+      },
+): CopilotConversationMessagesDto => {
+  const messages = Array.isArray(result) ? result : result.messages;
+  const pendingAction = Array.isArray(result) ? null : result.pendingAction;
+  const response = {
+    items: messages.map(toCopilotMessageDto),
+    pendingAction: pendingAction
+      ? toCopilotPendingActionDto(pendingAction)
+      : null,
+  };
+  return Array.isArray(result) ? { items: response.items } : response;
+};

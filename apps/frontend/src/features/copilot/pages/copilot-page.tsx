@@ -48,6 +48,7 @@ import { useCopilotConversations } from '../api/use-copilot-conversations';
 import { CopilotHistorySidebar } from '../components/copilot-history-sidebar';
 import { CopilotWelcomeState } from '../components/copilot-welcome-state';
 import { DraftsList } from '../components/drafts-list';
+import { GuidedReminderFlow } from '../components/guided-reminder-flow';
 import { MessageList } from '../components/message-list';
 import { PendingActionCard } from '../components/pending-action-card';
 import { UsageIndicator } from '../components/usage-indicator';
@@ -79,6 +80,7 @@ export function CopilotPage() {
   const [activeDrawer, setActiveDrawer] = useState<'history' | 'drafts' | null>(
     null,
   );
+  const [guidedFlowOpen, setGuidedFlowOpen] = useState(false);
   const gateRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -451,6 +453,15 @@ export function CopilotPage() {
                   <Mail aria-hidden="true" className="size-4" />
                 </Button>
               </TooltipLabel>
+              {canSendManual && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setGuidedFlowOpen(true)}
+                >
+                  Soạn nhắc thanh toán
+                </Button>
+              )}
             </div>
 
             {/* The welcome card carries its own border and padding, so the
@@ -472,7 +483,18 @@ export function CopilotPage() {
                   />
                 </div>
               ) : isEmptyConversation ? (
-                <CopilotWelcomeState onSuggestionClick={submitQuestion} />
+                guidedFlowOpen ? (
+                  <GuidedReminderFlow
+                    conversationId={activeConversationId}
+                    onCancel={() => setGuidedFlowOpen(false)}
+                    onExit={() => setGuidedFlowOpen(false)}
+                    onComplete={() => {
+                      setGuidedFlowOpen(false);
+                    }}
+                  />
+                ) : (
+                  <CopilotWelcomeState onSuggestionClick={submitQuestion} />
+                )
               ) : (
                 <MessageList
                   messages={messages}
@@ -487,6 +509,14 @@ export function CopilotPage() {
                     quotaBlocked
                   }
                   canSendManual={canSendManual}
+                />
+              )}
+              {!isEmptyConversation && guidedFlowOpen && (
+                <GuidedReminderFlow
+                  conversationId={activeConversationId}
+                  onCancel={() => setGuidedFlowOpen(false)}
+                  onExit={() => setGuidedFlowOpen(false)}
+                  onComplete={() => setGuidedFlowOpen(false)}
                 />
               )}
               {pendingAction && canSendManual && (

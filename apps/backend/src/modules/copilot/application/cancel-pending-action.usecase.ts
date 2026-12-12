@@ -19,6 +19,19 @@ export class CancelPendingActionUseCase {
     pendingActionId: string,
     resolvedByUserId: string,
   ): Promise<CopilotPendingAction> {
+    const pending = this.pendingActionRepo.findById
+      ? await this.pendingActionRepo.findById(pendingActionId)
+      : null;
+    if (
+      pending &&
+      Date.now() - pending.createdAt.getTime() >
+        PENDING_ACTION_EXPIRY_MINUTES * 60 * 1000
+    ) {
+      await this.pendingActionRepo.markExpired(pendingActionId);
+      throw new AppError(ErrorCode.CONFLICT, 'Đề xuất gửi email đã hết hạn.', {
+        reason: 'EXPIRED',
+      });
+    }
     const cancelled = await this.pendingActionRepo.cancelIfPending(
       pendingActionId,
       resolvedByUserId,
@@ -27,6 +40,7 @@ export class CancelPendingActionUseCase {
       throw new AppError(
         ErrorCode.CONFLICT,
         'Đề xuất gửi email đã được xử lý hoặc không còn hiệu lực.',
+        { reason: 'ACTION_NOT_PENDING' },
       );
     }
     if (
