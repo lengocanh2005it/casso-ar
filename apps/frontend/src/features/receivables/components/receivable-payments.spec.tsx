@@ -25,6 +25,17 @@ function renderPayments() {
 }
 
 describe('ReceivablePayments', () => {
+  it('shows an error with retry instead of a false empty state when loading fails', async () => {
+    apiRequest.mockRejectedValue(new Error('boom'));
+
+    renderPayments();
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Chưa có khoản thanh toán.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('resolves a manual allocation to the organization member who made it', async () => {
     const bankTransactionId = '77b1de38-2ace-4b6d-b6b3-cf81d70b1024';
     apiRequest.mockImplementation(({ url }: { url: string }) => {
