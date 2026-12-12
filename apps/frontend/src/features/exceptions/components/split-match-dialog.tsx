@@ -643,7 +643,13 @@ export function SplitMatchDialog({
               onClick={() =>
                 prepaid.mutate(
                   { id: tx.id, customerId: selectedCustomerId },
-                  { onSuccess: () => onOpenChange(false) },
+                  {
+                    onSuccess: () => onOpenChange(false),
+                    onError: () =>
+                      toast.error(
+                        'Không thể ghi nhận công nợ. Vui lòng thử lại.',
+                      ),
+                  },
                 )
               }
             >
@@ -653,7 +659,13 @@ export function SplitMatchDialog({
               variant="outline"
               disabled={skip.isPending}
               onClick={() =>
-                skip.mutate(tx.id, { onSuccess: () => onOpenChange(false) })
+                skip.mutate(tx.id, {
+                  onSuccess: () => onOpenChange(false),
+                  onError: () =>
+                    toast.error(
+                      'Không thể bỏ qua giao dịch. Vui lòng thử lại.',
+                    ),
+                })
               }
             >
               Bỏ qua
