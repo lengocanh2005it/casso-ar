@@ -1,8 +1,10 @@
 import { Permission } from '@casso-ar/shared-types';
 import { Search, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
 import { CardPagination } from '@/components/shared/card-pagination';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { QueryError } from '@/components/ui/query-error';
 import { TableSkeleton } from '@/components/ui/skeleton';
@@ -26,15 +28,26 @@ export function CustomersPage() {
   // An empty placeholder is the previous search's result; its empty state
   // would describe the wrong search, so show the skeleton instead.
   const showsEmptyPlaceholder = isPlaceholderData && data?.items.length === 0;
+  const canImport = hasPermission(
+    user?.role ?? null,
+    Permission.RECEIVABLE_IMPORT,
+  );
 
   return (
     <div className="space-y-5">
       <PageHeading
         eyebrow="QUẢN LÝ KHÁCH HÀNG"
         title="Khách hàng"
-        description="Quản lý thông tin và danh sách khách hàng."
+        description="Quản lý thông tin và danh sách khách hàng. Khách hàng được tạo tự động khi bạn nhập hóa đơn."
         icon={Users}
         tone="info"
+        actions={
+          canImport ? (
+            <Button asChild variant="outline" className="min-w-24">
+              <Link to="/receivables">Nhập hóa đơn</Link>
+            </Button>
+          ) : undefined
+        }
       />
       <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 sm:p-4">
         <span className="text-xs font-medium text-muted-foreground">
@@ -83,10 +96,7 @@ export function CustomersPage() {
             <CustomerTable
               customers={data.items}
               isFiltered={Boolean(debouncedSearch)}
-              canImport={hasPermission(
-                user?.role ?? null,
-                Permission.RECEIVABLE_IMPORT,
-              )}
+              canImport={canImport}
             />
           </div>
         )}
