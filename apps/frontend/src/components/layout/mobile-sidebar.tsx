@@ -1,14 +1,21 @@
-import { Menu } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import { Sidebar } from './sidebar';
 
 export function MobileSidebarWrapper({
   children = <Sidebar />,
+  mainContentId = 'main-content',
 }: {
   children?: ReactNode;
+  mainContentId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
@@ -51,11 +58,17 @@ export function MobileSidebarWrapper({
             navigatedRef.current = false;
             event.preventDefault();
             document
-              .getElementById('main-content')
+              .getElementById(mainContentId)
               ?.focus({ preventScroll: true });
           }
         }}
       >
+        <SheetClose
+          aria-label="Đóng menu điều hướng"
+          className="absolute top-2 right-2 z-10 flex min-h-11 min-w-11 items-center justify-center rounded-md transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-accent active:scale-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          <X aria-hidden="true" className="size-5" />
+        </SheetClose>
         {children}
       </SheetContent>
     </Sheet>
