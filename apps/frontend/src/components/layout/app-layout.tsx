@@ -1,5 +1,5 @@
 import { Permission } from '@casso-ar/shared-types';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { StatusSurface } from '@/components/ui/status-surface';
 import { useAuth } from '@/contexts/auth-context';
@@ -18,6 +18,24 @@ export function AppLayout() {
   useAlertsStream(
     user?.role === 'OWNER' ? `${user.id}:${user.organizationId}` : null,
   );
+
+  // Route changes swap the page under a persistent shell: without moving
+  // focus, keyboard/screen-reader users stay on the nav link they clicked
+  // (or lose focus entirely when it unmounts) while the new page renders.
+  // Land focus on main and reset its scroll, like a fresh document load.
+  const mainRef = useRef<HTMLElement>(null);
+  const isFirstPathRef = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger, not a value the effect reads
+  useEffect(() => {
+    if (isFirstPathRef.current) {
+      isFirstPathRef.current = false;
+      return;
+    }
+    const main = mainRef.current;
+    if (!main) return;
+    main.scrollTop = 0;
+    main.focus({ preventScroll: true });
+  }, [pathname]);
 
   // Every page grows past the viewport by default (min-h-full) so main's
   // own overflow-auto scrolling keeps its bottom padding visible. Copilot
@@ -59,8 +77,10 @@ export function AppLayout() {
           </nav>
 
           <main
+            ref={mainRef}
             id="main-content"
-            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 print:overflow-visible print:bg-white md:p-6 xl:p-8"
+            tabIndex={-1}
+            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 outline-none print:overflow-visible print:bg-white md:p-6 xl:p-8"
           >
             <div
               className={cn(

@@ -1,6 +1,7 @@
 import { Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Sidebar } from './sidebar';
 
@@ -10,6 +11,21 @@ export function MobileSidebarWrapper({
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  // Navigation from a menu link changes the route but not this state —
+  // without closing here the drawer stays open over the new page.
+  const navigatedRef = useRef(false);
+  const isFirstPathRef = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger, not a value the effect reads
+  useEffect(() => {
+    if (isFirstPathRef.current) {
+      isFirstPathRef.current = false;
+      return;
+    }
+    navigatedRef.current = true;
+    setOpen(false);
+  }, [pathname]);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -25,6 +41,20 @@ export function MobileSidebarWrapper({
       <SheetContent
         side="left"
         className="w-64 max-w-[calc(100vw-1rem)] px-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+        onCloseAutoFocus={(event) => {
+          // A navigation close must not bounce focus back to the trigger.
+          // The layout's own route-change focus runs while this dialog is
+          // still trapping focus, so land on main from here instead — the
+          // one moment the trap is guaranteed released. Manual closes
+          // (Escape/overlay) keep Radix's restore-to-trigger behaviour.
+          if (navigatedRef.current) {
+            navigatedRef.current = false;
+            event.preventDefault();
+            document
+              .getElementById('main-content')
+              ?.focus({ preventScroll: true });
+          }
+        }}
       >
         {children}
       </SheetContent>

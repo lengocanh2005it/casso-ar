@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@/contexts/theme-context';
 import { AppLayout } from './app-layout';
@@ -271,5 +271,46 @@ describe('AppLayout', () => {
     const main = screen.getByRole('main');
     expect(main.firstElementChild).toHaveClass('h-full');
     expect(main.firstElementChild).not.toHaveClass('min-h-full');
+  });
+
+  it('moves focus to main when the route changes', async () => {
+    useAuth.mockReturnValue({
+      user: {
+        name: 'Chủ sở hữu',
+        email: 'owner@congtyb.vn',
+        organizationName: 'Công ty B',
+        subscriptionPlan: 'BUSINESS',
+        role: 'OWNER',
+        bankingLinked: true,
+      },
+      logout: vi.fn(),
+    });
+    apiRequest.mockResolvedValue({ items: [], total: 0, unreadCount: 0 });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <QueryClientProvider client={queryClient}>
+            <Routes>
+              <Route element={<AppLayout />}>
+                <Route
+                  path="dashboard"
+                  element={<Link to="/customers">Đi khách hàng</Link>}
+                />
+                <Route path="customers" element={<div>Customers</div>} />
+              </Route>
+            </Routes>
+          </QueryClientProvider>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Đi khách hàng' }));
+
+    expect(await screen.findByText('Customers')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 });
