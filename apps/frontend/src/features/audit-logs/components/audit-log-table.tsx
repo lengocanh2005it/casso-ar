@@ -115,7 +115,38 @@ function FieldValue({
   if (typeof value === 'string' && UUID_PATTERN.test(value)) {
     return <TruncatedCopyId id={value} />;
   }
-  if (typeof value === 'object') return <>{JSON.stringify(value)}</>;
+  if (typeof value === 'object') {
+    // Nested snapshot values (e.g. an AI recommendation object) render as
+    // labeled lines with the same formatting rules as top-level fields —
+    // never as raw JSON for business readers.
+    if (Array.isArray(value)) {
+      if (value.length === 0) return <>—</>;
+      return (
+        <span className="block space-y-0.5">
+          {value.map((entry, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: audit snapshot lists are static per row
+            <span key={index} className="block">
+              <FieldValue field={field} value={entry} display={display} />
+            </span>
+          ))}
+        </span>
+      );
+    }
+    const entries = Object.entries(value);
+    if (entries.length === 0) return <>—</>;
+    return (
+      <span className="block space-y-0.5">
+        {entries.map(([key, entryValue]) => (
+          <span key={key} className="block">
+            <span className="text-muted-foreground">
+              {FIELD_LABELS[key] ?? key}:{' '}
+            </span>
+            <FieldValue field={key} value={entryValue} display={display} />
+          </span>
+        ))}
+      </span>
+    );
+  }
   return <>{String(value)}</>;
 }
 
