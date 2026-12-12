@@ -155,18 +155,19 @@ export class CreateGuidedReminderDraftUseCase {
         ErrorCode.INTERNAL_SERVER_ERROR,
         'Copilot không tạo được bản nháp hợp lệ.',
       );
-    const draft = await this.draftTool.execute(
-      {
-        receivableId: input.receivableId,
-        subject,
-        bodyHtml,
-        tone: input.tone,
-        language: input.language,
-      },
-      user.organizationId,
-      user.userId,
-    );
-    const action = await this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
+      const draft = await this.draftTool.execute(
+        {
+          receivableId: input.receivableId,
+          subject,
+          bodyHtml,
+          tone: input.tone,
+          language: input.language,
+        },
+        user.organizationId,
+        user.userId,
+        manager,
+      );
       const created = await this.pendingRepo.create(
         input.conversationId,
         {
@@ -206,7 +207,7 @@ export class CreateGuidedReminderDraftUseCase {
         },
         manager,
       );
-      return created;
+      return { draft, action: created };
     });
     return {
       message: {
@@ -220,12 +221,12 @@ export class CreateGuidedReminderDraftUseCase {
             id: randomUUID(),
             name: DraftReminderEmailTool.NAME,
             input: {},
-            output: draft,
+            output: result.draft,
           },
         ],
         createdAt: new Date(),
       },
-      pendingAction: action,
+      pendingAction: result.action,
     };
   }
 }
