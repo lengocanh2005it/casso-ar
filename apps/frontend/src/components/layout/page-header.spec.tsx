@@ -14,6 +14,11 @@ describe('PageHeader', () => {
     expect(container.querySelector('.lucide-settings')).toBeNull();
   });
 
+  it('fades up on mount like the section cards below it', () => {
+    const { container } = renderWithTheme(<PageHeader title="Title" />);
+    expect(container.querySelector('header')).toHaveClass('animate-fade-up');
+  });
+
   it('renders the page icon when provided', () => {
     const { container } = renderWithTheme(
       <PageHeader title="Title" icon={Settings} />,

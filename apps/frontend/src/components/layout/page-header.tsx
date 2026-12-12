@@ -26,7 +26,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'sticky top-0 z-10 border-b border-border bg-background px-4 py-4 text-foreground sm:px-6 lg:top-0',
+        'sticky top-0 z-10 animate-fade-up border-b border-border bg-background px-4 py-4 text-foreground motion-reduce:animate-none sm:px-6 lg:top-0',
         className,
       )}
     >
