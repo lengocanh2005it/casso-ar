@@ -3320,8 +3320,6 @@ describe('CopilotChatUseCase', () => {
       expect.objectContaining({ limit: 10 })
     );
     expect(result.message.content).toContain('không có khoản nào quá hạn');
-    expect(SYSTEM_PROMPT).toContain(
-      'List at most the returned 10 overdue receivables'
-    );
+    expect(SYSTEM_PROMPT).toContain('list at most 10 items');
   });
 });
