@@ -99,7 +99,7 @@ export function AdminDashboardPage() {
         </div>
       ) : error ? (
         <QueryError
-          message="Không thể tải dữ liệu usage. Vui lòng thử lại."
+          message="Không thể tải dữ liệu sử dụng AI. Vui lòng thử lại."
           onRetry={handleRetry}
           isRetrying={usageQuery.isFetching || trendQuery.isFetching}
         />
