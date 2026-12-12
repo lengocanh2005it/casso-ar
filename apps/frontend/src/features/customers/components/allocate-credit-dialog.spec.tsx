@@ -139,10 +139,10 @@ describe('AllocateCreditDialog', () => {
     fireEvent.click(screen.getByRole('option', { name: /INV-1/i }));
     const input = screen.getByLabelText(/số tiền phân bổ/i);
 
-    fireEvent.change(input, { target: { value: '1000001' } });
+    fireEvent.change(input, { target: { value: '1.000.001' } });
     expect(screen.getByRole('alert')).toBeInTheDocument();
 
-    fireEvent.change(input, { target: { value: '1000000' } });
+    fireEvent.change(input, { target: { value: '1.000.000' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(input).toHaveAttribute('aria-invalid', 'false');
   });

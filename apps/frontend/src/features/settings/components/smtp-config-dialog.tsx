@@ -86,7 +86,7 @@ export function SmtpConfigDialog({
         setFormError(
           getResponseErrorMessage(
             error,
-            'Không thể lưu cấu hình SMTP. Kiểm tra lại thông tin và thử lại.',
+            'Không thể lưu cấu hình email riêng. Kiểm tra lại thông tin và thử lại.',
           ),
         ),
     });

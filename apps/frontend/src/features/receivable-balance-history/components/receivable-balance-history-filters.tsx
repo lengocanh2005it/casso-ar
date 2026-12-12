@@ -15,6 +15,7 @@ export interface ReceivableBalanceHistoryFilterValues {
   from: string;
   to: string;
   receivableId: string;
+  search: string;
   status: ReceivableStatus | '';
   changeSource: ReceivableBalanceHistoryChangeSource | '';
 }
@@ -74,15 +75,15 @@ export function ReceivableBalanceHistoryFilters({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="audit-receivable">Khoản phải thu</Label>
+        <Label htmlFor="audit-search">Số hóa đơn hoặc khách hàng</Label>
         <Input
-          id="audit-receivable"
-          name="receivableId"
+          id="audit-search"
+          name="search"
           autoComplete="off"
-          placeholder="Nhập mã kỹ thuật khoản phải thu"
-          value={values.receivableId}
+          placeholder="Tìm số hóa đơn hoặc tên khách hàng…"
+          value={values.search}
           onChange={(event) =>
-            onChange({ ...values, receivableId: event.target.value })
+            onChange({ ...values, search: event.target.value })
           }
         />
       </div>

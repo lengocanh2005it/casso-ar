@@ -85,7 +85,7 @@ export function ReceivableTable({
           <TableHead className="w-10">
             <label
               htmlFor={`${selectionId}-all`}
-              className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+              className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
             >
               <Checkbox
                 id={`${selectionId}-all`}
@@ -97,7 +97,7 @@ export function ReceivableTable({
           </TableHead>
           <TableHead>Hóa đơn</TableHead>
           <TableHead>Khách hàng</TableHead>
-          <TableHead className="text-right">Phải thu</TableHead>
+          <TableHead className="max-xl:hidden text-right">Phải thu</TableHead>
           <TableHead className="text-right">Còn lại</TableHead>
           <TableHead>Hạn thanh toán</TableHead>
           <TableHead>Trạng thái</TableHead>
@@ -113,7 +113,7 @@ export function ReceivableTable({
               <TableCell className="max-md:col-start-1 max-md:row-span-3 max-md:row-start-1 max-md:self-start max-md:p-0">
                 <label
                   htmlFor={`${selectionId}-${receivable.id}`}
-                  className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+                  className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
                 >
                   <Checkbox
                     id={`${selectionId}-${receivable.id}`}
@@ -159,7 +159,7 @@ export function ReceivableTable({
                   />
                 </div>
               </TableCell>
-              <TableCell className="text-right whitespace-nowrap tabular-nums max-md:hidden">
+              <TableCell className="text-right whitespace-nowrap tabular-nums max-xl:hidden">
                 {formatVND(receivable.originalAmount)}
               </TableCell>
               <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-1 max-md:max-w-[45vw] max-md:p-0 max-md:whitespace-normal max-md:wrap-anywhere">

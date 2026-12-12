@@ -16,7 +16,7 @@ export function ApiKeyInput({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="casso-api-key">Casso Flow API Key</Label>
+      <Label htmlFor="casso-api-key">Mã kết nối Casso Flow</Label>
       <div className="relative">
         <Input
           id="casso-api-key"
@@ -35,7 +35,7 @@ export function ApiKeyInput({
         <button
           type="button"
           onClick={() => setShowApiKey((current) => !current)}
-          aria-label={showApiKey ? 'Ẩn mã API Key' : 'Hiện mã API Key'}
+          aria-label={showApiKey ? 'Ẩn mã kết nối' : 'Hiện mã kết nối'}
           className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground pointer-hover:hover:text-foreground"
         >
           {showApiKey ? (
@@ -46,7 +46,7 @@ export function ApiKeyInput({
         </button>
       </div>
       <p className="text-xs text-muted-foreground">
-        Bạn có thể xem cách lấy API Key tại{' '}
+        Bạn có thể xem cách lấy mã kết nối (API Key) tại{' '}
         <a
           href="https://developer.casso.vn/v1/auth-code/tao-authorization-code-thu-cong"
           target="_blank"

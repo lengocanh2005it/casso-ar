@@ -73,7 +73,7 @@ export function useSaveSmtpConfig() {
   return useMutation({
     mutationFn: (input: SmtpConfigInput) => saveSmtpConfig(input),
     onSuccess: () => {
-      toast.success('Đã lưu cấu hình SMTP.');
+      toast.success('Đã lưu cấu hình email riêng.');
       void queryClient.invalidateQueries({ queryKey: smtpConfigKey });
     },
   });
@@ -84,10 +84,10 @@ export function useDeleteSmtpConfig() {
   return useMutation({
     mutationFn: deleteSmtpConfig,
     onSuccess: () => {
-      toast.success('Đã xoá cấu hình SMTP.');
+      toast.success('Đã xoá cấu hình email riêng.');
       void queryClient.invalidateQueries({ queryKey: smtpConfigKey });
     },
-    onError: () => toast.error('Không thể xoá cấu hình SMTP.'),
+    onError: () => toast.error('Không thể xoá cấu hình email riêng.'),
   });
 }
 

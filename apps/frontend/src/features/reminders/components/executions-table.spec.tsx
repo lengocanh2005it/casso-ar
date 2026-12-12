@@ -5,7 +5,7 @@ import type { ReminderExecution } from '../types';
 import { ExecutionsTable } from './executions-table';
 
 describe('ExecutionsTable', () => {
-  it('shows the execution invoice and customer before its technical id', () => {
+  it('shows the execution invoice and customer without internal ids', () => {
     const execution: ReminderExecution = {
       id: 'execution-1',
       receivableId: 'receivable-1',
@@ -23,13 +23,12 @@ describe('ExecutionsTable', () => {
     expect(
       screen.getByText('INV-2026-001 — Công ty An Phát'),
     ).toBeInTheDocument();
-    // The full ID moved from a native `title` bubble to an app tooltip, so
-    // the accessible name now carries the value instead.
-    const technicalId = screen.getByRole('button', {
-      name: 'Sao chép mã receivable-1',
-    });
-    expect(technicalId).toHaveTextContent('receivable-1'.slice(0, 8));
-    expect(technicalId.closest('[data-tooltip-trigger]')).toBeInTheDocument();
+    // The internal receivable UUID is not actionable for business users —
+    // the invoice number above already identifies the receivable.
+    expect(screen.queryByText(/Mã kỹ thuật:/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Sao chép mã/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('uses a safe Vietnamese fallback for an unknown status', () => {

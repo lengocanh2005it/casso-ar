@@ -25,8 +25,10 @@ describe('BankConnectionsPage', () => {
       screen.getByRole('heading', { name: 'Kết nối ngân hàng' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Trạng thái kết nối')).toBeInTheDocument();
+    // With no connections yet, the empty state inside the table owns the
+    // only connect CTA — the heading must not duplicate it.
     expect(
-      screen.getByRole('button', { name: 'Kết nối ngân hàng' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Kết nối ngân hàng' }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -65,16 +65,20 @@ export function MessageList({
           </div>
         ))}
         {isWaitingForResponse && !streamingContent && (
-          <CopilotMessageBubble
-            message={{ role: 'ASSISTANT', content: '' }}
-            isWaitingForResponse
-          />
+          <div className="motion-safe:animate-fade-up motion-reduce:animate-none">
+            <CopilotMessageBubble
+              message={{ role: 'ASSISTANT', content: '' }}
+              isWaitingForResponse
+            />
+          </div>
         )}
         {streamingContent && (
-          <CopilotMessageBubble
-            message={{ role: 'ASSISTANT', content: streamingContent }}
-            isStreaming
-          />
+          <div className="motion-safe:animate-fade-up motion-reduce:animate-none">
+            <CopilotMessageBubble
+              message={{ role: 'ASSISTANT', content: streamingContent }}
+              isStreaming
+            />
+          </div>
         )}
       </div>
     </>

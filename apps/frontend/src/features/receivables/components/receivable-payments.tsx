@@ -1,4 +1,3 @@
-import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
 import {
   Table,
   TableBody,
@@ -47,13 +46,6 @@ export function ReceivablePayments({ receivableId }: { receivableId: string }) {
                 <p className="font-medium">
                   {allocation.payerName ?? 'Khoản thanh toán'}
                 </p>
-                {allocation.bankTransactionId && (
-                  <p className="text-xs text-muted-foreground">
-                    Mã giao dịch ngân hàng:{' '}
-                    <TruncatedCopyId id={allocation.bankTransactionId} />
-                  </p>
-                )}
-                <TruncatedCopyId id={allocation.paymentId} />
               </div>
             </TableCell>
             <TableCell className="tabular-nums @max-lg:p-0 @lg:whitespace-nowrap">

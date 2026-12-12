@@ -1211,18 +1211,18 @@ test.describe('Copilot viewport layout', () => {
 
     if (viewportWidth < 640) {
       const scrollContainer = page.getByTestId('copilot-scroll');
-      const welcomeEyebrow = scrollContainer.getByText('TRỢ LÝ THU HỒI', {
-        exact: true,
+      const welcomeHeading = scrollContainer.getByRole('heading', {
+        name: 'Bạn muốn xử lý công nợ nào?',
       });
       await expect
         .poll(async () => {
-          const [container, eyebrow] = await Promise.all([
+          const [container, heading] = await Promise.all([
             scrollContainer.boundingBox(),
-            welcomeEyebrow.boundingBox(),
+            welcomeHeading.boundingBox(),
           ]);
-          return container && eyebrow
-            ? eyebrow.y >= container.y &&
-                eyebrow.y + eyebrow.height <= container.y + container.height
+          return container && heading
+            ? heading.y >= container.y &&
+                heading.y + heading.height <= container.y + container.height
             : false;
         })
         .toBe(true);

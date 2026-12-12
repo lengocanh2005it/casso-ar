@@ -53,5 +53,39 @@ describe('SidebarFooter', () => {
     expect(
       screen.getByRole('button', { name: 'Thông báo' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Giao diện/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders the theme toggle next to the bell when collapsed', () => {
+    useAuth.mockReturnValue({
+      user: {
+        name: 'Chủ sở hữu',
+        email: 'owner@congtyb.vn',
+        organizationName: 'Công ty B',
+        subscriptionPlan: 'BUSINESS',
+        role: 'OWNER',
+      },
+      logout: vi.fn(),
+    });
+    apiRequest.mockResolvedValue({ items: [], total: 0, unreadCount: 0 });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter>
+          <QueryClientProvider client={queryClient}>
+            <SidebarFooter collapsed />
+          </QueryClientProvider>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /Giao diện/ }),
+    ).toBeInTheDocument();
   });
 });

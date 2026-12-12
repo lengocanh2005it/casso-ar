@@ -32,7 +32,7 @@ function renderDialog() {
 }
 
 async function revealKey() {
-  fireEvent.click(screen.getByRole('button', { name: /hiện api key/i }));
+  fireEvent.click(screen.getByRole('button', { name: /hiện mã kết nối/i }));
   fireEvent.change(screen.getByLabelText(/mật khẩu/i), {
     target: { value: 'correct-password' },
   });
@@ -63,7 +63,7 @@ describe('RevealApiKeyDialog', () => {
     await revealKey();
 
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
-    fireEvent.click(screen.getByRole('button', { name: /hiện api key/i }));
+    fireEvent.click(screen.getByRole('button', { name: /hiện mã kết nối/i }));
 
     expect(
       screen.queryByDisplayValue('AK_CS.real-key'),
@@ -78,7 +78,7 @@ describe('RevealApiKeyDialog', () => {
       }),
     );
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: /hiện api key/i }));
+    fireEvent.click(screen.getByRole('button', { name: /hiện mã kết nối/i }));
     fireEvent.change(screen.getByLabelText(/mật khẩu/i), {
       target: { value: 'correct-password' },
     });
@@ -87,7 +87,7 @@ describe('RevealApiKeyDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
 
     await act(async () => finishReveal({ apiKey: 'AK_CS.real-key' }));
-    fireEvent.click(screen.getByRole('button', { name: /hiện api key/i }));
+    fireEvent.click(screen.getByRole('button', { name: /hiện mã kết nối/i }));
     expect(
       screen.queryByDisplayValue('AK_CS.real-key'),
     ).not.toBeInTheDocument();
@@ -103,7 +103,7 @@ describe('RevealApiKeyDialog', () => {
       'AK_CS.real-key',
     );
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('Đã sao chép API Key.'),
+      expect(toast.success).toHaveBeenCalledWith('Đã sao chép mã kết nối.'),
     );
   });
 
@@ -122,7 +122,9 @@ describe('RevealApiKeyDialog', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Sao chép' }));
 
       await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith('Không thể sao chép API Key.'),
+        expect(toast.error).toHaveBeenCalledWith(
+          'Không thể sao chép mã kết nối.',
+        ),
       );
       expect(toast.success).not.toHaveBeenCalled();
     },
@@ -131,14 +133,14 @@ describe('RevealApiKeyDialog', () => {
   it('keeps password verification usable after a rejected request', async () => {
     revealCassoFlowApiKey.mockRejectedValueOnce(new Error('Request failed'));
     renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: /hiện api key/i }));
+    fireEvent.click(screen.getByRole('button', { name: /hiện mã kết nối/i }));
     fireEvent.change(screen.getByLabelText(/mật khẩu/i), {
       target: { value: 'correct-password' },
     });
     fireEvent.click(screen.getByRole('button', { name: /xác nhận/i }));
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Không thể hiện API Key.'),
+      expect(toast.error).toHaveBeenCalledWith('Không thể hiện mã kết nối.'),
     );
     expect(screen.getByLabelText(/mật khẩu/i)).toHaveValue('correct-password');
     fireEvent.click(screen.getByRole('button', { name: /xác nhận/i }));

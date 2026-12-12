@@ -74,7 +74,7 @@ export function useRotateCassoFlowAuthorization() {
       void queryClient.invalidateQueries({ queryKey });
       void refreshUser();
     },
-    onError: () => toast.error('Không thể đổi API Key Casso Flow.'),
+    onError: () => toast.error('Không thể đổi mã kết nối Casso Flow.'),
   });
 }
 
@@ -106,7 +106,7 @@ export function useRevealCassoFlowApiKey() {
         toast.error('Mật khẩu không đúng.');
         return;
       }
-      toast.error('Không thể hiện API Key.');
+      toast.error('Không thể hiện mã kết nối.');
     },
   });
 }

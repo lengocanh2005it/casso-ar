@@ -148,6 +148,11 @@ describe('WebhookInboxTab', () => {
     expect(
       screen.getByRole('button', { name: 'Xử lý lại' }),
     ).toBeInTheDocument();
+
+    // Expanding a row explains the failure in business terms; the raw
+    // provider JSON payload is debugging data business users cannot act on.
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }));
+    expect(screen.queryByText(/"amount"/)).not.toBeInTheDocument();
   });
 
   it('reprocesses a FAILED webhook on confirm', async () => {
@@ -164,6 +169,8 @@ describe('WebhookInboxTab', () => {
     renderTab();
 
     fireEvent.click(screen.getByRole('button', { name: 'Xử lý lại' }));
+    expect(screen.getByText('Xử lý lại giao dịch này?')).toBeInTheDocument();
+    expect(screen.queryByText(/webhook này/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
 
     await waitFor(() =>

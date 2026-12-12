@@ -67,6 +67,13 @@ describe('PricingSection', () => {
       screen.getByText('Mọi tính năng của gói Khởi đầu'),
     ).toBeInTheDocument();
     expect(screen.getByText(/999.000/)).toBeInTheDocument();
+    // At lg the four cards are narrowest; shrink the price there so even
+    // the longest plan price cannot crowd the card edge.
+    expect(screen.getByText(/999.000/).className).toContain('lg:text-2xl');
     expect(screen.getByText('Phổ biến nhất')).toBeInTheDocument();
+    // The FREE card title already says "Miễn phí"; the price line must not
+    // repeat it verbatim — it shows the 0 ₫ amount instead.
+    expect(screen.getAllByText('Miễn phí')).toHaveLength(1);
+    expect(screen.getByText('0 ₫')).toBeInTheDocument();
   });
 });

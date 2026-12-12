@@ -188,6 +188,24 @@ describe('CopilotHistorySidebar', () => {
     expect(screen.queryByText('Hỏi về công nợ ABC')).not.toBeInTheDocument();
   });
 
+  it('hides search when there is nothing to search', () => {
+    render(
+      <CopilotHistorySidebar
+        conversations={[]}
+        activeConversationId="c1"
+        isLoading={false}
+        onSelect={vi.fn()}
+        onNewChat={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('textbox', {
+        name: 'Tìm trong lịch sử trò chuyện',
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it('groups dated conversations by recency', () => {
     const today = new Date().toISOString();
     const yesterday = new Date();

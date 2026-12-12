@@ -453,6 +453,7 @@ export function UsersTab() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="min-h-9"
                   onClick={() => setTransferDialogOpen(true)}
                 >
                   Chuyển quyền sở hữu

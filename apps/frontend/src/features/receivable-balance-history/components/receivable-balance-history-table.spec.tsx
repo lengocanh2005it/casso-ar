@@ -1,5 +1,5 @@
 import { ReceivableStatus } from '@casso-ar/shared-types';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { ReceivableBalanceHistoryTable } from './receivable-balance-history-table';
@@ -177,6 +177,11 @@ describe('ReceivableBalanceHistoryTable', () => {
         (el) => !el.closest('.sr-only') && !el.classList.contains('sr-only'),
       );
     expect(visible).toHaveLength(1);
+
+    // The expanded detail explains the change in business terms (reason,
+    // note); the internal reference UUID adds nothing a user can act on.
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }));
+    expect(screen.queryByText('Mã tham chiếu')).not.toBeInTheDocument();
   });
 
   it('gives the card breathing room and a real title instead of seven stacked labels', () => {

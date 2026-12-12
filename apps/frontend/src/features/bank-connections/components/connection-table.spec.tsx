@@ -20,7 +20,7 @@ vi.mock('../api/use-bank-connections', () => ({
 }));
 vi.mock('./reveal-api-key-dialog', () => ({
   RevealApiKeyDialog: ({ authorizationId }: { authorizationId: string }) => (
-    <button type="button">Hiện API Key ({authorizationId})</button>
+    <button type="button">Hiện mã kết nối ({authorizationId})</button>
   ),
 }));
 vi.mock('./authorization-history-dialog', () => ({
@@ -79,7 +79,7 @@ describe('ConnectionTable', () => {
     );
 
     expect(
-      screen.getAllByRole('button', { name: /đổi api key/i }),
+      screen.getAllByRole('button', { name: /đổi mã kết nối/i }),
     ).toHaveLength(1);
   });
 
@@ -93,7 +93,7 @@ describe('ConnectionTable', () => {
     );
 
     expect(
-      screen.getByRole('button', { name: /đổi api key/i }),
+      screen.getByRole('button', { name: /đổi mã kết nối/i }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /ngắt kết nối/i }),
@@ -106,7 +106,7 @@ describe('ConnectionTable', () => {
     render(<ConnectionActions connections={[connection]} />);
 
     expect(
-      screen.getByRole('button', { name: /hiện api key/i }),
+      screen.getByRole('button', { name: /hiện mã kết nối/i }),
     ).toBeInTheDocument();
   });
 
@@ -116,7 +116,7 @@ describe('ConnectionTable', () => {
     render(<ConnectionActions connections={[connection]} />);
 
     expect(
-      screen.queryByRole('button', { name: /hiện api key/i }),
+      screen.queryByRole('button', { name: /hiện mã kết nối/i }),
     ).not.toBeInTheDocument();
   });
 

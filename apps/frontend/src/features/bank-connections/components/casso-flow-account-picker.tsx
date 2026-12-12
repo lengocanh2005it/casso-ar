@@ -90,7 +90,9 @@ export function CassoFlowAccountPicker({
           .map((account) => account.accountNumber),
       );
     } catch {
-      setError('Không thể kiểm tra tài khoản. Vui lòng kiểm tra lại API Key.');
+      setError(
+        'Không thể kiểm tra tài khoản. Vui lòng kiểm tra lại mã kết nối.',
+      );
     } finally {
       setIsPending(false);
     }
@@ -156,8 +158,8 @@ export function CassoFlowAccountPicker({
     <form onSubmit={handleConfirm} className="space-y-4 pt-2">
       {missingAccountNumbers.length > 0 && (
         <p role="status" className="break-words text-sm text-destructive">
-          {missingAccountNumbers.join(', ')} không tìm thấy trong API Key mới,
-          sẽ giữ nguyên trạng thái hiện tại.
+          {missingAccountNumbers.join(', ')} không tìm thấy trong mã kết nối
+          mới, sẽ giữ nguyên trạng thái hiện tại.
         </p>
       )}
       {accounts.length === 0 ? (
@@ -165,8 +167,8 @@ export function CassoFlowAccountPicker({
           role="status"
           className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground"
         >
-          Không tìm thấy tài khoản ngân hàng từ API Key này. Hãy kiểm tra lại
-          quyền truy cập hoặc nhập API Key khác.
+          Không tìm thấy tài khoản ngân hàng từ mã kết nối này. Hãy kiểm tra lại
+          quyền truy cập hoặc nhập mã kết nối khác.
         </p>
       ) : (
         <fieldset className="space-y-3">
@@ -253,7 +255,7 @@ export function CassoFlowAccountPicker({
           disabled={isPending}
           onClick={handleEditApiKey}
         >
-          Sửa API Key
+          Đổi mã kết nối
         </Button>
         {accounts.length > 0 && (
           <Button

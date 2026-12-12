@@ -57,6 +57,12 @@ describe('PendingOwnershipTransferBanner', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Chấp nhận' })).toBeTruthy(),
     );
+    expect(screen.getByRole('button', { name: 'Chấp nhận' }).className).toMatch(
+      /(^|\s)min-h-9(\s|$)/,
+    );
+    expect(screen.getByRole('button', { name: 'Từ chối' }).className).toMatch(
+      /(^|\s)min-h-9(\s|$)/,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Chấp nhận' }));
 
     await waitFor(() =>

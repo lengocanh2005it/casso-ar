@@ -46,6 +46,7 @@ export class ReceivableBalanceHistoryController {
     const page = await this.listUseCase.execute({
       filters: {
         receivableId: query.receivableId,
+        search: query.search,
         from: query.from,
         to: query.to,
         status: query.status,
@@ -76,6 +77,7 @@ export class ReceivableBalanceHistoryController {
     const summary = await this.summaryUseCase.execute({
       filters: {
         receivableId: query.receivableId,
+        search: query.search,
         from: query.from,
         to: query.to,
         status: query.status,
@@ -113,6 +115,7 @@ export class ReceivableBalanceHistoryController {
     const { csv, truncated } = await this.exportUseCase.execute({
       filters: {
         receivableId: query.receivableId,
+        search: query.search,
         from: query.from,
         to: query.to,
         status: query.status,

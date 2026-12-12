@@ -25,7 +25,11 @@ export function BankConnectionsPage() {
         }
         icon={Landmark}
         tone="info"
-        actions={<ConnectDialog />}
+        actions={
+          connectionsQuery.data && connectionsQuery.data.items.length > 0 ? (
+            <ConnectDialog />
+          ) : undefined
+        }
       />
       <SectionCard
         icon={Landmark}

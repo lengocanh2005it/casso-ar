@@ -48,6 +48,7 @@ export class ExportReceivableBalanceHistoryUseCase {
     const dates = resolveDateFilters(input.filters);
     const filters: ReceivableBalanceHistoryListFilters = {
       receivableId: input.filters.receivableId,
+      search: input.filters.search?.trim() || undefined,
       from: dates.from,
       to: dates.to,
       status: input.filters.status,
@@ -103,6 +104,7 @@ export class ExportReceivableBalanceHistoryUseCase {
         afterState: {
           filters: {
             receivableId: input.filters.receivableId ?? null,
+            search: input.filters.search ?? null,
             from: input.filters.from ?? null,
             to: input.filters.to ?? null,
             status: input.filters.status ?? null,

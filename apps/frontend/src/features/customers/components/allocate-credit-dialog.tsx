@@ -19,7 +19,7 @@ import {
 import { getAllocationErrorMessage } from '@/features/payments/allocation-errors';
 import { getReceivableDisplayName } from '@/features/receivables/receivable-label';
 import type { Receivable } from '@/features/receivables/types';
-import { formatVND } from '@/lib/format';
+import { formatVND, parseVndInput } from '@/lib/format';
 import type { CustomerCredits } from '../api/customers-api';
 import { useAllocatePayment } from '../api/use-customers';
 
@@ -53,7 +53,7 @@ export function AllocateCreditDialog({
   const maxAmount = receivable
     ? Math.min(payment.unallocatedAmount, receivable.remainingAmount)
     : 0;
-  const parsedAmount = Number(amount);
+  const parsedAmount = parseVndInput(amount);
   const validAmount =
     Number.isInteger(parsedAmount) &&
     parsedAmount > 0 &&
@@ -133,15 +133,13 @@ export function AllocateCreditDialog({
             <Input
               id="allocation-amount"
               aria-label="Số tiền phân bổ"
-              type="number"
-              min={1}
-              max={maxAmount || undefined}
-              step={1}
+              type="text"
+              inputMode="numeric"
               value={amount}
               onChange={(event) => {
                 const next = event.target.value;
                 setAmount(next);
-                if (receivable && Number(next) > maxAmount) {
+                if (receivable && parseVndInput(next) > maxAmount) {
                   setError(overCeilingMessage);
                 } else {
                   setError(null);

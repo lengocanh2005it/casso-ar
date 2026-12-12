@@ -18,8 +18,8 @@ const eventTypeLabels: Record<ConnectionAuditEventType, string> = {
   TOKEN_EXCHANGED: 'Kết nối lần đầu',
   RECONNECTED: 'Kết nối lại',
   DISCONNECTED: 'Ngắt kết nối',
-  API_KEY_ROTATED: 'Đổi API Key',
-  API_KEY_REVEALED: 'Xem API Key',
+  API_KEY_ROTATED: 'Đổi mã kết nối',
+  API_KEY_REVEALED: 'Xem mã kết nối',
 };
 
 function EventDetails({ event }: { event: ConnectionAuditEvent }) {
@@ -28,7 +28,7 @@ function EventDetails({ event }: { event: ConnectionAuditEvent }) {
       <div className="mt-1 space-y-0.5 text-sm text-muted-foreground">
         {event.oldMaskedApiKey && event.newMaskedApiKey && (
           <p>
-            API Key: {event.oldMaskedApiKey} → {event.newMaskedApiKey}
+            Mã kết nối: {event.oldMaskedApiKey} → {event.newMaskedApiKey}
           </p>
         )}
         {event.oldBankName &&
@@ -52,7 +52,7 @@ function EventDetails({ event }: { event: ConnectionAuditEvent }) {
   if (event.maskedApiKey) {
     return (
       <p className="mt-1 text-sm text-muted-foreground">
-        API Key: {event.maskedApiKey}
+        Mã kết nối: {event.maskedApiKey}
       </p>
     );
   }
@@ -95,9 +95,9 @@ export function AuthorizationHistoryDialog({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Lịch sử API Key</DialogTitle>
+          <DialogTitle>Lịch sử mã kết nối</DialogTitle>
           <DialogDescription>
-            Các sự kiện kết nối, đổi và ngắt API Key Casso Flow cho nhóm tài
+            Các sự kiện kết nối, đổi và ngắt mã kết nối Casso Flow cho nhóm tài
             khoản này.
           </DialogDescription>
         </DialogHeader>

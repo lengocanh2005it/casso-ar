@@ -27,6 +27,51 @@ function buildReceivable(overrides: Partial<Receivable>): Receivable {
 }
 
 describe('ReceivableTable', () => {
+  it('gives the row-selection label a 36px hit area on desktop widths', () => {
+    render(
+      <MemoryRouter>
+        <ReceivableTable
+          receivables={[buildReceivable({})]}
+          selectedIds={[]}
+          onToggle={vi.fn()}
+          onToggleAll={vi.fn()}
+          allSelected={false}
+        />
+      </MemoryRouter>,
+    );
+
+    const label = screen
+      .getByRole('checkbox', { name: 'Chọn INV-1' })
+      .closest('label');
+    expect(label?.className).toMatch(/(^|\s)min-h-9(\s|$)/);
+  });
+
+  it('hides the original-amount column below xl so status stays visible', () => {
+    render(
+      <MemoryRouter>
+        <ReceivableTable
+          receivables={[
+            buildReceivable({
+              originalAmount: 100_000,
+              remainingAmount: 40_000,
+            }),
+          ]}
+          selectedIds={[]}
+          onToggle={vi.fn()}
+          onToggleAll={vi.fn()}
+          allSelected={false}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Phải thu').closest('th')?.className).toMatch(
+      /\bmax-xl:hidden\b/,
+    );
+    expect(screen.getByText(/100\.000/).closest('td')?.className).toMatch(
+      /\bmax-xl:hidden\b/,
+    );
+  });
+
   it('does not point read-only roles at buttons they cannot see', () => {
     render(
       <MemoryRouter>
@@ -112,7 +157,7 @@ describe('ReceivableTable', () => {
     expect(headerRow.parentElement).toHaveClass('max-md:hidden');
     expect(row).toHaveClass('max-md:grid');
     expect(screen.getByText('100.000 ₫', { selector: 'td' })).toHaveClass(
-      'max-md:hidden',
+      'max-xl:hidden',
     );
     // The per-row receipt icon repeated on every line and cost ~44px width.
     expect(screen.queryByTestId('header-icon')).not.toBeInTheDocument();

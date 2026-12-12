@@ -59,11 +59,7 @@ export function LandingNavbar() {
           aria-label="Casso AR — Trang chủ"
           className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Logo
-            className="hidden sm:inline-flex"
-            wordmarkClassName="text-primary"
-          />
-          <Logo variant="icon" className="h-9 sm:hidden" />
+          <Logo wordmarkClassName="text-primary" />
         </Link>
 
         {/* `lg`, not `md`: at 768px the five nav links plus both CTAs measure

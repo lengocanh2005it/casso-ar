@@ -1,7 +1,6 @@
 import { Permission, ReceivableStatus } from '@casso-ar/shared-types';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
 import { TruncatedText } from '@/components/shared/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,7 +27,7 @@ import { getAllocationErrorMessage } from '@/features/payments/allocation-errors
 import { useReceivables } from '@/features/receivables/api/use-receivables';
 import { getReceivableDisplayName } from '@/features/receivables/receivable-label';
 import { getApiErrorCode, getApiErrorDetails } from '@/lib/api-client';
-import { formatDate, formatVND } from '@/lib/format';
+import { formatDate, formatVND, parseVndInput } from '@/lib/format';
 import { hasPermission } from '@/lib/rbac';
 import {
   useCandidates,
@@ -243,10 +242,10 @@ export function SplitMatchDialog({
     ],
   );
   const allocations = rows
-    .filter((row) => Number(amounts[row.receivableId]) > 0)
+    .filter((row) => parseVndInput(amounts[row.receivableId] ?? '') > 0)
     .map((row) => ({
       receivableId: row.receivableId,
-      amount: Number(amounts[row.receivableId]),
+      amount: parseVndInput(amounts[row.receivableId] ?? ''),
     }));
   // Summed from the allocations, not from `amounts`: switching customer in
   // manual-pick mode drops the old rows from `rows` but leaves their amounts
@@ -258,7 +257,9 @@ export function SplitMatchDialog({
   const valid =
     total > 0 && total <= tx.amount && amountsAreIntegers && tx.amount > 0;
 
-  const chosenRow = rows.find((row) => Number(amounts[row.receivableId]) > 0);
+  const chosenRow = rows.find(
+    (row) => parseVndInput(amounts[row.receivableId] ?? '') > 0,
+  );
   const chosenCustomerId = chosenRow?.customerId ?? null;
   const chosenCustomerName = chosenRow?.customerName ?? null;
   const accountNumber = tx.counterpartyAccountNumber?.trim() || null;
@@ -543,9 +544,6 @@ export function SplitMatchDialog({
                       ? formatDate(row.dueDate)
                       : 'Chưa có hạn thanh toán'}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    Mã kỹ thuật: <TruncatedCopyId id={row.receivableId} />
-                  </p>
                 </div>
                 <div className="shrink-0 space-y-2">
                   <label
@@ -559,9 +557,8 @@ export function SplitMatchDialog({
                     autoComplete="off"
                     aria-label={`Số tiền phân bổ cho ${receivableLabel}`}
                     id={`allocation-${row.receivableId}`}
-                    type="number"
-                    min={0}
-                    step={1}
+                    type="text"
+                    inputMode="numeric"
                     className="h-10 w-full text-right tabular-nums sm:w-40"
                     value={amounts[row.receivableId] ?? ''}
                     onChange={(event) => {

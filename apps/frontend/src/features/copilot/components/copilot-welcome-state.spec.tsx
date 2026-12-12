@@ -28,11 +28,15 @@ describe('CopilotWelcomeState', () => {
     ).toBeInTheDocument();
   });
 
-  it('caps its own height so the panel never outgrows a short viewport', () => {
+  it('does not create a nested scroll region on small screens', () => {
     const { container } = render(
       <CopilotWelcomeState onSuggestionClick={vi.fn()} />,
     );
 
-    expect(container.firstChild).toHaveClass('max-h-full', 'overflow-y-auto');
+    expect(container.firstChild).toHaveClass(
+      'overflow-y-auto',
+      'max-sm:overflow-visible',
+    );
+    expect(container.firstChild).not.toHaveClass('max-h-full');
   });
 });

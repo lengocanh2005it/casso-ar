@@ -38,7 +38,7 @@ export function ConnectDialog() {
             Kết nối <span className="text-primary">Casso Flow</span>
           </DialogTitle>
           <DialogDescription>
-            Nhập API Key từ tài khoản{' '}
+            Nhập mã kết nối (API Key) từ tài khoản{' '}
             <span className="text-primary">Casso Flow</span> của bạn để đồng bộ
             giao dịch ngân hàng.
           </DialogDescription>

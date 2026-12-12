@@ -54,9 +54,11 @@ describe('ReceivablePayments', () => {
     expect(await screen.findByText('Công ty An Phát')).toBeInTheDocument();
     expect(await screen.findByText('Nguyễn Minh Anh')).toBeInTheDocument();
     expect(screen.queryByText(bankTransactionId)).not.toBeInTheDocument();
+    // Internal entity ids (bank transaction / payment UUIDs) are not
+    // actionable for business users — payer name identifies the payment.
     expect(
-      screen.getByRole('button', { name: `Sao chép mã ${bankTransactionId}` }),
-    ).toHaveTextContent('77b1de38…');
+      screen.queryByRole('button', { name: /Sao chép mã/ }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText('user-1')).not.toBeInTheDocument();
   });
 

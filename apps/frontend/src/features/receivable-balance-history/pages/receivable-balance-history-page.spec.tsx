@@ -175,14 +175,8 @@ describe('ReceivableBalanceHistoryPage', () => {
       'autocomplete',
       'off',
     );
-    expect(screen.getByLabelText('Khoản phải thu')).toHaveAttribute(
-      'name',
-      'receivableId',
-    );
-    expect(screen.getByLabelText('Khoản phải thu')).toHaveAttribute(
-      'placeholder',
-      'Nhập mã kỹ thuật khoản phải thu',
-    );
+    // No filter asks business users to type the internal receivable id.
+    expect(screen.queryByLabelText('Khoản phải thu')).not.toBeInTheDocument();
   });
 
   it('shows a visible legend for source distribution', async () => {
@@ -258,7 +252,9 @@ describe('ReceivableBalanceHistoryPage', () => {
     expect(screen.getByText(/FM A/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /chi tiết/i }));
-    expect(screen.getByText('alloc-1…')).toBeInTheDocument();
+    // The internal transition reference id is not shown to business users.
+    expect(screen.queryByText('alloc-1…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mã tham chiếu')).not.toBeInTheDocument();
     expect(screen.getByText('Hoàn tác phân bổ thanh toán')).toBeInTheDocument();
     expect(screen.getByText('Nhập sai số tiền')).toBeInTheDocument();
   });
@@ -267,7 +263,7 @@ describe('ReceivableBalanceHistoryPage', () => {
     mockLoadedData();
 
     renderPage([
-      '/receivable-balance-history?status=OPEN&changeSource=UNDO&page=2',
+      '/receivable-balance-history?status=OPEN&changeSource=UNDO&page=2&search=INV-1',
     ]);
 
     expect(useListMock).toHaveBeenCalledWith(
@@ -276,6 +272,7 @@ describe('ReceivableBalanceHistoryPage', () => {
         limit: 20,
         status: 'OPEN',
         changeSource: 'UNDO',
+        search: 'INV-1',
       }),
     );
     const calledWith = useListMock.mock.calls[0][0] as {
@@ -285,7 +282,11 @@ describe('ReceivableBalanceHistoryPage', () => {
     expect(calledWith.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(calledWith.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(useSummaryMock).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'OPEN', changeSource: 'UNDO' }),
+      expect.objectContaining({
+        status: 'OPEN',
+        changeSource: 'UNDO',
+        search: 'INV-1',
+      }),
     );
   });
 

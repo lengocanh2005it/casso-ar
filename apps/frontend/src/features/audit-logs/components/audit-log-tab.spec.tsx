@@ -288,6 +288,78 @@ describe('AuditLogTab', () => {
     expect(screen.getByText('500.000 ₫')).toBeInTheDocument();
   });
 
+  it('renders nested object values as labeled lines instead of raw JSON', () => {
+    useAuthMock.mockReturnValue({
+      user: { role: 'OWNER', organizationId: 'org-1' },
+    } as never);
+    useAuditLogsMock.mockReturnValue({
+      data: {
+        items: [
+          {
+            ...logItem,
+            id: 'log-nested',
+            beforeState: null,
+            afterState: {
+              aiRecommendation: {
+                confidence: 90,
+                reason: 'Khớp tên người chuyển',
+              },
+            },
+          },
+        ],
+        total: 1,
+      },
+      isLoading: false,
+      isError: false,
+    });
+    useOrganizationMembersMock.mockReturnValue({
+      data: { items: [knownMember], total: 1, page: 1, limit: 100 },
+      isLoading: false,
+      isError: false,
+    });
+
+    renderTab();
+    fireEvent.click(screen.getByRole('button', { name: /chi tiết/i }));
+
+    expect(screen.getByText(/Độ tin cậy/)).toBeInTheDocument();
+    expect(screen.getByText('90')).toBeInTheDocument();
+    expect(screen.getByText('Khớp tên người chuyển')).toBeInTheDocument();
+    expect(screen.queryByText(/"confidence"/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/"aiRecommendation"/)).not.toBeInTheDocument();
+  });
+
+  it('hides raw enum codes behind plain fallbacks for unknown actions and entities', () => {
+    useAuthMock.mockReturnValue({
+      user: { role: 'OWNER', organizationId: 'org-1' },
+    } as never);
+    useAuditLogsMock.mockReturnValue({
+      data: {
+        items: [
+          {
+            ...logItem,
+            actionType: 'FUTURE_ACTION',
+            entityType: 'FutureEntity',
+          },
+        ],
+        total: 1,
+      },
+      isLoading: false,
+      isError: false,
+    });
+    useOrganizationMembersMock.mockReturnValue({
+      data: { items: [knownMember], total: 1, page: 1, limit: 100 },
+      isLoading: false,
+      isError: false,
+    });
+
+    renderTab();
+
+    expect(screen.getByText('Hoạt động khác')).toBeInTheDocument();
+    expect(screen.getByText(/Đối tượng khác/)).toBeInTheDocument();
+    expect(screen.queryByText('FUTURE_ACTION')).not.toBeInTheDocument();
+    expect(screen.queryByText('FutureEntity')).not.toBeInTheDocument();
+  });
+
   it('uses Vietnamese labels for bank transaction audit fields', () => {
     useAuthMock.mockReturnValue({
       user: { role: 'OWNER', organizationId: 'org-1' },

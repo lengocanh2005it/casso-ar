@@ -36,9 +36,9 @@ export function RevealApiKeyDialog({
     if (!revealedKey) return;
     try {
       await navigator.clipboard.writeText(revealedKey);
-      toast.success('Đã sao chép API Key.');
+      toast.success('Đã sao chép mã kết nối.');
     } catch {
-      toast.error('Không thể sao chép API Key.');
+      toast.error('Không thể sao chép mã kết nối.');
     }
   }
 
@@ -56,19 +56,20 @@ export function RevealApiKeyDialog({
     >
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          Hiện API Key
+          Hiện mã kết nối
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Hiện API Key Casso Flow</DialogTitle>
+          <DialogTitle>Hiện mã kết nối Casso Flow</DialogTitle>
           <DialogDescription>
-            Nhập lại mật khẩu tài khoản của bạn để xem API Key đã nhập.
+            Nhập lại mật khẩu tài khoản của bạn để xem mã kết nối (API Key) đã
+            nhập.
           </DialogDescription>
         </DialogHeader>
         {revealedKey ? (
           <div className="space-y-2">
-            <Label htmlFor="revealed-api-key">API Key</Label>
+            <Label htmlFor="revealed-api-key">Mã kết nối</Label>
             <Input id="revealed-api-key" readOnly value={revealedKey} />
             <Button
               type="button"
