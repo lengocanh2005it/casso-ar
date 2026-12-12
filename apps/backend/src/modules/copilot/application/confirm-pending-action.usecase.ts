@@ -34,6 +34,10 @@ import {
   ReminderExecutionStatus,
 } from '../../reminders/domain/reminder-execution';
 import {
+  COPILOT_CONVERSATION_REPOSITORY,
+  type ICopilotConversationRepository,
+} from './conversation-repository.port';
+import {
   COPILOT_DRAFT_REPOSITORY,
   type CopilotDraft,
   type ICopilotDraftRepository,
@@ -67,6 +71,8 @@ export class ConfirmPendingActionUseCase {
     private readonly disputeRepo?: IDisputeRepository,
     @Inject(INVOICE_REPOSITORY)
     private readonly invoiceRepo?: IInvoiceRepository,
+    @Inject(COPILOT_CONVERSATION_REPOSITORY)
+    private readonly conversationRepo?: ICopilotConversationRepository,
   ) {}
 
   async execute(
@@ -118,11 +124,34 @@ export class ConfirmPendingActionUseCase {
     this.assertDraftMatchesAction(action, draft);
     await this.assertCurrentFacts(action, draft);
     if (candidate) {
-      action = await this.pendingActionRepo.confirmIfPending(
-        pendingActionId,
-        resolvedByUserId,
-      );
-      if (!action) throw this.conflict('ACTION_NOT_PENDING');
+      const confirmed = await this.dataSource.transaction(async (manager) => {
+        const claimed = await this.pendingActionRepo.confirmIfPending(
+          pendingActionId,
+          resolvedByUserId,
+          manager,
+        );
+        if (!claimed) throw this.conflict('ACTION_NOT_PENDING');
+        await this.conversationRepo?.appendGuidedEvent(
+          {
+            conversationId: claimed.conversationId,
+            role: 'GUIDED',
+            content: '',
+            toolCalls: null,
+            guidedEvent: {
+              flowId: claimed.payload.flowId ?? claimed.id,
+              step: 'COMPLETED',
+              status: 'COMPLETED',
+              receivableId: claimed.payload.receivableId,
+              customerName: claimed.payload.customerName ?? null,
+              invoiceNumber: claimed.payload.invoiceNumber ?? null,
+            },
+            createdAt: new Date(),
+          },
+          manager,
+        );
+        return claimed;
+      });
+      action = confirmed;
     }
 
     const now = new Date();

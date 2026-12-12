@@ -17,6 +17,7 @@ export type CopilotPendingActionStatus =
 export interface SendReminderEmailPayload {
   draftId: string;
   receivableId: string;
+  flowId?: string | null;
   customerName?: string | null;
   invoiceNumber?: string | null;
   snapshot?: ReminderConfirmationSnapshot | null;
@@ -79,10 +80,12 @@ export interface ICopilotPendingActionRepository {
   confirmIfPending(
     id: string,
     resolvedByUserId: string,
+    manager?: EntityManager,
   ): Promise<CopilotPendingAction | null>;
   cancelIfPending(
     id: string,
     resolvedByUserId: string,
+    manager?: EntityManager,
   ): Promise<CopilotPendingAction | null>;
   findLatestForDraftIds(
     draftIds: string[],

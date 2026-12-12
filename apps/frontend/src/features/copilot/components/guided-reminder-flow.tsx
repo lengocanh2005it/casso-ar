@@ -12,11 +12,15 @@ import { DRAFT_LANGUAGE_OPTIONS, DRAFT_TONE_OPTIONS } from '../types';
 
 export function GuidedReminderFlow({
   conversationId,
+  defaultTone,
+  defaultLanguage,
   onCancel,
   onExit,
   onComplete,
 }: {
   conversationId: string;
+  defaultTone: DraftTone | null;
+  defaultLanguage: DraftLanguage | null;
   onCancel?: () => void;
   onExit?: () => void;
   onComplete?: (result: CopilotTurnResult) => void;
@@ -27,11 +31,21 @@ export function GuidedReminderFlow({
   );
   const [customer, setCustomer] = useState<GuidedCustomer | null>(null);
   const [receivable, setReceivable] = useState<GuidedReceivable | null>(null);
-  const [tone, setTone] = useState<DraftTone | null>(null);
-  const [language, setLanguage] = useState<DraftLanguage | null>(null);
+  const [tone, setTone] = useState<DraftTone | null>(defaultTone);
+  const [language, setLanguage] = useState<DraftLanguage | null>(
+    defaultLanguage,
+  );
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [receivableSearch, setReceivableSearch] = useState('');
+  const [customerPage, setCustomerPage] = useState(1);
+  const [receivablePage, setReceivablePage] = useState(1);
   const [creating, setCreating] = useState(false);
-  const customers = useGuidedCustomers('', 1);
-  const receivables = useGuidedReceivables(customer?.id ?? '', '', 1);
+  const customers = useGuidedCustomers(customerSearch, customerPage);
+  const receivables = useGuidedReceivables(
+    customer?.id ?? '',
+    receivableSearch,
+    receivablePage,
+  );
   useEffect(() => {
     void recordGuidedEvent(conversationId, { flowId, step: 'STARTED' });
   }, [conversationId, flowId]);
@@ -42,6 +56,15 @@ export function GuidedReminderFlow({
         <p className="text-sm text-muted-foreground">
           Chọn khách hàng để bắt đầu nhắc thanh toán.
         </p>
+        <input
+          aria-label="Tìm khách hàng"
+          value={customerSearch}
+          onChange={(event) => {
+            setCustomerSearch(event.target.value);
+            setCustomerPage(1);
+          }}
+          placeholder="Tìm tên, mã số thuế hoặc email"
+        />
         {customers.data?.items.map((item) => (
           <button
             className="block w-full rounded-lg border p-3 text-left"
@@ -68,6 +91,22 @@ export function GuidedReminderFlow({
             Không có khách hàng phù hợp.
           </p>
         )}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            disabled={customerPage <= 1}
+            onClick={() => setCustomerPage((page) => page - 1)}
+          >
+            Trang trước
+          </button>
+          <button
+            type="button"
+            disabled={customerPage * 20 >= (customers.data?.total ?? 0)}
+            onClick={() => setCustomerPage((page) => page + 1)}
+          >
+            Trang sau
+          </button>
+        </div>
         <button type="button" onClick={onExit}>
           Chuyển sang chat tự do
         </button>
@@ -81,6 +120,15 @@ export function GuidedReminderFlow({
       <section aria-label="Chọn hóa đơn" className="space-y-3">
         <h2 className="font-semibold">Chọn hóa đơn</h2>
         <p>{customer?.name}</p>
+        <input
+          aria-label="Tìm hóa đơn"
+          value={receivableSearch}
+          onChange={(event) => {
+            setReceivableSearch(event.target.value);
+            setReceivablePage(1);
+          }}
+          placeholder="Tìm số hóa đơn"
+        />
         {receivables.data?.items.map((item) => (
           <button
             className="block w-full rounded-lg border p-3 text-left"
@@ -108,6 +156,22 @@ export function GuidedReminderFlow({
             Không có khoản phải thu phù hợp.
           </p>
         )}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            disabled={receivablePage <= 1}
+            onClick={() => setReceivablePage((page) => page - 1)}
+          >
+            Trang trước
+          </button>
+          <button
+            type="button"
+            disabled={receivablePage * 20 >= (receivables.data?.total ?? 0)}
+            onClick={() => setReceivablePage((page) => page + 1)}
+          >
+            Trang sau
+          </button>
+        </div>
         <button type="button" onClick={() => setStep('customer')}>
           Quay lại
         </button>

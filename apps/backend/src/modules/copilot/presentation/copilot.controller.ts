@@ -72,6 +72,7 @@ import {
 } from './dto/copilot-response.dto';
 import {
   CreateGuidedDraftDto,
+  GuidedReminderPageDto,
   RecordGuidedEventDto,
 } from './dto/guided-reminder.dto';
 import { GuidedReminderQueryDto } from './dto/guided-reminder-query.dto';
@@ -108,7 +109,12 @@ export class CopilotController {
 
   @Get('guided/customers')
   @ApiOperation({ summary: 'List customers eligible for guided reminders' })
-  @ApiOkResponse()
+  @ApiOkResponse({ type: GuidedReminderPageDto })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+  )
   @RequirePermission(Permission.RECEIVABLE_READ)
   async guidedCustomers(@Query() query: GuidedReminderQueryDto) {
     if (!this.listGuidedCustomersUseCase)
@@ -121,7 +127,12 @@ export class CopilotController {
 
   @Get('guided/customers/:customerId/receivables')
   @ApiOperation({ summary: 'List receivables eligible for a guided reminder' })
-  @ApiOkResponse()
+  @ApiOkResponse({ type: GuidedReminderPageDto })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+  )
   @RequirePermission(Permission.RECEIVABLE_READ)
   async guidedReceivables(
     @Param('customerId') customerId: string,
@@ -138,6 +149,13 @@ export class CopilotController {
   @Post('conversations/:id/guided-events')
   @ApiOperation({ summary: 'Record a Copilot guided reminder step' })
   @ApiCreatedResponse({ type: CopilotMessageDto })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.CONFLICT,
+    ErrorCode.IDEMPOTENCY_KEY_REUSED,
+  )
   @ApiIdempotencyKey()
   @RequirePermission(Permission.REMINDER_SEND_MANUAL)
   async guidedEvent(
@@ -171,6 +189,15 @@ export class CopilotController {
     summary: 'Create a guided Copilot reminder draft and send proposal',
   })
   @ApiCreatedResponse({ type: CopilotChatResponseDto })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.CONFLICT,
+    ErrorCode.PLAN_LIMIT_EXCEEDED,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+    ErrorCode.IDEMPOTENCY_KEY_REUSED,
+  )
   @ApiIdempotencyKey()
   @RequirePermission(Permission.REMINDER_SEND_MANUAL)
   async guidedDraft(

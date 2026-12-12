@@ -487,6 +487,8 @@ export function CopilotPage() {
                 guidedFlowOpen ? (
                   <GuidedReminderFlow
                     conversationId={activeConversationId}
+                    defaultTone={draftTone}
+                    defaultLanguage={draftLanguage}
                     onCancel={() => setGuidedFlowOpen(false)}
                     onExit={() => setGuidedFlowOpen(false)}
                     onComplete={(result) => {
@@ -516,6 +518,8 @@ export function CopilotPage() {
               {!isEmptyConversation && guidedFlowOpen && (
                 <GuidedReminderFlow
                   conversationId={activeConversationId}
+                  defaultTone={draftTone}
+                  defaultLanguage={draftLanguage}
                   onCancel={() => setGuidedFlowOpen(false)}
                   onExit={() => setGuidedFlowOpen(false)}
                   onComplete={(result) => {

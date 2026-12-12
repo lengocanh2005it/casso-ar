@@ -218,6 +218,7 @@ export class CreateGuidedReminderDraftUseCase {
         {
           draftId: draft.draftId,
           receivableId: input.receivableId,
+          flowId: input.flowId,
           customerName: customer.name,
           snapshot: {
             organizationId: user.organizationId,
@@ -246,6 +247,32 @@ export class CreateGuidedReminderDraftUseCase {
             step: 'DRAFT_CREATED',
             status: 'ACTIVE',
             customerName: customer.name,
+            remainingAmount: receivable.remainingAmount,
+            dueDate: receivable.dueDate.toISOString(),
+            tone: input.tone ?? null,
+            language: input.language ?? null,
+            draftId: draft.draftId,
+            receivableId: input.receivableId,
+          },
+          createdAt: new Date(),
+        },
+        manager,
+      );
+      await this.conversationRepo.appendGuidedEvent(
+        {
+          conversationId: input.conversationId,
+          role: 'GUIDED',
+          content: '',
+          toolCalls: null,
+          guidedEvent: {
+            flowId: input.flowId,
+            step: 'SEND_PROPOSED',
+            status: 'ACTIVE',
+            customerName: customer.name,
+            invoiceNumber:
+              invoice?.organizationId === user.organizationId
+                ? invoice.invoiceNumber
+                : null,
             remainingAmount: receivable.remainingAmount,
             dueDate: receivable.dueDate.toISOString(),
             tone: input.tone ?? null,
