@@ -1982,7 +1982,9 @@ test.describe('operator viewport layout', () => {
           readyPage.getByTestId('admin-summary-grid'),
         ).not.toContainText('–');
         await expect(
-          readyPage.getByText('Tổ chức 1', { exact: true }),
+          readyPage
+            .getByRole('img', { name: /Biểu đồ tổ chức dùng AI/ })
+            .getByText('Tổ chức 1', { exact: true }),
         ).toBeVisible();
       },
       routes,
