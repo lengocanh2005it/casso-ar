@@ -551,6 +551,23 @@ describe('Copilot drafts list + reopen (e2e)', () => {
     expect(
       afterForeignSeed.body.items.map((item: { id: string }) => item.id),
     ).not.toContain(foreignDraftId);
+
+    // The same user in another organization is still a different tenant.
+    const foreignOrgDraftId = randomUUID();
+    await dataSource.getRepository(CopilotDraftOrmEntity).save({
+      id: foreignOrgDraftId,
+      organizationId: randomUUID(),
+      userId,
+      receivableId,
+      recipientEmail: 'ap@abc.vn',
+      subject: 'Nhắc thanh toán Alpha ở tổ chức khác',
+      bodyHtml: '<p>body</p>',
+      createdAt: new Date('2026-08-14T06:00:00Z'),
+    });
+    const afterForeignOrgSeed = await search('alpha');
+    expect(
+      afterForeignOrgSeed.body.items.map((item: { id: string }) => item.id),
+    ).not.toContain(foreignOrgDraftId);
   });
 
   it('searches conversations by title without leaking another user or organization', async () => {

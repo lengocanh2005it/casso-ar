@@ -42,11 +42,11 @@ export class ListCopilotDraftsUseCase {
     private readonly pendingActionRepo: ICopilotPendingActionRepository,
     private readonly tenantContext: TenantContextService,
     @Inject(RECEIVABLE_REPOSITORY)
-    private readonly receivableRepo?: IReceivableRepository,
+    private readonly receivableRepo: IReceivableRepository,
     @Inject(CUSTOMER_REPOSITORY)
-    private readonly customerRepo?: ICustomerRepository,
+    private readonly customerRepo: ICustomerRepository,
     @Inject(INVOICE_REPOSITORY)
-    private readonly invoiceRepo?: IInvoiceRepository,
+    private readonly invoiceRepo: IInvoiceRepository,
   ) {}
 
   async execute(
@@ -81,8 +81,9 @@ export class ListCopilotDraftsUseCase {
     const filtered = status
       ? withStatus.filter((item) => item.status === status)
       : withStatus;
-    const searched = search
-      ? await this.filterBySearch(filtered, search.trim().toLowerCase())
+    const term = search?.trim().toLowerCase();
+    const searched = term
+      ? await this.filterBySearch(filtered, term)
       : filtered;
     const start = (page - 1) * limit;
     return {
@@ -92,17 +93,13 @@ export class ListCopilotDraftsUseCase {
   }
 
   // Matches the subject directly and the customer name / invoice number via
-  // each draft's receivable. The related lookups are skipped when their
-  // repositories are absent (unit test wiring), leaving a subject-only search.
+  // each draft's receivable.
   private async filterBySearch(
     items: CopilotDraftListItem[],
     term: string,
   ): Promise<CopilotDraftListItem[]> {
     const matches = (text: string | null | undefined) =>
       text?.toLowerCase().includes(term) ?? false;
-    if (!this.receivableRepo || !this.customerRepo || !this.invoiceRepo) {
-      return items.filter((item) => matches(item.subject));
-    }
 
     const receivables = await this.receivableRepo.findByIds([
       ...new Set(items.map((item) => item.receivableId)),

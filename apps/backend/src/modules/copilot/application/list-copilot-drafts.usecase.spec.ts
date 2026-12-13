@@ -35,6 +35,9 @@ function buildUseCase(drafts: CopilotDraft[]) {
     { findAllForUser: jest.fn().mockResolvedValue(drafts) } as never,
     { findLatestForDraftIds: jest.fn().mockResolvedValue(new Map()) } as never,
     tenantContext,
+    { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
+    { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
+    { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
   );
 }
 
@@ -78,6 +81,9 @@ describe('ListCopilotDraftsUseCase', () => {
       draftRepo as never,
       pendingActionRepo as never,
       tenantContext,
+      { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
+      { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
+      { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
     );
 
     const all = await useCase.execute(1, 20);
@@ -107,6 +113,9 @@ describe('ListCopilotDraftsUseCase', () => {
       { findAllForUser: jest.fn() } as never,
       { findLatestForDraftIds: jest.fn() } as never,
       tenantContext,
+      { findByIds: jest.fn() } as never,
+      { findByIds: jest.fn() } as never,
+      { findByIds: jest.fn() } as never,
     );
 
     await expect(useCase.execute(1, 20)).rejects.toMatchObject({
@@ -192,6 +201,9 @@ describe('ListCopilotDraftsUseCase', () => {
       draftRepo as never,
       pendingActionRepo as never,
       tenantContext,
+      { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
+      { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
+      { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
     );
 
     const filtered = await useCase.execute(1, 20, 'CANCELLED', 'Draft');
@@ -215,5 +227,55 @@ describe('ListCopilotDraftsUseCase', () => {
     // A regex would treat `.` as any character and match both.
     const result = await useCase.execute(1, 20, undefined, 'A.B');
     expect(result.items.map((item) => item.id)).toEqual(['d2']);
+  });
+
+  it('never searches drafts owned by another user or organization', async () => {
+    const own = buildDraft('d1', '2026-08-14T10:00:00Z');
+    own.organizationId = 'org-1';
+    own.userId = 'user-1';
+    own.subject = 'Nhắc thanh toán Alpha';
+
+    const foreignUser = {
+      ...buildDraft('d2', '2026-08-14T09:00:00Z'),
+      organizationId: 'org-1',
+      userId: 'user-2',
+      subject: 'Nhắc thanh toán Alpha của người khác',
+    };
+    const foreignOrg = {
+      ...buildDraft('d3', '2026-08-14T08:00:00Z'),
+      organizationId: 'org-2',
+      userId: 'user-1',
+      subject: 'Nhắc thanh toán Alpha ở tổ chức khác',
+    };
+
+    // The repository only ever returns rows for the current user/org; the use
+    // case must not widen that set while searching.
+    const draftRepo = {
+      findAllForUser: jest
+        .fn()
+        .mockImplementation((userId: string) =>
+          Promise.resolve(
+            [own, foreignUser, foreignOrg].filter(
+              (draft) =>
+                draft.userId === userId && draft.organizationId === 'org-1',
+            ),
+          ),
+        ),
+    };
+    const useCase = new ListCopilotDraftsUseCase(
+      draftRepo as never,
+      {
+        findLatestForDraftIds: jest.fn().mockResolvedValue(new Map()),
+      } as never,
+      tenantContext,
+      { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
+      { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
+      { findByIds: jest.fn().mockResolvedValue(new Map()) } as never,
+    );
+
+    const result = await useCase.execute(1, 20, undefined, 'alpha');
+
+    expect(result.items.map((item) => item.id)).toEqual(['d1']);
+    expect(draftRepo.findAllForUser).toHaveBeenCalledWith('user-1');
   });
 });

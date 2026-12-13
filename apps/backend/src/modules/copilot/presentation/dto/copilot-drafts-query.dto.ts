@@ -1,9 +1,7 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
-import { PaginationDto } from '../../../../common/dto/pagination.dto';
-import { MAX_SEARCH_LENGTH } from '../../../../common/validation/search-length';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsIn, IsOptional } from 'class-validator';
 import type { CopilotDraftStatus } from '../../application/derive-draft-status';
+import { SearchPaginationDto } from './search-pagination.dto';
 
 const COPILOT_DRAFT_STATUSES: CopilotDraftStatus[] = [
   'DRAFTED',
@@ -13,16 +11,9 @@ const COPILOT_DRAFT_STATUSES: CopilotDraftStatus[] = [
   'EXPIRED',
 ];
 
-export class CopilotDraftsQueryDto extends PaginationDto {
+export class CopilotDraftsQueryDto extends SearchPaginationDto {
   @ApiProperty({ enum: COPILOT_DRAFT_STATUSES, required: false })
   @IsOptional()
   @IsIn(COPILOT_DRAFT_STATUSES)
   status?: CopilotDraftStatus;
-
-  @ApiPropertyOptional({ maxLength: MAX_SEARCH_LENGTH })
-  @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString()
-  @MaxLength(MAX_SEARCH_LENGTH)
-  search?: string;
 }
