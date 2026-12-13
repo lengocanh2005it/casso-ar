@@ -160,6 +160,8 @@ describe('AdminOrganizationMembersPage', () => {
         '/admin/organizations',
       );
       expect(screen.getByText('org-1…')).toBeInTheDocument();
+      // No leading separator: on a phone this line wraps and started with "·".
+      expect(screen.getByText(/Tạo ngày/)).toHaveTextContent(/^Tạo ngày /);
       expect(screen.getByText('Đang hoạt động')).toBeInTheDocument();
     });
   });

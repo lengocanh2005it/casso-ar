@@ -213,7 +213,7 @@ export function AdminOrganizationMembersPage() {
               ← Tổ chức
             </Link>
             <TruncatedCopyId id={organization.id} />
-            <span>· Tạo ngày {formatDateTime(organization.createdAt)}</span>
+            <span>Tạo ngày {formatDateTime(organization.createdAt)}</span>
             <Badge
               variant={
                 organization.status === 'LOCKED' ? 'destructive' : 'default'
