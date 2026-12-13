@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { installDataTableApiFixture } from './fixtures/data-table-api-fixture';
+import {
+  authenticatedUser,
+  installDataTableApiFixture,
+} from './fixtures/data-table-api-fixture';
 import {
   assertNoHorizontalOverflowIn,
   assertNoHorizontalScroll,
@@ -75,4 +78,64 @@ for (const surface of pages) {
       await assertNoHorizontalOverflowIn(page, 'main');
     });
   }
+}
+
+// Page-level failures used to be a bare red line floating on the canvas.
+const framedErrors = [
+  {
+    path: '/dashboard',
+    endpoint: 'reports/dashboard-summary',
+    error: 'Không thể tải dữ liệu tổng quan.',
+  },
+  {
+    path: '/reports',
+    endpoint: 'reports/dashboard-summary',
+    error: 'Không thể tải dữ liệu báo cáo.',
+  },
+  {
+    path: '/customers/viewport-customer-1',
+    endpoint: 'customers/viewport-customer-1',
+    error: 'Không thể tải thông tin khách hàng.',
+  },
+  {
+    path: '/receivables/viewport-receivable-1',
+    endpoint: 'receivables/viewport-receivable-1',
+    error: 'Không thể tải khoản phải thu.',
+  },
+  {
+    path: '/settings?tab=smtp',
+    endpoint: 'smtp-config',
+    error: 'Không thể tải cấu hình email riêng.',
+  },
+];
+
+for (const surface of framedErrors) {
+  test(`${surface.path} frames its load error like the rest of the page`, async ({
+    page,
+  }) => {
+    await installDataTableApiFixture(page);
+    // The SMTP tab is locked below this plan.
+    await page.route('**/api/v1/auth/me', (route) =>
+      route.fulfill({
+        json: { ...authenticatedUser, subscriptionPlan: 'BUSINESS' },
+      }),
+    );
+    await page.route(
+      new RegExp(`/api/v1/${surface.endpoint}(?:\\?|$)`),
+      (route) =>
+        route.fulfill({
+          status: 500,
+          json: { errorCode: 'INTERNAL_ERROR', message: 'Fixture unavailable' },
+        }),
+    );
+    await openRoute(page, surface.path, 'main [role="alert"]');
+    const error = page
+      .locator('main [role="alert"]')
+      .filter({ hasText: surface.error });
+    await expect(error).toBeVisible();
+    expect(
+      await error.evaluate((box) => getComputedStyle(box).borderTopWidth),
+    ).not.toBe('0px');
+    await assertNoHorizontalScroll(page);
+  });
 }

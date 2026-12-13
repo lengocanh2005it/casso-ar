@@ -1,5 +1,5 @@
 import { BarChart3, PieChart, TrendingUp, Users } from 'lucide-react';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect } from 'react';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageHeading } from '@/components/layout/page-heading';
 import { CardPagination } from '@/components/shared/card-pagination';
@@ -66,6 +66,19 @@ function ReportLoadingState({ label }: { label: string }) {
 
 function isAgingBucket(value: string | null): value is AgingBucket {
   return AGING_BUCKET_ORDER.some((bucket) => bucket === value);
+}
+
+function ReportsHeading({ actions }: { actions?: ReactNode }) {
+  return (
+    <PageHeading
+      eyebrow="PHÂN TÍCH"
+      title="Báo cáo"
+      description="Theo dõi công nợ, tuổi nợ và khả năng thu tiền."
+      icon={BarChart3}
+      tone="info"
+      actions={actions}
+    />
+  );
 }
 
 export function ReportsPage() {
@@ -149,18 +162,19 @@ export function ReportsPage() {
 
   if (summaryQuery.isPending || agingQuery.isPending) {
     return (
-      <>
-        <h1 className="sr-only">Báo cáo</h1>
+      <div className="space-y-5">
+        <ReportsHeading />
         <ReportLoadingState label="Đang tải báo cáo" />
-      </>
+      </div>
     );
   }
 
   if (summaryQuery.isError || agingQuery.isError) {
     return (
-      <>
-        <h1 className="sr-only">Báo cáo</h1>
+      <div className="space-y-5">
+        <ReportsHeading />
         <QueryError
+          framed
           message="Không thể tải dữ liệu báo cáo."
           onRetry={() => {
             void summaryQuery.refetch();
@@ -168,7 +182,7 @@ export function ReportsPage() {
           }}
           isRetrying={summaryQuery.isFetching || agingQuery.isFetching}
         />
-      </>
+      </div>
     );
   }
 
@@ -176,12 +190,7 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeading
-        eyebrow="PHÂN TÍCH"
-        title="Báo cáo"
-        description="Theo dõi công nợ, tuổi nợ và khả năng thu tiền."
-        icon={BarChart3}
-        tone="info"
+      <ReportsHeading
         actions={
           <Button
             variant="outline"

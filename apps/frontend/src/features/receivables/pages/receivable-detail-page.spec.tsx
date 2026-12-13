@@ -227,4 +227,18 @@ describe('ReceivableDetailPage', () => {
       screen.queryByRole('tab', { name: 'Nhật ký kiểm toán' }),
     ).not.toBeInTheDocument();
   });
+
+  it('keeps the way back to the list when the receivable fails to load', async () => {
+    useAuthMock.mockReturnValue({ user: { role: 'OWNER' } } as never);
+    apiRequest.mockRejectedValue(new Error('boom'));
+    renderDetailPage();
+
+    expect(
+      await screen.findByText('Không thể tải khoản phải thu.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Công nợ' })).toHaveAttribute(
+      'href',
+      '/receivables',
+    );
+  });
 });

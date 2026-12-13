@@ -85,6 +85,7 @@ export function OwnershipTransferDialog({
               <Label htmlFor="ownership-transfer-target">Người nhận</Label>
               <Select value={targetUserId} onValueChange={setTargetUserId}>
                 <SelectTrigger
+                  className="w-full"
                   id="ownership-transfer-target"
                   aria-label="Người nhận"
                 >

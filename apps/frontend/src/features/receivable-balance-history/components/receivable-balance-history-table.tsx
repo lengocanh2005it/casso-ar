@@ -160,7 +160,7 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
                     {CHANGE_SOURCE_LABELS[item.changeSource] ??
                       'Nguồn thay đổi khác'}
                   </TableCell>
-                  <TableCell className="md:max-xl:row-start-3 md:max-xl:text-left xl:max-2xl:hidden max-xl:col-start-2 max-xl:row-start-5 max-xl:p-0 max-xl:text-sm max-xl:text-right">
+                  <TableCell className="md:max-xl:row-start-3 md:max-xl:text-left xl:max-2xl:hidden max-xl:col-start-2 max-xl:row-start-5 max-xl:p-0 max-xl:text-sm max-xl:text-right max-md:col-span-2 max-md:col-start-1 max-md:row-start-6 max-md:text-left">
                     <span className="mb-1 block text-xs text-muted-foreground xl:hidden">
                       Tác nhân
                     </span>
@@ -173,7 +173,7 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
                       </TruncatedText>
                     </div>
                   </TableCell>
-                  <TableCell className="md:max-xl:col-span-1 md:max-xl:col-start-3 md:max-xl:row-start-3 md:max-xl:self-end md:max-xl:justify-self-end max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-6 max-xl:p-0">
+                  <TableCell className="md:max-xl:col-span-1 md:max-xl:col-start-3 md:max-xl:row-start-3 md:max-xl:self-end md:max-xl:justify-self-end max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-6 max-md:row-start-7 max-xl:p-0">
                     {/* No "Chi tiết" label here: the button below already says
                       it, so the label rendered the word twice in a row. */}
                     <Button

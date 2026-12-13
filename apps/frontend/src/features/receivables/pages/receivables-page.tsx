@@ -155,6 +155,10 @@ export function ReceivablesPage() {
               onToggle={bulkSelection.toggle}
               onToggleAll={bulkSelection.toggleAll}
               allSelected={bulkSelection.allSelected}
+              selectable={hasPermission(
+                user?.role ?? null,
+                Permission.RECEIVABLE_WRITE_OFF,
+              )}
               isFiltered={Boolean(status || customerId || debouncedSearch)}
               canCreate={
                 hasPermission(

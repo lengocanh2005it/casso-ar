@@ -263,7 +263,7 @@ test.describe('data tables', () => {
     expect(LONG_CUSTOMER_NAMES.every((name) => name.length >= 200)).toBe(true);
     await expect(page.locator(TABLE_ROWS)).toHaveCount(3);
     await assertTableGeometry(page, viewport?.width ?? 0);
-    await assertResponsiveGrid(page, viewport?.width ?? 0);
+    await assertResponsiveGrid(page, viewport?.width ?? 0, 1024);
     await assertLongNameTooltip(page);
     const { violations } = await new AxeBuilder({ page })
       .include(TABLE)
@@ -375,5 +375,62 @@ test.describe('data tables', () => {
     await assertMinTapTarget(page, 'a:text-is("HD-2026-0051")', 24);
     await assertMinTapTarget(page, 'a:text-is("Hoạt động khác")', 24);
     await assertNoHorizontalScroll(page);
+  });
+
+  test('customer detail cards share the column width below the desktop split', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) >= 1280, 'three columns from xl');
+    await installDataTableApiFixture(page);
+    await openRoute(page, '/customers/viewport-customer-1', 'h1');
+    await expect(
+      page.getByRole('button', { name: /Vô hiệu hóa/u }),
+    ).toBeVisible();
+    const cardWidth = async (title: string) => {
+      const box = await page
+        .locator('[data-slot="card"]')
+        .filter({ has: page.getByText(title, { exact: true }) })
+        .boundingBox();
+      return box?.width ?? 0;
+    };
+    const main = await cardWidth('Khoản phải thu');
+    for (const title of ['Số dư tín dụng', 'Tài khoản ngân hàng của khách']) {
+      expect(await cardWidth(title), title).toBeCloseTo(main, 0);
+    }
+  });
+
+  test('customer columns never run into each other', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) !== 1024, 'one project is enough');
+    for (const width of [768, 900, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await openDataTable(page, '/customers');
+      const spilling = await page
+        .locator(`${TABLE} thead th`)
+        .evaluateAll((cells) =>
+          cells
+            .filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+            .map((cell) => cell.textContent),
+        );
+      expect(spilling, `at ${width}px`).toEqual([]);
+      await assertCellContentWithinCell(page, TABLE);
+    }
+  });
+
+  test('a customer card gives the name the whole card width', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) !== 900, 'tablet cards are the wide ones');
+    await openDataTable(page, '/customers');
+    const row = await page.locator(TABLE_ROWS).first().boundingBox();
+    const name = await page
+      .locator(`${TABLE_ROWS} span.truncate`)
+      .first()
+      .boundingBox();
+    expect((name?.width ?? 0) / (row?.width ?? 1)).toBeGreaterThan(0.7);
   });
 });

@@ -146,6 +146,7 @@ export function SmtpTab() {
       <div className="space-y-4">
         {heading}
         <QueryError
+          framed
           message="Không thể tải cấu hình email riêng."
           onRetry={() => void smtpQuery.refetch()}
           isRetrying={smtpQuery.isFetching}

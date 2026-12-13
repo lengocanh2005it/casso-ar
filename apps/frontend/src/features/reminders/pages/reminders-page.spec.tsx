@@ -108,4 +108,22 @@ describe('RemindersPage', () => {
     await waitFor(() => expect(policyAttempts).toBe(2));
     await waitFor(() => expect(retry).not.toBeInTheDocument());
   });
+
+  it('uses the shared table placeholder while both lists load', () => {
+    apiRequest.mockImplementation(() => new Promise(() => {}));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <RemindersPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      screen.getAllByRole('status', { name: 'Đang tải dữ liệu' }),
+    ).toHaveLength(2);
+  });
 });

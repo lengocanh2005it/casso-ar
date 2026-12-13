@@ -60,11 +60,15 @@ export function ReceivableDetailPage() {
     );
   if (isError || !receivable) {
     return (
-      <QueryError
-        message="Không thể tải khoản phải thu."
-        onRetry={() => void receivableQuery.refetch()}
-        isRetrying={receivableQuery.isFetching}
-      />
+      <div className="space-y-3">
+        <BackLink to="/receivables">Công nợ</BackLink>
+        <QueryError
+          framed
+          message="Không thể tải khoản phải thu."
+          onRetry={() => void receivableQuery.refetch()}
+          isRetrying={receivableQuery.isFetching}
+        />
+      </div>
     );
   }
 

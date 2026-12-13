@@ -2,6 +2,7 @@ import { Landmark } from 'lucide-react';
 import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
 import { Button } from '@/components/ui/button';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { usePollConnections } from '../api/use-bank-connections';
 import { ConnectDialog } from '../components/connect-dialog';
 import {
@@ -41,11 +42,7 @@ export function BankConnectionsPage() {
           ) : null
         }
       >
-        {connectionsQuery.isPending && (
-          <p role="status" aria-live="polite">
-            Đang tải kết nối ngân hàng…
-          </p>
-        )}
+        {connectionsQuery.isPending && <TableSkeleton rows={3} />}
         {connectionsQuery.isError && (
           <div role="alert" className="flex flex-wrap items-center gap-3">
             <p className="text-destructive">Không thể tải kết nối ngân hàng.</p>

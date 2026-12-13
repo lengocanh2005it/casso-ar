@@ -172,7 +172,11 @@ export function CustomerBankAccountsCard({
               density="compact"
               icon={Landmark}
               title="Chưa có tài khoản ngân hàng"
-              description="Không bắt buộc — việc khớp giao dịch vẫn hoạt động mà không cần thông tin này. Thêm tài khoản nếu bạn đã biết số khách dùng để chuyển khoản."
+              description={`Không bắt buộc — việc khớp giao dịch vẫn hoạt động mà không cần thông tin này.${
+                canManage
+                  ? ' Thêm tài khoản nếu bạn đã biết số khách dùng để chuyển khoản.'
+                  : ''
+              }`}
               action={
                 canManage ? (
                   <Button

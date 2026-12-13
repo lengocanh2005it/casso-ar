@@ -133,6 +133,7 @@ export function DashboardPage() {
 
       {reviewCountQuery.isError ? (
         <QueryError
+          framed
           message="Không thể tải số lượng cần đối soát."
           onRetry={() => void reviewCountQuery.refetch()}
           isRetrying={reviewCountQuery.isFetching}
@@ -144,13 +145,12 @@ export function DashboardPage() {
       {summaryQuery.isPending ? (
         <SummarySkeleton />
       ) : summaryQuery.isError || !summaryQuery.data ? (
-        <div className="flex items-center gap-3">
-          <QueryError
-            message="Không thể tải dữ liệu tổng quan."
-            onRetry={() => void summaryQuery.refetch()}
-            isRetrying={summaryQuery.isFetching}
-          />
-        </div>
+        <QueryError
+          framed
+          message="Không thể tải dữ liệu tổng quan."
+          onRetry={() => void summaryQuery.refetch()}
+          isRetrying={summaryQuery.isFetching}
+        />
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

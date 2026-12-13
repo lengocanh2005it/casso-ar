@@ -368,4 +368,17 @@ describe('CustomerBankAccountsCard', () => {
       });
     });
   });
+
+  it('does not tell a read-only role to add an account it cannot add', async () => {
+    useAuth.mockReturnValue({ user: { role: Role.VIEWER } });
+    apiRequest.mockResolvedValue({ items: [] });
+    render(<CustomerBankAccountsCard customerId="customer-1" />, {
+      wrapper: createWrapper(new QueryClient()),
+    });
+
+    expect(
+      await screen.findByText('Chưa có tài khoản ngân hàng'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Thêm tài khoản/)).not.toBeInTheDocument();
+  });
 });

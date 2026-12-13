@@ -20,6 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDate, formatVND } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { getReceivableDisplayName } from '../receivable-label';
 import type { Receivable } from '../types';
 
@@ -41,6 +42,7 @@ export function ReceivableTable({
   allSelected,
   isFiltered = false,
   canCreate = false,
+  selectable = true,
 }: {
   receivables: Receivable[];
   selectedIds: string[];
@@ -49,6 +51,8 @@ export function ReceivableTable({
   allSelected: boolean;
   isFiltered?: boolean;
   canCreate?: boolean;
+  /** Off for roles with no bulk action: a checkbox would do nothing. */
+  selectable?: boolean;
 }) {
   const selectionId = useId();
   function isBulkEligible(status: Receivable['status']): boolean {
@@ -84,19 +88,21 @@ export function ReceivableTable({
     <Table>
       <TableHeader className="max-xl:hidden">
         <TableRow>
-          <TableHead className="w-10">
-            <label
-              htmlFor={`${selectionId}-all`}
-              className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-xl:min-h-11 max-xl:min-w-11"
-            >
-              <Checkbox
-                id={`${selectionId}-all`}
-                aria-label="Chọn tất cả"
-                checked={allSelected}
-                onCheckedChange={onToggleAll}
-              />
-            </label>
-          </TableHead>
+          {selectable && (
+            <TableHead className="w-10">
+              <label
+                htmlFor={`${selectionId}-all`}
+                className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-xl:min-h-11 max-xl:min-w-11"
+              >
+                <Checkbox
+                  id={`${selectionId}-all`}
+                  aria-label="Chọn tất cả"
+                  checked={allSelected}
+                  onCheckedChange={onToggleAll}
+                />
+              </label>
+            </TableHead>
+          )}
           <TableHead>Hóa đơn</TableHead>
           <TableHead>Khách hàng</TableHead>
           <TableHead className="max-2xl:hidden text-right">Phải thu</TableHead>
@@ -111,21 +117,29 @@ export function ReceivableTable({
             receivable.customerName ?? 'Chưa có tên khách hàng';
 
           return (
-            <TableRow key={receivable.id} className={MOBILE_ROW}>
-              <TableCell className="lg:max-xl:row-span-2 lg:max-xl:self-center max-xl:col-start-1 max-xl:row-span-3 max-xl:row-start-1 max-xl:self-start max-xl:p-0">
-                <label
-                  htmlFor={`${selectionId}-${receivable.id}`}
-                  className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-xl:min-h-11 max-xl:min-w-11"
-                >
-                  <Checkbox
-                    id={`${selectionId}-${receivable.id}`}
-                    aria-label={`Chọn ${getReceivableDisplayName(receivable.invoiceNumber)}`}
-                    checked={selectedIds.includes(receivable.id)}
-                    disabled={!isBulkEligible(receivable.status)}
-                    onCheckedChange={() => onToggle(receivable.id)}
-                  />
-                </label>
-              </TableCell>
+            <TableRow
+              key={receivable.id}
+              className={cn(
+                MOBILE_ROW,
+                !selectable && 'max-xl:pr-3 max-xl:pl-0',
+              )}
+            >
+              {selectable && (
+                <TableCell className="lg:max-xl:row-span-2 lg:max-xl:self-center max-xl:col-start-1 max-xl:row-span-3 max-xl:row-start-1 max-xl:self-start max-xl:p-0">
+                  <label
+                    htmlFor={`${selectionId}-${receivable.id}`}
+                    className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-xl:min-h-11 max-xl:min-w-11"
+                  >
+                    <Checkbox
+                      id={`${selectionId}-${receivable.id}`}
+                      aria-label={`Chọn ${getReceivableDisplayName(receivable.invoiceNumber)}`}
+                      checked={selectedIds.includes(receivable.id)}
+                      disabled={!isBulkEligible(receivable.status)}
+                      onCheckedChange={() => onToggle(receivable.id)}
+                    />
+                  </label>
+                </TableCell>
+              )}
               <TableCell className="min-w-0 whitespace-nowrap max-xl:col-start-2 max-xl:row-start-2 max-xl:p-0 max-xl:text-xs">
                 <Link
                   to={`/receivables/${receivable.id}`}

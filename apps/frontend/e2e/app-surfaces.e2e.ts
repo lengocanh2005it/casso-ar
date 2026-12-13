@@ -1629,6 +1629,24 @@ test.describe('notification panel interactions', () => {
       if (theme === 'dark') await assertDarkModeContrast(page);
     });
   }
+
+  test('unread tint covers the whole notification row, delete button included', async ({
+    page,
+  }) => {
+    await openNotifications(page, 'light');
+    await page.getByRole('button', { name: 'Thông báo, 20 chưa đọc' }).click();
+    const remove = page
+      .locator('[data-slot="popover-content"]')
+      .getByRole('button', { name: /^Xoá thông báo:/ })
+      .first();
+    await expect(remove).toBeVisible();
+    expect(
+      await remove.evaluate(
+        (button) =>
+          getComputedStyle(button.parentElement as HTMLElement).backgroundColor,
+      ),
+    ).not.toBe('rgba(0, 0, 0, 0)');
+  });
 });
 
 const organizationMember = (id: number) => ({
@@ -2367,4 +2385,93 @@ test.describe('long-content settings and 120% desktop reflow', () => {
       await assertNoHorizontalScroll(page);
     });
   }
+});
+
+test('ownership transfer fields share one width', async ({ page }) => {
+  await openAppSurface(
+    page,
+    '/settings?tab=users',
+    async (readyPage) => {
+      await expect(
+        readyPage.getByText('member1@example.test').first(),
+      ).toBeVisible();
+    },
+    settingsRoutes(2),
+  );
+  await page.getByRole('button', { name: 'Chuyển quyền sở hữu' }).click();
+  const dialog = page.getByRole('dialog');
+  // Layout widths: the bounding box changes while the dialog zooms in.
+  const layoutWidth = (element: Element) =>
+    (element as HTMLElement).offsetWidth;
+  const recipient = await dialog
+    .getByRole('combobox', { name: 'Người nhận' })
+    .evaluate(layoutWidth);
+  const password = await dialog
+    .locator('input[type="password"]')
+    .evaluate(layoutWidth);
+  expect(recipient).toBe(password);
+});
+
+test('keeps the change-source label on one line in a phone history card', async ({
+  page,
+  viewport,
+}) => {
+  test.skip((viewport?.width ?? 0) >= 768, 'wider cards have three columns');
+  await openAppSurface(
+    page,
+    '/receivable-balance-history',
+    async (readyPage) => {
+      await expect(readyPage.getByText('Boundary Customer')).toBeVisible();
+    },
+    {
+      'v1/receivable-balance-history': {
+        body: {
+          items: [
+            {
+              id: 'history-1',
+              sequence: 1,
+              receivableId: 'receivable-1',
+              invoiceNumber: 'HD-2026-0046',
+              customerId: 'customer-1',
+              customerName: 'Boundary Customer',
+              status: 'OPEN',
+              remainingAmount: '16500000',
+              effectiveAt: '2026-10-09T10:00:00.000Z',
+              changeSource: 'CREATE',
+              reasonCode: 'RECEIVABLE_CREATED',
+              actorType: 'USER',
+              actorUserId: 'user-1',
+              actorDisplayName: 'Nguyễn Hoàng Minh Anh',
+              transitionReferenceId: null,
+              note: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      },
+      'v1/receivable-balance-history/summary': {
+        body: {
+          totalTransitions: 1,
+          affectedReceivables: 1,
+          latestRemainingAmount: '16500000',
+          dailySeries: [],
+          sourceDistribution: [],
+        },
+      },
+    },
+  );
+
+  const lines = await page
+    .getByRole('row')
+    .filter({ hasText: 'Boundary Customer' })
+    .getByText('Nguồn thay đổi', { exact: true })
+    .evaluate((label) =>
+      Math.round(
+        label.getBoundingClientRect().height /
+          Number.parseFloat(getComputedStyle(label).lineHeight),
+      ),
+    );
+  expect(lines).toBe(1);
 });

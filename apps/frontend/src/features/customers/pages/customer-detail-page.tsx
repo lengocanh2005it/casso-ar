@@ -66,6 +66,7 @@ export function CustomerDetailPage() {
       <div className="space-y-3">
         <BackLink to="/customers">Khách hàng</BackLink>
         <QueryError
+          framed
           message="Không thể tải thông tin khách hàng."
           onRetry={() => void customerQuery.refetch()}
           isRetrying={customerQuery.isFetching}
@@ -327,7 +328,7 @@ export function CustomerDetailPage() {
       {/* Split into 3 columns only from xl: below that the 256px sidebar
           leaves ~700px, i.e. 224px per column — too narrow to read. */}
       <div className="grid items-start gap-4 xl:grid-cols-3">
-        <div className="grid gap-4 lg:col-span-2">
+        <div className="grid gap-4 xl:col-span-2">
           {receivablesCard}
           <Card>
             <CardHeader>

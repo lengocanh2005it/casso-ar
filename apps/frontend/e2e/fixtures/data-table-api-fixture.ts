@@ -79,7 +79,7 @@ const reminderExecutions: ReminderExecution[] = customers.map(
   }),
 );
 
-const authenticatedUser = {
+export const authenticatedUser = {
   id: 'viewport-user',
   email: 'viewport@example.test',
   name: 'Viewport Test User',

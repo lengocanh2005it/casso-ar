@@ -184,6 +184,10 @@ describe('ReportsPage', () => {
     expect(
       screen.getByRole('heading', { name: 'Báo cáo' }),
     ).toBeInTheDocument();
+    // The visible heading, not a screen-reader-only stand-in.
+    expect(
+      screen.getByText('Theo dõi công nợ, tuổi nợ và khả năng thu tiền.'),
+    ).toBeInTheDocument();
   });
 
   it('keeps the page heading when the summary fails to load', async () => {
@@ -202,6 +206,10 @@ describe('ReportsPage', () => {
     );
     expect(
       screen.getByRole('heading', { name: 'Báo cáo' }),
+    ).toBeInTheDocument();
+    // The visible heading, not a screen-reader-only stand-in.
+    expect(
+      screen.getByText('Theo dõi công nợ, tuổi nợ và khả năng thu tiền.'),
     ).toBeInTheDocument();
   });
 

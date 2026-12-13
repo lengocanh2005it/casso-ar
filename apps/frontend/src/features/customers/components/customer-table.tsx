@@ -50,23 +50,27 @@ export function CustomerTable({
     );
   }
 
+  // Cards below lg: beside the sidebar there is too little width for four
+  // columns before that.
   return (
-    <Table className="md:table-fixed">
-      <TableHeader className="max-md:hidden">
+    <Table className="lg:table-fixed">
+      <TableHeader className="max-lg:hidden">
         <TableRow>
-          <TableHead className="md:w-[38%]">Tên khách hàng</TableHead>
-          <TableHead className="md:w-[22%]">Mã số thuế</TableHead>
-          <TableHead className="md:w-[18%]">Điều khoản thanh toán</TableHead>
-          <TableHead className="md:w-[22%]">Ngày tạo</TableHead>
+          <TableHead className="lg:w-[38%]">Tên khách hàng</TableHead>
+          <TableHead className="lg:w-[22%]">Mã số thuế</TableHead>
+          <TableHead className="lg:w-[18%] lg:whitespace-normal">
+            Điều khoản thanh toán
+          </TableHead>
+          <TableHead className="lg:w-[22%]">Ngày tạo</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {customers.map((customer) => (
           <TableRow
             key={customer.id}
-            className="motion-safe:animate-fade-up motion-reduce:animate-none max-md:my-1 max-md:rounded-lg max-md:bg-background max-md:shadow-card max-md:ring-1 max-md:ring-border max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:px-3 max-md:py-2"
+            className="motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:gap-y-1 max-lg:px-3 max-lg:py-2"
           >
-            <TableCell className="max-w-64 md:max-w-none max-md:col-span-2 max-md:col-start-1 max-md:row-start-1 max-md:p-0">
+            <TableCell className="max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-1 max-lg:p-0">
               <div className="flex min-w-0 items-center gap-2">
                 <InitialsAvatar name={customer.name} size="sm" />
                 <Link
@@ -77,22 +81,22 @@ export function CustomerTable({
                 </Link>
               </div>
             </TableCell>
-            <TableCell className="max-w-48 break-words md:max-w-none max-md:col-start-1 max-md:row-start-2 max-md:p-0 max-md:text-xs">
-              <span className="mb-0.5 block text-muted-foreground md:hidden">
+            <TableCell className="max-w-48 break-words lg:max-w-none max-lg:col-start-1 max-lg:row-start-2 max-lg:p-0 max-lg:text-xs">
+              <span className="mb-0.5 block text-muted-foreground lg:hidden">
                 Mã số thuế
               </span>
               {customer.taxCode ?? '—'}
             </TableCell>
-            <TableCell className="max-md:col-start-2 max-md:row-start-2 max-md:p-0 max-md:text-right max-md:text-xs">
-              <span className="mb-0.5 block text-muted-foreground md:hidden">
+            <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:p-0 max-lg:text-right max-lg:text-xs">
+              <span className="mb-0.5 block text-muted-foreground lg:hidden">
                 Điều khoản thanh toán
               </span>
               <Badge variant="outline">
                 {customer.defaultPaymentTermDays} ngày
               </Badge>
             </TableCell>
-            <TableCell className="max-md:col-span-2 max-md:col-start-1 max-md:row-start-3 max-md:p-0 max-md:text-xs max-md:text-muted-foreground">
-              <span className="mr-1 md:hidden">Ngày tạo:</span>
+            <TableCell className="lg:whitespace-normal max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-3 max-lg:p-0 max-lg:text-xs max-lg:text-muted-foreground">
+              <span className="mr-1 lg:hidden">Ngày tạo:</span>
               {formatDateTime(customer.createdAt)}
             </TableCell>
           </TableRow>

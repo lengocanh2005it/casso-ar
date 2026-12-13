@@ -5,6 +5,7 @@ import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/auth-context';
 import { hasPermission } from '@/lib/rbac';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
@@ -74,11 +75,7 @@ export function RemindersPage() {
         description="Tự động gửi email theo nhóm khách hàng và thời hạn thanh toán."
         className="border-success/30"
       >
-        {policiesPending && (
-          <p role="status" aria-live="polite">
-            Đang tải chính sách…
-          </p>
-        )}
+        {policiesPending && <TableSkeleton rows={2} />}
         {policiesError && (
           <div role="alert" className="flex flex-wrap items-center gap-3">
             <p className="text-destructive">Không thể tải chính sách nhắc.</p>
@@ -115,11 +112,7 @@ export function RemindersPage() {
               }
             />
           </div>
-          {executionsQuery.isPending && (
-            <p role="status" aria-live="polite">
-              Đang tải lịch sử thực thi…
-            </p>
-          )}
+          {executionsQuery.isPending && <TableSkeleton rows={3} />}
           {executionsQuery.isError && (
             <div role="alert" className="flex flex-wrap items-center gap-3">
               <p className="text-destructive">

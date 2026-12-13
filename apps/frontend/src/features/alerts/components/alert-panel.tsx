@@ -42,7 +42,6 @@ function AlertRow({ alert }: { alert: AlertDto }) {
 
   const rowClassName = cn(
     'flex min-w-0 flex-1 motion-safe:animate-banner-in items-start gap-2 rounded-md p-3 text-left text-sm transition-[background-color,transform] duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100 pointer-hover:hover:bg-accent active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-    !alert.isRead && 'bg-primary/5',
   );
   const rowContent = (
     <>
@@ -70,7 +69,12 @@ function AlertRow({ alert }: { alert: AlertDto }) {
   );
 
   return (
-    <div className="flex items-start gap-1">
+    <div
+      className={cn(
+        'flex items-start gap-1 rounded-md',
+        !alert.isRead && 'bg-primary/5',
+      )}
+    >
       {route ? (
         <Link to={route} onClick={handleRowClick} className={rowClassName}>
           {rowContent}
