@@ -87,6 +87,7 @@ export function updateWeeklyCollectionReportSettings(
     url: '/api/v1/weekly-collection-reports/settings',
     method: 'PATCH',
     data: input,
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
   });
 }
 

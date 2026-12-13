@@ -172,6 +172,7 @@ export class ConfirmPendingActionUseCase {
       organizationId: action.organizationId,
       receivableId: action.payload.receivableId,
       reminderRuleId: null,
+      copilotDraftId: draft.id,
       minIntervalDays: null,
       executionDate: now,
       sentAt: null,

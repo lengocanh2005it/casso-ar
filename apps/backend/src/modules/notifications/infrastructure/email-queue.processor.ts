@@ -408,7 +408,7 @@ export class EmailQueueProcessor extends WorkerHost {
 
       if (job.name === 'send-weekly-collection-report') {
         const reportData = job.data as WeeklyCollectionReportEmailJob;
-        this.logger.error({
+        this.logger.warn({
           message: `Weekly collection report email job ${job.id ?? 'unknown'} failed permanently after ${job.attemptsMade} attempts`,
           organizationId: reportData.organizationId,
           reportId: reportData.reportId,

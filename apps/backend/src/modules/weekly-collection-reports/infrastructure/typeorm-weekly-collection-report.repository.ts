@@ -75,19 +75,7 @@ const METRICS_SQL = `
         AND re."reminderRuleId" IS NULL
         AND re."sentAt" >= $2
         AND re."sentAt" < $3
-        AND EXISTS (
-          SELECT 1
-            FROM copilot_pending_actions pa
-            JOIN copilot_drafts d
-              ON d.id::text = pa.payload ->> 'draftId'
-             AND d."organizationId" = pa."organizationId"
-           WHERE pa."organizationId" = $1
-             AND pa."actionType" = 'SEND_REMINDER_EMAIL'
-             AND pa.status = 'CONFIRMED'
-             AND pa."resolvedAt" IS NOT NULL
-             AND pa."resolvedAt" <= re."sentAt"
-             AND pa.payload ->> 'receivableId' = re."receivableId"::text
-        )) AS "draftsSent",
+        AND re."copilotDraftId" IS NOT NULL) AS "draftsSent",
     (SELECT COALESCE(SUM("totalAmount"), 0)::text
        FROM payments
       WHERE "organizationId" = $1
@@ -334,28 +322,6 @@ export class TypeOrmWeeklyCollectionReportRepository
     this.assertTenant(organizationId);
     const row = await this.scopedFindOne(
       { id } as FindOptionsWhere<WeeklyCollectionReportOrmEntity>,
-      REPORT_SELECT,
-    );
-    return row
-      ? toDomain({
-          ...row,
-          copilotTurnCount: row.copilotTurnCount,
-          draftsCreated: row.draftsCreated,
-          draftsSent: row.draftsSent,
-          collectedAmount: String(row.collectedAmount),
-          outstandingAmount: String(row.outstandingAmount),
-          exceptionQueueCount: row.exceptionQueueCount,
-        })
-      : null;
-  }
-
-  async findByWeekStart(
-    organizationId: string,
-    weekStart: string,
-  ): Promise<WeeklyCollectionReport | null> {
-    this.assertTenant(organizationId);
-    const row = await this.scopedFindOne(
-      { weekStart } as FindOptionsWhere<WeeklyCollectionReportOrmEntity>,
       REPORT_SELECT,
     );
     return row

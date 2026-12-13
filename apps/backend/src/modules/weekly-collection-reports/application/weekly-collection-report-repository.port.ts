@@ -32,10 +32,6 @@ export interface IWeeklyCollectionReportRepository {
   ): Promise<WeeklyCollectionReportSettings | null>;
   saveSettings(settings: WeeklyCollectionReportSettings): Promise<void>;
   insertIfAbsent(report: WeeklyCollectionReport): Promise<boolean>;
-  findByWeekStart(
-    organizationId: string,
-    weekStart: string,
-  ): Promise<WeeklyCollectionReport | null>;
   findById(
     id: string,
     organizationId: string,

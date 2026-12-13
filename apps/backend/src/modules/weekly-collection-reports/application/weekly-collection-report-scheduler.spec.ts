@@ -1,7 +1,7 @@
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import { Role } from '../../organizations/domain/membership';
+import { WeeklyCollectionReportScheduler } from '../infrastructure/weekly-collection-report-scheduler';
 import { GenerateWeeklyCollectionReportUseCase } from './generate-weekly-collection-report.usecase';
-import { WeeklyCollectionReportScheduler } from './weekly-collection-report-scheduler';
 
 describe('WeeklyCollectionReportScheduler', () => {
   it('runs each organization in a system tenant context', async () => {
@@ -54,5 +54,17 @@ describe('WeeklyCollectionReportScheduler', () => {
 
     await expect(scheduler.scan()).resolves.toBeUndefined();
     expect(generator.generate).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs at 08:00 every Monday in Asia/Ho_Chi_Minh', () => {
+    const cronOptions = Reflect.getMetadata(
+      'SCHEDULE_CRON_OPTIONS',
+      WeeklyCollectionReportScheduler.prototype.scan,
+    );
+
+    expect(cronOptions).toMatchObject({
+      cronTime: '0 8 * * 1',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    });
   });
 });

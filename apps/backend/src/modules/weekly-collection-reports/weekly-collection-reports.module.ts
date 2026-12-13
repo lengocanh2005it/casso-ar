@@ -10,9 +10,9 @@ import { GetWeeklyCollectionReportUseCase } from './application/get-weekly-colle
 import { GetWeeklyCollectionReportSettingsUseCase } from './application/get-weekly-collection-report-settings.usecase';
 import { UpdateWeeklyCollectionReportSettingsUseCase } from './application/update-weekly-collection-report-settings.usecase';
 import { WEEKLY_COLLECTION_REPORT_REPOSITORY } from './application/weekly-collection-report-repository.port';
-import { WeeklyCollectionReportScheduler } from './application/weekly-collection-report-scheduler';
 import { TypeOrmWeeklyCollectionReportRepository } from './infrastructure/typeorm-weekly-collection-report.repository';
 import { WeeklyCollectionReportOrmEntity } from './infrastructure/weekly-collection-report.orm-entity';
+import { WeeklyCollectionReportScheduler } from './infrastructure/weekly-collection-report-scheduler';
 import { WeeklyCollectionReportSettingsOrmEntity } from './infrastructure/weekly-collection-report-settings.orm-entity';
 import { WeeklyCollectionReportsController } from './presentation/weekly-collection-reports.controller';
 

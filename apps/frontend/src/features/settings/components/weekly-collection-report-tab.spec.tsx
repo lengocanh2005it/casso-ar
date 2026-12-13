@@ -5,21 +5,25 @@ import { WeeklyCollectionReportTab } from './weekly-collection-report-tab';
 const {
   useWeeklyCollectionReportSettings,
   useUpdateWeeklyCollectionReportSettings,
+  useAuth,
 } = vi.hoisted(() => ({
   useWeeklyCollectionReportSettings: vi.fn(),
   useUpdateWeeklyCollectionReportSettings: vi.fn(),
+  useAuth: vi.fn(),
 }));
 
 vi.mock('../api/use-settings', () => ({
   useWeeklyCollectionReportSettings,
   useUpdateWeeklyCollectionReportSettings,
 }));
+vi.mock('@/contexts/auth-context', () => ({ useAuth }));
 
 describe('WeeklyCollectionReportTab', () => {
   const update = vi.fn();
 
   beforeEach(() => {
     update.mockReset();
+    useAuth.mockReturnValue({ user: { role: 'FINANCE_MANAGER' } });
     useWeeklyCollectionReportSettings.mockReturnValue({
       data: { enabled: false, inAppEnabled: true, emailEnabled: false },
       isPending: false,
@@ -55,5 +59,13 @@ describe('WeeklyCollectionReportTab', () => {
       inAppEnabled: true,
       emailEnabled: false,
     });
+  });
+
+  it('hides the controls from a role without management permission', () => {
+    useAuth.mockReturnValue({ user: { role: 'ACCOUNTANT' } });
+
+    const { container } = render(<WeeklyCollectionReportTab />);
+
+    expect(container).toBeEmptyDOMElement();
   });
 });

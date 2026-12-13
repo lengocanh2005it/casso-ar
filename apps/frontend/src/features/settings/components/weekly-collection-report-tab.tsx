@@ -1,3 +1,4 @@
+import { Permission } from '@casso-ar/shared-types';
 import { BarChart3 } from 'lucide-react';
 import { SectionHeading } from '@/components/layout/section-heading';
 import { Button } from '@/components/ui/button';
@@ -6,6 +7,8 @@ import { Label } from '@/components/ui/label';
 import { QueryError } from '@/components/ui/query-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { useAuth } from '@/contexts/auth-context';
+import { hasPermission } from '@/lib/rbac';
 import {
   useUpdateWeeklyCollectionReportSettings,
   useWeeklyCollectionReportSettings,
@@ -13,8 +16,15 @@ import {
 import type { WeeklyCollectionReportSettings } from '../types';
 
 export function WeeklyCollectionReportTab() {
+  const { user } = useAuth();
+  const canManage = hasPermission(
+    user?.role ?? null,
+    Permission.COLLECTION_REPORT_MANAGE,
+  );
   const query = useWeeklyCollectionReportSettings();
   const update = useUpdateWeeklyCollectionReportSettings();
+
+  if (!canManage) return null;
 
   if (query.isPending) {
     return <Skeleton className="h-48 w-full" />;

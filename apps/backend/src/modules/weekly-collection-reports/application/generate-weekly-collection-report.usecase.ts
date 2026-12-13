@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { JsonLogger } from '../../../common/observability/json-logger.service';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
-import {
-  type CreateAlertInput,
-  CreateAlertUseCase,
-} from '../../alerts/application/create-alert.usecase';
+import { CreateAlertUseCase } from '../../alerts/application/create-alert.usecase';
 import { AlertType } from '../../alerts/domain/alert';
 import {
   EMAIL_QUEUE_PORT,
@@ -32,10 +30,6 @@ const EMAIL_BACKOFF_DELAY_MS = 5000;
 
 @Injectable()
 export class GenerateWeeklyCollectionReportUseCase {
-  private readonly logger = new Logger(
-    GenerateWeeklyCollectionReportUseCase.name,
-  );
-
   constructor(
     @Inject(WEEKLY_COLLECTION_REPORT_REPOSITORY)
     private readonly reportRepo: IWeeklyCollectionReportRepository,
@@ -46,6 +40,7 @@ export class GenerateWeeklyCollectionReportUseCase {
     @Inject(ORGANIZATION_REPOSITORY)
     private readonly organizationRepo: IOrganizationRepository,
     private readonly tenantContext: TenantContextService,
+    private readonly logger: JsonLogger,
   ) {}
 
   async generate(now = new Date()): Promise<WeeklyCollectionReport | null> {
@@ -70,28 +65,36 @@ export class GenerateWeeklyCollectionReportUseCase {
       createdAt: now,
     });
 
-    const inserted = await this.reportRepo.insertIfAbsent(report);
-    const effectiveReport = inserted
-      ? report
-      : await this.reportRepo.findByWeekStart(organizationId, period.weekStart);
-    if (!effectiveReport) return null;
+    if (!(await this.reportRepo.insertIfAbsent(report))) return null;
     if (
       !settings.enabled ||
       (!settings.inAppEnabled && !settings.emailEnabled)
     ) {
-      return effectiveReport;
+      return report;
     }
 
     const recipients = await this.reportRepo.findRecipients(organizationId);
     if (settings.inAppEnabled) {
-      for (const recipient of recipients) {
-        await this.createAlertSafely({
-          organizationId,
-          userId: recipient.userId,
-          type: AlertType.WEEKLY_COLLECTION_REPORT,
-          entityType: 'weekly_collection_report',
-          entityId: effectiveReport.id,
-        });
+      const results = await Promise.allSettled(
+        recipients.map((recipient) =>
+          this.createAlert.execute({
+            organizationId,
+            userId: recipient.userId,
+            type: AlertType.WEEKLY_COLLECTION_REPORT,
+            entityType: 'weekly_collection_report',
+            entityId: report.id,
+          }),
+        ),
+      );
+      for (const [index, result] of results.entries()) {
+        if (result.status === 'rejected') {
+          this.logDeliveryFailure(
+            'alert',
+            report,
+            recipients[index]?.userId,
+            result.reason,
+          );
+        }
       }
     }
 
@@ -102,68 +105,61 @@ export class GenerateWeeklyCollectionReportUseCase {
       ]);
       if (smtpConfig?.isConnected()) {
         const content = renderWeeklyCollectionReportEmail(
-          effectiveReport,
+          report,
           organization?.name ?? 'Tổ chức',
         );
-        for (const recipient of recipients) {
-          await this.enqueueEmailSafely(
-            effectiveReport,
-            recipient.email,
-            content,
-          );
+        const results = await Promise.allSettled(
+          recipients.map((recipient) =>
+            this.emailQueue.add(
+              'send-weekly-collection-report',
+              {
+                organizationId: report.organizationId,
+                reportId: report.id,
+                to: recipient.email,
+                subject: content.subject,
+                html: content.html,
+                text: content.text,
+              },
+              {
+                jobId: `weekly-collection-report-${report.id}-${recipient.email}-${randomUUID()}`,
+                attempts: EMAIL_ATTEMPTS,
+                backoff: {
+                  type: 'exponential',
+                  delay: EMAIL_BACKOFF_DELAY_MS,
+                },
+              },
+            ),
+          ),
+        );
+        for (const [index, result] of results.entries()) {
+          if (result.status === 'rejected') {
+            this.logDeliveryFailure(
+              'email',
+              report,
+              recipients[index]?.userId,
+              result.reason,
+            );
+          }
         }
       }
     }
 
-    return effectiveReport;
+    return report;
   }
 
-  private async createAlertSafely(input: CreateAlertInput): Promise<void> {
-    try {
-      await this.createAlert.execute(input);
-    } catch (error) {
-      this.logger.error({
-        message: 'Weekly collection report alert delivery failed',
-        organizationId: input.organizationId,
-        userId: input.userId,
-        requestId: `weekly-collection-report:${input.entityId}`,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  private async enqueueEmailSafely(
+  private logDeliveryFailure(
+    channel: 'alert' | 'email',
     report: WeeklyCollectionReport,
-    to: string,
-    content: ReturnType<typeof renderWeeklyCollectionReportEmail>,
-  ): Promise<void> {
-    try {
-      await this.emailQueue.add(
-        'send-weekly-collection-report',
-        {
-          organizationId: report.organizationId,
-          reportId: report.id,
-          to,
-          subject: content.subject,
-          html: content.html,
-          text: content.text,
-        },
-        {
-          jobId: `weekly-collection-report-${report.id}-${to}`,
-          attempts: EMAIL_ATTEMPTS,
-          backoff: { type: 'exponential', delay: EMAIL_BACKOFF_DELAY_MS },
-        },
-      );
-    } catch (error) {
-      this.logger.error({
-        message: 'Weekly collection report email enqueue failed',
-        organizationId: report.organizationId,
-        userId: 'system',
-        requestId: `weekly-collection-report:${report.id}`,
-        reportId: report.id,
-        to,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+    userId: string | undefined,
+    error: unknown,
+  ): void {
+    this.logger.error({
+      message: `Weekly collection report ${channel} delivery failed`,
+      organizationId: report.organizationId,
+      userId: userId ?? 'system',
+      requestId: `weekly-collection-report:${report.id}`,
+      reportId: report.id,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 }

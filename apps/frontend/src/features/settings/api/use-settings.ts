@@ -97,12 +97,12 @@ export function useDeleteSmtpConfig() {
   });
 }
 
-export function useWeeklyCollectionReportSettings(enabled = true) {
+export function useWeeklyCollectionReportSettings() {
   const { user } = useAuth();
   return useQuery({
     queryKey: [...WEEKLY_COLLECTION_REPORT_SETTINGS_KEY, user?.organizationId],
     queryFn: fetchWeeklyCollectionReportSettings,
-    enabled: enabled && Boolean(user?.organizationId),
+    enabled: Boolean(user?.organizationId),
   });
 }
 

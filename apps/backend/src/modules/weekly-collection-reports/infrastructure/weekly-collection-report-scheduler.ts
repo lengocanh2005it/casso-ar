@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import {
@@ -6,13 +6,11 @@ import {
   ORGANIZATION_REPOSITORY,
 } from '../../organizations/application/organization-repository.port';
 import { Role } from '../../organizations/domain/membership';
-import { GenerateWeeklyCollectionReportUseCase } from './generate-weekly-collection-report.usecase';
-import { WEEKLY_COLLECTION_REPORT_TIMEZONE } from './weekly-collection-report-period';
+import { GenerateWeeklyCollectionReportUseCase } from '../application/generate-weekly-collection-report.usecase';
+import { WEEKLY_COLLECTION_REPORT_TIMEZONE } from '../application/weekly-collection-report-period';
 
 @Injectable()
 export class WeeklyCollectionReportScheduler {
-  private readonly logger = new Logger(WeeklyCollectionReportScheduler.name);
-
   constructor(
     private readonly generateReport: GenerateWeeklyCollectionReportUseCase,
     @Inject(ORGANIZATION_REPOSITORY)
@@ -29,14 +27,8 @@ export class WeeklyCollectionReportScheduler {
           { userId: 'system', organizationId, role: Role.OWNER },
           () => this.generateReport.generate(now),
         );
-      } catch (error) {
-        this.logger.error({
-          message: 'Failed to generate weekly collection report',
-          organizationId,
-          userId: 'system',
-          requestId: `weekly-collection-report-scan:${now.toISOString()}`,
-          error: error instanceof Error ? error.message : String(error),
-        });
+      } catch {
+        // The generator logs its own structured failure with tenant context.
       }
     }
   }

@@ -29,7 +29,6 @@ function buildDeps() {
     findSettings: jest.fn().mockResolvedValue(null),
     saveSettings: jest.fn(),
     insertIfAbsent: jest.fn().mockResolvedValue(true),
-    findByWeekStart: jest.fn().mockResolvedValue(null),
     findById: jest.fn(),
   };
   const createAlert = { execute: jest.fn().mockResolvedValue(undefined) };
@@ -50,6 +49,7 @@ function buildDeps() {
     smtpConfigRepo as never,
     organizationRepo as never,
     tenantContext as never,
+    { error: jest.fn(), warn: jest.fn(), log: jest.fn() } as never,
   );
   return {
     useCase,
@@ -128,7 +128,7 @@ describe('GenerateWeeklyCollectionReportUseCase', () => {
     });
   });
 
-  it('repairs deliveries when the report insert loses the weekly idempotency race', async () => {
+  it('does not deliver again when the weekly report already exists', async () => {
     const { useCase, reportRepo, createAlert, emailQueue } = buildDeps();
     reportRepo.findSettings.mockResolvedValue(
       new WeeklyCollectionReportSettings({
@@ -139,24 +139,11 @@ describe('GenerateWeeklyCollectionReportUseCase', () => {
       }),
     );
     reportRepo.insertIfAbsent.mockResolvedValue(false);
-    reportRepo.findByWeekStart.mockResolvedValue(
-      new WeeklyCollectionReport({
-        id: 'existing-report',
-        organizationId: 'org-1',
-        weekStart: '2026-12-07',
-        weekEnd: '2026-12-14',
-        periodFrom: new Date('2026-12-06T17:00:00.000Z'),
-        periodToExclusive: new Date('2026-12-13T17:00:00.000Z'),
-        ...buildMetrics(),
-        createdAt: new Date('2026-12-14T01:00:00.000Z'),
-      }),
-    );
-
     await expect(
       useCase.generate(new Date('2026-12-14T01:00:00.000Z')),
-    ).resolves.toMatchObject({ id: 'existing-report' });
-    expect(createAlert.execute).toHaveBeenCalledTimes(2);
-    expect(emailQueue.add).toHaveBeenCalledTimes(2);
+    ).resolves.toBeNull();
+    expect(createAlert.execute).not.toHaveBeenCalled();
+    expect(emailQueue.add).not.toHaveBeenCalled();
   });
 
   it('keeps the alert when email enqueue fails', async () => {
@@ -175,5 +162,22 @@ describe('GenerateWeeklyCollectionReportUseCase', () => {
       useCase.generate(new Date('2026-12-14T01:00:00.000Z')),
     ).resolves.toBeInstanceOf(WeeklyCollectionReport);
     expect(createAlert.execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not send email without a connected SMTP configuration', async () => {
+    const { useCase, reportRepo, emailQueue, smtpConfigRepo } = buildDeps();
+    reportRepo.findSettings.mockResolvedValue(
+      new WeeklyCollectionReportSettings({
+        organizationId: 'org-1',
+        enabled: true,
+        inAppEnabled: true,
+        emailEnabled: true,
+      }),
+    );
+    smtpConfigRepo.findByOrganizationId.mockResolvedValue(null);
+
+    await useCase.generate(new Date('2026-12-14T01:00:00.000Z'));
+
+    expect(emailQueue.add).not.toHaveBeenCalled();
   });
 });
