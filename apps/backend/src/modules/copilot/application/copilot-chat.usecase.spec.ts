@@ -122,6 +122,7 @@ function buildDeps(overrides: Record<string, unknown> = {}) {
   };
   const pendingActionRepo = {
     create: jest.fn(),
+    findByIds: jest.fn().mockResolvedValue([]),
     findCurrentPending: jest.fn().mockResolvedValue(null),
     findLatestResolved: jest.fn().mockResolvedValue(null),
     ...pendingOverrides
@@ -382,7 +383,9 @@ describe('CopilotChatUseCase', () => {
           id: 'receivable-1',
           organizationId: 'org-1',
           customerId: 'customer-1',
-          invoiceId: 'invoice-1'
+          invoiceId: 'invoice-1',
+          remainingAmount: 8_000_000,
+          dueDate: new Date('2026-08-01T00:00:00Z')
         })
       },
       customerRepo: {
@@ -439,10 +442,136 @@ describe('CopilotChatUseCase', () => {
         draftId: 'draft-1',
         receivableId: 'receivable-1',
         customerName: 'Công ty An Phát',
-        invoiceNumber: 'INV-2026-001'
+        invoiceNumber: 'INV-2026-001',
+        remainingAmount: 8_000_000,
+        dueDate: '2026-08-01T00:00:00.000Z'
       },
       expect.anything()
     );
+  });
+
+  it('collects batch pending actions from prepareBatchReminderDrafts into the turn result (#548)', async () => {
+    const aiProvider = { createChatCompletion: jest.fn() };
+    aiProvider.createChatCompletion
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'call-batch',
+            name: 'prepareBatchReminderDrafts',
+            arguments: { receivableIds: ['rec-1', 'rec-2'] }
+          }
+        ],
+        inputTokens: 10,
+        outputTokens: 5
+      })
+      .mockResolvedValueOnce({
+        content: 'Đã chuẩn bị 2 bản nháp.',
+        toolCalls: [],
+        inputTokens: 10,
+        outputTokens: 5
+      });
+    const action1 = {
+      id: 'action-1',
+      organizationId: 'org-1',
+      conversationId: 'conversation-1',
+      actionType: 'SEND_REMINDER_EMAIL',
+      status: 'PENDING',
+      payload: { draftId: 'draft-1', receivableId: 'rec-1' },
+      createdAt: new Date('2026-12-13T10:00:00Z'),
+      resolvedAt: null,
+      resolvedByUserId: null
+    };
+    const action2 = {
+      ...action1,
+      id: 'action-2',
+      payload: { draftId: 'draft-2', receivableId: 'rec-2' }
+    };
+    const deps = buildDeps({
+      pendingActionRepo: {
+        findByIds: jest.fn().mockResolvedValue([action1, action2])
+      }
+    });
+    const batchTool = {
+      execute: jest.fn().mockResolvedValue({
+        items: [
+          {
+            status: 'created',
+            receivableId: 'rec-1',
+            draftId: 'draft-1',
+            pendingActionId: 'action-1',
+            recipientEmail: 'ap@alpha.vn',
+            subject: 'Nhắc thanh toán',
+            bodyHtml: '<p>Alpha</p>',
+            tone: null,
+            language: null
+          },
+          {
+            status: 'created',
+            receivableId: 'rec-2',
+            draftId: 'draft-2',
+            pendingActionId: 'action-2',
+            recipientEmail: 'ap@beta.vn',
+            subject: 'Nhắc thanh toán',
+            bodyHtml: '<p>Beta</p>',
+            tone: null,
+            language: null
+          }
+        ],
+        created: 2,
+        failed: 0
+      })
+    };
+    const registry = buildRegistry();
+    registry.register({
+      name: 'prepareBatchReminderDrafts',
+      description: 'batch drafts',
+      inputSchema: { type: 'object', properties: {}, required: [] },
+      requiresReminderPermission: true
+    });
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      registry,
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any,
+      deps.receivableRepo as any,
+      deps.customerRepo as any,
+      deps.invoiceRepo as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      batchTool as any
+    );
+
+    const result = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'nhắc tất cả khách quá hạn trên 30 ngày'
+    });
+
+    expect(batchTool.execute).toHaveBeenCalledWith(
+      { receivableIds: ['rec-1', 'rec-2'] },
+      'org-1',
+      'user-1',
+      'conversation-1',
+      { tone: null, language: null }
+    );
+    expect(deps.pendingActionRepo.findByIds).toHaveBeenCalledWith([
+      'action-1',
+      'action-2'
+    ]);
+    expect(result.pendingAction).toBeNull();
+    expect(result.pendingActions).toEqual([action1, action2]);
   });
 
   it('still executes other batched tool calls when the model also calls sendReminderEmail in the same response', async () => {

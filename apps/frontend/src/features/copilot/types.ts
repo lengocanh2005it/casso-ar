@@ -111,10 +111,31 @@ export interface CopilotPendingAction {
   id: string;
   actionType: 'SEND_REMINDER_EMAIL';
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
-  payload: { draftId: string; receivableId: string };
+  payload: {
+    draftId: string;
+    receivableId: string;
+    customerName?: string | null;
+    invoiceNumber?: string | null;
+    remainingAmount?: number;
+    dueDate?: string;
+  };
   receivableLabel: string | null;
   createdAt: string;
   resolvedAt: string | null;
+}
+
+export interface BatchConfirmItemResult {
+  actionId: string;
+  status: 'CONFIRMED' | 'FAILED';
+  reminderExecutionId: string | null;
+  errorCode: string | null;
+  message: string | null;
+}
+
+export interface BatchConfirmResult {
+  results: BatchConfirmItemResult[];
+  succeeded: number;
+  failed: number;
 }
 
 export type CopilotDraftStatus =

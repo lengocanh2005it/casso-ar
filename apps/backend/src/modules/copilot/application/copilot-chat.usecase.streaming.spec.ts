@@ -144,6 +144,7 @@ describe('CopilotChatUseCase.executeStreaming', () => {
         type: 'done',
         message: expect.objectContaining({ content: 'Xin chào' }),
         pendingAction: null,
+        pendingActions: [],
       },
     ]);
     expect(deps.conversationRepo.appendMessage).toHaveBeenCalledWith(
@@ -213,6 +214,7 @@ describe('CopilotChatUseCase.executeStreaming', () => {
         type: 'done',
         message: expect.objectContaining({ content: 'Còn 1000 VND' }),
         pendingAction: null,
+        pendingActions: [],
       },
     ]);
     expect(deps.summaryTool.execute).toHaveBeenCalledWith({ customerId: 'c1' });
@@ -254,6 +256,7 @@ describe('CopilotChatUseCase.executeStreaming', () => {
         type: 'done',
         message: expect.objectContaining({ content: 'Đang', isPartial: true }),
         pendingAction: null,
+        pendingActions: [],
       },
     ]);
     expect(deps.conversationRepo.appendMessage).toHaveBeenCalledWith(

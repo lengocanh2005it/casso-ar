@@ -94,7 +94,7 @@ describe('UpdateCopilotDraftUseCase', () => {
     });
   });
 
-  it('rejects editing a PENDING draft with CONFLICT', async () => {
+  it('allows editing a PENDING draft so the batch confirmation screen can revise it before sending (#548)', async () => {
     const deps = buildDeps({
       latestAction: {
         id: 'action-1',
@@ -115,10 +115,18 @@ describe('UpdateCopilotDraftUseCase', () => {
       deps.dataSource as never,
     );
 
-    await expect(
-      useCase.execute({ id: 'draft-1', subject: 'x' }),
-    ).rejects.toMatchObject({ errorCode: ErrorCode.CONFLICT });
-    expect(deps.draftRepo.save).not.toHaveBeenCalled();
+    const result = await useCase.execute({ id: 'draft-1', subject: 'x' });
+
+    expect(deps.draftRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'draft-1', subject: 'x' }),
+      {},
+    );
+    expect(result).toMatchObject({
+      id: 'draft-1',
+      subject: 'x',
+      status: 'PENDING',
+      pendingActionId: 'action-1',
+    });
   });
 
   it('throws NOT_FOUND when the draft belongs to another user', async () => {

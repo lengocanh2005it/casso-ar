@@ -169,6 +169,8 @@ describe('ReopenCopilotDraftUseCase', () => {
       organizationId: 'org-1',
       customerId: 'customer-1',
       invoiceId: 'invoice-1',
+      remainingAmount: 8_000_000,
+      dueDate: new Date('2026-08-01T00:00:00Z'),
     });
     deps.customerRepo.findById.mockResolvedValue({
       organizationId: 'org-1',
@@ -198,6 +200,8 @@ describe('ReopenCopilotDraftUseCase', () => {
         receivableId: 'rec-1',
         customerName: 'Công ty An Phát',
         invoiceNumber: 'INV-2026-001',
+        remainingAmount: 8_000_000,
+        dueDate: '2026-08-01T00:00:00.000Z',
       },
       {},
     );

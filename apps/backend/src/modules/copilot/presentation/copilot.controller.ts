@@ -35,6 +35,7 @@ import { RequirePermission } from '../../../common/rbac/require-permission.decor
 import { ApiErrorResponse } from '../../../common/swagger/api-error-response.decorator';
 import { ApiIdempotencyKey } from '../../../common/swagger/api-idempotency-key.decorator';
 import { successResponseSchema } from '../../../common/swagger/success-response-schema';
+import { BatchConfirmPendingActionsUseCase } from '../application/batch-confirm-pending-actions.usecase';
 import { CancelPendingActionUseCase } from '../application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from '../application/confirm-pending-action.usecase';
 import { CopilotChatUseCase } from '../application/copilot-chat.usecase';
@@ -51,6 +52,10 @@ import { RegenerateCopilotDraftUseCase } from '../application/regenerate-copilot
 import { ReopenCopilotDraftUseCase } from '../application/reopen-copilot-draft.usecase';
 import { UpdateCopilotDraftUseCase } from '../application/update-copilot-draft.usecase';
 import { CopilotRateLimitGuard } from './copilot-rate-limit.guard';
+import {
+  BatchConfirmActionsDto,
+  BatchConfirmPendingActionsResponseDto,
+} from './dto/batch-confirm-actions.dto';
 import { CopilotDraftsQueryDto } from './dto/copilot-drafts-query.dto';
 import {
   CopilotChatResponseDto,
@@ -105,6 +110,8 @@ export class CopilotController {
     private readonly recordGuidedEventUseCase?: RecordGuidedEventUseCase,
     @Optional()
     private readonly createGuidedReminderDraftUseCase?: CreateGuidedReminderDraftUseCase,
+    @Optional()
+    private readonly batchConfirmPendingActionsUseCase?: BatchConfirmPendingActionsUseCase,
   ) {}
 
   @Get('guided/customers')
@@ -219,9 +226,11 @@ export class CopilotController {
           conversationId,
           ...dto,
         });
+        const pendingAction = toCopilotPendingActionDto(result.pendingAction);
         return {
           message: toCopilotMessageDto(result.message),
-          pendingAction: toCopilotPendingActionDto(result.pendingAction),
+          pendingAction,
+          pendingActions: [pendingAction],
         };
       },
     );
@@ -454,6 +463,9 @@ export class CopilotController {
           pendingAction: result.pendingAction
             ? toCopilotPendingActionDto(result.pendingAction)
             : null,
+          pendingActions: (result.pendingActions ?? []).map(
+            toCopilotPendingActionDto,
+          ),
         };
       },
     );
@@ -547,6 +559,9 @@ export class CopilotController {
                 pendingAction: event.pendingAction
                   ? toCopilotPendingActionDto(event.pendingAction)
                   : null,
+                pendingActions: (event.pendingActions ?? []).map(
+                  toCopilotPendingActionDto,
+                ),
               };
             }
             if (event.type === 'error') {
@@ -576,6 +591,42 @@ export class CopilotController {
 
     writeEvent('done', payload);
     response.end();
+  }
+
+  @Post('actions/batch-confirm')
+  @ApiOperation({ summary: 'Confirm a batch of pending Copilot actions' })
+  @ApiIdempotencyKey()
+  @ApiCreatedResponse({ type: BatchConfirmPendingActionsResponseDto })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+    ErrorCode.IDEMPOTENCY_KEY_REUSED,
+  )
+  @RequirePermission(Permission.REMINDER_SEND_MANUAL)
+  async batchConfirm(
+    @Body() dto: BatchConfirmActionsDto,
+    @Req() req: Request,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ) {
+    const user = req.user as AuthenticatedUser;
+    return this.idempotency.execute(
+      'POST /copilot/actions/batch-confirm',
+      idempotencyKey,
+      dto,
+      async () => {
+        if (!this.batchConfirmPendingActionsUseCase)
+          throw new AppError(
+            ErrorCode.INTERNAL_SERVER_ERROR,
+            'Xác nhận gửi hàng loạt chưa được cấu hình.',
+          );
+        return this.batchConfirmPendingActionsUseCase.execute(
+          dto.actionIds,
+          user.userId,
+        );
+      },
+    );
   }
 
   @Post('actions/:actionId/confirm')

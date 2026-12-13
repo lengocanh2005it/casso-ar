@@ -86,10 +86,14 @@ import { GetExceptionQueueItemsTool } from './tools/get-exception-queue-items.to
 import { GetPaymentHistoryTool } from './tools/get-payment-history.tool';
 import { GetReceivableCombinationSuggestionsTool } from './tools/get-receivable-combination-suggestions.tool';
 import { GetReceivableSummaryTool } from './tools/get-receivable-summary.tool';
+import {
+  type PrepareBatchReminderDraftsResult,
+  PrepareBatchReminderDraftsTool
+} from './tools/prepare-batch-reminder-drafts.tool';
 import { RankReceivablesByRiskTool } from './tools/rank-receivables-by-risk.tool';
 import { SendReminderEmailTool } from './tools/send-reminder-email.tool';
 
-const PROMPT_VERSION = 'copilot-v9';
+const PROMPT_VERSION = 'copilot-v10';
 const MODEL_CALL_TIMEOUT_MS = 15_000;
 const MODEL_CALL_RETRY_BACKOFF_MS = 500;
 const MAX_OUTPUT_TOKENS = 2048;
@@ -142,6 +146,7 @@ export const SYSTEM_PROMPT = [
   `When looking up overdue receivables with findOverdueReceivables: if 0 items are returned, explain in Vietnamese that no matching overdue receivable was found and do not call draftReminderEmail; if exactly 1 item is returned and hasMore is false, you may proceed to draft the reminder email; if multiple items are returned, present only the returned items so the user can choose. Write each receivable on exactly ONE line: the 1-based position, then the customer name, then these labels with their values in this order, separated by " - ": "${COPILOT_RECEIVABLE_FIELDS.invoice}", "${COPILOT_RECEIVABLE_FIELDS.amount}", "${COPILOT_RECEIVABLE_FIELDS.due}". Never split a receivable across lines, never rename or drop those labels, and never copy the label words themselves into the output. Example: "1. Công ty TNHH Dược phẩm Tâm An - ${COPILOT_RECEIVABLE_FIELDS.invoice} HD-2026-0037 - ${COPILOT_RECEIVABLE_FIELDS.amount} 13000000 VNĐ - ${COPILOT_RECEIVABLE_FIELDS.due} 29/04/2026". Use "${COPILOT_NO_INVOICE_LABEL}" when the invoice number is null. List at most the returned 10 overdue receivables. If hasMore is true, say more results are available and invite the user to say "xem tiếp"; do not state an exact total.`,
   'Paging is mandatory: when the user asks to continue ("xem tiếp", "tiếp", "xem thêm", or any equivalent) after a findOverdueReceivables result with hasMore true, you MUST call findOverdueReceivables again, passing the nextCursor from the most recent tool result. Never answer a continuation request by repeating, summarizing, or reformatting rows that are already in the conversation — a reply without a fresh tool call is always wrong for a continuation request. If the user does not ask to continue, answer from the data already available and do not call the tool again.',
   'If hasMore is true, do not infer that the visible rows are the only matches or draft/send a reminder until the user selects one. Never show the cursor or internal IDs. Never display internal UUIDs (like receivableId or customerId) in user-facing text.',
+  'When the user explicitly asks to remind a group of overdue receivables (for example "nhắc tất cả khách quá hạn trên 30 ngày" or "gửi nhắc cho các khoản quá hạn"), do not ask them to pick one receivable: call findOverdueReceivables with minDaysOverdue set to the requested threshold in days (omit it when no threshold is mentioned) and limit 10, then call prepareBatchReminderDrafts with the returned receivableIds (at most 10). That tool creates one draft and one send proposal per successful item and sends nothing; the user confirms on the common confirmation screen. Then summarize in Vietnamese how many drafts were prepared, name any items it could not prepare with the returned reason, and if the findOverdue result hasMore is true mention that more overdue receivables remain beyond this batch. Never show receivableIds. For a single reminder, keep using draftReminderEmail then sendReminderEmail.',
   'You have neither permission nor tools to write off receivables, allocate payments, or handle disputes — if the user asks, direct them to the standard interface. Reading the Exception Queue is not allocating money; never propose a match, allocation, skip or prepaid action from Copilot.',
   'When the user asks to explain ("giải thích") a specific item shown in an insight card (overdue, risk, or unusual payment), call the source read tool again in this same turn — findOverdueReceivables for an overdue item, rankReceivablesByRisk for a risk item, and flagUnusualPaymentPatterns for an unusual-payment item — searching by the customer or invoice in the question where the tool supports search and, for unusual payments, matching the finding by the figures named in the question, and answer in Vietnamese only from that fresh result with the concrete reason (days overdue and due date, the returned risk reasons, or the concrete unusual-payment figures). Never explain from tool output already in the conversation alone, and never invent a reason when the fresh result is empty or errors; use the standard response for that card type instead. If the question states overdue days recorded on the card, the fresh tool dueDate is authoritative: recompute the days overdue from that dueDate in Asia/Ho_Chi_Minh calendar days and never repeat a stale card figure that disagrees. Never call a write tool for an explanation.'
 ].join(' ');
@@ -156,6 +161,7 @@ export interface CopilotChatInput {
 export interface CopilotChatResult {
   message: CopilotMessageRecord;
   pendingAction: CopilotPendingAction | null;
+  pendingActions: CopilotPendingAction[];
 }
 
 export type CopilotStreamEvent =
@@ -165,6 +171,7 @@ export type CopilotStreamEvent =
       type: 'done';
       message: CopilotMessageRecord;
       pendingAction: CopilotPendingAction | null;
+      pendingActions: CopilotPendingAction[];
     }
   | { type: 'error'; errorCode: ErrorCode; message: string };
 
@@ -240,6 +247,16 @@ function isValidOverdueCursor(
   );
 }
 
+// A batch turn always reports through pendingActions with no singular
+// pendingAction, even for one created item, so the frontend routes it to the
+// batch confirmation screen (full fields + edit) instead of the single card.
+function batchPendingView(actions: CopilotPendingAction[]): {
+  pendingAction: CopilotPendingAction | null;
+  pendingActions: CopilotPendingAction[];
+} {
+  return { pendingAction: null, pendingActions: actions };
+}
+
 function isDraftReminderEmailResult(
   name: string,
   result: unknown
@@ -286,7 +303,8 @@ export class CopilotChatUseCase {
     private readonly getCashFlowSnapshotTool?: GetCashFlowSnapshotTool,
     private readonly getExceptionQueueItemsTool?: GetExceptionQueueItemsTool,
     private readonly getReceivableCombinationSuggestionsTool?: GetReceivableCombinationSuggestionsTool,
-    private readonly flagUnusualPaymentPatternsTool?: FlagUnusualPaymentPatternsTool
+    private readonly flagUnusualPaymentPatternsTool?: FlagUnusualPaymentPatternsTool,
+    private readonly prepareBatchReminderDraftsTool?: PrepareBatchReminderDraftsTool
   ) {}
 
   private enrichPendingActionPayload(
@@ -400,7 +418,8 @@ export class CopilotChatUseCase {
     organizationId: string,
     userId: string,
     allowedToolNames: ReadonlySet<string>,
-    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null }
+    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null },
+    conversationId?: string
   ): Promise<unknown> {
     // A provider can echo a function name that was never advertised for this
     // role; refusing here keeps the gate in getTools authoritative.
@@ -449,7 +468,8 @@ export class CopilotChatUseCase {
           search,
           limit,
           cursor,
-          sortBy
+          sortBy,
+          minDaysOverdue: input.minDaysOverdue as number | undefined
         });
       }
       case RankReceivablesByRiskTool.NAME: {
@@ -547,6 +567,37 @@ export class CopilotChatUseCase {
           organizationId,
           userId
         );
+      case PrepareBatchReminderDraftsTool.NAME: {
+        if (!this.prepareBatchReminderDraftsTool) {
+          throw new AppError(
+            ErrorCode.INTERNAL_SERVER_ERROR,
+            'Công cụ soạn nháp hàng loạt không khả dụng.'
+          );
+        }
+        if (!conversationId) {
+          throw new AppError(
+            ErrorCode.VALIDATION_ERROR,
+            'prepareBatchReminderDrafts cần conversationId.'
+          );
+        }
+        const receivableIds = input.receivableIds;
+        if (
+          !Array.isArray(receivableIds) ||
+          receivableIds.some((id) => typeof id !== 'string' || id.length === 0)
+        ) {
+          throw new AppError(
+            ErrorCode.VALIDATION_ERROR,
+            'receivableIds phải là mảng các khoản phải thu.'
+          );
+        }
+        return this.prepareBatchReminderDraftsTool.execute(
+          { receivableIds: receivableIds as string[] },
+          organizationId,
+          userId,
+          conversationId,
+          draftChoice
+        );
+      }
       case SendReminderEmailTool.NAME:
         throw new AppError(
           ErrorCode.VALIDATION_ERROR,
@@ -569,7 +620,8 @@ export class CopilotChatUseCase {
     organizationId: string,
     userId: string,
     allowedToolNames: ReadonlySet<string>,
-    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null }
+    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null },
+    conversationId?: string
   ): Promise<Map<string, unknown>> {
     const batchedResults = await Promise.all(
       calls
@@ -582,7 +634,8 @@ export class CopilotChatUseCase {
             organizationId,
             userId,
             allowedToolNames,
-            draftChoice
+            draftChoice,
+            conversationId
           ).catch(() => null)
         }))
     );
@@ -655,6 +708,40 @@ export class CopilotChatUseCase {
         input: call.arguments,
         output: toolResult?.result ?? null
       });
+    }
+  }
+
+  // prepareBatchReminderDrafts creates its pending actions inside the tool
+  // (one per prepared draft); collect them here so the turn result can carry
+  // the whole batch to the common confirmation screen.
+  private async collectBatchPendingActions(
+    calls: AIToolCall[],
+    toolResults: Array<{ id: string; result: unknown }>,
+    acc: CopilotPendingAction[]
+  ): Promise<void> {
+    for (const call of calls) {
+      if (call.name !== PrepareBatchReminderDraftsTool.NAME) continue;
+      const result = toolResults.find((r) => r.id === call.id)?.result;
+      if (
+        !result ||
+        typeof result !== 'object' ||
+        !('items' in result) ||
+        !Array.isArray((result as PrepareBatchReminderDraftsResult).items)
+      ) {
+        continue;
+      }
+      const createdIds = (
+        result as PrepareBatchReminderDraftsResult
+      ).items.flatMap((item) =>
+        item.status === 'created' ? [item.pendingActionId] : []
+      );
+      if (createdIds.length === 0) continue;
+      const actions = await this.pendingActionRepo.findByIds(createdIds);
+      const byId = new Map(actions.map((action) => [action.id, action]));
+      for (const id of createdIds) {
+        const action = byId.get(id);
+        if (action) acc.push(action);
+      }
     }
   }
 
@@ -1071,6 +1158,7 @@ export class CopilotChatUseCase {
     // nextCursor) exists only in this history. Without it "xem tiếp" restarts
     // from page one.
     const readToolCalls: ToolCallRecord[] = [];
+    const batchPendingActions: CopilotPendingAction[] = [];
 
     for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration += 1) {
       const response = await this.callModelWithRetry(
@@ -1090,7 +1178,8 @@ export class CopilotChatUseCase {
           user.organizationId,
           user.userId,
           allowedToolNames,
-          draftChoice
+          draftChoice,
+          input.conversationId
         );
         const payload = await this.enrichPendingActionPayload(
           draftId,
@@ -1122,7 +1211,11 @@ export class CopilotChatUseCase {
           }
         );
         this.triggerConversationSummaryMaintenance(input.conversationId);
-        return { message: saved, pendingAction };
+        return {
+          message: saved,
+          pendingAction,
+          pendingActions: [pendingAction]
+        };
       }
 
       if (response.toolCalls.length === 0) {
@@ -1137,7 +1230,7 @@ export class CopilotChatUseCase {
           createdAt: new Date()
         });
         this.triggerConversationSummaryMaintenance(input.conversationId);
-        return { message: saved, pendingAction: null };
+        return { message: saved, ...batchPendingView(batchPendingActions) };
       }
 
       const toolResults = await Promise.all(
@@ -1149,7 +1242,8 @@ export class CopilotChatUseCase {
             user.organizationId,
             user.userId,
             allowedToolNames,
-            draftChoice
+            draftChoice,
+            input.conversationId
           ).catch((error: unknown) => {
             this.logger.error({
               message: 'Copilot tool call failed',
@@ -1164,6 +1258,11 @@ export class CopilotChatUseCase {
       );
       this.trackDraftToolCalls(response.toolCalls, toolResults, draftToolCalls);
       this.trackReadToolCalls(response.toolCalls, toolResults, readToolCalls);
+      await this.collectBatchPendingActions(
+        response.toolCalls,
+        toolResults,
+        batchPendingActions
+      );
       messages.push({
         role: 'assistant',
         content: response.content,
@@ -1231,6 +1330,7 @@ export class CopilotChatUseCase {
       const allowedToolNames = new Set(tools.map((tool) => tool.function.name));
       const draftToolCalls: ToolCallRecord[] = [];
       const readToolCalls: ToolCallRecord[] = [];
+      const batchPendingActions: CopilotPendingAction[] = [];
 
       for (
         let iteration = 0;
@@ -1266,7 +1366,11 @@ export class CopilotChatUseCase {
               createdAt: new Date(),
               isPartial: true
             });
-            yield { type: 'done', message: saved, pendingAction: null };
+            yield {
+              type: 'done',
+              message: saved,
+              ...batchPendingView(batchPendingActions)
+            };
           }
           return;
         }
@@ -1285,7 +1389,8 @@ export class CopilotChatUseCase {
             user.organizationId,
             user.userId,
             allowedToolNames,
-            draftChoice
+            draftChoice,
+            input.conversationId
           );
           const payload = await this.enrichPendingActionPayload(
             draftId,
@@ -1317,7 +1422,12 @@ export class CopilotChatUseCase {
             }
           );
           this.triggerConversationSummaryMaintenance(input.conversationId);
-          yield { type: 'done', message: saved, pendingAction };
+          yield {
+            type: 'done',
+            message: saved,
+            pendingAction,
+            pendingActions: [pendingAction]
+          };
           return;
         }
 
@@ -1333,7 +1443,11 @@ export class CopilotChatUseCase {
             createdAt: new Date()
           });
           this.triggerConversationSummaryMaintenance(input.conversationId);
-          yield { type: 'done', message: saved, pendingAction: null };
+          yield {
+            type: 'done',
+            message: saved,
+            ...batchPendingView(batchPendingActions)
+          };
           return;
         }
 
@@ -1346,7 +1460,8 @@ export class CopilotChatUseCase {
               user.organizationId,
               user.userId,
               allowedToolNames,
-              draftChoice
+              draftChoice,
+              input.conversationId
             ).catch((error: unknown) => {
               this.logger.error({
                 message: 'Copilot tool call failed',
@@ -1361,6 +1476,11 @@ export class CopilotChatUseCase {
         );
         this.trackDraftToolCalls(toolCalls, toolResults, draftToolCalls);
         this.trackReadToolCalls(toolCalls, toolResults, readToolCalls);
+        await this.collectBatchPendingActions(
+          toolCalls,
+          toolResults,
+          batchPendingActions
+        );
         messages.push({
           role: 'assistant',
           content: content || null,

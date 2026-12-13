@@ -27,6 +27,7 @@ export class GetCopilotConversationMessagesUseCase {
   async execute(conversationId: string): Promise<{
     messages: CopilotMessageRecord[];
     pendingAction: CopilotPendingAction | null;
+    pendingActions: CopilotPendingAction[];
   }> {
     const user = this.tenantContext.getCurrentUser();
     if (!user) {
@@ -45,23 +46,32 @@ export class GetCopilotConversationMessagesUseCase {
         'Bạn không có quyền truy cập cuộc hội thoại này.',
       );
     }
-    const pendingAction =
-      await this.pendingActionRepo.findCurrentPending(conversationId);
-    if (
-      pendingAction &&
-      Date.now() - pendingAction.createdAt.getTime() >
+    const pendings =
+      await this.pendingActionRepo.findCurrentPendings(conversationId);
+    const now = Date.now();
+    const live: CopilotPendingAction[] = [];
+    let expiredAny = false;
+    for (const pending of pendings) {
+      if (
+        now - pending.createdAt.getTime() >
         PENDING_ACTION_EXPIRY_MINUTES * 60 * 1000
-    ) {
-      await this.pendingActionRepo.markExpired(pendingAction.id);
-      return {
-        messages: await this.conversationRepo.listMessages(conversationId),
-        pendingAction:
-          await this.pendingActionRepo.findLatestResolved(conversationId),
-      };
+      ) {
+        await this.pendingActionRepo.markExpired(pending.id);
+        expiredAny = true;
+      } else {
+        live.push(pending);
+      }
+    }
+    const messages = await this.conversationRepo.listMessages(conversationId);
+    if (live.length > 0) {
+      return { messages, pendingAction: live[0], pendingActions: live };
     }
     return {
-      messages: await this.conversationRepo.listMessages(conversationId),
-      pendingAction,
+      messages,
+      pendingAction: expiredAny
+        ? await this.pendingActionRepo.findLatestResolved(conversationId)
+        : null,
+      pendingActions: [],
     };
   }
 }
