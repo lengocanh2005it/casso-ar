@@ -227,7 +227,7 @@ export function ExceptionsPage() {
                   // Below lg: [☐] payer ........ amount / content / date · score · Xử lý
                   <TableRow
                     key={row.transaction.id}
-                    className="motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-0.5 max-lg:px-2 max-lg:py-1"
+                    className="motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-0 max-lg:px-2 max-lg:py-1"
                   >
                     <TableCell
                       className="max-lg:col-start-1 max-lg:row-span-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0"
@@ -305,8 +305,8 @@ export function ExceptionsPage() {
                     <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-lg:col-start-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0">
                       {formatVND(row.transaction.amount)}
                     </TableCell>
-                    <TableCell className="lg:max-xl:hidden max-lg:col-start-2 max-lg:row-start-3 max-lg:justify-self-end max-lg:p-0">
-                      <div className="flex flex-col items-start gap-1 max-lg:flex-row max-lg:items-center">
+                    <TableCell className="lg:max-xl:hidden max-lg:col-start-3 max-lg:row-start-1 max-lg:self-start max-lg:justify-self-end max-lg:p-0 max-lg:pt-6">
+                      <div className="flex flex-col items-start gap-1 max-lg:items-end">
                         {row.topCandidate ? (
                           <Badge variant="outline">
                             {row.topCandidate.totalScore}/100

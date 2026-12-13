@@ -31,7 +31,7 @@ import type { Receivable } from '../types';
 //       INV-001 / Khoản phải thu        Đang thu
 //       29/04/2026  Quá hạn
 const MOBILE_ROW =
-  'motion-safe:animate-fade-up motion-reduce:animate-none max-md:my-1 max-md:rounded-lg max-md:border max-md:bg-background max-md:shadow-card max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-2 max-md:py-3';
+  'motion-safe:animate-fade-up motion-reduce:animate-none max-md:my-1 max-md:rounded-lg max-md:border max-md:bg-background max-md:shadow-card max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-2 max-md:py-3';
 
 export function ReceivableTable({
   receivables,
@@ -175,8 +175,8 @@ export function ReceivableTable({
                   )}
                 </div>
               </TableCell>
-              <TableCell className="max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:justify-self-end max-md:p-0">
-                <div className="flex flex-wrap gap-2 max-md:justify-end">
+              <TableCell className="max-md:col-start-3 max-md:row-start-2 max-md:justify-self-end max-md:p-0">
+                <div className="flex gap-2 max-md:flex-col max-md:items-end max-md:gap-0.5">
                   <ReceivableStatusBadge status={receivable.status} />
                   {receivable.isDisputed && (
                     <Badge variant="outline">Tranh chấp</Badge>

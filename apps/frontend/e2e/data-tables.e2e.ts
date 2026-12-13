@@ -10,6 +10,7 @@ import {
   assertHitTestable,
   assertMinTapTarget,
   assertNoHorizontalScroll,
+  assertRowCellsDoNotOverlap,
   assertRowHeightAtMost,
   assertTextInsideContainer,
   openRoute,
@@ -179,6 +180,49 @@ test.describe('data tables', () => {
     });
   }
 
+  for (const path of ['/receivables', '/exceptions']) {
+    test(`${path} rows never draw one cell over another`, async ({ page }) => {
+      await openDataTable(page, path);
+      await assertRowCellsDoNotOverlap(page, TABLE_ROWS);
+    });
+  }
+
+  test('receivable detail tabs keep every label whole', async ({ page }) => {
+    await installDataTableApiFixture(page);
+    await page.route('**/api/v1/receivables/viewport-receivable-1', (route) =>
+      route.fulfill({
+        json: {
+          id: 'viewport-receivable-1',
+          customerId: 'viewport-customer-1',
+          customerName: LONG_CUSTOMER_NAMES[0],
+          invoiceId: null,
+          invoiceNumber: 'HD-2026-0051',
+          originalAmount: 1_000_000,
+          paidAmount: 0,
+          remainingAmount: 1_000_000,
+          dueDate: '2026-10-20',
+          status: 'OPEN',
+          isDisputed: false,
+          disputeId: null,
+          isOverdue: false,
+          salesRepresentativeId: null,
+          createdAt: '2026-10-01T00:00:00.000Z',
+          closedAt: null,
+          allocations: [],
+        },
+      }),
+    );
+    await openRoute(page, '/receivables/viewport-receivable-1', '[role="tab"]');
+    const clipped = await page
+      .getByRole('tab')
+      .evaluateAll((tabs) =>
+        tabs
+          .filter((tab) => tab.scrollWidth > tab.clientWidth + 1)
+          .map((tab) => tab.textContent),
+      );
+    expect(clipped).toEqual([]);
+  });
+
   test('customers table clips and reveals the full long name', async ({
     page,
     viewport,
@@ -286,7 +330,7 @@ test.describe('data tables', () => {
         return box ? box.x + box.width : Number.MAX_SAFE_INTEGER;
       })
       .toBeLessThanOrEqual(viewport?.width ?? 0);
-    await assertMinTapTarget(page, 'a:text-is("VIEW-1")', 24);
+    await assertMinTapTarget(page, 'a:text-is("HD-2026-0051")', 24);
     await assertMinTapTarget(page, 'a:text-is("Hoạt động khác")', 24);
     await assertNoHorizontalScroll(page);
   });
