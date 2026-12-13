@@ -37,6 +37,7 @@ import type { TrendMonths } from '@/features/reports/types';
 import { breakableAmount, formatVND } from '@/lib/format';
 import { hasPermission } from '@/lib/rbac';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
+import { cn } from '@/lib/utils';
 import { useOrganizationActivity } from '../api/use-organization-activity';
 import { GettingStartedCard } from '../components/getting-started-card';
 import { OverdueDonutChart } from '../components/overdue-donut-chart';
@@ -92,6 +93,10 @@ export function DashboardPage() {
   }
 
   const pendingCount = reviewCountQuery.data ?? 0;
+  const canReconcile = hasPermission(
+    user?.role ?? null,
+    Permission.PAYMENT_ALLOCATE,
+  );
   // Nothing owed, no overdue customers and no activity yet: the org has not
   // imported anything, so point at the first steps instead of empty charts.
   // Only for roles that can act on the steps (FE rule: hide, never disable).
@@ -128,6 +133,7 @@ export function DashboardPage() {
             user?.role ?? null,
             Permission.BANK_CONNECTION_MANAGE,
           )}
+          canReconcile={canReconcile}
         />
       )}
 
@@ -153,7 +159,15 @@ export function DashboardPage() {
         />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div
+            className={cn(
+              'grid gap-3 sm:grid-cols-2',
+              canReconcile
+                ? 'xl:grid-cols-4'
+                : // Three cards: the odd one fills its row until there is room.
+                  'sm:max-xl:[&>*:last-child]:col-span-2 xl:grid-cols-3',
+            )}
+          >
             <MetricCard
               label="Tổng công nợ còn lại"
               description="Tất cả công nợ chưa thanh toán"
@@ -181,14 +195,16 @@ export function DashboardPage() {
               empty={summaryQuery.data.totalOutstanding === '0'}
               className="animate-fade-up motion-reduce:animate-none [animation-delay:80ms]"
             />
-            <MetricCard
-              label="Cần đối soát"
-              description="Giao dịch ngân hàng chờ đối chiếu"
-              value={String(pendingCount)}
-              icon={FileSearch}
-              variant="success"
-              className="animate-fade-up motion-reduce:animate-none [animation-delay:120ms]"
-            />
+            {canReconcile && (
+              <MetricCard
+                label="Cần đối soát"
+                description="Giao dịch ngân hàng chờ đối chiếu"
+                value={String(pendingCount)}
+                icon={FileSearch}
+                variant="success"
+                className="animate-fade-up motion-reduce:animate-none [animation-delay:120ms]"
+              />
+            )}
           </div>
 
           <div className="grid gap-3 xl:grid-cols-[1.25fr_0.75fr]">

@@ -64,6 +64,22 @@ describe('Sidebar', () => {
     expect(screen.getByText('Lịch sử công nợ')).toBeInTheDocument();
   });
 
+  it.each([
+    ['FINANCE_MANAGER', ['Kết nối ngân hàng', 'Xử lý ngoại lệ'], []],
+    ['ACCOUNTANT', ['Xử lý ngoại lệ'], ['Kết nối ngân hàng']],
+    ['SALES_REP', [], ['Kết nối ngân hàng', 'Xử lý ngoại lệ']],
+    ['VIEWER', [], ['Kết nối ngân hàng', 'Xử lý ngoại lệ']],
+  ])('links %s only to pages the API lets them open', (role, shown, hidden) => {
+    renderSidebar(role);
+
+    for (const name of shown) {
+      expect(screen.getByRole('link', { name })).toBeInTheDocument();
+    }
+    for (const name of hidden) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+    }
+  });
+
   it.each(['ACCOUNTANT', 'SALES_REP'])(
     'hides the receivable balance history entry from %s',
     (role) => {

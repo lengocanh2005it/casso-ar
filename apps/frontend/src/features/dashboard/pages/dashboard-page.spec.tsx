@@ -101,7 +101,7 @@ describe('DashboardPage', () => {
   });
 
   it('shows KPI cards, the pending-review banner, and top overdue customers once data loads', async () => {
-    mockApi();
+    mockApi(summaryData, 'OWNER');
 
     renderPage();
 
@@ -171,6 +171,38 @@ describe('DashboardPage', () => {
     overdueRate: 0,
     topOverdueCustomers: [],
   };
+
+  it.each(['SALES_REP', 'VIEWER'])(
+    'leaves reconciliation out for %s, who may not read pending transactions',
+    async (role) => {
+      apiRequest.mockClear();
+      mockApi(summaryData, role);
+
+      renderPage();
+
+      expect(await screen.findByText('100.000.000 ₫')).toBeInTheDocument();
+      expect(screen.queryByText('Cần đối soát')).not.toBeInTheDocument();
+      expect(apiRequest).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: '/api/v1/bank-transactions/pending-review-count',
+        }),
+      );
+    },
+  );
+
+  it('gives a sales rep only the getting-started step they can take', async () => {
+    mockApi(newOrgSummary, 'SALES_REP');
+
+    renderPage();
+
+    expect(
+      await screen.findByRole('link', { name: /Nhập hóa đơn từ file/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Đối soát tiền về/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Còn một bước/)).toBeInTheDocument();
+  });
 
   it('hides the getting-started steps from roles that cannot import', async () => {
     mockApi(newOrgSummary, 'VIEWER');
@@ -275,7 +307,11 @@ describe('DashboardPage', () => {
   });
 
   it('surfaces a review-count load failure instead of hiding the banner', async () => {
+    getValidAccessToken.mockResolvedValue('access-token');
     apiRequest.mockImplementation(({ url }: { url: string }) => {
+      if (url === '/api/v1/auth/me') {
+        return Promise.resolve({ id: 'u1', email: 'a@b.test', role: 'OWNER' });
+      }
       if (url === '/api/v1/bank-transactions/pending-review-count') {
         return Promise.reject(new Error('boom'));
       }

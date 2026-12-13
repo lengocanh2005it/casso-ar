@@ -213,6 +213,7 @@ async function openApp(
   path: string,
   ready: string,
   routes: typeof appRoutes = {},
+  role = 'OWNER',
 ) {
   await target.addInitScript(() => {
     localStorage.setItem('casso:has-session', '1');
@@ -223,7 +224,7 @@ async function openApp(
       email: 'owner@example.test',
       name: 'Nguyễn Văn A',
       avatarUrl: null,
-      role: 'OWNER',
+      role,
       organizationId: 'org-1',
       organizationName: 'Công ty ABC',
       subscriptionPlan: 'BUSINESS',
@@ -586,4 +587,40 @@ test('two bank authorizations keep their labelled buttons on screen', async ({
     await assertNoHorizontalScroll(target);
     await assertNoHorizontalOverflowIn(target, 'main');
   });
+});
+
+test('the summary cards fill their rows without the reconciliation card', async ({
+  page: target,
+}, info) => {
+  await openApp(target, '/dashboard', 'main h1', {}, 'VIEWER');
+  const card = target.getByText('Tổng công nợ còn lại', { exact: true });
+  await expect(card).toBeVisible();
+  const grid = card.locator('xpath=ancestor::*[@data-slot="card"][1]/..');
+
+  await atEachWidth(
+    target,
+    info.project.name,
+    [768, 1024, 1280],
+    async (width) => {
+      // Widest hole left at the right end of any row of cards.
+      await expect
+        .poll(
+          () =>
+            grid.evaluate((element) => {
+              const rows = new Map<number, number>();
+              for (const child of element.children) {
+                const box = child.getBoundingClientRect();
+                const top = Math.round(box.top);
+                rows.set(top, Math.max(rows.get(top) ?? 0, box.right));
+              }
+              const { right } = element.getBoundingClientRect();
+              // Phones stack one card per row, which leaves no hole either.
+              return Math.max(...[...rows.values()].map((end) => right - end));
+            }),
+          { message: `a card row has a hole at ${width}px` },
+        )
+        .toBeLessThanOrEqual(2);
+      await assertNoHorizontalScroll(target);
+    },
+  );
 });
