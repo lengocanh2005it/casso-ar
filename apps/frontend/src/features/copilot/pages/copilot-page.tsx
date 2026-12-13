@@ -512,6 +512,7 @@ export function CopilotPage() {
                   variant="outline"
                   onClick={() => setGuidedFlowOpen(true)}
                 >
+                  <Sparkles aria-hidden="true" className="size-4 shrink-0" />
                   Soạn nhắc thanh toán
                 </Button>
               )}
