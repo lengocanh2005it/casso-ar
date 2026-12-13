@@ -490,7 +490,6 @@ export function CopilotPage() {
                   className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-0"
                 >
                   <PanelLeftOpen aria-hidden="true" className="size-4" />
-                  <span className="hidden sm:inline">Lịch sử</span>
                 </Button>
               </TooltipLabel>
               <TooltipLabel label="Mở bản nháp email">
@@ -503,7 +502,6 @@ export function CopilotPage() {
                   className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-0"
                 >
                   <Mail aria-hidden="true" className="size-4" />
-                  <span className="hidden sm:inline">Bản nháp</span>
                 </Button>
               </TooltipLabel>
               {canSendManual && (
@@ -614,21 +612,22 @@ export function CopilotPage() {
             >
               {canSendManual && (
                 <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label="Tùy chọn nháp"
-                      className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-0"
-                    >
-                      <SlidersHorizontal
-                        aria-hidden="true"
-                        className="size-4"
-                      />
-                      <span className="hidden sm:inline">Tùy chọn nháp</span>
-                    </Button>
-                  </PopoverTrigger>
+                  <TooltipLabel label="Tùy chọn nháp">
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Tùy chọn nháp"
+                        className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-0"
+                      >
+                        <SlidersHorizontal
+                          aria-hidden="true"
+                          className="size-4"
+                        />
+                      </Button>
+                    </PopoverTrigger>
+                  </TooltipLabel>
                   <PopoverContent align="start" className="w-56 space-y-3 p-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="composer-tone-select">

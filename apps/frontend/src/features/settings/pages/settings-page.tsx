@@ -191,7 +191,7 @@ export function SettingsPage() {
       <Tabs value={resolvedTab} onValueChange={handleTabChange}>
         <TabsList
           id="settings-tabs-list"
-          className="tabs-scrollable sticky top-0 z-10 w-fit max-w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 shadow-card max-lg:grid max-lg:!h-auto max-lg:w-full max-lg:max-w-none max-lg:grid-cols-2 max-lg:overflow-visible"
+          className="tabs-scrollable w-fit max-w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 shadow-card max-lg:grid max-lg:!h-auto max-lg:w-full max-lg:max-w-none max-lg:grid-cols-2 max-lg:overflow-visible"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -201,7 +201,7 @@ export function SettingsPage() {
                 value={tab.value}
                 disabled={tab.locked}
                 className={cn(
-                  'shrink-0 gap-1.5 max-lg:h-auto max-lg:min-h-11 max-lg:justify-start max-lg:whitespace-normal max-lg:px-3 max-lg:text-xs',
+                  'shrink-0 gap-1.5 max-lg:h-auto max-lg:min-h-11 max-lg:min-w-0 max-lg:justify-start max-lg:whitespace-normal max-lg:px-3 max-lg:text-xs',
                   !mobileTabsExpanded &&
                     !compactMobileTabValues.has(tab.value) &&
                     'max-lg:hidden',

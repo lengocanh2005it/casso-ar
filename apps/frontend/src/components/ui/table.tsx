@@ -4,16 +4,19 @@ import { cn } from '@/lib/utils';
 
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
-    <div
+    <section
       data-slot="table-container"
-      className="relative w-full overscroll-x-contain overflow-x-auto"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable table must be reachable by keyboard (axe scrollable-region-focusable)
+      tabIndex={0}
+      aria-label="Bảng dữ liệu"
+      className="relative w-full overscroll-x-contain overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <table
         data-slot="table"
         className={cn('w-full caption-bottom text-sm', className)}
         {...props}
       />
-    </div>
+    </section>
   );
 }
 

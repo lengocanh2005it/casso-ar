@@ -172,7 +172,7 @@ export function DashboardSummary({
                       {customer.customerName}
                     </TruncatedText>
                   </div>
-                  <span className="min-w-0 max-w-[50%] break-all rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive">
+                  <span className="min-w-0 max-w-[50%] break-all rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive-strong">
                     {formatVND(customer.totalOverdue)}
                   </span>
                 </div>
