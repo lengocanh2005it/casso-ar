@@ -122,10 +122,7 @@ export function WebhookInboxTable({ items }: WebhookInboxTableProps) {
                   </span>
                   {item.retryCount}
                 </TableCell>
-                <TableCell className="flex items-center justify-between gap-2 px-0 py-1 lg:table-cell lg:px-2 lg:py-2">
-                  <span className="text-xs font-normal text-muted-foreground lg:hidden">
-                    Chi tiết
-                  </span>
+                <TableCell className="flex items-center justify-end gap-2 px-0 py-1 lg:table-cell lg:px-2 lg:py-2">
                   <Button
                     variant="ghost"
                     size="sm"

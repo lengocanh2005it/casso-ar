@@ -132,9 +132,7 @@ export function EmailTemplatesTab() {
                       {template.subject}
                     </TruncatedText>
                   </TableCell>
-                  <TableCell
-                    className={`${canWrite ? '' : 'col-span-2'} flex flex-col items-start gap-1 px-0 py-1 xl:table-cell xl:px-2 xl:py-2`}
-                  >
+                  <TableCell className="col-span-2 flex flex-col items-start gap-1 px-0 py-1 xl:table-cell xl:px-2 xl:py-2">
                     <span className="text-xs font-normal text-muted-foreground xl:hidden">
                       Loại
                     </span>
@@ -143,11 +141,11 @@ export function EmailTemplatesTab() {
                     </Badge>
                   </TableCell>
                   {canWrite && (
-                    <TableCell className="min-w-0 px-0 py-1 text-right xl:table-cell xl:px-2 xl:py-2">
+                    <TableCell className="min-w-0 px-0 py-1 max-xl:col-span-2 xl:table-cell xl:px-2 xl:py-2 xl:text-right">
                       <span className="mb-1 block text-xs font-normal text-muted-foreground xl:hidden">
                         Thao tác
                       </span>
-                      <div className="flex flex-wrap justify-end gap-2 xl:flex-nowrap">
+                      <div className="flex flex-wrap justify-end gap-2 max-xl:[&>*]:flex-1 xl:flex-nowrap">
                         <Button
                           variant="outline"
                           size="sm"

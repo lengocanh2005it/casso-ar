@@ -317,7 +317,6 @@ for (const [name, path, from] of [
   test(`${name} keep row actions side by side`, async ({
     page: target,
   }, info) => {
-    test.skip(info.project.name !== 'desktop', 'the table layout only');
     await openApp(target, path, `${TABLES} tbody tr`);
     await atEachWidth(
       target,

@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '@/contexts/auth-context';
@@ -70,6 +76,22 @@ describe('WebhookInboxTab', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('says "Chi tiết" once per row: the button needs no card label', () => {
+    useAuthMock.mockReturnValue({
+      user: { role: 'OWNER', organizationId: 'org-1' },
+    } as never);
+    useWebhookInboxMock.mockReturnValue({
+      data: { items: [processedItem], total: 1 },
+      isLoading: false,
+      isError: false,
+    });
+
+    renderTab();
+
+    const row = screen.getAllByRole('row')[1];
+    expect(within(row).getAllByText('Chi tiết')).toHaveLength(1);
   });
 
   it('renders nothing when the user lacks WEBHOOK_INBOX_READ', () => {
