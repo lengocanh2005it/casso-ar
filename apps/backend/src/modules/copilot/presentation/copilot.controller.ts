@@ -26,7 +26,6 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import type { AuthenticatedUser } from '../../../common/auth/authenticated-user';
 import { JwtAuthGuard } from '../../../common/auth/jwt-auth.guard';
-import { PaginationDto } from '../../../common/dto/pagination.dto';
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { IdempotencyService } from '../../../common/idempotency/idempotency.service';
@@ -61,6 +60,7 @@ import {
   CopilotAttentionCardDto,
   toCopilotAttentionCardDto,
 } from './dto/copilot-attention-card.dto';
+import { CopilotConversationsQueryDto } from './dto/copilot-conversations-query.dto';
 import { CopilotDraftsQueryDto } from './dto/copilot-drafts-query.dto';
 import {
   CopilotChatResponseDto,
@@ -330,6 +330,7 @@ export class CopilotController {
       query.page,
       query.limit,
       query.status,
+      query.search,
     );
     return toCopilotDraftsPageResponse(page);
   }
@@ -475,10 +476,11 @@ export class CopilotController {
     ErrorCode.FORBIDDEN,
   )
   @RequirePermission(Permission.RECEIVABLE_READ)
-  async listConversations(@Query() query: PaginationDto) {
+  async listConversations(@Query() query: CopilotConversationsQueryDto) {
     const page = await this.listCopilotConversationsUseCase.execute(
       query.page,
       query.limit,
+      query.search,
     );
     return toCopilotConversationsPageResponse(page);
   }

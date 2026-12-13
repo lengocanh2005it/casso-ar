@@ -22,7 +22,7 @@ function mergeById(
   ];
 }
 
-export function useCopilotConversations() {
+export function useCopilotConversations(search = '') {
   const [conversations, setConversations] = useState<
     CopilotConversationSummary[]
   >([]);
@@ -36,6 +36,7 @@ export function useCopilotConversations() {
   // Offset paging shifts as conversations are created, so a refresh that
   // lands mid-load makes that load's rows stale.
   const generationRef = useRef(0);
+  const term = search.trim() || undefined;
 
   const refresh = useCallback(async () => {
     const generation = ++generationRef.current;
@@ -44,6 +45,7 @@ export function useCopilotConversations() {
       const page = await listCopilotConversations(
         1,
         COPILOT_CONVERSATIONS_PAGE_SIZE,
+        term,
       );
       if (generation !== generationRef.current) return;
       // Page one first, then whatever later pages the user already loaded.
@@ -58,7 +60,7 @@ export function useCopilotConversations() {
     } finally {
       if (generation === generationRef.current) setIsLoading(false);
     }
-  }, []);
+  }, [term]);
 
   const loadMore = useCallback(async () => {
     const generation = generationRef.current;
@@ -67,6 +69,7 @@ export function useCopilotConversations() {
       const page = await listCopilotConversations(
         loadedPages + 1,
         COPILOT_CONVERSATIONS_PAGE_SIZE,
+        term,
       );
       if (generation !== generationRef.current) return;
       setConversations((current) => mergeById(current, page.items));
@@ -79,11 +82,20 @@ export function useCopilotConversations() {
       // leaves this load done, and a stuck flag disables "Xem thêm" forever.
       setIsLoadingMore(false);
     }
-  }, [loadedPages]);
+  }, [loadedPages, term]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // A new search term is a new list: the pages loaded for the old one are
+  // stale, so start over from page one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resetting on term change is the whole point
+  useEffect(() => {
+    setConversations([]);
+    setLoadedPages(0);
+    setTotal(0);
+  }, [term]);
 
   function startNewConversation() {
     setActiveConversationId(crypto.randomUUID());

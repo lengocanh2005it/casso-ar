@@ -87,11 +87,12 @@ export function cancelCopilotAction(
 export function listCopilotConversations(
   page = 1,
   limit = 20,
+  search?: string,
 ): Promise<CopilotConversationsPage> {
   return apiRequest<CopilotConversationsPage>({
     url: '/api/v1/copilot/conversations',
     method: 'GET',
-    params: { page, limit },
+    params: { page, limit, ...(search ? { search } : {}) },
   });
 }
 

@@ -312,6 +312,47 @@ describe('Copilot TypeORM repositories', () => {
     });
   });
 
+  it('listByUser filters by title with an escaped, case-insensitive pattern', async () => {
+    const qb = {
+      leftJoin: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      addSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      groupBy: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      offset: jest.fn().mockReturnThis(),
+      getRawMany: jest.fn().mockResolvedValue([]),
+    };
+    const conversationRepo = {
+      createQueryBuilder: jest.fn().mockReturnValue(qb),
+      count: jest.fn().mockResolvedValue(0),
+    };
+    const tenantContext = new TenantContextService();
+    const repository = new TypeOrmCopilotConversationRepository(
+      conversationRepo as any,
+      { find: jest.fn(), save: jest.fn() } as any,
+      tenantContext,
+    );
+
+    await tenantContext.run(USER, () =>
+      repository.listByUser('user-1', 1, 20, '100%_abc'),
+    );
+
+    expect(qb.andWhere).toHaveBeenCalledWith(
+      'conversation.title ILIKE :search',
+      { search: '%100\\%\\_abc%' },
+    );
+    expect(conversationRepo.count).toHaveBeenCalledWith({
+      where: {
+        organizationId: 'org-1',
+        userId: 'user-1',
+        title: expect.objectContaining({ _type: 'ilike' }),
+      },
+    });
+  });
+
   it('records usage logs with the current organization', async () => {
     const ormRepo = { save: jest.fn().mockResolvedValue(undefined) };
     const tenantContext = new TenantContextService();
