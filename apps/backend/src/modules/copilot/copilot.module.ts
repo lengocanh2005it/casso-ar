@@ -16,6 +16,7 @@ import { RemindersModule } from '../reminders/reminders.module';
 import { ReportingModule } from '../reporting/reporting.module';
 import { WebhooksModule } from '../webhooks/webhooks.module';
 import { AI_USAGE_LOG_REPOSITORY } from './application/ai-usage-log-repository.port';
+import { BatchConfirmPendingActionsUseCase } from './application/batch-confirm-pending-actions.usecase';
 import { CancelPendingActionUseCase } from './application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from './application/confirm-pending-action.usecase';
 import { COPILOT_CONVERSATION_REPOSITORY } from './application/conversation-repository.port';
@@ -258,6 +259,7 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     ListCopilotConversationsUseCase,
     GetCopilotConversationMessagesUseCase,
     ConfirmPendingActionUseCase,
+    BatchConfirmPendingActionsUseCase,
     CancelPendingActionUseCase,
     GetCopilotUsageUseCase,
     ListCopilotDraftsUseCase,

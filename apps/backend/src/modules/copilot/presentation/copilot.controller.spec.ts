@@ -11,6 +11,7 @@ function buildController() {
     executeStreaming: jest.fn(),
   };
   const confirmPendingActionUseCase = { execute: jest.fn() };
+  const batchConfirmPendingActionsUseCase = { execute: jest.fn() };
   const cancelPendingActionUseCase = { execute: jest.fn() };
   const getCopilotUsageUseCase = { execute: jest.fn() };
   const listCopilotDraftsUseCase = { execute: jest.fn() };
@@ -37,9 +38,15 @@ function buildController() {
       getCopilotConversationMessagesUseCase as any,
       idempotency as any,
       regenerateCopilotDraftUseCase as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      batchConfirmPendingActionsUseCase as any,
     ),
     copilotChatUseCase,
     confirmPendingActionUseCase,
+    batchConfirmPendingActionsUseCase,
     cancelPendingActionUseCase,
     getCopilotUsageUseCase,
     listCopilotDraftsUseCase,
@@ -151,6 +158,52 @@ describe('CopilotController', () => {
     expect(deps.cancelPendingActionUseCase.execute).toHaveBeenCalledWith(
       'action-1',
       'user-1',
+    );
+  });
+
+  it('wraps batch-confirm in idempotency and passes the authenticated user id', async () => {
+    const deps = buildController();
+    deps.batchConfirmPendingActionsUseCase.execute.mockResolvedValue({
+      results: [
+        {
+          actionId: 'action-1',
+          status: 'CONFIRMED',
+          reminderExecutionId: 'execution-1',
+          errorCode: null,
+          message: null,
+        },
+        {
+          actionId: 'action-2',
+          status: 'FAILED',
+          reminderExecutionId: null,
+          errorCode: ErrorCode.CONFLICT,
+          message: 'Đề xuất gửi email đã hết hạn.',
+        },
+      ],
+      succeeded: 1,
+      failed: 1,
+    });
+    const req = {
+      user: {
+        userId: 'user-1',
+        organizationId: 'org-1',
+        role: Role.FINANCE_MANAGER,
+      },
+    };
+    const dto = { actionIds: ['action-1', 'action-2'] };
+
+    await expect(
+      deps.controller.batchConfirm(dto as never, req as any, 'batch-key'),
+    ).resolves.toMatchObject({ succeeded: 1, failed: 1 });
+    expect(deps.batchConfirmPendingActionsUseCase.execute).toHaveBeenCalledWith(
+      ['action-1', 'action-2'],
+      'user-1',
+    );
+    expect(deps.idempotency.execute).toHaveBeenCalledWith(
+      'POST /copilot/actions/batch-confirm',
+      'batch-key',
+      dto,
+      expect.any(Function),
     );
   });
 
