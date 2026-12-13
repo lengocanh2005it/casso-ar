@@ -107,6 +107,20 @@ export type CopilotInsightCard =
   | CopilotRiskInsightCard
   | CopilotUnusualInsightCard;
 
+export interface CopilotAttentionCard {
+  kind: 'EXCEPTION_QUEUE' | 'LARGEST_OVERDUE' | 'TOP_RISK';
+  status: 'ready' | 'empty' | 'error';
+  prompt: string;
+  count: number | null;
+  customerName: string | null;
+  invoiceNumber: string | null;
+  remainingAmount: number | null;
+  dueDate: string | null;
+  riskScore: number | null;
+  riskBand: 'HIGH' | 'MEDIUM' | 'LOW' | null;
+  reasons: string[];
+}
+
 export interface CopilotPendingAction {
   id: string;
   actionType: 'SEND_REMINDER_EMAIL';

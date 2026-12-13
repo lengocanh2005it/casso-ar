@@ -50,6 +50,7 @@ import { hasPermission } from '@/lib/rbac';
 import { cn } from '@/lib/utils';
 import { useCopilotUsage } from '../api/copilot-api';
 import { useCopilotChat } from '../api/use-copilot';
+import { useCopilotAttentionCards } from '../api/use-copilot-attention-cards';
 import { useCopilotConversations } from '../api/use-copilot-conversations';
 import { BatchPendingActionCard } from '../components/batch-pending-action-card';
 import { CopilotHistorySidebar } from '../components/copilot-history-sidebar';
@@ -207,6 +208,8 @@ export function CopilotPage() {
   // turn lets users type and send into a dead end. The server message still
   // wins when it arrives (e.g. the plan limit changed mid-session).
   const { data: usage } = useCopilotUsage();
+  const { data: attentionCards, isLoading: isLoadingAttentionCards } =
+    useCopilotAttentionCards(hasCopilotAccess);
   const quotaExhausted =
     !!usage && usage.turnsLimit > 0 && usage.turnsUsed >= usage.turnsLimit;
   const quotaBlocked = quotaExhausted || !!quotaExceededMessage;
@@ -226,6 +229,15 @@ export function CopilotPage() {
         setDraft((current) => (current ? current : content));
       },
     );
+  }
+
+  // Welcome attention cards only fill the composer: opening Copilot must
+  // never spend an AI turn, and the user reviews before sending.
+  function fillComposer(text: string) {
+    if (isSending || isLoadingHistory || blockedByPendingAction || quotaBlocked)
+      return;
+    setDraft(text);
+    composerRef.current?.focus();
   }
 
   function selectInsightPrompt(prompt: CopilotInsightPrompt) {
@@ -562,7 +574,11 @@ export function CopilotPage() {
                     }}
                   />
                 ) : (
-                  <CopilotWelcomeState onSuggestionClick={submitQuestion} />
+                  <CopilotWelcomeState
+                    cards={attentionCards}
+                    isLoading={isLoadingAttentionCards}
+                    onSuggestionClick={fillComposer}
+                  />
                 )
               ) : (
                 <MessageList

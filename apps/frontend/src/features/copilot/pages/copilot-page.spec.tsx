@@ -39,8 +39,27 @@ const USAGE = {
 const CONVERSATIONS_PAGE = { items: [], total: 0 };
 const EMPTY_DRAFTS_PAGE = { items: [], total: 0 };
 
+const ATTENTION_CARDS = [
+  {
+    kind: 'LARGEST_OVERDUE',
+    status: 'ready',
+    prompt: 'Phân tích khoản quá hạn lớn nhất: An Phát, HD-001.',
+    count: null,
+    customerName: 'An Phát',
+    invoiceNumber: 'HD-001',
+    remainingAmount: 5000000,
+    dueDate: '2026-12-01T00:00:00.000Z',
+    riskScore: null,
+    riskBand: null,
+    reasons: [],
+  },
+];
+
 function routeApiRequest(config: { url: string; method?: string }) {
   if (config.url.endsWith('/usage')) return Promise.resolve(USAGE);
+  if (config.url === '/api/v1/copilot/attention-cards') {
+    return Promise.resolve(ATTENTION_CARDS);
+  }
   if (
     config.url === '/api/v1/copilot/conversations' &&
     (config.method ?? 'GET') === 'GET'
@@ -1266,80 +1285,29 @@ describe('CopilotPage', () => {
     expect(screen.getByLabelText(/nhập câu hỏi/i)).toHaveValue('');
   });
 
-  it('puts a rejected suggestion back into the empty composer', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
-    );
-    renderPage();
-    await screen.findByText(/bạn muốn xử lý công nợ nào/i);
-
-    const suggestion = 'Khách hàng nào đang có công nợ cao nhất?';
-    fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(suggestion) }),
-    );
-
-    await waitFor(() =>
-      expect(screen.getByLabelText(/nhập câu hỏi/i)).toHaveValue(suggestion),
-    );
-  });
-
-  it('does not drop a rejected suggestion into another conversation', async () => {
-    let rejectFetch: (reason: unknown) => void = () => {};
-    const fetchMock = vi.fn().mockImplementation(
-      () =>
-        new Promise((_resolve, reject) => {
-          rejectFetch = reject;
-        }),
-    );
-    apiRequest.mockImplementation((config) => {
-      if (config.url === '/api/v1/copilot/conversations') {
-        return Promise.resolve({
-          items: [
-            {
-              id: 'c1',
-              title: 'Cuộc trò chuyện cũ',
-              createdAt: '2026-08-09T00:00:00Z',
-              lastMessageAt: '2026-08-09T00:00:00Z',
-            },
-          ],
-          total: 1,
-        });
-      }
-      if (/\/copilot\/conversations\/c1\/messages$/.test(config.url)) {
-        return Promise.resolve({ items: [] });
-      }
-      return routeApiRequest(config);
-    });
+  it('fills the composer from an attention card without calling the model (#546)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValue(new TypeError('Failed to fetch'));
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
     await screen.findByText(/bạn muốn xử lý công nợ nào/i);
 
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: /khách hàng nào đang có công nợ cao nhất/i,
-      }),
-    );
-    await screen.findByRole('button', { name: 'Dừng' });
-
-    fireEvent.click(
-      screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Cuộc trò chuyện cũ' }),
-    );
-
-    await act(async () => {
-      rejectFetch(new TypeError('Failed to fetch'));
+    const card = await screen.findByRole('button', {
+      name: /quá hạn lớn nhất/i,
     });
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Dừng' }),
-      ).not.toBeInTheDocument(),
+    // Opening the page fetched only the deterministic cards endpoint.
+    expect(apiRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ url: '/api/v1/copilot/attention-cards' }),
     );
-    // The suggestion belongs to the conversation it was clicked in.
-    expect(screen.getByLabelText(/nhập câu hỏi/i)).toHaveValue('');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(card);
+
+    expect(screen.getByLabelText(/nhập câu hỏi/i)).toHaveValue(
+      'Phân tích khoản quá hạn lớn nhất: An Phát, HD-001.',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('hands the question back when Stop lands before the POST is dispatched', async () => {
