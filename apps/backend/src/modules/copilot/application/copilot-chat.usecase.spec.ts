@@ -1727,12 +1727,13 @@ describe('CopilotChatUseCase', () => {
       'never invent a reason when the fresh result is empty or errors'
     );
     expect(SYSTEM_PROMPT).toContain(
-      'matching the finding by its kind and figures named in the question'
+      'matching the finding by the figures named in the question'
     );
+    expect(SYSTEM_PROMPT).toContain('the fresh tool dueDate is authoritative');
   });
 
   it.each(['empty', 'error'] as const)(
-    're-calls findOverdueReceivables for an explain question when the fresh result is %s',
+    'dispatches findOverdueReceivables and surfaces the standard response for an explain question when the fresh result is %s',
     async (outcome) => {
       const finalText =
         outcome === 'empty'
@@ -1799,6 +1800,128 @@ describe('CopilotChatUseCase', () => {
       expect(result.message.content).toContain(finalText);
     }
   );
+
+  it('dispatches rankReceivablesByRisk for a risk explain question when the fresh result is empty', async () => {
+    const aiProvider = { createChatCompletion: jest.fn() };
+    aiProvider.createChatCompletion
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-risk-explain',
+            name: RankReceivablesByRiskTool.NAME,
+            arguments: { limit: 5, search: 'An Phát' }
+          }
+        ],
+        inputTokens: 10,
+        outputTokens: 5
+      })
+      .mockResolvedValueOnce({
+        content: 'Không tìm thấy khoản phải thu rủi ro phù hợp.',
+        toolCalls: [],
+        inputTokens: 20,
+        outputTokens: 10
+      });
+    const deps = buildDeps();
+    const rankTool = { execute: jest.fn().mockResolvedValue({ items: [] }) };
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any,
+      undefined,
+      undefined,
+      undefined,
+      rankTool as any
+    );
+
+    const result = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage:
+        'Giải thích khoản phải thu của khách hàng "An Phát" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại. Điểm rủi ro ghi trong thẻ: 75/100. Yếu tố rủi ro ghi trong thẻ: Có tranh chấp đang mở.'
+    });
+
+    expect(rankTool.execute).toHaveBeenCalledWith({
+      limit: 5,
+      search: 'An Phát'
+    });
+    expect(result.message.content).toContain(
+      'Không tìm thấy khoản phải thu rủi ro phù hợp.'
+    );
+  });
+
+  it('dispatches flagUnusualPaymentPatterns for an unusual explain question when the fresh result is empty with warnings', async () => {
+    const aiProvider = { createChatCompletion: jest.fn() };
+    aiProvider.createChatCompletion
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-unusual-explain',
+            name: FlagUnusualPaymentPatternsTool.NAME,
+            arguments: { limit: 5 }
+          }
+        ],
+        inputTokens: 10,
+        outputTokens: 5
+      })
+      .mockResolvedValueOnce({
+        content: 'Không xác định được từ dữ liệu hiện có.',
+        toolCalls: [],
+        inputTokens: 20,
+        outputTokens: 10
+      });
+    const deps = buildDeps();
+    const unusualTool = {
+      execute: jest.fn().mockResolvedValue({
+        items: [],
+        dataWarnings: ['PAYMENT_DATA_UNAVAILABLE']
+      })
+    };
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      unusualTool as any
+    );
+
+    const result = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage:
+        'Giải thích khoản phải thu của khách hàng "An Phát", hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại. Dấu hiệu bất thường ghi trong thẻ: Đã thanh toán 9.000.000 VNĐ, số tiền dự kiến 10.000.000 VNĐ, còn thiếu 1.000.000 VNĐ.'
+    });
+
+    expect(unusualTool.execute).toHaveBeenCalledWith({ limit: 5 });
+    expect(result.message.content).toContain(
+      'Không xác định được từ dữ liệu hiện có.'
+    );
+  });
 
   it('dispatches flagUnusualPaymentPatterns with a bounded limit', async () => {
     const aiProvider = { createChatCompletion: jest.fn() };

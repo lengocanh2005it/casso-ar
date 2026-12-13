@@ -241,7 +241,12 @@ it('passes the explain prompt object for risk and unusual cards', () => {
     prompt:
       'Giải thích khoản phải thu của khách hàng "An Phát", hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại.',
   };
-  const unusualExplain = { ...riskExplain };
+  const unusualExplain = {
+    intent: 'EXPLAIN' as const,
+    label: 'Giải thích',
+    prompt:
+      'Giải thích khoản thanh toán bất thường của hóa đơn "HD-999" trong thẻ thông tin trên.',
+  };
   render(
     <CopilotInsightCards
       cards={[
@@ -268,8 +273,8 @@ it('passes the explain prompt object for risk and unusual cards', () => {
           items: [
             {
               kind: 'SHORTFALL',
-              customerName: 'An Phát',
-              invoiceNumber: 'HD-001',
+              customerName: 'Bình An',
+              invoiceNumber: 'HD-999',
               description:
                 'Đã thanh toán 9.000.000 VNĐ, còn thiếu 1.000.000 VNĐ.',
               prompts: [unusualExplain],
@@ -287,4 +292,27 @@ it('passes the explain prompt object for risk and unusual cards', () => {
   expect(select).toHaveBeenCalledWith(riskExplain);
   fireEvent.click(explainButtons[1]);
   expect(select).toHaveBeenCalledWith(unusualExplain);
+});
+it('offers an explanation for a warnings-only unusual card', () => {
+  const select = vi.fn();
+  render(
+    <CopilotInsightCards
+      cards={[
+        {
+          kind: 'UNUSUAL_PAYMENT',
+          title: 'Thanh toán bất thường',
+          warnings: ['Chưa đọc được dữ liệu thanh toán.'],
+          items: [],
+        },
+      ]}
+      onPromptSelect={select}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Giải thích' }));
+  expect(select).toHaveBeenCalledWith({
+    intent: 'EXPLAIN',
+    label: 'Giải thích',
+    prompt:
+      'Giải thích vì sao chưa xác định được thanh toán bất thường từ dữ liệu hiện có: nêu rõ loại dữ liệu còn thiếu.',
+  });
 });

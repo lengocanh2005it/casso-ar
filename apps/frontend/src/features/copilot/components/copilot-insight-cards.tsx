@@ -8,6 +8,7 @@ import type {
   CopilotRiskInsightItem,
   CopilotUnusualInsightItem,
 } from '../types';
+import { COPILOT_INSIGHT_PROMPT_INTENTS } from '../types';
 
 interface CopilotInsightCardsProps {
   cards: CopilotInsightCard[];
@@ -32,13 +33,12 @@ const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter(text) : [];
 const nonnegative = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const intentSet = new Set<string>(COPILOT_INSIGHT_PROMPT_INTENTS);
 function isPrompt(value: unknown): value is CopilotInsightPrompt {
   return (
     object(value) &&
-    (value.intent === 'PAYMENT_HISTORY' ||
-      value.intent === 'DRAFT_REMINDER' ||
-      value.intent === 'CONTINUE' ||
-      value.intent === 'EXPLAIN') &&
+    typeof value.intent === 'string' &&
+    intentSet.has(value.intent) &&
     text(value.label) &&
     text(value.prompt)
   );
@@ -283,6 +283,17 @@ function InsightCard({
             </ul>
           </aside>
         )}
+        {card.kind === 'UNUSUAL_PAYMENT' &&
+          card.items.length === 0 &&
+          card.warnings.length > 0 &&
+          actions([
+            {
+              intent: 'EXPLAIN',
+              label: 'Giải thích',
+              prompt:
+                'Giải thích vì sao chưa xác định được thanh toán bất thường từ dữ liệu hiện có: nêu rõ loại dữ liệu còn thiếu.',
+            },
+          ])}
         {card.kind === 'OVERDUE' && card.continuationPrompt && (
           <>
             <p className="text-xs text-muted-foreground">Còn kết quả khác</p>

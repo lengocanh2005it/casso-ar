@@ -89,8 +89,7 @@ function explainPrompt(context: string, suffix = ''): CopilotInsightPromptDto {
 function prompts(
   customer: string,
   invoice: string | null,
-  checkCurrent = false,
-  explainSuffix = '',
+  options: { checkCurrent?: boolean; explainSuffix?: string } = {},
 ): CopilotInsightPromptDto[] {
   const context = `khách hàng ${JSON.stringify(customer)}${invoice ? `, hóa đơn ${JSON.stringify(invoice)}` : ''}`;
   return [
@@ -102,9 +101,9 @@ function prompts(
     {
       intent: 'DRAFT_REMINDER',
       label: 'Soạn email nhắc',
-      prompt: `${checkCurrent ? 'Kiểm tra khoản phải thu hiện tại trước, sau đó soạn' : 'Soạn'} email nhắc thanh toán cho ${context}.`,
+      prompt: `${options.checkCurrent ? 'Kiểm tra khoản phải thu hiện tại trước, sau đó soạn' : 'Soạn'} email nhắc thanh toán cho ${context}.`,
     },
-    explainPrompt(context, explainSuffix),
+    explainPrompt(context, options.explainSuffix),
   ];
 }
 
@@ -135,12 +134,9 @@ function overdue(
     remainingAmount: value.remainingAmount,
     dueDate: value.dueDate,
     overdueDays,
-    prompts: prompts(
-      customerName,
-      invoiceNumber,
-      false,
-      ` Số ngày quá hạn ghi trong thẻ: ${overdueDays} ngày.`,
-    ),
+    prompts: prompts(customerName, invoiceNumber, {
+      explainSuffix: ` Số ngày quá hạn ghi trong thẻ: ${overdueDays} ngày.`,
+    }),
   };
 }
 
@@ -190,19 +186,17 @@ function unusual(
     });
     description = `Lần thanh toán gần nhất chậm ${number.format(value.latestDelayDays)} ngày, trung vị lịch sử ${number.format(value.historicalMedianDelayDays)} ngày, chậm hơn ${number.format(value.excessDelayDays)} ngày.`;
   } else return null;
-  const kindLabels: Record<string, string> = {
-    SHORTFALL: 'thanh toán thiếu',
-    NEAR_DUPLICATE: 'hai giao dịch gần trùng',
-    HISTORICAL_LATE: 'thanh toán chậm hơn lịch sử',
-  };
-  const explainSuffix = ` Dấu hiệu bất thường (${kindLabels[value.kind] ?? value.kind}): ${description}`;
+  const explainSuffix = ` Dấu hiệu bất thường ghi trong thẻ: ${description}`;
   return {
     kind: value.kind,
     customerName,
     invoiceNumber,
     description,
     prompts: customerName
-      ? prompts(customerName, invoiceNumber, true, explainSuffix).filter(
+      ? prompts(customerName, invoiceNumber, {
+          checkCurrent: true,
+          explainSuffix,
+        }).filter(
           (prompt) =>
             invoiceNumber ||
             prompt.intent === 'PAYMENT_HISTORY' ||
@@ -310,12 +304,21 @@ export function toCopilotInsightCards(
           return message || null;
         });
         if (reasons.some((reason) => reason === null)) continue;
-        items.push({
+        const riskItem: CopilotRiskInsightItemDto = {
           ...base,
           riskScore: row.riskScore,
           riskBand,
           reasons: reasons as string[],
-        });
+        };
+        riskItem.prompts = riskItem.prompts.map((prompt) =>
+          prompt.intent === 'EXPLAIN'
+            ? {
+                ...prompt,
+                prompt: `${prompt.prompt} Điểm rủi ro ghi trong thẻ: ${row.riskScore}/100. Yếu tố rủi ro ghi trong thẻ: ${reasons.join('; ') || 'chưa ghi nhận yếu tố cụ thể'}.`,
+              }
+            : prompt,
+        );
+        items.push(riskItem);
         if (items.length === 10) break;
       }
       if (items.length)

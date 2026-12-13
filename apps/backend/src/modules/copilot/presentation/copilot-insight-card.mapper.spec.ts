@@ -165,10 +165,22 @@ it('adds an explain prompt with item context to every card type', () => {
   expect(
     toCopilotInsightCards(
       toolMessage('rankReceivablesByRisk', {
-        items: [{ ...row, riskScore: 75, riskBand: 'HIGH', reasons: [] }],
+        items: [
+          {
+            ...row,
+            riskScore: 75,
+            riskBand: 'HIGH',
+            reasons: [
+              { code: 'OPEN_DISPUTE', message: 'Có tranh chấp đang mở' },
+            ],
+          },
+        ],
       }),
     )[0].items[0].prompts,
-  ).toContainEqual(explain);
+  ).toContainEqual({
+    ...explain,
+    prompt: `${explain.prompt} Điểm rủi ro ghi trong thẻ: 75/100. Yếu tố rủi ro ghi trong thẻ: Có tranh chấp đang mở.`,
+  });
   expect(
     toCopilotInsightCards(
       toolMessage('flagUnusualPaymentPatterns', {
@@ -187,7 +199,7 @@ it('adds an explain prompt with item context to every card type', () => {
     )[0].items[0].prompts,
   ).toContainEqual({
     ...explain,
-    prompt: `${explain.prompt} Dấu hiệu bất thường (thanh toán thiếu): Đã thanh toán 9.000.000 VNĐ, số tiền dự kiến 10.000.000 VNĐ, còn thiếu 1.000.000 VNĐ.`,
+    prompt: `${explain.prompt} Dấu hiệu bất thường ghi trong thẻ: Đã thanh toán 9.000.000 VNĐ, số tiền dự kiến 10.000.000 VNĐ, còn thiếu 1.000.000 VNĐ.`,
   });
 });
 it('keeps an explain prompt for invoice-only unusual findings', () => {
@@ -211,7 +223,7 @@ it('keeps an explain prompt for invoice-only unusual findings', () => {
       intent: 'EXPLAIN',
       label: 'Giải thích',
       prompt:
-        'Giải thích khoản phải thu của hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại. Dấu hiệu bất thường (thanh toán thiếu): Đã thanh toán 9.000.000 VNĐ, số tiền dự kiến 10.000.000 VNĐ, còn thiếu 1.000.000 VNĐ.',
+        'Giải thích khoản phải thu của hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại. Dấu hiệu bất thường ghi trong thẻ: Đã thanh toán 9.000.000 VNĐ, số tiền dự kiến 10.000.000 VNĐ, còn thiếu 1.000.000 VNĐ.',
     },
   ]);
 });

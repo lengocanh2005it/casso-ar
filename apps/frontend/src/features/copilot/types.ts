@@ -48,8 +48,15 @@ export interface CopilotMessage {
   insightCards?: CopilotInsightCard[];
 }
 
+export const COPILOT_INSIGHT_PROMPT_INTENTS = [
+  'PAYMENT_HISTORY',
+  'DRAFT_REMINDER',
+  'CONTINUE',
+  'EXPLAIN',
+] as const;
+
 export interface CopilotInsightPrompt {
-  intent: 'PAYMENT_HISTORY' | 'DRAFT_REMINDER' | 'CONTINUE' | 'EXPLAIN';
+  intent: (typeof COPILOT_INSIGHT_PROMPT_INTENTS)[number];
   label: string;
   prompt: string;
 }
