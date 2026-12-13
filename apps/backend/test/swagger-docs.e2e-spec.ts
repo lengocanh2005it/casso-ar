@@ -52,7 +52,7 @@ const HTTP_METHODS: Record<string, string> = {
   Put: 'put',
 };
 // Make changes to the wrapped-route inventory explicit in this contract test.
-const EXPECTED_IDEMPOTENT_ROUTE_COUNT = 60;
+const EXPECTED_IDEMPOTENT_ROUTE_COUNT = 61;
 
 function decoratorCall(
   node: ts.Node,

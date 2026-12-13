@@ -25,6 +25,7 @@ import {
 import { configureApp } from '../src/configure-app';
 import { SubscriptionOrmEntity } from '../src/modules/billing/infrastructure/subscription.orm-entity';
 import { CopilotMessageOrmEntity } from '../src/modules/copilot/infrastructure/copilot-message.orm-entity';
+import { CopilotPendingActionOrmEntity } from '../src/modules/copilot/infrastructure/copilot-pending-action.orm-entity';
 import { CopilotRateLimitGuard } from '../src/modules/copilot/presentation/copilot-rate-limit.guard';
 import { CustomerOrmEntity } from '../src/modules/customers/infrastructure/customer.orm-entity';
 import { EMAIL_PROVIDER_ADAPTER } from '../src/modules/notifications/application/email-provider-adapter.port';
@@ -383,6 +384,114 @@ describe('Copilot chat (integration)', () => {
         (response) => response.status === 201 || response.status === 409,
       ),
     ).toBe(true);
+    expect(
+      await dataSource.getRepository(ReminderExecutionOrmEntity).count({
+        where: { organizationId: fixture.organizationId },
+      }),
+    ).toBe(1);
+    await waitUntil(async () => mockEmailProvider.send.mock.calls.length === 1);
+    expect(mockEmailProvider.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('prepares a batch via the batch tool and confirms it per item: expired fails, retry with the same key sends nothing twice (#548)', async () => {
+    const fixture = await setUpOrg();
+    const secondReceivableId = randomUUID();
+    await dataSource.getRepository(ReceivableOrmEntity).save({
+      id: secondReceivableId,
+      organizationId: fixture.organizationId,
+      customerId: fixture.customerId,
+      invoiceId: null,
+      originalAmount: 5_000_000,
+      paidAmount: 0,
+      dueDate: new Date('2026-08-05T00:00:00.000Z'),
+      status: ReceivableStatus.OPEN,
+      salesRepresentativeId: fixture.userId,
+      createdAt: new Date(),
+      closedAt: null,
+    });
+    mockCreateChatCompletion
+      .mockResolvedValueOnce(
+        completion(null, [
+          {
+            id: 'batch-call',
+            name: 'prepareBatchReminderDrafts',
+            arguments: {
+              receivableIds: [fixture.receivableId, secondReceivableId],
+            },
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(completion('Đã chuẩn bị 2 bản nháp.'));
+
+    const chatResponse = await postChat(
+      fixture.token,
+      fixture.conversationId,
+      'nhắc tất cả khách quá hạn trên 30 ngày',
+      `batch-chat-${randomUUID()}`,
+    );
+
+    expect(chatResponse.status).toBe(201);
+    expect(chatResponse.body.pendingAction).toBeNull();
+    expect(chatResponse.body.pendingActions).toHaveLength(2);
+    const [expiredActionId, liveActionId] =
+      chatResponse.body.pendingActions.map(
+        (action: { id: string }) => action.id,
+      );
+    expect(chatResponse.body.pendingActions[0].payload.remainingAmount).toBe(
+      10_000_000,
+    );
+    expect(mockEmailProvider.send).not.toHaveBeenCalled();
+
+    await dataSource
+      .getRepository(CopilotPendingActionOrmEntity)
+      .update(
+        { id: expiredActionId },
+        { createdAt: new Date(Date.now() - 11 * 60_000) },
+      );
+
+    const batchKey = `batch-confirm-${randomUUID()}`;
+    const batchBody = {
+      actionIds: [expiredActionId, liveActionId],
+    };
+    const confirmed = await request(app?.getHttpServer())
+      .post('/api/v1/copilot/actions/batch-confirm')
+      .set('Authorization', `Bearer ${fixture.token}`)
+      .set('Idempotency-Key', batchKey)
+      .send(batchBody)
+      .expect(201);
+
+    expect(confirmed.body.succeeded).toBe(1);
+    expect(confirmed.body.failed).toBe(1);
+    expect(confirmed.body.results[0]).toMatchObject({
+      actionId: expiredActionId,
+      status: 'FAILED',
+      errorCode: 'CONFLICT',
+    });
+    expect(confirmed.body.results[1]).toMatchObject({
+      actionId: liveActionId,
+      status: 'CONFIRMED',
+    });
+    expect(confirmed.body.results[1].reminderExecutionId).toBeDefined();
+    expect(
+      await dataSource.getRepository(ReminderExecutionOrmEntity).count({
+        where: { organizationId: fixture.organizationId },
+      }),
+    ).toBe(1);
+    expect(
+      (
+        await dataSource
+          .getRepository(CopilotPendingActionOrmEntity)
+          .findOneBy({ id: expiredActionId })
+      )?.status,
+    ).toBe('EXPIRED');
+
+    const retried = await request(app?.getHttpServer())
+      .post('/api/v1/copilot/actions/batch-confirm')
+      .set('Authorization', `Bearer ${fixture.token}`)
+      .set('Idempotency-Key', batchKey)
+      .send(batchBody)
+      .expect(201);
+    expect(retried.body).toEqual(confirmed.body);
     expect(
       await dataSource.getRepository(ReminderExecutionOrmEntity).count({
         where: { organizationId: fixture.organizationId },

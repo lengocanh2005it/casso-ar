@@ -51,6 +51,7 @@ import { cn } from '@/lib/utils';
 import { useCopilotUsage } from '../api/copilot-api';
 import { useCopilotChat } from '../api/use-copilot';
 import { useCopilotConversations } from '../api/use-copilot-conversations';
+import { BatchPendingActionCard } from '../components/batch-pending-action-card';
 import { CopilotHistorySidebar } from '../components/copilot-history-sidebar';
 import { CopilotWelcomeState } from '../components/copilot-welcome-state';
 import { DraftsList } from '../components/drafts-list';
@@ -58,6 +59,7 @@ import { GuidedReminderFlow } from '../components/guided-reminder-flow';
 import { MessageList } from '../components/message-list';
 import { PendingActionCard } from '../components/pending-action-card';
 import { UsageIndicator } from '../components/usage-indicator';
+import type { CopilotInsightPrompt } from '../types';
 import {
   DRAFT_CHOICE_DEFAULT_VALUE,
   DRAFT_LANGUAGE_OPTIONS,
@@ -182,6 +184,11 @@ export function CopilotPage() {
     stop,
     confirm,
     cancel,
+    batchPendingActions,
+    batchBusy,
+    batchItemErrors,
+    confirmBatchPendingActions,
+    cancelBatchPendingActions,
     applyTurnResult,
     isActiveConversation,
     busy,
@@ -221,10 +228,16 @@ export function CopilotPage() {
     );
   }
 
-  function selectInsightPrompt(prompt: string) {
+  function selectInsightPrompt(prompt: CopilotInsightPrompt) {
     if (isSending || isLoadingHistory || blockedByPendingAction || quotaBlocked)
       return;
-    setDraft((current) => (current.trim() ? `${current} ${prompt}` : prompt));
+    if (prompt.intent === 'EXPLAIN') {
+      submitQuestion(prompt.prompt);
+      return;
+    }
+    setDraft((current) =>
+      current.trim() ? `${current} ${prompt.prompt}` : prompt.prompt,
+    );
     composerRef.current?.focus();
   }
 
@@ -587,6 +600,24 @@ export function CopilotPage() {
                   busyAction={busyAction}
                   onConfirm={() => void confirm()}
                   onCancel={() => void cancel()}
+                />
+              )}
+              {batchPendingActions.length > 0 && canSendManual && (
+                <BatchPendingActionCard
+                  items={batchPendingActions.map((action) => ({
+                    action,
+                    draft: messages
+                      .flatMap((message) => message.drafts ?? [])
+                      .find(
+                        (draft) => draft.draftId === action.payload.draftId,
+                      ),
+                  }))}
+                  busy={batchBusy}
+                  errors={batchItemErrors}
+                  onConfirm={(actionIds) =>
+                    void confirmBatchPendingActions(actionIds)
+                  }
+                  onCancelRemaining={() => void cancelBatchPendingActions()}
                 />
               )}
             </div>

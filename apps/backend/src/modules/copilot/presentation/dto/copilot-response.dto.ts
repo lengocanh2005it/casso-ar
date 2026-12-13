@@ -12,6 +12,7 @@ import type {
 import type { CopilotDraftListItem } from '../../application/list-copilot-drafts.usecase';
 import type { CopilotPendingAction } from '../../application/pending-action-repository.port';
 import { DraftReminderEmailTool } from '../../application/tools/draft-reminder-email.tool';
+import { PrepareBatchReminderDraftsTool } from '../../application/tools/prepare-batch-reminder-drafts.tool';
 import { toCopilotInsightCards } from '../copilot-insight-card.mapper';
 import {
   type CopilotInsightCardDto,
@@ -112,7 +113,14 @@ export class CopilotPendingActionDto {
   id: string;
   actionType: 'SEND_REMINDER_EMAIL';
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
-  payload: { draftId: string; receivableId: string };
+  payload: {
+    draftId: string;
+    receivableId: string;
+    customerName?: string | null;
+    invoiceNumber?: string | null;
+    remainingAmount?: number;
+    dueDate?: string;
+  };
   receivableLabel: string | null;
   createdAt: string;
   resolvedAt: string | null;
@@ -121,6 +129,7 @@ export class CopilotPendingActionDto {
 export class CopilotChatResponseDto {
   message: CopilotMessageDto;
   pendingAction: CopilotPendingActionDto | null;
+  pendingActions: CopilotPendingActionDto[];
 }
 
 export class CopilotUsageResponseDto {
@@ -147,8 +156,16 @@ export const toCopilotMessageDto = (
     isPartial: message.isPartial ?? false,
     insightCards: toCopilotInsightCards(message),
     drafts: (message.toolCalls ?? [])
-      .filter((call) => call?.name === DraftReminderEmailTool.NAME)
-      .map((call) => call.output)
+      .flatMap((call) => {
+        if (call?.name === DraftReminderEmailTool.NAME) return [call.output];
+        // The batch tool's created items are draft-shaped; failed items are
+        // filtered by the guard below.
+        if (call?.name === PrepareBatchReminderDraftsTool.NAME) {
+          const items = (call.output as { items?: unknown } | null)?.items;
+          return Array.isArray(items) ? items : [];
+        }
+        return [];
+      })
       .filter(isDraftReminderEmailOutput),
     ...(guidedEvent
       ? {
@@ -221,6 +238,7 @@ export class CopilotConversationsPageDto {
 export class CopilotConversationMessagesDto {
   items: CopilotMessageDto[];
   pendingAction?: CopilotPendingActionDto | null;
+  pendingActions?: CopilotPendingActionDto[];
 }
 
 export const toCopilotConversationSummaryDto = (
@@ -248,6 +266,7 @@ export const toCopilotConversationMessagesDto = (
     | {
         messages: CopilotMessageRecord[];
         pendingAction: CopilotPendingAction | null;
+        pendingActions?: CopilotPendingAction[];
       },
 ): CopilotConversationMessagesDto => {
   const messages = Array.isArray(result) ? result : result.messages;
@@ -257,6 +276,9 @@ export const toCopilotConversationMessagesDto = (
     pendingAction: pendingAction
       ? toCopilotPendingActionDto(pendingAction)
       : null,
+    pendingActions: Array.isArray(result)
+      ? []
+      : (result.pendingActions ?? []).map(toCopilotPendingActionDto),
   };
   return Array.isArray(result) ? { items: response.items } : response;
 };

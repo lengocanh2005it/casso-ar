@@ -45,12 +45,17 @@ export class UpdateCopilotDraftUseCase {
     }
 
     return this.dataSource.transaction(async (manager: EntityManager) => {
+      // Editing subject/body of a PENDING draft is safe: the confirmation
+      // snapshot on the draft is preserved, so confirm still revalidates the
+      // underlying receivable facts. The batch confirmation screen (#548)
+      // relies on this; other draft mutations stay blocked while PENDING.
       const { draft, status, pendingActionId } = await findMutableDraft(
         input.id,
         user.userId,
         this.draftRepo,
         this.pendingActionRepo,
         manager,
+        { allowPending: true },
       );
 
       const updated = {

@@ -78,10 +78,18 @@ function iso(value: unknown): value is string {
   );
 }
 
+function explainPrompt(context: string, suffix = ''): CopilotInsightPromptDto {
+  return {
+    intent: 'EXPLAIN',
+    label: 'Giải thích',
+    prompt: `Giải thích khoản phải thu của ${context} trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại.${suffix}`,
+  };
+}
+
 function prompts(
   customer: string,
   invoice: string | null,
-  checkCurrent = false,
+  options: { checkCurrent?: boolean; explainSuffix?: string } = {},
 ): CopilotInsightPromptDto[] {
   const context = `khách hàng ${JSON.stringify(customer)}${invoice ? `, hóa đơn ${JSON.stringify(invoice)}` : ''}`;
   return [
@@ -93,8 +101,9 @@ function prompts(
     {
       intent: 'DRAFT_REMINDER',
       label: 'Soạn email nhắc',
-      prompt: `${checkCurrent ? 'Kiểm tra khoản phải thu hiện tại trước, sau đó soạn' : 'Soạn'} email nhắc thanh toán cho ${context}.`,
+      prompt: `${options.checkCurrent ? 'Kiểm tra khoản phải thu hiện tại trước, sau đó soạn' : 'Soạn'} email nhắc thanh toán cho ${context}.`,
     },
+    explainPrompt(context, options.explainSuffix),
   ];
 }
 
@@ -115,16 +124,19 @@ function overdue(
   const invoiceNumber = clean(value.invoiceNumber, ids) || null;
   const day = (date: string) =>
     Date.parse(`${formatInTimeZone(date, TIMEZONE, 'yyyy-MM-dd')}T00:00:00Z`);
+  const overdueDays = Math.max(
+    0,
+    Math.round((day(recordedAt) - day(value.dueDate)) / 86400000),
+  );
   return {
     customerName,
     invoiceNumber,
     remainingAmount: value.remainingAmount,
     dueDate: value.dueDate,
-    overdueDays: Math.max(
-      0,
-      Math.round((day(recordedAt) - day(value.dueDate)) / 86400000),
-    ),
-    prompts: prompts(customerName, invoiceNumber),
+    overdueDays,
+    prompts: prompts(customerName, invoiceNumber, {
+      explainSuffix: ` Số ngày quá hạn ghi trong thẻ: ${overdueDays} ngày.`,
+    }),
   };
 }
 
@@ -174,16 +186,30 @@ function unusual(
     });
     description = `Lần thanh toán gần nhất chậm ${number.format(value.latestDelayDays)} ngày, trung vị lịch sử ${number.format(value.historicalMedianDelayDays)} ngày, chậm hơn ${number.format(value.excessDelayDays)} ngày.`;
   } else return null;
+  const explainSuffix = ` Dấu hiệu bất thường ghi trong thẻ: ${description}`;
   return {
     kind: value.kind,
     customerName,
     invoiceNumber,
     description,
     prompts: customerName
-      ? prompts(customerName, invoiceNumber, true).filter(
-          (prompt) => invoiceNumber || prompt.intent === 'PAYMENT_HISTORY',
+      ? prompts(customerName, invoiceNumber, {
+          checkCurrent: true,
+          explainSuffix,
+        }).filter(
+          (prompt) =>
+            invoiceNumber ||
+            prompt.intent === 'PAYMENT_HISTORY' ||
+            prompt.intent === 'EXPLAIN',
         )
-      : [],
+      : invoiceNumber
+        ? [
+            explainPrompt(
+              `hóa đơn ${JSON.stringify(invoiceNumber)}`,
+              explainSuffix,
+            ),
+          ]
+        : [],
   };
 }
 
@@ -278,12 +304,21 @@ export function toCopilotInsightCards(
           return message || null;
         });
         if (reasons.some((reason) => reason === null)) continue;
-        items.push({
+        const riskItem: CopilotRiskInsightItemDto = {
           ...base,
           riskScore: row.riskScore,
           riskBand,
           reasons: reasons as string[],
-        });
+        };
+        riskItem.prompts = riskItem.prompts.map((prompt) =>
+          prompt.intent === 'EXPLAIN'
+            ? {
+                ...prompt,
+                prompt: `${prompt.prompt} Điểm rủi ro ghi trong thẻ: ${row.riskScore}/100. Yếu tố rủi ro ghi trong thẻ: ${reasons.join('; ') || 'chưa ghi nhận yếu tố cụ thể'}.`,
+              }
+            : prompt,
+        );
+        items.push(riskItem);
         if (items.length === 10) break;
       }
       if (items.length)

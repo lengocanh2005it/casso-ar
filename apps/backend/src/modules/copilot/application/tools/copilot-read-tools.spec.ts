@@ -217,6 +217,49 @@ describe('Copilot read tools', () => {
       expect(invoiceRepo.findByIds).toHaveBeenCalledWith(['inv-1']);
     });
 
+    it('shifts the reference date back by minDaysOverdue so only receivables overdue longer than the threshold are returned (#548)', async () => {
+      const receivableRepo = {
+        findOverdueCandidates: jest.fn().mockResolvedValue([]),
+      };
+      const tenantContext = new TenantContextService();
+      const tool = new FindOverdueReceivablesTool(
+        receivableRepo as any,
+        { findIdsBySearch: jest.fn(), findByIds: jest.fn() } as any,
+        {
+          findIdsByInvoiceNumberSearch: jest.fn(),
+          findByIds: jest.fn(),
+        } as any,
+        tenantContext,
+      );
+
+      await tenantContext.run(
+        { userId: 'u-1', organizationId: 'org-1', role: Role.FINANCE_MANAGER },
+        () => tool.execute({ minDaysOverdue: 30 }, fixedNow),
+      );
+
+      expect(receivableRepo.findOverdueCandidates).toHaveBeenCalledWith(
+        expect.objectContaining({
+          referenceDate: new Date('2026-07-24T12:00:00.000Z'),
+        }),
+      );
+    });
+
+    it('rejects a non-integer or out-of-range minDaysOverdue', async () => {
+      const tool = new FindOverdueReceivablesTool(
+        { findOverdueCandidates: jest.fn() } as any,
+        {} as any,
+        {} as any,
+        new TenantContextService(),
+      );
+
+      await expect(
+        tool.execute({ minDaysOverdue: 30.5 }, fixedNow),
+      ).rejects.toMatchObject({ errorCode: 'VALIDATION_ERROR' });
+      await expect(
+        tool.execute({ minDaysOverdue: 366 }, fixedNow),
+      ).rejects.toMatchObject({ errorCode: 'VALIDATION_ERROR' });
+    });
+
     it('asks the repository for the largest debt first when the model wants a ranking', async () => {
       // Sorting was hardcoded to dueDate ASC, so "ai nợ nhiều nhất" only
       // returned the truth by coincidence in seed data. Once a customer had

@@ -16,6 +16,7 @@ import { RemindersModule } from '../reminders/reminders.module';
 import { ReportingModule } from '../reporting/reporting.module';
 import { WebhooksModule } from '../webhooks/webhooks.module';
 import { AI_USAGE_LOG_REPOSITORY } from './application/ai-usage-log-repository.port';
+import { BatchConfirmPendingActionsUseCase } from './application/batch-confirm-pending-actions.usecase';
 import { CancelPendingActionUseCase } from './application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from './application/confirm-pending-action.usecase';
 import { COPILOT_CONVERSATION_REPOSITORY } from './application/conversation-repository.port';
@@ -63,6 +64,10 @@ import {
   GetReceivableCombinationSuggestionsTool
 } from './application/tools/get-receivable-combination-suggestions.tool';
 import { GetReceivableSummaryTool } from './application/tools/get-receivable-summary.tool';
+import {
+  PREPARE_BATCH_REMINDER_DRAFTS_SCHEMA,
+  PrepareBatchReminderDraftsTool
+} from './application/tools/prepare-batch-reminder-drafts.tool';
 import {
   RANK_RECEIVABLES_BY_RISK_SCHEMA,
   RankReceivablesByRiskTool
@@ -179,6 +184,13 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     requiresReminderPermission: true
   });
   registry.register({
+    name: PrepareBatchReminderDraftsTool.NAME,
+    description:
+      'Prepare reminder email drafts and send proposals for up to 10 receivables at once (for group requests such as "nhắc tất cả khách quá hạn trên 30 ngày"). Each created item is an independent draft plus send proposal awaiting the user confirmation on the common confirmation screen; nothing is sent. Returns per-item created/failed results with reasons.',
+    inputSchema: PREPARE_BATCH_REMINDER_DRAFTS_SCHEMA,
+    requiresReminderPermission: true
+  });
+  registry.register({
     name: SendReminderEmailTool.NAME,
     description: 'Propose sending an existing reminder draft for confirmation.',
     inputSchema: {
@@ -253,11 +265,13 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     RecordGuidedEventUseCase,
     CreateGuidedReminderDraftUseCase,
     DraftReminderEmailTool,
+    PrepareBatchReminderDraftsTool,
     SendReminderEmailTool,
     CopilotChatUseCase,
     ListCopilotConversationsUseCase,
     GetCopilotConversationMessagesUseCase,
     ConfirmPendingActionUseCase,
+    BatchConfirmPendingActionsUseCase,
     CancelPendingActionUseCase,
     GetCopilotUsageUseCase,
     ListCopilotDraftsUseCase,
