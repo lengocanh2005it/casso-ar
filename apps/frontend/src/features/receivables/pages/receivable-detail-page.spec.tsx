@@ -240,5 +240,9 @@ describe('ReceivableDetailPage', () => {
       'href',
       '/receivables',
     );
+    // Without a title the failed page is a lone box under a back link.
+    expect(
+      screen.getByRole('heading', { name: 'Khoản phải thu' }),
+    ).toBeInTheDocument();
   });
 });

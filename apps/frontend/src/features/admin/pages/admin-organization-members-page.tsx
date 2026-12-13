@@ -312,24 +312,24 @@ export function AdminOrganizationMembersPage() {
                       key={member.id}
                       className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto]"
                     >
-                      <TableCell className="max-lg:col-start-1 max-lg:row-start-1">
+                      <TableCell className="max-lg:col-start-1 max-lg:row-start-1 max-lg:min-w-0 lg:w-2/5 lg:max-w-0 xl:w-1/4">
                         <TruncatedText
-                          className="block max-w-[18rem] truncate lg:max-xl:max-w-56"
+                          className="block truncate"
                           value={member.name}
                         >
                           {member.name}
                         </TruncatedText>
                         <TruncatedText
-                          className="mt-0.5 block max-w-[18rem] truncate text-xs text-muted-foreground lg:max-xl:max-w-56 xl:hidden"
+                          className="mt-0.5 block truncate text-xs text-muted-foreground xl:hidden"
                           value={member.email}
                           translate="no"
                         >
                           {member.email}
                         </TruncatedText>
                       </TableCell>
-                      <TableCell className="max-xl:hidden">
+                      <TableCell className="w-1/3 max-w-0 max-xl:hidden">
                         <TruncatedText
-                          className="block max-w-[18rem] truncate"
+                          className="block truncate"
                           value={member.email}
                           translate="no"
                         >
@@ -435,9 +435,9 @@ export function AdminOrganizationMembersPage() {
                       key={invite.id}
                       className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto]"
                     >
-                      <TableCell className="max-lg:col-span-2 max-lg:row-start-1">
+                      <TableCell className="max-lg:col-span-2 max-lg:row-start-1 max-lg:min-w-0 lg:w-2/5 lg:max-w-0">
                         <TruncatedText
-                          className="block max-w-[18rem] truncate lg:max-xl:max-w-40"
+                          className="block truncate"
                           value={invite.email}
                           translate="no"
                         >

@@ -1306,6 +1306,12 @@ test('plan cards sit two to a row on a tablet', async ({
         .toBe(true);
     },
   );
+  await atEachWidth(
+    target,
+    info.project.name,
+    [768, 900, 1024, 1536],
+    (width) => expectInset(cards, 12, `a plan card at ${width}px`),
+  );
   await expectOneLine(
     target.getByRole('cell', { name: 'Gia hạn gói' }),
     target.viewportSize()?.width ?? 0,
@@ -1377,4 +1383,160 @@ test('search placeholders fit their boxes', async ({ page: target }, info) => {
       },
     );
   }
+});
+
+test('a failed history load pads its message', async ({ page: target }) => {
+  await openApp(target, '/receivable-balance-history', 'main [role="alert"]', {
+    'v1/receivable-balance-history': { status: 500, body: {} },
+    'v1/receivable-balance-history/summary': { status: 500, body: {} },
+  });
+  await expectInset(
+    target.locator('main [role="alert"]'),
+    12,
+    'the history error box',
+  );
+});
+
+/** Text cut with "…" although the box holding it still has room beside it. */
+const cutWithRoom = (scope: Locator) =>
+  scope.locator('.truncate').evaluateAll((elements) =>
+    elements.flatMap((element) => {
+      const holder = element.parentElement;
+      if (!holder || element.scrollWidth <= element.clientWidth + 1) return [];
+      const style = getComputedStyle(holder);
+      const room =
+        holder.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight);
+      const used = [...holder.children].reduce(
+        (sum, child) => sum + child.getBoundingClientRect().width,
+        0,
+      );
+      const stacked = holder.tagName === 'TD' || holder.children.length === 1;
+      const spare = room - (stacked ? element.clientWidth : used);
+      return spare > 24
+        ? [`${element.textContent?.slice(0, 24)} (${Math.round(spare)}px)`]
+        : [];
+    }),
+  );
+
+for (const [name, open] of [
+  [
+    'operator organizations',
+    (target: Page) => openAdmin(target, '/admin/organizations', 'tbody tr'),
+  ],
+  [
+    'operator members',
+    (target: Page) =>
+      openAdmin(target, '/admin/organizations/org-1/members', 'tbody tr'),
+  ],
+  [
+    'operator AI usage',
+    (target: Page) => openAdmin(target, '/admin/ai-usage', 'tbody tr'),
+  ],
+  [
+    'audit log',
+    (target: Page) =>
+      openApp(target, '/settings?tab=audit-log', 'tbody tr', auditExtras),
+  ],
+  [
+    'audit log with a long label',
+    (target: Page) =>
+      openApp(target, '/settings?tab=audit-log', 'tbody tr', {
+        'v1/audit-logs': {
+          body: page(
+            list((id) => ({
+              id: `audit-${id}`,
+              userId: 'member-2',
+              actionType: 'RECEIVABLE_CREATED',
+              entityType: 'Receivable',
+              entityId: `receivable-${id}`,
+              beforeState: null,
+              afterState: null,
+              ipAddress: null,
+              createdAt: DATE,
+              display: {
+                entityLabel: `${INVOICE} ${COMPANY}`,
+                customerNames: {},
+                invoiceNumbers: {},
+              },
+            })),
+          ),
+        },
+      }),
+  ],
+  [
+    'balance history',
+    (target: Page) =>
+      openApp(target, '/receivable-balance-history', `${TABLES} tbody tr`),
+  ],
+] as const) {
+  test(`${name} use the width they have before cutting text`, async ({
+    page: target,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the wide layouts');
+    await open(target);
+    await atEachWidth(
+      target,
+      info.project.name,
+      [1280, 1536, 1800, 1920],
+      async (width) => {
+        await expect
+          .poll(() => cutWithRoom(target.locator('main tbody')), {
+            message: `text is cut with room to spare at ${width}px`,
+          })
+          .toEqual([]);
+        await expectNoSidewaysScroll(target.locator(TABLES), width);
+      },
+    );
+  });
+}
+
+test('a status filter shows its whole label beside the search box', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'sets its own widths');
+  for (const path of ['/exceptions', '/receivables']) {
+    await openApp(target, path, 'main [data-slot="select-value"]', {
+      'v1/bank-transactions/unmatched': { body: page([]) },
+    });
+    await atEachWidth(
+      target,
+      info.project.name,
+      [640, 768, 1024],
+      async (width) => {
+        await expect
+          .poll(
+            () =>
+              target
+                .locator('main [data-slot="select-value"]')
+                .evaluateAll((values) =>
+                  Math.max(
+                    ...values.map(
+                      (value) => value.scrollWidth - value.clientWidth,
+                    ),
+                  ),
+                ),
+            { message: `${path} filter is cut at ${width}px` },
+          )
+          .toBeLessThanOrEqual(1);
+      },
+    );
+  }
+});
+
+test('the debt split keeps its amounts off the box edge', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'sets its own widths');
+  await openApp(target, '/dashboard', 'main h1');
+  const boxes = target.locator('main div.rounded-xl.border.p-3');
+  await atEachWidth(
+    target,
+    info.project.name,
+    [1024, 1280, 1536],
+    async (width) => {
+      await expectInset(boxes, 12, `a debt split box at ${width}px`);
+    },
+  );
 });

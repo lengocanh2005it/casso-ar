@@ -140,15 +140,15 @@ export function AdminAiUsagePage() {
                     key={`${item.organizationId}-${item.model}`}
                     className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)] max-lg:px-2"
                   >
-                    <TableCell className="max-lg:min-w-0">
+                    <TableCell className="max-lg:min-w-0 lg:w-2/5 lg:max-w-0">
                       <TruncatedText
-                        className="block max-w-[18rem] truncate max-lg:max-w-full lg:max-xl:max-w-56"
+                        className="block truncate"
                         value={item.organizationName}
                       >
                         {item.organizationName || 'Không có tên tổ chức'}
                       </TruncatedText>
                       <TruncatedText
-                        className="mt-0.5 block max-w-[14rem] truncate text-xs text-muted-foreground max-lg:max-w-full xl:hidden"
+                        className="mt-0.5 block truncate text-xs text-muted-foreground xl:hidden"
                         value={item.model}
                         translate="no"
                       >
@@ -166,9 +166,9 @@ export function AdminAiUsagePage() {
                         </span>
                       </span>
                     </TableCell>
-                    <TableCell className="max-xl:hidden">
+                    <TableCell className="w-1/3 max-w-0 max-xl:hidden">
                       <TruncatedText
-                        className="block max-w-[14rem] truncate"
+                        className="block truncate"
                         value={item.model}
                         translate="no"
                       >

@@ -70,6 +70,12 @@ export function CustomerDetailPage() {
     return (
       <div className="space-y-3">
         <BackLink to="/customers">Khách hàng</BackLink>
+        <PageHeading
+          eyebrow="HỒ SƠ KHÁCH HÀNG"
+          title="Khách hàng"
+          icon={Users}
+          tone="info"
+        />
         <QueryError
           framed
           message="Không thể tải thông tin khách hàng."

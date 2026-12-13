@@ -4,6 +4,7 @@ import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
 import { CardPagination } from '@/components/shared/card-pagination';
 import { Button } from '@/components/ui/button';
+import { QueryError } from '@/components/ui/query-error';
 import { Skeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import type { ReceivableStatus } from '@/features/receivables/types';
@@ -220,25 +221,15 @@ export function ReceivableBalanceHistoryPage() {
           icon={History}
           tone="info"
         />
-        <div
-          className="flex flex-col items-center gap-3 rounded-xl border bg-card py-10 text-center text-muted-foreground"
-          role="alert"
-        >
-          Không thể tải dữ liệu lịch sử công nợ. Vui lòng thử lại sau.
-          <Button
-            type="button"
-            variant="outline"
-            disabled={listQuery.isFetching || summaryQuery.isFetching}
-            onClick={() => {
-              void listQuery.refetch();
-              void summaryQuery.refetch();
-            }}
-          >
-            {listQuery.isFetching || summaryQuery.isFetching
-              ? 'Đang thử lại…'
-              : 'Thử lại'}
-          </Button>
-        </div>
+        <QueryError
+          framed
+          message="Không thể tải dữ liệu lịch sử công nợ. Vui lòng thử lại sau."
+          onRetry={() => {
+            void listQuery.refetch();
+            void summaryQuery.refetch();
+          }}
+          isRetrying={listQuery.isFetching || summaryQuery.isFetching}
+        />
       </div>
     );
   }

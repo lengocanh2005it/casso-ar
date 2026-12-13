@@ -304,7 +304,7 @@ export function AuditLogTable({ items, members }: AuditLogTableProps) {
                           :
                         </span>
                         <TruncatedText
-                          className="max-w-64 truncate"
+                          className="max-w-64 truncate min-[112.5rem]:max-w-[40rem]"
                           value={item.display.entityLabel}
                         >
                           {item.display.entityLabel}

@@ -264,9 +264,9 @@ export function AdminOrganizationsPage() {
 
                 return (
                   <TableRow key={org.id} className="max-lg:grid max-lg:px-2">
-                    <TableCell className="max-lg:col-span-3 max-lg:row-start-1">
+                    <TableCell className="max-lg:col-span-3 max-lg:row-start-1 max-lg:min-w-0 lg:w-1/3 lg:max-w-0">
                       <TruncatedText
-                        className="block max-w-56 truncate max-sm:line-clamp-2 max-sm:max-w-full max-sm:whitespace-normal 2xl:max-w-[18rem] lg:max-xl:max-w-40"
+                        className="block truncate max-sm:line-clamp-2 max-sm:whitespace-normal"
                         value={org.name}
                       >
                         {org.name || 'Không có tên tổ chức'}

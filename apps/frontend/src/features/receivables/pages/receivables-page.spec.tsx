@@ -275,7 +275,7 @@ describe('ReceivablesPage', () => {
     );
 
     fireEvent.change(
-      await screen.findByPlaceholderText('Tìm số hóa đơn, khách hàng…'),
+      await screen.findByPlaceholderText('Số hóa đơn, khách hàng…'),
       { target: { value: 'acme' } },
     );
 

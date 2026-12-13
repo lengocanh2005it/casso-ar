@@ -219,4 +219,27 @@ describe('CustomerDetailPage', () => {
       ).toBeInTheDocument(),
     );
   });
+
+  it('keeps a title and the way back when the customer fails to load', async () => {
+    apiRequest.mockRejectedValue(new Error('boom'));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/customers/customer-1']}>
+          <Routes>
+            <Route path="/customers/:id" element={<CustomerDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText('Không thể tải thông tin khách hàng.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Khách hàng' }),
+    ).toBeInTheDocument();
+  });
 });

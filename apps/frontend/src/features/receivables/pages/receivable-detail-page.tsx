@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { BackLink } from '@/components/layout/back-link';
 import { EmptyState } from '@/components/layout/empty-state';
 import { HeaderIcon } from '@/components/layout/header-icon';
+import { PageHeading } from '@/components/layout/page-heading';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -62,6 +63,11 @@ export function ReceivableDetailPage() {
     return (
       <div className="space-y-3">
         <BackLink to="/receivables">Công nợ</BackLink>
+        <PageHeading
+          eyebrow="QUẢN LÝ CÔNG NỢ"
+          title="Khoản phải thu"
+          icon={Receipt}
+        />
         <QueryError
           framed
           message="Không thể tải khoản phải thu."

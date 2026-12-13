@@ -75,7 +75,7 @@ export function OverdueDonutChart({
         <p className="text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           Phân bổ công nợ
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
           {bars.map((bar) => (
             <div
               key={bar.name}

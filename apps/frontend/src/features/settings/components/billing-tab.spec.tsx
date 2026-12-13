@@ -116,6 +116,20 @@ describe('BillingTab', () => {
     expect(screen.getByText('Hỗ trợ ưu tiên')).toBeInTheDocument();
   });
 
+  it('nests each plan feature list one heading level under its section', () => {
+    useAuth.mockReturnValue({
+      user: { role: 'OWNER', subscriptionPlan: 'FREE' },
+    });
+    usePlans.mockReturnValue({ data: planCatalog, isLoading: false });
+
+    renderBillingTab();
+
+    // h2 section, then h3: an h4 here skips a level for screen readers.
+    expect(
+      screen.getAllByRole('heading', { level: 3, name: 'Điểm nổi bật' }).length,
+    ).toBeGreaterThan(0);
+  });
+
   it('announces loading and provides a retry action when the catalog fails', () => {
     const refetch = vi.fn();
     useAuth.mockReturnValue({

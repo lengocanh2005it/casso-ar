@@ -121,18 +121,18 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
                   <TableCell className="max-xl:col-start-1 max-xl:row-start-1 max-xl:p-0 max-xl:text-sm max-xl:text-muted-foreground max-xl:whitespace-nowrap">
                     {formatDateTime(item.effectiveAt)}
                   </TableCell>
-                  <TableCell className="min-[880px]:max-xl:col-span-1 min-[880px]:max-xl:col-start-1 max-w-40 2xl:max-w-48 min-[1800px]:max-w-80 max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-2 max-xl:max-w-none max-xl:p-0 max-xl:text-sm">
+                  <TableCell className="min-[880px]:max-xl:col-span-1 min-[880px]:max-xl:col-start-1 max-w-40 2xl:max-w-48 min-[112.5rem]:max-w-72 max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-2 max-xl:max-w-none max-xl:p-0 max-xl:text-sm">
                     <span className="mb-1 block text-xs text-muted-foreground xl:hidden">
                       Mã hóa đơn
                     </span>
                     <TruncatedText
-                      className="block max-w-40 2xl:max-w-48 min-[1800px]:max-w-80 truncate max-xl:max-w-none max-xl:whitespace-normal max-xl:break-words"
+                      className="block max-w-40 2xl:max-w-48 min-[112.5rem]:max-w-72 truncate max-xl:max-w-none max-xl:whitespace-normal max-xl:break-words"
                       value={item.invoiceNumber}
                     >
                       {item.invoiceNumber ?? 'Khoản phải thu'}
                     </TruncatedText>
                   </TableCell>
-                  <TableCell className="min-[880px]:max-xl:col-span-1 min-[880px]:max-xl:col-start-2 min-[880px]:max-xl:row-start-2 max-w-40 2xl:max-w-48 min-[1800px]:max-w-80 max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-3 max-xl:max-w-none max-xl:p-0 max-xl:text-sm">
+                  <TableCell className="min-[880px]:max-xl:col-span-1 min-[880px]:max-xl:col-start-2 min-[880px]:max-xl:row-start-2 max-w-40 2xl:max-w-48 min-[112.5rem]:max-w-72 max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-3 max-xl:max-w-none max-xl:p-0 max-xl:text-sm">
                     <span className="mb-1 block text-xs text-muted-foreground xl:hidden">
                       Khách hàng
                     </span>
@@ -141,7 +141,7 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
                       // column. On a card the cell owns the full width, so the
                       // same class hides whole words ("…Nông nghiệp Đ...") with
                       // no way to read them. Below xl there is room to wrap.
-                      className="block max-w-40 2xl:max-w-48 min-[1800px]:max-w-80 truncate max-xl:max-w-none max-xl:whitespace-normal max-xl:break-words"
+                      className="block max-w-40 2xl:max-w-48 min-[112.5rem]:max-w-72 truncate max-xl:max-w-none max-xl:whitespace-normal max-xl:break-words"
                       value={item.customerName}
                     >
                       {item.customerName ?? 'Chưa có tên khách hàng'}

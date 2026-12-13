@@ -144,7 +144,7 @@ export function ExceptionsPage() {
           >
             <SelectTrigger
               aria-label="Lọc theo trạng thái"
-              className="w-full sm:w-40 lg:w-52"
+              className="w-full sm:w-44 sm:shrink-0 lg:w-52"
             >
               <SelectValue placeholder="Tất cả trạng thái" />
             </SelectTrigger>
@@ -316,7 +316,7 @@ export function ExceptionsPage() {
                     <TableCell className="min-w-0 lg:max-xl:hidden max-lg:col-span-2 max-lg:row-start-2 max-lg:col-start-2 max-lg:p-0 max-lg:text-sm">
                       {row.transaction.transferContent?.trim() ? (
                         <TruncatedText
-                          className="line-clamp-2"
+                          className="line-clamp-2 wrap-anywhere"
                           value={row.transaction.transferContent}
                         >
                           {row.transaction.transferContent}

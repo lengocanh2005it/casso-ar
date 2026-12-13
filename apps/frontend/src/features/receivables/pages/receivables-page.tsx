@@ -113,7 +113,7 @@ export function ReceivablesPage() {
             type="search"
             autoComplete="off"
             aria-label="Tìm kiếm công nợ"
-            placeholder="Tìm số hóa đơn, khách hàng…"
+            placeholder="Số hóa đơn, khách hàng…"
             value={search}
             onChange={(event) => {
               setParam('search', event.target.value, {

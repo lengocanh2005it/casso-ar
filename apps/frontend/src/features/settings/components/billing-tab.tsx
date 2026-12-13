@@ -168,7 +168,7 @@ export function BillingTab() {
                 </CardTitle>
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Giá gói</p>
-                  <div className="flex items-baseline gap-1.5">
+                  <div className="flex flex-wrap items-baseline gap-x-1.5">
                     <span className="text-2xl font-semibold tabular-nums tracking-tight">
                       {price}
                     </span>
@@ -228,9 +228,9 @@ export function BillingTab() {
 
                 <div className="my-4 border-t" />
 
-                <h4 className="mb-2 text-xs font-medium uppercase text-muted-foreground">
+                <h3 className="mb-2 text-xs font-medium uppercase text-muted-foreground">
                   Điểm nổi bật
-                </h4>
+                </h3>
                 <ul className="space-y-2 text-sm">
                   {PLAN_FEATURE_COPY[plan.id].map((feature) => (
                     <li key={feature} className="flex items-start gap-2">
