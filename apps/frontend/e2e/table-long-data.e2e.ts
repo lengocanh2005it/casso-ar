@@ -29,10 +29,11 @@ const page = <T>(items: T[]) => ({
 
 const member = (id: number) => ({
   id: `membership-${id}`,
-  userId: `member-${id}`,
+  // The third row is the signed-in owner: its role is text, not a picker.
+  userId: id === 3 ? 'user-1' : `member-${id}`,
   name: PERSON,
   email: EMAIL,
-  role: 'SALES_REP',
+  role: id === 3 ? 'OWNER' : 'SALES_REP',
   joinedAt: DATE,
   status: id === 1 ? 'BLOCKED' : 'ACTIVE',
   blockedAt: id === 1 ? DATE : null,
@@ -203,7 +204,12 @@ const adminRoutes: NonNullable<StubApiOptions['routes']> = {
   },
 };
 
-async function openApp(target: Page, path: string, ready: string) {
+async function openApp(
+  target: Page,
+  path: string,
+  ready: string,
+  routes: typeof appRoutes = {},
+) {
   await target.addInitScript(() => {
     localStorage.setItem('casso:has-session', '1');
   });
@@ -219,7 +225,7 @@ async function openApp(target: Page, path: string, ready: string) {
       subscriptionPlan: 'BUSINESS',
       bankingLinked: true,
     },
-    routes: appRoutes,
+    routes: { ...appRoutes, ...routes },
   });
   await openRoute(target, path, ready);
 }
@@ -277,7 +283,7 @@ async function expectOneLine(matches: Locator, width: number) {
             }),
           ),
         ),
-      { message: `an amount wraps at ${width}px` },
+      { message: `text wraps at ${width}px` },
     )
     .toBe(1);
 }
@@ -343,6 +349,22 @@ for (const [name, path, from] of [
     );
   });
 }
+
+test('a role shown as text stays on one line', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'the table layout only');
+  // A new organization: nobody else's role picker props the column open.
+  await openApp(target, '/settings?tab=users', `${TABLES} tbody tr`, {
+    'v1/organizations/org-1/members': { body: page([member(3)]) },
+  });
+  await atEachWidth(target, info.project.name, [1024, 1280, 1536], (width) =>
+    expectOneLine(
+      target.locator(TABLES).locator('td', { hasText: 'Chủ sở hữu' }),
+      width,
+    ),
+  );
+});
 
 test('balance history cards give long names a readable width', async ({
   page: target,

@@ -145,7 +145,7 @@ const MembersTable = memo(function MembersTable({
                   </div>
                 </div>
               </TableCell>
-              <TableCell className="min-w-0 max-lg:col-start-1 max-lg:row-start-2 max-lg:p-0">
+              <TableCell className="min-w-0 max-lg:col-start-1 max-lg:row-start-2 max-lg:p-0 lg:whitespace-nowrap">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                   Vai trò
                 </span>
