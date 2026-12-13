@@ -961,6 +961,51 @@ async function openCopilot(
           total: count,
         },
       },
+      'v1/copilot/attention-cards/exception-queue': {
+        body: {
+          kind: 'EXCEPTION_QUEUE',
+          status: 'ready',
+          prompt: 'Exception Queue?',
+          count: 2,
+          customerName: null,
+          invoiceNumber: null,
+          remainingAmount: null,
+          dueDate: null,
+          riskScore: null,
+          riskBand: null,
+          reasons: [],
+        },
+      },
+      'v1/copilot/attention-cards/largest-overdue': {
+        body: {
+          kind: 'LARGEST_OVERDUE',
+          status: 'ready',
+          prompt: 'Quá hạn lớn nhất?',
+          count: null,
+          customerName: 'An Phát',
+          invoiceNumber: 'HD-001',
+          remainingAmount: 5000000,
+          dueDate: '2026-12-01T00:00:00.000Z',
+          riskScore: null,
+          riskBand: null,
+          reasons: [],
+        },
+      },
+      'v1/copilot/attention-cards/top-risk': {
+        body: {
+          kind: 'TOP_RISK',
+          status: 'ready',
+          prompt: 'Rủi ro cao nhất?',
+          count: null,
+          customerName: 'Bình Minh',
+          invoiceNumber: 'HD-002',
+          remainingAmount: 3000000,
+          dueDate: '2026-12-05T00:00:00.000Z',
+          riskScore: 75,
+          riskBand: 'HIGH',
+          reasons: ['Quá hạn 10 ngày'],
+        },
+      },
     },
     theme,
     undefined,
@@ -1190,7 +1235,7 @@ test.describe('Copilot viewport layout', () => {
     await openCopilot(page, 0, 'light');
     const viewportWidth = page.viewportSize()?.width ?? 0;
     const firstSuggestion = page.getByRole('button', {
-      name: /Khách hàng nào đang có công nợ cao nhất/,
+      name: /khoản chờ xử lý/,
     });
     const suggestionGrid = firstSuggestion.locator('xpath=..');
 

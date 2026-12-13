@@ -50,6 +50,7 @@ import { hasPermission } from '@/lib/rbac';
 import { cn } from '@/lib/utils';
 import { useCopilotUsage } from '../api/copilot-api';
 import { useCopilotChat } from '../api/use-copilot';
+import { useCopilotAttentionCards } from '../api/use-copilot-attention-cards';
 import { useCopilotConversations } from '../api/use-copilot-conversations';
 import { BatchPendingActionCard } from '../components/batch-pending-action-card';
 import { CopilotHistorySidebar } from '../components/copilot-history-sidebar';
@@ -207,6 +208,12 @@ export function CopilotPage() {
   // turn lets users type and send into a dead end. The server message still
   // wins when it arrives (e.g. the plan limit changed mid-session).
   const { data: usage } = useCopilotUsage();
+  const { sources: attentionSources } = useCopilotAttentionCards({
+    enabled: hasCopilotAccess,
+    canViewExceptions: user
+      ? hasPermission(user.role, Permission.PAYMENT_ALLOCATE)
+      : false,
+  });
   const quotaExhausted =
     !!usage && usage.turnsLimit > 0 && usage.turnsUsed >= usage.turnsLimit;
   const quotaBlocked = quotaExhausted || !!quotaExceededMessage;
@@ -228,9 +235,19 @@ export function CopilotPage() {
     );
   }
 
+  // Welcome attention cards only fill the composer: opening Copilot must
+  // never spend an AI turn, and the user reviews before sending.
+  const composerBlocked =
+    isSending || isLoadingHistory || blockedByPendingAction || quotaBlocked;
+
+  function fillComposer(text: string) {
+    if (composerBlocked) return;
+    setDraft(text);
+    composerRef.current?.focus();
+  }
+
   function selectInsightPrompt(prompt: CopilotInsightPrompt) {
-    if (isSending || isLoadingHistory || blockedByPendingAction || quotaBlocked)
-      return;
+    if (composerBlocked) return;
     if (prompt.intent === 'EXPLAIN') {
       submitQuestion(prompt.prompt);
       return;
@@ -562,7 +579,11 @@ export function CopilotPage() {
                     }}
                   />
                 ) : (
-                  <CopilotWelcomeState onSuggestionClick={submitQuestion} />
+                  <CopilotWelcomeState
+                    sources={attentionSources}
+                    cardsDisabled={quotaBlocked}
+                    onSuggestionClick={fillComposer}
+                  />
                 )
               ) : (
                 <MessageList

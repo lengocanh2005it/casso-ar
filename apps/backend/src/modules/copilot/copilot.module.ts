@@ -25,6 +25,7 @@ import { CopilotToolRegistry } from './application/copilot-tool-registry';
 import { CreateGuidedReminderDraftUseCase } from './application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from './application/delete-copilot-draft.usecase';
 import { COPILOT_DRAFT_REPOSITORY } from './application/draft-repository.port';
+import { GetCopilotAttentionCardsUseCase } from './application/get-copilot-attention-cards.usecase';
 import { GetCopilotConversationMessagesUseCase } from './application/get-copilot-conversation-messages.usecase';
 import { GetCopilotUsageUseCase } from './application/get-copilot-usage.usecase';
 import { GUIDED_REMINDER_REPOSITORY } from './application/guided-reminder-repository.port';
@@ -268,6 +269,7 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     PrepareBatchReminderDraftsTool,
     SendReminderEmailTool,
     CopilotChatUseCase,
+    GetCopilotAttentionCardsUseCase,
     ListCopilotConversationsUseCase,
     GetCopilotConversationMessagesUseCase,
     ConfirmPendingActionUseCase,

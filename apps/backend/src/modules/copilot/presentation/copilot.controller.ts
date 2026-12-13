@@ -41,6 +41,7 @@ import { ConfirmPendingActionUseCase } from '../application/confirm-pending-acti
 import { CopilotChatUseCase } from '../application/copilot-chat.usecase';
 import { CreateGuidedReminderDraftUseCase } from '../application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from '../application/delete-copilot-draft.usecase';
+import { GetCopilotAttentionCardsUseCase } from '../application/get-copilot-attention-cards.usecase';
 import { GetCopilotConversationMessagesUseCase } from '../application/get-copilot-conversation-messages.usecase';
 import { GetCopilotUsageUseCase } from '../application/get-copilot-usage.usecase';
 import { ListCopilotConversationsUseCase } from '../application/list-copilot-conversations.usecase';
@@ -56,6 +57,10 @@ import {
   BatchConfirmActionsDto,
   BatchConfirmPendingActionsResponseDto,
 } from './dto/batch-confirm-actions.dto';
+import {
+  CopilotAttentionCardDto,
+  toCopilotAttentionCardDto,
+} from './dto/copilot-attention-card.dto';
 import { CopilotDraftsQueryDto } from './dto/copilot-drafts-query.dto';
 import {
   CopilotChatResponseDto,
@@ -112,6 +117,8 @@ export class CopilotController {
     private readonly createGuidedReminderDraftUseCase?: CreateGuidedReminderDraftUseCase,
     @Optional()
     private readonly batchConfirmPendingActionsUseCase?: BatchConfirmPendingActionsUseCase,
+    @Optional()
+    private readonly getCopilotAttentionCardsUseCase?: GetCopilotAttentionCardsUseCase,
   ) {}
 
   @Get('guided/customers')
@@ -234,6 +241,70 @@ export class CopilotController {
         };
       },
     );
+  }
+
+  @Get('attention-cards/exception-queue')
+  @ApiOperation({
+    summary: 'Copilot welcome card: Exception Queue transfers awaiting review',
+  })
+  @ApiOkResponse({ type: CopilotAttentionCardDto })
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+  )
+  @RequirePermission(Permission.PAYMENT_ALLOCATE)
+  async attentionExceptionCard() {
+    const card =
+      await this.requireAttentionCardsUseCase().getExceptionQueueCard();
+    if (!card)
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        'Bạn không có quyền xem Exception Queue.',
+      );
+    return toCopilotAttentionCardDto(card);
+  }
+
+  @Get('attention-cards/largest-overdue')
+  @ApiOperation({
+    summary: 'Copilot welcome card: largest overdue receivable',
+  })
+  @ApiOkResponse({ type: CopilotAttentionCardDto })
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+  )
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async attentionLargestOverdueCard() {
+    const card =
+      await this.requireAttentionCardsUseCase().getLargestOverdueCard();
+    return toCopilotAttentionCardDto(card);
+  }
+
+  @Get('attention-cards/top-risk')
+  @ApiOperation({
+    summary: 'Copilot welcome card: highest-risk receivable',
+  })
+  @ApiOkResponse({ type: CopilotAttentionCardDto })
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+  )
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async attentionTopRiskCard() {
+    const card = await this.requireAttentionCardsUseCase().getTopRiskCard();
+    return toCopilotAttentionCardDto(card);
+  }
+
+  private requireAttentionCardsUseCase(): GetCopilotAttentionCardsUseCase {
+    if (!this.getCopilotAttentionCardsUseCase)
+      throw new AppError(
+        ErrorCode.INTERNAL_SERVER_ERROR,
+        'Thẻ việc cần xử lý chưa được cấu hình.',
+      );
+    return this.getCopilotAttentionCardsUseCase;
   }
 
   @Get('usage')
