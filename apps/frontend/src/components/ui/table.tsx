@@ -3,12 +3,15 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
+  const labelledBy = props['aria-labelledby'];
   return (
     <section
       data-slot="table-container"
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable table must be reachable by keyboard (axe scrollable-region-focusable)
       tabIndex={0}
-      aria-label="Bảng dữ liệu"
+      // ARIA ignores a label on a region-shaped section, so it is only a landmark
+      // when the table is named by its own heading; otherwise it is just a scroll box.
+      {...(labelledBy ? { 'aria-labelledby': labelledBy } : {})}
       className="relative w-full overscroll-x-contain overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <table
