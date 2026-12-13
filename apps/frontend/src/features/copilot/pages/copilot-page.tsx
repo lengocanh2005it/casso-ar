@@ -47,6 +47,7 @@ import { StatusSurface } from '@/components/ui/status-surface';
 import { useAuth } from '@/contexts/auth-context';
 import { hasPlanAccess } from '@/lib/plan-access';
 import { hasPermission } from '@/lib/rbac';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { cn } from '@/lib/utils';
 import { useCopilotUsage } from '../api/copilot-api';
 import { useCopilotChat } from '../api/use-copilot';
@@ -85,6 +86,13 @@ export function CopilotPage() {
   const [draftTone, setDraftTone] = useState<DraftTone | null>(null);
   const [draftLanguage, setDraftLanguage] = useState<DraftLanguage | null>(
     null,
+  );
+  // Lifted here (not inside the sidebar) so a closed drawer reopens on the
+  // same keyword instead of dropping it.
+  const [conversationSearch, setConversationSearch] = useState('');
+  const debouncedConversationSearch = useDebouncedValue(
+    conversationSearch,
+    250,
   );
   const [activeDrawer, setActiveDrawer] = useState<'history' | 'drafts' | null>(
     null,
@@ -173,7 +181,7 @@ export function CopilotPage() {
     loadMore: loadMoreConversations,
     startNewConversation,
     selectConversation,
-  } = useCopilotConversations();
+  } = useCopilotConversations(debouncedConversationSearch);
 
   const {
     messages,
@@ -419,6 +427,8 @@ export function CopilotPage() {
         setActiveDrawer(null);
       }}
       onClose={() => setActiveDrawer(null)}
+      search={conversationSearch}
+      onSearchChange={setConversationSearch}
     />
   );
   const draftsPanel = (

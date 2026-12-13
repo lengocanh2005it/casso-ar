@@ -41,6 +41,18 @@ describe('copilot-api', () => {
     });
   });
 
+  it('forwards a conversation search term with pagination', async () => {
+    apiRequest.mockResolvedValue({ items: [], total: 0 });
+
+    await listCopilotConversations(1, 20, 'công nợ');
+
+    expect(apiRequest).toHaveBeenCalledWith({
+      url: '/api/v1/copilot/conversations',
+      method: 'GET',
+      params: { page: 1, limit: 20, search: 'công nợ' },
+    });
+  });
+
   it('gets conversation messages by id', async () => {
     apiRequest.mockResolvedValue({ items: [] });
 

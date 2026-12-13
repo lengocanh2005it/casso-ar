@@ -30,7 +30,21 @@ describe('useCopilotDrafts', () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(fetchSpy).toHaveBeenCalledWith(1, 20, 'CANCELLED');
+    expect(fetchSpy).toHaveBeenCalledWith(1, 20, 'CANCELLED', undefined);
+  });
+
+  it('fetches the drafts page for a search term', async () => {
+    const fetchSpy = vi
+      .spyOn(draftsApi, 'fetchCopilotDrafts')
+      .mockResolvedValue({ items: [], total: 0 });
+
+    const { result } = renderHook(
+      () => useCopilotDrafts(1, undefined, 'HD-9'),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchSpy).toHaveBeenCalledWith(1, 20, undefined, 'HD-9');
   });
 });
 

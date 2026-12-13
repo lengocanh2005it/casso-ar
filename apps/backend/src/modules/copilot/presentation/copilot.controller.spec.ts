@@ -253,6 +253,29 @@ describe('CopilotController', () => {
       1,
       20,
       undefined,
+      undefined,
+    );
+  });
+
+  it('forwards the drafts search term', async () => {
+    const deps = buildController();
+    deps.listCopilotDraftsUseCase.execute.mockResolvedValue({
+      items: [],
+      total: 0,
+    });
+
+    await deps.controller.listDrafts({
+      page: 2,
+      limit: 10,
+      status: 'DRAFTED',
+      search: 'HD-9',
+    });
+
+    expect(deps.listCopilotDraftsUseCase.execute).toHaveBeenCalledWith(
+      2,
+      10,
+      'DRAFTED',
+      'HD-9',
     );
   });
 
@@ -430,6 +453,22 @@ describe('CopilotController', () => {
 
       expect(result.items[0].title).not.toBe('');
       expect(result.items[0].title).toMatch(/Cuộc trò chuyện/);
+    });
+
+    it('forwards the search term with pagination', async () => {
+      const { controller, listCopilotConversationsUseCase } = buildController();
+      listCopilotConversationsUseCase.execute.mockResolvedValue({
+        items: [],
+        total: 0,
+      });
+
+      await controller.listConversations({ page: 2, limit: 10, search: 'abc' });
+
+      expect(listCopilotConversationsUseCase.execute).toHaveBeenCalledWith(
+        2,
+        10,
+        'abc',
+      );
     });
   });
 

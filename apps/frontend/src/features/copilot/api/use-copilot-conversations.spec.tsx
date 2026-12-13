@@ -84,7 +84,7 @@ describe('useCopilotConversations', () => {
       await result.current.loadMore();
     });
 
-    expect(listCopilotConversations).toHaveBeenLastCalledWith(2, 20);
+    expect(listCopilotConversations).toHaveBeenLastCalledWith(2, 20, undefined);
     expect(result.current.conversations).toHaveLength(21);
     expect(result.current.hasMore).toBe(false);
     expect(result.current.isLoadingMore).toBe(false);
@@ -309,5 +309,53 @@ describe('useCopilotConversations', () => {
 
     act(() => result.current.selectConversation('c1'));
     expect(result.current.activeConversationId).toBe('c1');
+  });
+
+  it('sends the search term and resets paging when it changes', async () => {
+    listCopilotConversations.mockResolvedValue({ items: [], total: 0 });
+    const { rerender } = renderHook(
+      ({ search }: { search: string }) => useCopilotConversations(search),
+      { initialProps: { search: '' } },
+    );
+    await waitFor(() =>
+      expect(listCopilotConversations).toHaveBeenCalledWith(1, 20, undefined),
+    );
+
+    rerender({ search: 'công nợ' });
+
+    await waitFor(() =>
+      expect(listCopilotConversations).toHaveBeenLastCalledWith(
+        1,
+        20,
+        'công nợ',
+      ),
+    );
+  });
+
+  it('keeps the search term when loading more pages', async () => {
+    const conversation = (id: string) => ({
+      id,
+      title: `Cuộc trò chuyện ${id}`,
+      createdAt: '',
+      lastMessageAt: '',
+    });
+    listCopilotConversations.mockResolvedValueOnce({
+      items: Array.from({ length: 20 }, (_, index) =>
+        conversation(`c${index + 1}`),
+      ),
+      total: 21,
+    });
+    const { result } = renderHook(() => useCopilotConversations('abc'));
+    await waitFor(() => expect(result.current.conversations).toHaveLength(20));
+
+    listCopilotConversations.mockResolvedValueOnce({
+      items: [conversation('c21')],
+      total: 21,
+    });
+    await act(async () => {
+      await result.current.loadMore();
+    });
+
+    expect(listCopilotConversations).toHaveBeenLastCalledWith(2, 20, 'abc');
   });
 });

@@ -166,28 +166,6 @@ describe('CopilotHistorySidebar', () => {
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
   });
 
-  it('searches conversations by title', () => {
-    render(
-      <CopilotHistorySidebar
-        conversations={CONVERSATIONS}
-        activeConversationId="c1"
-        isLoading={false}
-        onSelect={vi.fn()}
-        onNewChat={vi.fn()}
-      />,
-    );
-
-    fireEvent.change(
-      screen.getByRole('searchbox', { name: 'Tìm trong lịch sử trò chuyện' }),
-      {
-        target: { value: 'email' },
-      },
-    );
-
-    expect(screen.getByText('Soạn email nhắc thanh toán')).toBeInTheDocument();
-    expect(screen.queryByText('Hỏi về công nợ ABC')).not.toBeInTheDocument();
-  });
-
   it('hides search when there is nothing to search', () => {
     render(
       <CopilotHistorySidebar
@@ -204,6 +182,48 @@ describe('CopilotHistorySidebar', () => {
         name: 'Tìm trong lịch sử trò chuyện',
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it('reports the typed search term instead of filtering locally', () => {
+    const onSearchChange = vi.fn();
+    render(
+      <CopilotHistorySidebar
+        conversations={CONVERSATIONS}
+        activeConversationId="c1"
+        isLoading={false}
+        onSelect={vi.fn()}
+        onNewChat={vi.fn()}
+        search=""
+        onSearchChange={onSearchChange}
+      />,
+    );
+
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Tìm trong lịch sử trò chuyện' }),
+      { target: { value: 'email' } },
+    );
+
+    expect(onSearchChange).toHaveBeenCalledWith('email');
+    // The list is the server's answer now: nothing is hidden locally.
+    expect(screen.getByText('Hỏi về công nợ ABC')).toBeInTheDocument();
+  });
+
+  it('shows a no-results state for a search with no matches', () => {
+    render(
+      <CopilotHistorySidebar
+        conversations={[]}
+        activeConversationId="c1"
+        isLoading={false}
+        onSelect={vi.fn()}
+        onNewChat={vi.fn()}
+        search="không có gì"
+        onSearchChange={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText('Không tìm thấy cuộc trò chuyện phù hợp.'),
+    ).toBeInTheDocument();
   });
 
   it('groups dated conversations by recency', () => {

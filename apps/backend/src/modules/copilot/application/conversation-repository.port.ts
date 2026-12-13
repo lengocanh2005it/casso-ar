@@ -115,6 +115,7 @@ export interface ICopilotConversationRepository {
     userId: string,
     page: number,
     limit: number,
+    search?: string,
   ): Promise<{ items: CopilotConversationSummary[]; total: number }>;
   listMessages(conversationId: string): Promise<CopilotMessageRecord[]>;
   getContextSummaryState(

@@ -1,5 +1,5 @@
 import { MessageSquare, Plus, Search, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { TooltipLabel } from '@/components/shared/tooltip-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,6 +41,8 @@ export function CopilotHistorySidebar({
   hasMore = false,
   isLoadingMore = false,
   onLoadMore,
+  search = '',
+  onSearchChange,
 }: {
   conversations: CopilotConversationSummary[];
   activeConversationId: string;
@@ -51,16 +53,13 @@ export function CopilotHistorySidebar({
   hasMore?: boolean;
   isLoadingMore?: boolean;
   onLoadMore?: () => void;
+  search?: string;
+  onSearchChange?: (value: string) => void;
 }) {
-  const [search, setSearch] = useState('');
   const groupedConversations = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
     const groups = new Map<string, CopilotConversationSummary[]>();
 
     for (const conversation of conversations) {
-      const title = conversation.title || UNTITLED_CONVERSATION_LABEL;
-      if (query && !title.toLocaleLowerCase().includes(query)) continue;
-
       const group = conversationGroup(
         conversation.lastMessageAt || conversation.createdAt,
       );
@@ -72,7 +71,7 @@ export function CopilotHistorySidebar({
     return ['Hôm nay', 'Hôm qua', 'Trước đó']
       .map((label) => ({ label, items: groups.get(label) ?? [] }))
       .filter((group) => group.items.length > 0);
-  }, [conversations, search]);
+  }, [conversations]);
 
   return (
     <div className="flex h-full flex-col">
@@ -109,7 +108,7 @@ export function CopilotHistorySidebar({
           )}
         </div>
       </div>
-      {(isLoading || conversations.length > 0) && (
+      {(isLoading || conversations.length > 0 || search) && (
         <div className="border-b border-border px-3 py-2">
           <div className="relative">
             <Search
@@ -124,7 +123,7 @@ export function CopilotHistorySidebar({
               className="h-8 bg-background pl-8 text-sm"
               placeholder="Tìm cuộc trò chuyện…"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => onSearchChange?.(event.target.value)}
             />
           </div>
         </div>
@@ -155,7 +154,7 @@ export function CopilotHistorySidebar({
             ))}
           </div>
         )}
-        {!isLoading && conversations.length === 0 && (
+        {!isLoading && conversations.length === 0 && !search && (
           <div className="motion-safe:animate-fade-up motion-reduce:animate-none flex h-full items-center justify-center px-4 text-center">
             <div>
               <div className="mx-auto mb-3 flex size-9 items-center justify-center rounded-xl bg-muted text-primary">
@@ -170,13 +169,11 @@ export function CopilotHistorySidebar({
             </div>
           </div>
         )}
-        {!isLoading &&
-          conversations.length > 0 &&
-          groupedConversations.length === 0 && (
-            <p className="motion-safe:animate-fade-up motion-reduce:animate-none px-2 py-8 text-center text-xs text-muted-foreground">
-              Không tìm thấy cuộc trò chuyện phù hợp.
-            </p>
-          )}
+        {!isLoading && search && groupedConversations.length === 0 && (
+          <p className="motion-safe:animate-fade-up motion-reduce:animate-none px-2 py-8 text-center text-xs text-muted-foreground">
+            Không tìm thấy cuộc trò chuyện phù hợp.
+          </p>
+        )}
         {groupedConversations.map((group) => (
           <section
             key={group.label}

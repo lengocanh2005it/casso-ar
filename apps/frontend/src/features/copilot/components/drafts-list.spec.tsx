@@ -117,13 +117,23 @@ describe('DraftsList', () => {
     renderWithClient(<DraftsList canSendManual={false} />);
 
     expect(await screen.findByText('Trang 1/2')).toBeInTheDocument();
-    expect(draftsApi.fetchCopilotDrafts).toHaveBeenCalledWith(1, 20, undefined);
+    expect(draftsApi.fetchCopilotDrafts).toHaveBeenCalledWith(
+      1,
+      20,
+      undefined,
+      undefined,
+    );
     expect(screen.getByRole('button', { name: 'Trước' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
 
     expect(await screen.findByText('Trang 2/2')).toBeInTheDocument();
-    expect(draftsApi.fetchCopilotDrafts).toHaveBeenCalledWith(2, 20, undefined);
+    expect(draftsApi.fetchCopilotDrafts).toHaveBeenCalledWith(
+      2,
+      20,
+      undefined,
+      undefined,
+    );
     expect(screen.getByRole('button', { name: 'Sau' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Trước' }));
@@ -132,6 +142,7 @@ describe('DraftsList', () => {
     expect(draftsApi.fetchCopilotDrafts).toHaveBeenLastCalledWith(
       1,
       20,
+      undefined,
       undefined,
     );
   });
@@ -272,6 +283,7 @@ describe('DraftsList', () => {
       2,
       20,
       undefined,
+      undefined,
     );
   });
 
@@ -305,6 +317,7 @@ describe('DraftsList', () => {
       2,
       20,
       undefined,
+      undefined,
     );
 
     fireEvent.click(previous);
@@ -313,6 +326,7 @@ describe('DraftsList', () => {
     expect(draftsApi.fetchCopilotDrafts).toHaveBeenLastCalledWith(
       1,
       20,
+      undefined,
       undefined,
     );
   });
@@ -416,5 +430,127 @@ describe('DraftsList', () => {
         name: /chưa có bản nháp email nào/i,
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it('searches drafts by keyword and resets to page one when it changes', async () => {
+    vi.mocked(draftsApi.fetchCopilotDrafts).mockResolvedValue({
+      items: [],
+      total: 0,
+    });
+    renderWithClient(<DraftsList canSendManual={false} />);
+    await waitFor(() =>
+      expect(draftsApi.fetchCopilotDrafts).toHaveBeenCalledWith(
+        1,
+        20,
+        undefined,
+        undefined,
+      ),
+    );
+
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Tìm trong bản nháp email' }),
+      { target: { value: 'HD-9' } },
+    );
+
+    await waitFor(() =>
+      expect(draftsApi.fetchCopilotDrafts).toHaveBeenLastCalledWith(
+        1,
+        20,
+        undefined,
+        'HD-9',
+      ),
+    );
+  });
+
+  it('shows a search-specific empty state and clears back to the full list', async () => {
+    vi.mocked(draftsApi.fetchCopilotDrafts).mockImplementation(
+      async (_page, _limit, _status, search) =>
+        search
+          ? { items: [], total: 0 }
+          : {
+              items: [
+                {
+                  id: 'draft-1',
+                  receivableId: 'rec-1',
+                  recipientEmail: 'ap@abc.vn',
+                  subject: 'Nhắc thanh toán',
+                  bodyHtml: '<p>Nội dung</p>',
+                  tone: null,
+                  language: null,
+                  status: 'DRAFTED',
+                  pendingActionId: null,
+                  createdAt: '2026-08-21T10:00:00Z',
+                },
+              ],
+              total: 1,
+            },
+    );
+    renderWithClient(<DraftsList canSendManual={false} />);
+    await screen.findByText('Nhắc thanh toán');
+
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Tìm trong bản nháp email' }),
+      { target: { value: 'không có' } },
+    );
+
+    expect(
+      await screen.findByText('Không tìm thấy bản nháp phù hợp.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: /chưa có bản nháp email nào/i }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Tìm trong bản nháp email' }),
+      { target: { value: '' } },
+    );
+
+    expect(await screen.findByText('Nhắc thanh toán')).toBeInTheDocument();
+  });
+
+  it('keeps the search term while paging through results', async () => {
+    vi.mocked(draftsApi.fetchCopilotDrafts).mockResolvedValue({
+      items: [
+        {
+          id: 'draft-1',
+          receivableId: 'rec-1',
+          recipientEmail: 'ap@abc.vn',
+          subject: 'Nhắc thanh toán',
+          bodyHtml: '<p>Nội dung</p>',
+          tone: null,
+          language: null,
+          status: 'DRAFTED',
+          pendingActionId: null,
+          createdAt: '2026-08-21T10:00:00Z',
+        },
+      ],
+      total: 21,
+    });
+    renderWithClient(<DraftsList canSendManual={false} />);
+    await screen.findByText('Trang 1/2');
+
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Tìm trong bản nháp email' }),
+      { target: { value: 'nhắc' } },
+    );
+    await waitFor(() =>
+      expect(draftsApi.fetchCopilotDrafts).toHaveBeenLastCalledWith(
+        1,
+        20,
+        undefined,
+        'nhắc',
+      ),
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sau' }));
+
+    await waitFor(() =>
+      expect(draftsApi.fetchCopilotDrafts).toHaveBeenLastCalledWith(
+        2,
+        20,
+        undefined,
+        'nhắc',
+      ),
+    );
   });
 });

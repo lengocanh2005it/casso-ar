@@ -12,11 +12,17 @@ export function fetchCopilotDrafts(
   page: number,
   limit: number,
   status?: CopilotDraftStatus,
+  search?: string,
 ): Promise<CopilotDraftsPage> {
   return apiRequest<CopilotDraftsPage>({
     url: '/api/v1/copilot/drafts',
     method: 'GET',
-    params: { page, limit, ...(status ? { status } : {}) },
+    params: {
+      page,
+      limit,
+      ...(status ? { status } : {}),
+      ...(search ? { search } : {}),
+    },
   });
 }
 
