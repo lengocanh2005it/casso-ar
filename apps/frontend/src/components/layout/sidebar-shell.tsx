@@ -86,7 +86,12 @@ export function SidebarShell({
 
       <nav
         aria-label={navLabel}
-        className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2"
+        className={cn(
+          'min-h-0 flex-1 space-y-1 overflow-y-auto px-2',
+          // A classic scrollbar takes 15px of the 64px rail and pushes every
+          // icon off-center. It still scrolls by wheel and keyboard.
+          collapsed && '[scrollbar-width:none]',
+        )}
       >
         {items.map((item) => {
           const Icon = item.icon;
