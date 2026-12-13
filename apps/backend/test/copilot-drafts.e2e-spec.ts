@@ -281,7 +281,7 @@ describe('Copilot drafts list + reopen (e2e)', () => {
       .expect(409);
   });
 
-  it('edits a DRAFTED draft, and blocks editing a PENDING one', async () => {
+  it('edits a DRAFTED draft, and allows editing a PENDING one so it can be revised before confirmation (#548)', async () => {
     const draftId = randomUUID();
     await seedDraft(draftId, new Date('2026-08-14T05:00:00Z'));
 
@@ -299,12 +299,15 @@ describe('Copilot drafts list + reopen (e2e)', () => {
     await seedDraft(pendingDraftId, new Date('2026-08-14T04:00:00Z'));
     await seedAction(pendingDraftId, 'PENDING', new Date());
 
-    await request(app?.getHttpServer())
+    const pendingUpdate = await request(app?.getHttpServer())
       .patch(`/api/v1/copilot/drafts/${pendingDraftId}`)
       .set('Authorization', `Bearer ${token}`)
       .set('Idempotency-Key', randomUUID())
       .send({ subject: 'x' })
-      .expect(409);
+      .expect(200);
+
+    expect(pendingUpdate.body.subject).toBe('x');
+    expect(pendingUpdate.body.status).toBe('PENDING');
   });
 
   it('sanitizes bodyHtml on a manual edit', async () => {
