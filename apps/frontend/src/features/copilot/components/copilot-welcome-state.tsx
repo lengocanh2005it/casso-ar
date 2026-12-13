@@ -32,13 +32,13 @@ export function CopilotWelcomeState({
   return (
     <div className="@container relative isolate flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-lg border border-primary/10 bg-background px-4 py-4 sm:px-6 sm:py-5 max-sm:overflow-visible">
       <div className="my-auto flex flex-col items-center text-center">
-        <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-chart-2 text-primary-foreground shadow-card ring-4 ring-primary/5 sm:mb-3 sm:size-12 sm:rounded-2xl sm:ring-8">
+        <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-chart-2 text-primary-foreground shadow-card ring-4 ring-primary/5 sm:mb-3 sm:size-12 sm:rounded-2xl sm:ring-8 [@media(max-height:760px)]:hidden">
           <Sparkles className="size-5 sm:size-6" aria-hidden="true" />
         </div>
         <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
           Bạn muốn xử lý công nợ nào?
         </h2>
-        <p className="mt-1.5 max-w-lg text-sm leading-6 text-muted-foreground max-sm:max-w-sm [@media(max-height:700px)]:hidden">
+        <p className="mt-1.5 max-w-lg text-sm leading-6 text-muted-foreground max-sm:max-w-sm [@media(max-height:820px)]:hidden">
           Tra cứu khoản cần ưu tiên, xem tình trạng khách hàng hoặc soạn nháp
           nhắc thanh toán.
         </p>
@@ -48,7 +48,7 @@ export function CopilotWelcomeState({
         <p className="mb-3 text-center text-xs font-medium text-muted-foreground">
           Gợi ý câu hỏi
         </p>
-        <div className="grid w-full gap-3 @3xl:grid-cols-3 @sm:max-3xl:grid-cols-2 @sm:max-3xl:[&>*]:col-span-1 @sm:max-3xl:[&>*:last-child:nth-child(odd)]:col-span-2">
+        <div className="grid w-full gap-3 @3xl:grid-cols-3 @sm:@max-3xl:grid-cols-2 @sm:@max-3xl:[&>*]:col-span-1 @sm:@max-3xl:[&>*:last-child:nth-child(odd)]:col-span-2">
           {SUGGESTIONS.map(({ question, detail, icon: Icon }) => (
             <button
               key={question}

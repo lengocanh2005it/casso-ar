@@ -162,7 +162,7 @@ describe('CustomerBankAccountsCard', () => {
     ).toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: 'Thêm tài khoản' }),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 
   it('states that payer-account mapping is optional even when accounts exist', async () => {

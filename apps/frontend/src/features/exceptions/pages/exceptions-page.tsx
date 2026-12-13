@@ -252,7 +252,7 @@ export function ExceptionsPage() {
                       {formatDateTime(row.transaction.transactionDateTime)}
                     </TableCell>
                     <TableCell className="min-w-0 max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0">
-                      <div className="flex min-w-0 items-start gap-2">
+                      <div className="flex min-w-0 items-start gap-2 2xl:min-w-72">
                         <div className="hidden lg:block">
                           <InitialsAvatar
                             name={row.transaction.counterpartyName ?? '—'}

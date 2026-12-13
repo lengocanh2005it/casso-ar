@@ -164,6 +164,7 @@ export function AdminUsageCharts({
                     <Bar
                       dataKey="requestCount"
                       name="Lượt gọi"
+                      maxBarSize={32}
                       fill="var(--chart-1)"
                     />
                   </BarChart>

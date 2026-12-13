@@ -210,7 +210,7 @@ export function ReceivableBalanceHistoryCharts({
           {chartData.length > 0 && (
             <ul
               aria-label="Chú giải nguồn thay đổi"
-              className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground"
+              className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground"
             >
               {chartData.map((point) => (
                 <li key={point.name} className="flex items-center gap-1.5">

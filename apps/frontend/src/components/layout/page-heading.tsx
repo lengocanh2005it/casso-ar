@@ -25,7 +25,7 @@ export function PageHeading({
   return (
     <div
       className={cn(
-        'flex min-w-0 animate-fade-up flex-col items-start justify-between gap-4 motion-reduce:animate-none sm:flex-row sm:flex-wrap',
+        'flex min-w-0 animate-fade-up flex-col items-start justify-between gap-4 motion-reduce:animate-none sm:flex-row sm:flex-wrap sm:items-center',
         className,
       )}
     >

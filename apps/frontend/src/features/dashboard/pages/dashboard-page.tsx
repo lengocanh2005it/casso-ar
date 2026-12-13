@@ -191,7 +191,7 @@ export function DashboardPage() {
             />
           </div>
 
-          <div className="grid items-start gap-3 xl:grid-cols-[1.25fr_0.75fr]">
+          <div className="grid gap-3 xl:grid-cols-[1.25fr_0.75fr]">
             <Card className="animate-fade-up motion-reduce:animate-none [animation-delay:160ms]">
               <CardHeader>
                 <div className="flex items-center gap-2">

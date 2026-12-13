@@ -245,7 +245,7 @@ export function CustomerDetailPage() {
       {/* md: is viewport-based, and the 256px sidebar leaves each of these
           cards ~220px at 768px, too narrow for a two-column meta grid. */}
       <div className="@container">
-        <div className="grid items-start gap-4 @3xl:grid-cols-2">
+        <div className="grid gap-4 @3xl:grid-cols-2">
           <Card className="@container">
             <CardHeader>
               <div className="flex items-center gap-2">

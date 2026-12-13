@@ -138,7 +138,7 @@ export function DashboardSummary({
         </div>
       </section>
 
-      <Card className="max-w-3xl overflow-hidden">
+      <Card className="overflow-hidden">
         <CardHeader>
           <div className="flex items-center gap-2">
             <Users aria-hidden="true" className="size-4 text-destructive" />
@@ -157,11 +157,11 @@ export function DashboardSummary({
               description="Danh sách sẽ xuất hiện khi có khoản quá hạn cần theo dõi."
             />
           ) : (
-            <div className="divide-y overflow-hidden rounded-lg border border-border/70">
+            <div className="grid overflow-hidden rounded-lg border border-border/70 lg:grid-cols-2 lg:[&>*:nth-child(odd)]:border-r">
               {summary.topOverdueCustomers.map((customer) => (
                 <div
                   key={customer.customerId}
-                  className="flex items-center justify-between gap-4 px-3 py-3 text-sm"
+                  className="-mb-px flex items-center justify-between gap-4 border-b border-border/70 px-3 py-3 text-sm"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <InitialsAvatar name={customer.customerName} size="sm" />

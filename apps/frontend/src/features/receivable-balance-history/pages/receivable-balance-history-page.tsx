@@ -197,7 +197,11 @@ export function ReceivableBalanceHistoryPage() {
           description="Lịch sử biến động số dư công nợ theo thời gian."
           icon={History}
           tone="info"
-          actions={<Button disabled>Xuất CSV</Button>}
+          actions={
+            <Button variant="outline" disabled>
+              Xuất CSV
+            </Button>
+          }
         />
         <ReceivableBalanceHistoryKpis summary={undefined} isLoading />
         <TableSkeleton rows={5} />
@@ -250,6 +254,7 @@ export function ReceivableBalanceHistoryPage() {
         tone="info"
         actions={
           <Button
+            variant="outline"
             onClick={handleExport}
             disabled={isExporting}
             aria-busy={isExporting}
