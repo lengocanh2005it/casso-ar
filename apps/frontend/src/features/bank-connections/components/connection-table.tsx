@@ -79,6 +79,11 @@ function groupConnections(
   return Array.from(groups.entries());
 }
 
+/** Several button sets need labels, and more room than a card header has. */
+export function hasSeveralAuthorizations(connections: BankConnection[]) {
+  return groupConnections(connections).length > 1;
+}
+
 function AuthorizationActions({
   authorizationId,
   canManage,
@@ -156,16 +161,38 @@ export function ConnectionActions({
 
   if (!connections.length || (!canManage && !canRevealKey)) return null;
 
+  const groups = groupConnections(connections);
+
   return (
-    <div className="flex flex-wrap justify-end gap-2">
-      {groupConnections(connections).map(([authorizationId]) => (
-        <AuthorizationActions
-          key={authorizationId}
-          authorizationId={authorizationId}
-          canManage={canManage}
-          canRevealKey={canRevealKey}
-        />
-      ))}
+    <div
+      className={
+        groups.length === 1
+          ? 'flex flex-wrap justify-end gap-2'
+          : 'flex flex-wrap gap-x-8 gap-y-3'
+      }
+    >
+      {groups.map(([authorizationId, [first, ...others]]) => {
+        const actions = (
+          <AuthorizationActions
+            key={authorizationId}
+            authorizationId={authorizationId}
+            canManage={canManage}
+            canRevealKey={canRevealKey}
+          />
+        );
+        // Two authorizations give two identical button sets; say whose each is.
+        return groups.length === 1 ? (
+          actions
+        ) : (
+          <fieldset key={authorizationId} className="min-w-0">
+            <legend className="mb-1 text-xs text-muted-foreground">
+              {first.bankName} · {first.accountNumber}
+              {others.length > 0 && ` và ${others.length} tài khoản khác`}
+            </legend>
+            <div className="flex flex-wrap gap-2">{actions}</div>
+          </fieldset>
+        );
+      })}
     </div>
   );
 }

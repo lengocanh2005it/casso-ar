@@ -92,6 +92,47 @@ describe('ConnectionTable', () => {
     ).toHaveLength(1);
   });
 
+  it('names the accounts behind each button set when there are several', () => {
+    useAuth.mockReturnValue({ user: { role: 'OWNER' } });
+
+    render(
+      <ConnectionActions
+        connections={[
+          connection,
+          { ...connection, id: 'connection-2', accountNumber: '9876543210' },
+          {
+            ...connection,
+            id: 'connection-3',
+            cassoFlowAuthorizationId: 'authorization-2',
+            bankName: 'Other Bank',
+            accountNumber: '5555555555',
+          },
+        ]}
+      />,
+    );
+
+    const first = screen.getByRole('group', {
+      name: 'Casso Bank · 0123456789 và 1 tài khoản khác',
+    });
+    expect(
+      within(first).getByRole('button', {
+        name: 'Lịch sử (authorization-1)',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: 'Other Bank · 5555555555' }),
+    ).toBeInTheDocument();
+  });
+
+  it('adds no label when there is only one button set', () => {
+    useAuth.mockReturnValue({ user: { role: 'OWNER' } });
+
+    render(<ConnectionActions connections={[connection]} />);
+
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Casso Bank/)).not.toBeInTheDocument();
+  });
+
   it('shows the shared API-key rotation action, not disconnect, for a connection requiring reauthorization', () => {
     useAuth.mockReturnValue({ user: { role: 'OWNER' } });
 

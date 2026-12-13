@@ -8,10 +8,14 @@ import { ConnectDialog } from '../components/connect-dialog';
 import {
   ConnectionActions,
   ConnectionTable,
+  hasSeveralAuthorizations,
 } from '../components/connection-table';
 
 export function BankConnectionsPage() {
   const connectionsQuery = usePollConnections();
+  const items = connectionsQuery.data?.items ?? [];
+  const actions = <ConnectionActions connections={items} />;
+  const inBody = hasSeveralAuthorizations(items);
 
   return (
     <div className="space-y-6">
@@ -36,11 +40,7 @@ export function BankConnectionsPage() {
         icon={Landmark}
         title="Trạng thái kết nối"
         description="Theo dõi quyền truy cập và lần đồng bộ gần nhất."
-        action={
-          connectionsQuery.data ? (
-            <ConnectionActions connections={connectionsQuery.data.items} />
-          ) : null
-        }
+        action={inBody ? null : actions}
       >
         {connectionsQuery.isPending && <TableSkeleton rows={3} />}
         {connectionsQuery.isError && (
@@ -57,9 +57,8 @@ export function BankConnectionsPage() {
             </Button>
           </div>
         )}
-        {connectionsQuery.data && (
-          <ConnectionTable connections={connectionsQuery.data.items} />
-        )}
+        {inBody && <div className="mb-4">{actions}</div>}
+        {connectionsQuery.data && <ConnectionTable connections={items} />}
       </SectionCard>
     </div>
   );

@@ -15,6 +15,7 @@ vi.mock('../components/connect-dialog', () => ({
 }));
 vi.mock('../components/connection-table', () => ({
   ConnectionActions: () => null,
+  hasSeveralAuthorizations: () => false,
   ConnectionTable: () => <div>Danh sách kết nối</div>,
 }));
 

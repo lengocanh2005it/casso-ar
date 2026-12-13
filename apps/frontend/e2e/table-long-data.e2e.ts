@@ -1,6 +1,10 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { type StubApiOptions, stubApi } from './fixtures/stub-api';
-import { openRoute } from './layout-invariants';
+import {
+  assertNoHorizontalOverflowIn,
+  assertNoHorizontalScroll,
+  openRoute,
+} from './layout-invariants';
 
 /**
  * Tables with the long values Vietnamese businesses really have: a registered
@@ -544,4 +548,42 @@ test('the busiest-organizations bars keep room on a narrow card', async ({
       return (bar?.width ?? 0) / (whole?.width ?? 1);
     })
     .toBeGreaterThan(0.4);
+});
+
+test('two bank authorizations keep their labelled buttons on screen', async ({
+  page: target,
+}, info) => {
+  const connection = (id: number, bankName: string) => ({
+    id: `connection-${id}`,
+    cassoFlowAuthorizationId: `authorization-${id}`,
+    accountNumber: '9704220012345678901',
+    bankName,
+    accountHolderName: COMPANY,
+    status: 'ACTIVE',
+    connectedAt: DATE,
+    lastSyncAt: DATE,
+    createdAt: DATE,
+  });
+  await openApp(target, '/bank-connections', `${TABLES} tbody tr`, {
+    'v1/bank-connections': {
+      body: page([
+        connection(
+          1,
+          'Ngân hàng Thương mại Cổ phần Đầu tư và Phát triển Việt Nam',
+        ),
+        connection(2, 'Vietcombank'),
+      ]),
+    },
+  });
+
+  await atEachWidth(target, info.project.name, [768, 1024, 1280], async () => {
+    await expect(target.getByRole('group')).toHaveCount(2);
+    // Six buttons in the card header squeezed the title into two lines.
+    await expectOneLine(
+      target.getByText('Trạng thái kết nối', { exact: true }),
+      target.viewportSize()?.width ?? 0,
+    );
+    await assertNoHorizontalScroll(target);
+    await assertNoHorizontalOverflowIn(target, 'main');
+  });
 });
