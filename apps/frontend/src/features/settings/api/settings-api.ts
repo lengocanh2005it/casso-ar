@@ -15,6 +15,7 @@ import type {
   PlanPaymentHistoryQuery,
   SmtpConfig,
   SmtpConfigInput,
+  WeeklyCollectionReportSettings,
 } from '../types';
 
 /** HTTP status of a failed apiRequest call, or undefined for a non-HTTP error. */
@@ -68,6 +69,24 @@ export function deleteSmtpConfig(): Promise<{ success: boolean }> {
   return apiRequest<{ success: boolean }>({
     url: '/api/v1/smtp-config',
     method: 'DELETE',
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+  });
+}
+
+export function fetchWeeklyCollectionReportSettings(): Promise<WeeklyCollectionReportSettings> {
+  return apiRequest<WeeklyCollectionReportSettings>({
+    url: '/api/v1/weekly-collection-reports/settings',
+    method: 'GET',
+  });
+}
+
+export function updateWeeklyCollectionReportSettings(
+  input: WeeklyCollectionReportSettings,
+): Promise<WeeklyCollectionReportSettings> {
+  return apiRequest<WeeklyCollectionReportSettings>({
+    url: '/api/v1/weekly-collection-reports/settings',
+    method: 'PATCH',
+    data: input,
     headers: { 'Idempotency-Key': crypto.randomUUID() },
   });
 }

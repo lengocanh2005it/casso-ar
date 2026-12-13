@@ -48,6 +48,15 @@ export interface OwnerAlertEmailJob {
   attachments?: EmailAttachment[];
 }
 
+export interface WeeklyCollectionReportEmailJob {
+  organizationId: string;
+  reportId: string;
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}
+
 export type ReminderDeliveryRecoveryResult =
   | 'MISSING'
   | 'IN_FLIGHT'
@@ -100,6 +109,15 @@ export interface IEmailQueue {
     data: OwnerAlertEmailJob,
     options?: {
       jobId?: string;
+      attempts: number;
+      backoff: { type: 'exponential'; delay: number };
+    },
+  ): Promise<void>;
+  add(
+    name: 'send-weekly-collection-report',
+    data: WeeklyCollectionReportEmailJob,
+    options: {
+      jobId: string;
       attempts: number;
       backoff: { type: 'exponential'; delay: number };
     },

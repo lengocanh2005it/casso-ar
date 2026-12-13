@@ -2,7 +2,10 @@ import { PlanId, SubscriptionStatus } from '@casso-ar/shared-types';
 import type { TenantContextService } from '../../../common/tenancy/tenant-context';
 import type { ISubscriptionRepository } from '../../billing/application/subscription-repository.port';
 import { Subscription } from '../../billing/domain/subscription';
-import type { IEmailQueue } from '../../notifications/application/email-queue.port';
+import type {
+  IEmailQueue,
+  OwnerAlertEmailJob,
+} from '../../notifications/application/email-queue.port';
 import type { IMembershipRepository } from '../../organizations/application/membership-repository.port';
 import type { IUserRepository } from '../../users/application/user-repository.port';
 import type { InitiatePeriodChargeUseCase } from './initiate-period-charge.usecase';
@@ -96,7 +99,10 @@ describe('RenewalReminderScannerService', () => {
       }),
     );
 
-    const [, job] = emailQueue.add.mock.calls[0];
+    const [, job] = emailQueue.add.mock.calls[0] as unknown as [
+      string,
+      OwnerAlertEmailJob,
+    ];
     expect(job.html).toContain('cid:casso-ar-logo');
     expect(job.text).toContain('thanh toán');
     expect(job.attachments).toEqual([

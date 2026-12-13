@@ -1,5 +1,6 @@
 import { Permission } from '@casso-ar/shared-types';
 import {
+  BarChart3,
   ChevronDown,
   ChevronUp,
   CreditCard,
@@ -23,6 +24,7 @@ import { useUrlQueryParams } from '@/lib/use-url-query-params';
 import { cn } from '@/lib/utils';
 import { AppearanceTab } from '../components/appearance-tab';
 import { SmtpTab } from '../components/smtp-tab';
+import { WeeklyCollectionReportTab } from '../components/weekly-collection-report-tab';
 
 const BillingTab = lazy(() =>
   import('../components/billing-tab').then((m) => ({ default: m.BillingTab })),
@@ -107,6 +109,13 @@ function useSettingsTabs(): SettingsTabConfig[] {
         icon: Server,
         locked: !hasPermission(role, Permission.ORGANIZATION_SMTP_MANAGE),
         render: () => <SmtpTab />,
+      },
+      {
+        value: 'weekly-report',
+        label: 'Báo cáo thu hồi',
+        icon: BarChart3,
+        locked: !hasPermission(role, Permission.COLLECTION_REPORT_MANAGE),
+        render: () => <WeeklyCollectionReportTab />,
       },
       {
         value: 'audit-log',
