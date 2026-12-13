@@ -151,6 +151,82 @@ function toolMessage(name: string, output: unknown): CopilotMessageRecord {
     toolCalls: [{ id: 'call-1', name, input: {}, output }],
   };
 }
+it('adds an explain prompt with item context to every card type', () => {
+  const explain = {
+    intent: 'EXPLAIN',
+    label: 'Giải thích',
+    prompt:
+      'Giải thích khoản phải thu của khách hàng "An Phát", hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại.',
+  };
+  expect(toCopilotInsightCards(message())[0].items[0].prompts).toContainEqual({
+    ...explain,
+    prompt: `${explain.prompt} Số ngày quá hạn ghi trong thẻ: 2 ngày.`,
+  });
+  expect(
+    toCopilotInsightCards(
+      toolMessage('rankReceivablesByRisk', {
+        items: [
+          {
+            ...row,
+            riskScore: 75,
+            riskBand: 'HIGH',
+            reasons: [
+              { code: 'OPEN_DISPUTE', message: 'Có tranh chấp đang mở' },
+            ],
+          },
+        ],
+      }),
+    )[0].items[0].prompts,
+  ).toContainEqual({
+    ...explain,
+    prompt: `${explain.prompt} Điểm rủi ro ghi trong thẻ: 75/100. Yếu tố rủi ro ghi trong thẻ: Có tranh chấp đang mở.`,
+  });
+  expect(
+    toCopilotInsightCards(
+      toolMessage('flagUnusualPaymentPatterns', {
+        items: [
+          {
+            kind: 'SHORTFALL',
+            customerName: row.customerName,
+            invoiceNumber: row.invoiceNumber,
+            paymentAmount: 9000000,
+            expectedAmount: 10000000,
+            shortfallAmount: 1000000,
+          },
+        ],
+        dataWarnings: [],
+      }),
+    )[0].items[0].prompts,
+  ).toContainEqual({
+    ...explain,
+    prompt: `${explain.prompt} Dấu hiệu bất thường ghi trong thẻ: Đã thanh toán 9.000.000 VNĐ, số tiền dự kiến 10.000.000 VNĐ, còn thiếu 1.000.000 VNĐ.`,
+  });
+});
+it('keeps an explain prompt for invoice-only unusual findings', () => {
+  const [card] = toCopilotInsightCards(
+    toolMessage('flagUnusualPaymentPatterns', {
+      items: [
+        {
+          kind: 'SHORTFALL',
+          customerName: null,
+          invoiceNumber: row.invoiceNumber,
+          paymentAmount: 9000000,
+          expectedAmount: 10000000,
+          shortfallAmount: 1000000,
+        },
+      ],
+      dataWarnings: [],
+    }),
+  );
+  expect(card.items[0].prompts).toEqual([
+    {
+      intent: 'EXPLAIN',
+      label: 'Giải thích',
+      prompt:
+        'Giải thích khoản phải thu của hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại. Dấu hiệu bất thường ghi trong thẻ: Đã thanh toán 9.000.000 VNĐ, số tiền dự kiến 10.000.000 VNĐ, còn thiếu 1.000.000 VNĐ.',
+    },
+  ]);
+});
 it('projects risk score and reason messages without recomputing', () => {
   expect(
     toCopilotInsightCards(
@@ -222,7 +298,7 @@ it('projects both near-duplicate amounts and dates', () => {
       {
         description:
           'Hai giao dịch gần trùng: 1.000.000 VNĐ ngày 01/12/2026 và 1.000.001 VNĐ ngày 02/12/2026.',
-        prompts: [{ intent: 'PAYMENT_HISTORY' }],
+        prompts: [{ intent: 'PAYMENT_HISTORY' }, { intent: 'EXPLAIN' }],
       },
     ],
   });
@@ -249,7 +325,7 @@ it('retains grounded fractional historical delays', () => {
       {
         description:
           'Lần thanh toán gần nhất chậm 8,5 ngày, trung vị lịch sử 2,5 ngày, chậm hơn 6 ngày.',
-        prompts: [{ intent: 'PAYMENT_HISTORY' }],
+        prompts: [{ intent: 'PAYMENT_HISTORY' }, { intent: 'EXPLAIN' }],
       },
     ],
   });
