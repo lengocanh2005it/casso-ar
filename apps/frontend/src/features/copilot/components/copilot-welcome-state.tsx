@@ -30,13 +30,7 @@ export function CopilotWelcomeState({
   onSuggestionClick: (text: string) => void;
 }) {
   return (
-    <div className="@container relative isolate flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-lg border border-primary/10 bg-gradient-to-br from-primary/5 via-background to-secondary/35 px-4 py-4 sm:px-6 sm:py-5 max-sm:overflow-visible">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-lg"
-      >
-        <div className="absolute -right-16 -top-20 size-64 rounded-full bg-primary/5 blur-3xl" />
-      </div>
+    <div className="@container relative isolate flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-lg border border-primary/10 bg-background px-4 py-4 sm:px-6 sm:py-5 max-sm:overflow-visible">
       <div className="my-auto flex flex-col items-center text-center">
         <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-chart-2 text-primary-foreground shadow-card ring-4 ring-primary/5 sm:mb-3 sm:size-12 sm:rounded-2xl sm:ring-8">
           <Sparkles className="size-5 sm:size-6" aria-hidden="true" />

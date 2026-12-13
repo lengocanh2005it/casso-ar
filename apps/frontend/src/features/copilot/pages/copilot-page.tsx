@@ -478,7 +478,7 @@ export function CopilotPage() {
             <div
               role="toolbar"
               aria-label="Lịch sử và bản nháp"
-              className="flex min-h-12 items-center justify-between gap-2 px-3 py-2"
+              className="flex min-h-12 items-center gap-2 px-3 py-2"
             >
               <TooltipLabel label="Mở lịch sử trò chuyện">
                 <Button
