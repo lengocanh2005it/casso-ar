@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { API_BASE_URL, apiRequest, authTokenManager } from '@/lib/api-client';
 import type {
+  BatchConfirmResult,
   CopilotConversationsPage,
   CopilotDraftChoiceInput,
   CopilotMessage,
@@ -10,6 +11,7 @@ import type {
 export interface CopilotTurnResult {
   message: CopilotMessage;
   pendingAction: CopilotPendingAction | null;
+  pendingActions?: CopilotPendingAction[];
 }
 
 export interface CopilotUsage {
@@ -60,6 +62,17 @@ export function confirmCopilotAction(
   });
 }
 
+export function confirmCopilotActionsBatch(
+  actionIds: string[],
+): Promise<BatchConfirmResult> {
+  return apiRequest<BatchConfirmResult>({
+    url: '/api/v1/copilot/actions/batch-confirm',
+    method: 'POST',
+    data: { actionIds },
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+  });
+}
+
 export function cancelCopilotAction(
   actionId: string,
 ): Promise<CopilotPendingAction> {
@@ -87,8 +100,13 @@ export function getCopilotConversationMessages(
 ): Promise<{
   items: CopilotMessage[];
   pendingAction?: CopilotPendingAction | null;
+  pendingActions?: CopilotPendingAction[];
 }> {
-  return apiRequest<{ items: CopilotMessage[] }>({
+  return apiRequest<{
+    items: CopilotMessage[];
+    pendingAction?: CopilotPendingAction | null;
+    pendingActions?: CopilotPendingAction[];
+  }>({
     url: `/api/v1/copilot/conversations/${conversationId}/messages`,
     method: 'GET',
     ...(signal ? { signal } : {}),
@@ -103,6 +121,7 @@ export type CopilotStreamEvent =
       data: {
         message: CopilotMessage;
         pendingAction: CopilotPendingAction | null;
+        pendingActions?: CopilotPendingAction[];
       };
     }
   | { type: 'error'; errorCode: string; message: string };
@@ -218,6 +237,7 @@ function toCopilotStreamEvent(
           data: data as {
             message: CopilotMessage;
             pendingAction: CopilotPendingAction | null;
+            pendingActions?: CopilotPendingAction[];
           },
         }
       : null;
