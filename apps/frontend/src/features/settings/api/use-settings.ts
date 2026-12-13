@@ -8,6 +8,7 @@ import type {
   OrganizationMemberList,
   PlanPaymentHistoryQuery,
   SmtpConfigInput,
+  WeeklyCollectionReportSettings,
 } from '../types';
 import {
   acceptOwnershipTransfer,
@@ -26,6 +27,7 @@ import {
   fetchPendingOwnershipTransferForMe,
   fetchPlanPaymentHistory,
   fetchSmtpConfig,
+  fetchWeeklyCollectionReportSettings,
   getResponseErrorMessage,
   initiatePlanUpgrade,
   inviteOrganizationMember,
@@ -37,10 +39,14 @@ import {
   saveSmtpConfig,
   unblockMember,
   updateEmailTemplate,
+  updateWeeklyCollectionReportSettings,
   uploadEmailTemplateAttachment,
 } from './settings-api';
 
 const smtpConfigKey = ['smtp-config'];
+const WEEKLY_COLLECTION_REPORT_SETTINGS_KEY = [
+  'weekly-collection-report-settings',
+];
 const PLAN_PAYMENT_HISTORY_KEY = ['plan-payment-history'];
 
 export function usePlanPaymentHistory(
@@ -88,6 +94,30 @@ export function useDeleteSmtpConfig() {
       void queryClient.invalidateQueries({ queryKey: smtpConfigKey });
     },
     onError: () => toast.error('Không thể xoá cấu hình email riêng.'),
+  });
+}
+
+export function useWeeklyCollectionReportSettings(enabled = true) {
+  return useQuery({
+    queryKey: WEEKLY_COLLECTION_REPORT_SETTINGS_KEY,
+    queryFn: fetchWeeklyCollectionReportSettings,
+    enabled,
+  });
+}
+
+export function useUpdateWeeklyCollectionReportSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: WeeklyCollectionReportSettings) =>
+      updateWeeklyCollectionReportSettings(input),
+    onSuccess: () => {
+      toast.success('Đã lưu cài đặt báo cáo thu hồi hàng tuần.');
+      void queryClient.invalidateQueries({
+        queryKey: WEEKLY_COLLECTION_REPORT_SETTINGS_KEY,
+      });
+    },
+    onError: () =>
+      toast.error('Không thể lưu cài đặt báo cáo thu hồi hàng tuần.'),
   });
 }
 

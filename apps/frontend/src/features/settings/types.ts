@@ -61,6 +61,12 @@ export interface SmtpConfigInput {
   fromAddress: string;
 }
 
+export interface WeeklyCollectionReportSettings {
+  enabled: boolean;
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
+}
+
 export interface OrganizationMember {
   id: string;
   userId: string;

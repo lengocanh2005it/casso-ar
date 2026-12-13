@@ -14,7 +14,7 @@ Every organization can receive one immutable weekly collection report. The repor
 - Active `OWNER` and `FINANCE_MANAGER` memberships are recipients. Both roles can read the in-app alert; only those roles can change report settings.
 - Settings default to disabled, with in-app delivery selected and email delivery disabled. An enabled report with no selected channel produces no delivery but remains a valid snapshot.
 - Email is queued through the existing BullMQ email queue with three attempts and exponential backoff. Email enqueue or provider failure never rolls back the persisted report or its in-app alerts.
-- No AI model call is made. The Copilot count comes from persisted AI usage rows; draft counts come from persisted Copilot drafts and confirmed send actions.
+- No AI model call is made. The Copilot count comes from persisted `copilot_messages` rows with role `USER`; draft counts come from persisted Copilot drafts and confirmed actions whose reminder execution reached `SENT`.
 
 ## Report contents
 

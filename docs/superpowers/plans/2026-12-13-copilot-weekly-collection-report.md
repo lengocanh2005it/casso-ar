@@ -98,7 +98,7 @@ export interface IWeeklyCollectionReportRepository {
 - [ ] **Step 2: Run the repository and migration tests and observe the missing files/entities.**
 - [ ] **Step 3: Add ORM entities.** Use `@Column('bigint')` for `collectedAmount` and `outstandingAmount`, `jsonb` for `topOverdue`, and a unique index on `organizationId + weekStart`; settings use a unique index on `organizationId`.
 - [ ] **Step 4: Implement explicit `toDomain`/`toOrm` mapping and `insertIfAbsent` using a transaction plus `ON CONFLICT ("organizationId", "weekStart") DO NOTHING RETURNING "id"`.** Convert PostgreSQL bigint text to integer only at the domain boundary, matching the existing process-wide parser.
-- [ ] **Step 5: Implement one aggregate metrics query and one top-overdue query.** Bind `[organizationId, period.from, period.toExclusive]`; count `ai_usage_logs`, `copilot_drafts`, confirmed `SEND_REMINDER_EMAIL` actions by `resolvedAt`, sum `payments.totalAmount`, sum active receivable balances, and count actionable bank transactions. The top-five query orders remaining balance descending, then due date/id.
+- [ ] **Step 5: Implement one aggregate metrics query and one top-overdue query.** Bind `[organizationId, period.from, period.toExclusive]`; count `copilot_messages` rows with role `USER`, `copilot_drafts`, and confirmed Copilot actions whose linked reminder execution is `SENT`; sum `payments.totalAmount`, sum active receivable balances, and count actionable bank transactions. The top-five query orders remaining balance descending, then due date/id.
 - [ ] **Step 6: Add the migration with down operations for both tables and indexes.**
 - [ ] **Step 7: Run the focused repository/migration tests and refactor only after they pass.**
 

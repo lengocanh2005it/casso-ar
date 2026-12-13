@@ -61,8 +61,9 @@ interface ReportRow {
 const METRICS_SQL = `
   SELECT
     (SELECT COUNT(*)::int
-       FROM ai_usage_logs
+       FROM copilot_messages
       WHERE "organizationId" = $1
+        AND role = 'USER'
         AND "createdAt" >= $2
         AND "createdAt" < $3) AS "copilotTurnCount",
     (SELECT COUNT(*)::int
@@ -80,6 +81,9 @@ const METRICS_SQL = `
         AND EXISTS (
           SELECT 1
             FROM copilot_pending_actions pa
+            JOIN copilot_drafts d
+              ON d.id::text = pa.payload ->> 'draftId'
+             AND d."organizationId" = pa."organizationId"
            WHERE pa."organizationId" = $1
              AND pa."actionType" = 'SEND_REMINDER_EMAIL'
              AND pa.status = 'CONFIRMED'
@@ -292,6 +296,26 @@ export class TypeOrmWeeklyCollectionReportRepository
         WHERE id = $1 AND "organizationId" = $2
       `,
       [id, organizationId],
+    );
+    return row ? toDomain(row) : null;
+  }
+
+  async findByWeekStart(
+    organizationId: string,
+    weekStart: string,
+  ): Promise<WeeklyCollectionReport | null> {
+    this.assertTenant(organizationId);
+    const [row] = await this.dataSource.query<ReportRow[]>(
+      `
+        SELECT id, "organizationId", "weekStart", "weekEnd", "periodFrom",
+          "periodToExclusive", "copilotTurnCount", "draftsCreated",
+          "draftsSent", "collectedAmount"::text AS "collectedAmount",
+          "outstandingAmount"::text AS "outstandingAmount", "topOverdue",
+          "exceptionQueueCount", "createdAt"
+        FROM weekly_collection_reports
+        WHERE "organizationId" = $1 AND "weekStart" = $2
+      `,
+      [organizationId, weekStart],
     );
     return row ? toDomain(row) : null;
   }

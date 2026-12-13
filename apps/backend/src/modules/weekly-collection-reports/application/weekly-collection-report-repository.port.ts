@@ -24,6 +24,7 @@ export interface IWeeklyCollectionReportRepository {
   collectMetrics(
     organizationId: string,
     period: WeeklyCollectionPeriod,
+    asOf?: Date,
   ): Promise<WeeklyCollectionReportMetrics>;
   findRecipients(organizationId: string): Promise<WeeklyReportRecipient[]>;
   findSettings(
@@ -31,6 +32,10 @@ export interface IWeeklyCollectionReportRepository {
   ): Promise<WeeklyCollectionReportSettings | null>;
   saveSettings(settings: WeeklyCollectionReportSettings): Promise<void>;
   insertIfAbsent(report: WeeklyCollectionReport): Promise<boolean>;
+  findByWeekStart(
+    organizationId: string,
+    weekStart: string,
+  ): Promise<WeeklyCollectionReport | null>;
   findById(
     id: string,
     organizationId: string,
