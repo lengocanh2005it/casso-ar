@@ -42,6 +42,7 @@ import {
   type IEmailQueue,
   type OwnerAlertEmailJob,
   type ReminderEmailJob,
+  type WeeklyCollectionReportEmailJob,
 } from '../application/email-queue.port';
 import { SMTP_CONFIG_FAILED } from '../application/smtp-config-failed.event';
 import { EMAIL_QUEUE } from './email-queue.constants';
@@ -92,6 +93,11 @@ export class EmailQueueProcessor extends WorkerHost {
       }
       if (job.name === 'send-owner-alert') {
         return this.processOwnerAlertEmail(job as Job<OwnerAlertEmailJob>);
+      }
+      if (job.name === 'send-weekly-collection-report') {
+        return this.processWeeklyCollectionReportEmail(
+          job as Job<WeeklyCollectionReportEmailJob>,
+        );
       }
       return this.processReminderEmail(job as Job<ReminderEmailJob>);
     });
@@ -150,6 +156,27 @@ export class EmailQueueProcessor extends WorkerHost {
       });
       throw error;
     }
+  }
+
+  private async processWeeklyCollectionReportEmail(
+    job: Job<WeeklyCollectionReportEmailJob>,
+  ): Promise<void> {
+    const { organizationId, reportId, to, subject, html, text } = job.data;
+    await this.tenantContext.run(
+      { userId: 'system', organizationId, role: Role.OWNER },
+      async () => {
+        const adapter = await this.resolver.resolve(organizationId);
+        await adapter.send(
+          to,
+          subject,
+          html,
+          { weeklyCollectionReportId: reportId },
+          undefined,
+          undefined,
+          text !== undefined ? { text } : undefined,
+        );
+      },
+    );
   }
 
   private async processReminderEmail(
@@ -373,6 +400,18 @@ export class EmailQueueProcessor extends WorkerHost {
         this.logger.error({
           message: `Owner alert job ${job.id ?? 'unknown'} failed permanently after ${job.attemptsMade} attempts`,
           organizationId: alertData.organizationId,
+          userId: 'system',
+          requestId: getJobRequestId(job),
+        });
+        return;
+      }
+
+      if (job.name === 'send-weekly-collection-report') {
+        const reportData = job.data as WeeklyCollectionReportEmailJob;
+        this.logger.warn({
+          message: `Weekly collection report email job ${job.id ?? 'unknown'} failed permanently after ${job.attemptsMade} attempts`,
+          organizationId: reportData.organizationId,
+          reportId: reportData.reportId,
           userId: 'system',
           requestId: getJobRequestId(job),
         });

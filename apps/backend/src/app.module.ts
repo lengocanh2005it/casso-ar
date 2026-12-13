@@ -59,6 +59,7 @@ import { SmtpConfigModule } from './modules/smtp-config/smtp-config.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { ProfileModule } from './modules/profile/profile.module';
+import { WeeklyCollectionReportsModule } from './modules/weekly-collection-reports/weekly-collection-reports.module';
 
 @Module({
   imports: [
@@ -152,6 +153,7 @@ import { ProfileModule } from './modules/profile/profile.module';
     AlertsModule,
     AdminModule,
     ProfileModule,
+    WeeklyCollectionReportsModule,
   ],
   providers: [
     JwtStrategy,

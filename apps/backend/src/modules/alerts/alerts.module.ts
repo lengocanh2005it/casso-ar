@@ -33,6 +33,6 @@ import { AlertsController } from './presentation/alerts.controller';
     SmtpConfigAlertListener,
     ReminderScanAlertListener,
   ],
-  exports: [ALERT_REPOSITORY],
+  exports: [ALERT_REPOSITORY, CreateAlertUseCase],
 })
 export class AlertsModule {}

@@ -16,6 +16,7 @@ export interface ReminderExecutionProps {
   organizationId: string;
   receivableId: string;
   reminderRuleId: string | null;
+  copilotDraftId?: string | null;
   minIntervalDays: number | null;
   executionDate: Date;
   sentAt: Date | null;
@@ -31,6 +32,7 @@ export class ReminderExecution {
   readonly organizationId: string;
   readonly receivableId: string;
   readonly reminderRuleId: string | null;
+  readonly copilotDraftId?: string | null;
   readonly minIntervalDays: number | null;
   readonly executionDate: Date;
   readonly sentAt: Date | null;
@@ -42,5 +44,6 @@ export class ReminderExecution {
 
   constructor(props: ReminderExecutionProps) {
     Object.assign(this, props);
+    this.copilotDraftId = props.copilotDraftId ?? null;
   }
 }

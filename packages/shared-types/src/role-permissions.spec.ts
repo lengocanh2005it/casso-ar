@@ -12,9 +12,9 @@ describe('ROLE_PERMISSIONS', () => {
     ]);
   });
 
-  it('grants ALERT_READ only to OWNER', () => {
+  it('grants ALERT_READ to OWNER and FINANCE_MANAGER', () => {
     expect(ROLE_PERMISSIONS[Role.OWNER]).toContain(Permission.ALERT_READ);
-    expect(ROLE_PERMISSIONS[Role.FINANCE_MANAGER]).not.toContain(
+    expect(ROLE_PERMISSIONS[Role.FINANCE_MANAGER]).toContain(
       Permission.ALERT_READ,
     );
     expect(ROLE_PERMISSIONS[Role.ACCOUNTANT]).not.toContain(
@@ -124,6 +124,24 @@ describe('ROLE_PERMISSIONS', () => {
     );
     expect(ROLE_PERMISSIONS[Role.VIEWER]).toContain(
       Permission.RECEIVABLE_AUDIT_READ,
+    );
+  });
+
+  it('grants collection report settings only to OWNER and FINANCE_MANAGER', () => {
+    expect(ROLE_PERMISSIONS[Role.OWNER]).toContain(
+      Permission.COLLECTION_REPORT_MANAGE,
+    );
+    expect(ROLE_PERMISSIONS[Role.FINANCE_MANAGER]).toContain(
+      Permission.COLLECTION_REPORT_MANAGE,
+    );
+    expect(ROLE_PERMISSIONS[Role.ACCOUNTANT]).not.toContain(
+      Permission.COLLECTION_REPORT_MANAGE,
+    );
+    expect(ROLE_PERMISSIONS[Role.SALES_REP]).not.toContain(
+      Permission.COLLECTION_REPORT_MANAGE,
+    );
+    expect(ROLE_PERMISSIONS[Role.VIEWER]).not.toContain(
+      Permission.COLLECTION_REPORT_MANAGE,
     );
   });
 });

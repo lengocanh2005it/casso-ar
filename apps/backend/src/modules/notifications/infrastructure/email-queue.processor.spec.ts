@@ -664,6 +664,38 @@ describe('EmailQueueProcessor', () => {
 });
 
 describe('EmailQueueProcessor — provider resolution', () => {
+  it('sends a weekly collection report through the organization provider', async () => {
+    const deps = buildDeps();
+    const emailProvider = {
+      send: jest.fn().mockResolvedValue({ providerMessageId: 'report-msg-1' }),
+    };
+    deps.resolver.resolve.mockResolvedValue(emailProvider);
+
+    await buildProcessor(deps).process({
+      name: 'send-weekly-collection-report',
+      id: 'weekly-report-org-1-user-1',
+      data: {
+        organizationId: 'org-1',
+        reportId: 'report-1',
+        to: 'finance@example.com',
+        subject: 'Báo cáo thu hồi tuần 07/12/2026',
+        html: '<p>Report</p>',
+        text: 'Report',
+      },
+    } as any);
+
+    expect(deps.resolver.resolve).toHaveBeenCalledWith('org-1');
+    expect(emailProvider.send).toHaveBeenCalledWith(
+      'finance@example.com',
+      'Báo cáo thu hồi tuần 07/12/2026',
+      '<p>Report</p>',
+      { weeklyCollectionReportId: 'report-1' },
+      undefined,
+      undefined,
+      { text: 'Report' },
+    );
+  });
+
   it('resolves the adapter per organization via IEmailProviderResolver', async () => {
     const deps = buildDeps();
     const orgAdapter = {

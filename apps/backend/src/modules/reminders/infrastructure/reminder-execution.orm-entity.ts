@@ -22,6 +22,11 @@ import {
     where: `"status" = 'PENDING' AND "reminderRuleId" IS NOT NULL`,
   },
 )
+@Index(
+  'IDX_reminder_executions_copilot_draft',
+  ['organizationId', 'copilotDraftId'],
+  { where: '"copilotDraftId" IS NOT NULL' },
+)
 export class ReminderExecutionOrmEntity {
   @PrimaryColumn('uuid')
   id: string;
@@ -34,6 +39,9 @@ export class ReminderExecutionOrmEntity {
 
   @Column('uuid', { nullable: true })
   reminderRuleId: string | null;
+
+  @Column('uuid', { nullable: true })
+  copilotDraftId: string | null;
 
   @Column('integer', { nullable: true })
   minIntervalDays: number | null;
