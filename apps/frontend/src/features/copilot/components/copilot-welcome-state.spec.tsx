@@ -95,6 +95,45 @@ describe('CopilotWelcomeState', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('uses generic titles for empty cards instead of blank names', () => {
+    const cards: CopilotAttentionCard[] = READY_CARDS.map((card) => ({
+      ...card,
+      status: 'empty',
+    }));
+    render(<CopilotWelcomeState cards={cards} onSuggestionClick={vi.fn()} />);
+
+    expect(screen.getByText('Quá hạn lớn nhất')).toBeInTheDocument();
+    expect(screen.queryByText(/Quá hạn lớn nhất:/)).not.toBeInTheDocument();
+  });
+
+  it('shows a whole-request error when the cards query itself failed', () => {
+    render(
+      <CopilotWelcomeState
+        hasError
+        cards={undefined}
+        onSuggestionClick={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(/không tải được việc cần xử lý/i),
+    ).toBeInTheDocument();
+  });
+
+  it('disables ready cards when composing is blocked', () => {
+    render(
+      <CopilotWelcomeState
+        cards={READY_CARDS}
+        cardsDisabled
+        onSuggestionClick={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /quá hạn lớn nhất/i }),
+    ).toBeDisabled();
+  });
+
   it('shows a loading state while cards are fetching', () => {
     render(
       <CopilotWelcomeState

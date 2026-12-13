@@ -26,7 +26,25 @@ const EMPTY_DETAIL: Record<CopilotAttentionCard['kind'], string> = {
 
 const ERROR_DETAIL = 'Không tải được mục này.';
 
+const GENERIC_TITLE: Record<CopilotAttentionCard['kind'], string> = {
+  EXCEPTION_QUEUE: 'Exception Queue',
+  LARGEST_OVERDUE: 'Quá hạn lớn nhất',
+  TOP_RISK: 'Rủi ro cao nhất',
+};
+
 function toView(card: CopilotAttentionCard): CardView {
+  if (card.status !== 'ready') {
+    return {
+      icon:
+        card.kind === 'EXCEPTION_QUEUE'
+          ? Inbox
+          : card.kind === 'LARGEST_OVERDUE'
+            ? Clock3
+            : ShieldAlert,
+      title: GENERIC_TITLE[card.kind],
+      detail: '',
+    };
+  }
   switch (card.kind) {
     case 'EXCEPTION_QUEUE':
       return {
@@ -68,10 +86,14 @@ const cardShellClass =
 export function CopilotWelcomeState({
   cards,
   isLoading = false,
+  hasError = false,
+  cardsDisabled = false,
   onSuggestionClick,
 }: {
   cards?: CopilotAttentionCard[];
   isLoading?: boolean;
+  hasError?: boolean;
+  cardsDisabled?: boolean;
   onSuggestionClick: (text: string) => void;
 }) {
   return (
@@ -106,6 +128,14 @@ export function CopilotWelcomeState({
           >
             <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
             Đang tải việc cần xử lý…
+          </div>
+        ) : hasError ? (
+          <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+            <CircleAlert
+              aria-hidden="true"
+              className="size-4 text-destructive/70"
+            />
+            Không tải được việc cần xử lý.
           </div>
         ) : (
           <div className="grid w-full gap-3 @3xl:grid-cols-3 @sm:max-3xl:grid-cols-2 @sm:max-3xl:[&>*]:col-span-1 @sm:max-3xl:[&>*:last-child:nth-child(odd)]:col-span-2">
@@ -152,6 +182,7 @@ export function CopilotWelcomeState({
                 <button
                   key={card.kind}
                   type="button"
+                  disabled={cardsDisabled}
                   onClick={() => onSuggestionClick(card.prompt)}
                   className={`${cardShellClass} group transition-[border-color,background-color,box-shadow,transform] motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none hover:border-primary/35 hover:bg-background hover:shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
                 >

@@ -136,6 +136,16 @@ describe('GetCopilotAttentionCardsUseCase', () => {
     expect(cards[2]).toMatchObject({ status: 'ready' });
   });
 
+  it('marks the risk card empty when the top candidate carries no risk signal', async () => {
+    const { useCase } = makeUseCase({
+      riskItems: [{ ...RISK_ITEM, riskScore: 0, riskBand: 'LOW' }],
+    });
+
+    const cards = await useCase.execute();
+
+    expect(cards[2]).toMatchObject({ kind: 'TOP_RISK', status: 'empty' });
+  });
+
   it('omits the exception card for roles without PAYMENT_ALLOCATE and never queries it', async () => {
     const { useCase, exceptionCount } = makeUseCase({ role: 'SALES_REP' });
 

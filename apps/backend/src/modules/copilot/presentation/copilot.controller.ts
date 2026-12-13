@@ -249,7 +249,11 @@ export class CopilotController {
       'List up to three Copilot welcome cards: pending Exception Queue transfers, largest overdue receivable and highest-risk receivable',
   })
   @ApiOkResponse({ type: [CopilotAttentionCardDto] })
-  @ApiErrorResponse(ErrorCode.UNAUTHORIZED, ErrorCode.FORBIDDEN)
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+  )
   @RequirePermission(Permission.RECEIVABLE_READ)
   async attentionCards() {
     if (!this.getCopilotAttentionCardsUseCase)

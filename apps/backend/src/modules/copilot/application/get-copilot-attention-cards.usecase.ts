@@ -46,6 +46,39 @@ export type CopilotAttentionCard =
 
 const EXCEPTION_PROMPT =
   'Có bao nhiêu khoản chuyển tiền trong Exception Queue đang chờ xử lý? Liệt kê các khoản đó.';
+const OVERDUE_PROMPT = 'Khoản quá hạn lớn nhất hiện tại là khoản nào?';
+const RISK_PROMPT = 'Khách hàng nào đang có rủi ro cao nhất hiện tại?';
+
+function blankOverdueCard(
+  status: CopilotAttentionCardStatus,
+): CopilotLargestOverdueAttentionCard {
+  return {
+    kind: 'LARGEST_OVERDUE',
+    status,
+    customerName: null,
+    invoiceNumber: null,
+    remainingAmount: null,
+    dueDate: null,
+    prompt: OVERDUE_PROMPT,
+  };
+}
+
+function blankRiskCard(
+  status: CopilotAttentionCardStatus,
+): CopilotTopRiskAttentionCard {
+  return {
+    kind: 'TOP_RISK',
+    status,
+    customerName: null,
+    invoiceNumber: null,
+    remainingAmount: null,
+    dueDate: null,
+    riskScore: null,
+    riskBand: null,
+    reasons: [],
+    prompt: RISK_PROMPT,
+  };
+}
 
 function receivableLabel(
   customerName: string | null,
@@ -87,29 +120,10 @@ export class GetCopilotAttentionCardsUseCase {
           )
         : Promise.resolve(null),
       this.largestOverdueCard().catch(
-        (): CopilotAttentionCard => ({
-          kind: 'LARGEST_OVERDUE',
-          status: 'error',
-          customerName: null,
-          invoiceNumber: null,
-          remainingAmount: null,
-          dueDate: null,
-          prompt: 'Khoản quá hạn lớn nhất hiện tại là khoản nào?',
-        }),
+        (): CopilotAttentionCard => blankOverdueCard('error'),
       ),
       this.topRiskCard().catch(
-        (): CopilotAttentionCard => ({
-          kind: 'TOP_RISK',
-          status: 'error',
-          customerName: null,
-          invoiceNumber: null,
-          remainingAmount: null,
-          dueDate: null,
-          riskScore: null,
-          riskBand: null,
-          reasons: [],
-          prompt: 'Khách hàng nào đang có rủi ro cao nhất hiện tại?',
-        }),
+        (): CopilotAttentionCard => blankRiskCard('error'),
       ),
     ]);
 
@@ -135,15 +149,7 @@ export class GetCopilotAttentionCardsUseCase {
     });
     const item = result.items[0];
     if (!item) {
-      return {
-        kind: 'LARGEST_OVERDUE',
-        status: 'empty',
-        customerName: null,
-        invoiceNumber: null,
-        remainingAmount: null,
-        dueDate: null,
-        prompt: 'Khoản quá hạn lớn nhất hiện tại là khoản nào?',
-      };
+      return blankOverdueCard('empty');
     }
     return {
       kind: 'LARGEST_OVERDUE',
@@ -159,19 +165,9 @@ export class GetCopilotAttentionCardsUseCase {
   private async topRiskCard(): Promise<CopilotTopRiskAttentionCard> {
     const result = await this.rankReceivablesByRiskTool.execute({ limit: 1 });
     const item = result.items[0];
-    if (!item) {
-      return {
-        kind: 'TOP_RISK',
-        status: 'empty',
-        customerName: null,
-        invoiceNumber: null,
-        remainingAmount: null,
-        dueDate: null,
-        riskScore: null,
-        riskBand: null,
-        reasons: [],
-        prompt: 'Khách hàng nào đang có rủi ro cao nhất hiện tại?',
-      };
+    // A top candidate with no risk signal at all is not an attention item.
+    if (!item || item.riskScore === 0) {
+      return blankRiskCard('empty');
     }
     return {
       kind: 'TOP_RISK',
