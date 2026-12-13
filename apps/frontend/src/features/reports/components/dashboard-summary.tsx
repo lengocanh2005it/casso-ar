@@ -19,7 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { formatVND } from '@/lib/format';
+import { breakableAmount, formatVND } from '@/lib/format';
 import type { DashboardSummary as DashboardSummaryData } from '../types';
 
 function formatRate(value: number | null): string {
@@ -157,7 +157,7 @@ export function DashboardSummary({
               description="Danh sách sẽ xuất hiện khi có khoản quá hạn cần theo dõi."
             />
           ) : (
-            <div className="grid overflow-hidden rounded-lg border border-border/70 lg:grid-cols-2 lg:[&>*:nth-child(odd)]:border-r">
+            <div className="grid grid-cols-1 overflow-hidden rounded-lg border border-border/70 lg:grid-cols-2 lg:[&>*:nth-child(odd)]:border-r">
               {summary.topOverdueCustomers.map((customer) => (
                 <div
                   key={customer.customerId}
@@ -172,8 +172,8 @@ export function DashboardSummary({
                       {customer.customerName}
                     </TruncatedText>
                   </div>
-                  <span className="min-w-0 max-w-[50%] break-all rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive-strong">
-                    {formatVND(customer.totalOverdue)}
+                  <span className="max-w-[60%] shrink-0 rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive-strong">
+                    {breakableAmount(formatVND(customer.totalOverdue))}
                   </span>
                 </div>
               ))}

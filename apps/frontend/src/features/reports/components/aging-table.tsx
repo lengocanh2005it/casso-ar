@@ -8,7 +8,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { moneyPercent } from '@/lib/chart';
-import { formatVND } from '@/lib/format';
+import { formatCount, formatVND } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { AgingBucket, AgingReport } from '../types';
 import { AGING_BUCKET_LABELS } from './customer-aging-filters';
@@ -78,7 +78,7 @@ export function AgingTable({
             </TableCell>
             <TableCell className="max-md:col-start-1 max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:p-0">
               <span className="text-muted-foreground md:hidden">Số khoản</span>
-              <span>{row.count}</span>
+              <span>{formatCount(row.count)}</span>
             </TableCell>
             <TableCell className="max-md:col-start-1 max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:p-0">
               <span className="text-muted-foreground md:hidden">Còn lại</span>
@@ -106,7 +106,7 @@ export function AgingTable({
           </TableCell>
           <TableCell className="max-md:col-start-1 max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:p-0">
             <span className="text-muted-foreground md:hidden">Số khoản</span>
-            <span>{totalCount}</span>
+            <span>{formatCount(totalCount)}</span>
           </TableCell>
           <TableCell className="max-md:col-start-1 max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:p-0">
             <span className="text-muted-foreground md:hidden">Còn lại</span>

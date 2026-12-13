@@ -95,7 +95,7 @@ export function PendingInvitesTable({
         !pageOutOfRange && (
           <>
             <Table>
-              <TableHeader>
+              <TableHeader className="max-lg:hidden">
                 <TableRow>
                   <TableHead>Email</TableHead>
                   <TableHead>Vai trò</TableHead>
@@ -103,20 +103,26 @@ export function PendingInvitesTable({
                   <TableHead>Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="max-lg:flex max-lg:flex-col max-lg:gap-3">
                 {invitesQuery.data.items.map((invite) => (
-                  <TableRow key={invite.id}>
-                    <TableCell className="max-w-64 break-words">
+                  <TableRow
+                    key={invite.id}
+                    className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:gap-y-2 max-lg:rounded-lg max-lg:border max-lg:p-3"
+                  >
+                    <TableCell className="whitespace-normal wrap-anywhere max-lg:col-span-2 max-lg:p-0 max-lg:font-medium lg:max-w-64">
                       {invite.email}
                     </TableCell>
-                    <TableCell>{ROLE_LABELS[invite.role]}</TableCell>
-                    <TableCell>
+                    <TableCell className="max-lg:p-0">
+                      {ROLE_LABELS[invite.role]}
+                    </TableCell>
+                    <TableCell className="max-lg:p-0 max-lg:text-right max-lg:text-muted-foreground">
+                      <span className="lg:hidden">Mời </span>
                       {new Intl.DateTimeFormat('vi-VN').format(
                         new Date(invite.invitedAt),
                       )}
                     </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-2">
+                    <TableCell className="max-lg:col-span-2 max-lg:p-0">
+                      <div className="flex flex-wrap gap-2 max-lg:[&>*]:flex-1 lg:flex-nowrap">
                         <InviteResendButton
                           cooldownKey={buildInvitationCooldownKey(
                             organizationId ?? '',

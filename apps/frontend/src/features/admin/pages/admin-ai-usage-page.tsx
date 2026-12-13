@@ -117,10 +117,10 @@ export function AdminAiUsagePage() {
           <TableSkeleton rows={5} />
         ) : (
           <Table>
-            <TableHeader className="max-md:hidden">
+            <TableHeader className="max-lg:hidden">
               <TableRow>
                 <TableHead>Tổ chức</TableHead>
-                <TableHead>Mô hình</TableHead>
+                <TableHead className="max-xl:hidden">Mô hình</TableHead>
                 <TableHead className="font-mono">Lượt gọi</TableHead>
                 <TableHead className="font-mono">Token</TableHead>
                 <TableHead className="font-mono">Lỗi</TableHead>
@@ -140,23 +140,23 @@ export function AdminAiUsagePage() {
                 items.map((item) => (
                   <TableRow
                     key={`${item.organizationId}-${item.model}`}
-                    className="max-md:grid"
+                    className="max-lg:grid"
                   >
-                    <TableCell className="max-md:col-span-2 max-md:row-start-1">
+                    <TableCell className="max-lg:col-span-2 max-lg:row-start-1">
                       <TruncatedText
-                        className="block max-w-[18rem] truncate"
+                        className="block max-w-[18rem] truncate lg:max-xl:max-w-56"
                         value={item.organizationName}
                       >
                         {item.organizationName || 'Không có tên tổ chức'}
                       </TruncatedText>
                       <TruncatedText
-                        className="mt-0.5 block max-w-[14rem] truncate text-xs text-muted-foreground md:hidden"
+                        className="mt-0.5 block max-w-[14rem] truncate text-xs text-muted-foreground xl:hidden"
                         value={item.model}
                         translate="no"
                       >
                         {item.model || 'Không xác định'}
                       </TruncatedText>
-                      <span className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground md:hidden">
+                      <span className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground lg:hidden">
                         <span>
                           Lượt gọi: {numberFormatter.format(item.requestCount)}
                         </span>
@@ -168,7 +168,7 @@ export function AdminAiUsagePage() {
                         </span>
                       </span>
                     </TableCell>
-                    <TableCell className="max-md:hidden">
+                    <TableCell className="max-xl:hidden">
                       <TruncatedText
                         className="block max-w-[14rem] truncate"
                         value={item.model}
@@ -177,13 +177,13 @@ export function AdminAiUsagePage() {
                         {item.model || 'Không xác định'}
                       </TruncatedText>
                     </TableCell>
-                    <TableCell className="font-mono tabular-nums max-md:hidden">
+                    <TableCell className="font-mono tabular-nums max-lg:hidden">
                       {numberFormatter.format(item.requestCount)}
                     </TableCell>
-                    <TableCell className="font-mono tabular-nums max-md:hidden">
+                    <TableCell className="font-mono tabular-nums max-lg:hidden">
                       {numberFormatter.format(item.totalTokens)}
                     </TableCell>
-                    <TableCell className="font-mono tabular-nums max-md:hidden">
+                    <TableCell className="font-mono tabular-nums max-lg:hidden">
                       {numberFormatter.format(item.errorCount)}
                     </TableCell>
                   </TableRow>

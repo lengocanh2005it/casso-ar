@@ -1,3 +1,5 @@
+import { createElement, type ReactNode } from 'react';
+
 const vndFormatter = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
   currency: 'VND',
@@ -7,6 +9,19 @@ export function formatVND(amount: number | string | bigint): string {
   return vndFormatter.format(
     typeof amount === 'string' ? BigInt(amount) : amount,
   );
+}
+
+// A long đồng figure may have to wrap in a narrow card. Offer the break only
+// after a thousands separator, so no group of digits is ever split. <wbr> adds
+// no text: copy, search and screen readers still see one figure.
+export function breakableAmount(formatted: string): ReactNode {
+  return formatted
+    .split('.')
+    .flatMap((group, index, groups) =>
+      index === groups.length - 1
+        ? [group]
+        : [`${group}.`, createElement('wbr', { key: index })],
+    );
 }
 
 // Money fields accept the way Vietnamese users actually type amounts —
@@ -21,6 +36,10 @@ const compactNumberFormatter = new Intl.NumberFormat('vi-VN', {
 });
 
 const plainNumberFormatter = new Intl.NumberFormat('vi-VN');
+
+export function formatCount(value: number): string {
+  return plainNumberFormatter.format(value);
+}
 
 // Catalog figures are server-owned and may be absent while the request is
 // failing; an em dash says "no value" where 0 would say "zero".

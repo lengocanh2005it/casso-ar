@@ -215,12 +215,12 @@ export function ConnectionTable({
 
   return (
     <Table>
-      <TableHeader className="max-md:hidden">
+      <TableHeader className="max-lg:hidden">
         <TableRow>
           <TableHead className="min-w-40">Ngân hàng</TableHead>
           <TableHead className="min-w-44 text-right">Số tài khoản</TableHead>
           <TableHead className="min-w-36">Trạng thái</TableHead>
-          <TableHead className="min-w-36 text-right md:max-xl:hidden">
+          <TableHead className="min-w-36 text-right lg:max-xl:hidden">
             Đồng bộ gần nhất
           </TableHead>
           {canManage && <TableHead className="min-w-32">Thao tác</TableHead>}
@@ -230,25 +230,25 @@ export function ConnectionTable({
         {groups.map(([authorizationId, group]) => (
           <Fragment key={authorizationId}>
             {group.map((connection) => (
-              // Below md: bank name as an unlabelled title, then the three
+              // Below lg: bank name as an unlabelled title, then the three
               // secondary fields with real spacing between them. Labeling
               // every row left each label 2px above the value it described,
               // which read as one dense block.
               <TableRow
                 key={connection.id}
-                className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-3 max-md:border-b-0 max-md:border-t max-md:px-1 max-md:py-4"
+                className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-3 max-lg:border-b-0 max-lg:border-t max-lg:px-1 max-lg:py-4"
               >
-                <TableCell className="min-w-40 max-w-56 break-words font-medium max-md:col-span-2 max-md:col-start-1 max-md:row-start-1 max-md:max-w-none max-md:p-0 max-md:text-base">
+                <TableCell className="min-w-40 max-w-56 break-words font-medium max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-1 max-lg:max-w-none max-lg:p-0 max-lg:text-base">
                   {connection.bankName}
                 </TableCell>
-                <TableCell className="min-w-44 max-w-56 break-all text-right tabular-nums max-md:col-span-2 max-md:col-start-1 max-md:row-start-2 max-md:max-w-none max-md:p-0 max-md:text-sm max-md:text-right">
-                  <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                <TableCell className="min-w-44 max-w-56 break-all text-right tabular-nums max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-2 max-lg:max-w-none max-lg:p-0 max-lg:text-sm max-lg:text-right">
+                  <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                     Số tài khoản
                   </span>
                   {connection.accountNumber}
                 </TableCell>
-                <TableCell className="max-md:col-start-1 max-md:row-start-3 max-md:p-0 max-md:text-sm">
-                  <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                <TableCell className="max-lg:col-start-1 max-lg:row-start-3 max-lg:p-0 max-lg:text-sm">
+                  <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                     Trạng thái
                   </span>
                   <StatusBadge
@@ -256,8 +256,8 @@ export function ConnectionTable({
                     label={statusLabels[connection.status]}
                   />
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-right tabular-nums md:max-xl:hidden max-md:col-start-2 max-md:row-start-3 max-md:p-0 max-md:text-sm">
-                  <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                <TableCell className="whitespace-nowrap text-right tabular-nums lg:max-xl:hidden max-lg:col-start-2 max-lg:row-start-3 max-lg:p-0 max-lg:text-sm">
+                  <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                     Đồng bộ gần nhất
                   </span>
                   {connection.lastSyncAt
@@ -265,8 +265,8 @@ export function ConnectionTable({
                     : '—'}
                 </TableCell>
                 {canManage && (
-                  <TableCell className="min-w-32 max-md:col-span-2 max-md:col-start-1 max-md:row-start-4 max-md:p-0 max-md:text-sm">
-                    <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                  <TableCell className="min-w-32 max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-4 max-lg:p-0 max-lg:text-sm">
+                    <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                       Thao tác
                     </span>
                     {connection.status === 'ACTIVE' && (

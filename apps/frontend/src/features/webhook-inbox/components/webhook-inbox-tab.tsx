@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { QueryError } from '@/components/ui/query-error';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/auth-context';
+import { formatCount } from '@/lib/format';
 import { hasPermission } from '@/lib/rbac';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
@@ -104,7 +105,7 @@ export function WebhookInboxTab() {
       </SectionCard>
       <div className="flex items-center justify-between">
         <p className="tabular-nums text-sm text-muted-foreground">
-          Trang {page} / {totalPages} • {total} giao dịch
+          Trang {page} / {totalPages} • {formatCount(total)} giao dịch
         </p>
         <div className="flex gap-2">
           <Button

@@ -98,14 +98,13 @@ const MembersTable = memo(function MembersTable({
   onUnblock,
 }: MembersTableProps) {
   const showActions = canManage || canBlock;
-  const colSpan = showActions ? 5 : 4;
+  const colSpan = showActions ? 4 : 3;
 
   return (
     <Table>
       <TableHeader className="max-lg:hidden">
         <TableRow>
           <TableHead>Tên</TableHead>
-          <TableHead>Email</TableHead>
           <TableHead>Vai trò</TableHead>
           <TableHead>Trạng thái</TableHead>
           {showActions && <TableHead>Thao tác</TableHead>}
@@ -130,21 +129,23 @@ const MembersTable = memo(function MembersTable({
               key={member.id}
               className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:gap-y-3 max-lg:rounded-lg max-lg:border max-lg:bg-background max-lg:p-3"
             >
-              <TableCell className="max-lg:col-span-2 max-lg:min-w-0 max-lg:p-0">
+              {/* Name over address: a column each pushed role, status and
+                  actions off screen as soon as either value was long. */}
+              <TableCell className="max-lg:col-span-2 max-lg:min-w-0 max-lg:p-0 lg:w-full lg:max-w-0">
                 <div className="flex min-w-0 items-center gap-2">
                   <InitialsAvatar name={member.name} size="sm" />
-                  <TruncatedName name={member.name} className="font-medium" />
+                  <div className="min-w-0">
+                    <TruncatedName name={member.name} className="font-medium" />
+                    <TruncatedText
+                      className="block truncate text-xs text-muted-foreground"
+                      value={member.email}
+                    >
+                      {member.email}
+                    </TruncatedText>
+                  </div>
                 </div>
               </TableCell>
-              <TableCell className="min-w-0 break-words max-lg:col-span-2 max-lg:p-0">
-                <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
-                  Email
-                </span>
-                <TruncatedText value={member.email}>
-                  {member.email}
-                </TruncatedText>
-              </TableCell>
-              <TableCell className="min-w-0 max-lg:col-start-1 max-lg:row-start-3 max-lg:p-0">
+              <TableCell className="min-w-0 max-lg:col-start-1 max-lg:row-start-2 max-lg:p-0">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                   Vai trò
                 </span>
@@ -168,7 +169,7 @@ const MembersTable = memo(function MembersTable({
                   ROLE_LABELS[member.role]
                 )}
               </TableCell>
-              <TableCell className="max-lg:col-start-2 max-lg:row-start-3 max-lg:p-0 max-lg:text-right">
+              <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:p-0 max-lg:text-right">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                   Trạng thái
                 </span>
@@ -183,13 +184,13 @@ const MembersTable = memo(function MembersTable({
                 />
               </TableCell>
               {showActions && (
-                <TableCell className="min-w-0 max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-4 max-lg:p-0">
+                <TableCell className="min-w-0 max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-3 max-lg:p-0">
                   {!isSelf && (
                     <span className="mb-2 block text-xs text-muted-foreground lg:hidden">
                       Thao tác
                     </span>
                   )}
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 lg:flex-nowrap">
                     {canManage && !isSelf && (
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
@@ -199,10 +200,7 @@ const MembersTable = memo(function MembersTable({
                             aria-label={`Xoá ${member.name}`}
                             className="max-lg:flex-1"
                           >
-                            <span className="lg:hidden">Xoá</span>
-                            <span className="hidden lg:inline">
-                              Xoá {member.name}
-                            </span>
+                            Xoá
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
@@ -235,12 +233,7 @@ const MembersTable = memo(function MembersTable({
                             aria-label={`${isBlocked ? 'Bỏ chặn' : 'Chặn'} ${member.name}`}
                             className="max-lg:flex-1"
                           >
-                            <span className="lg:hidden">
-                              {isBlocked ? 'Bỏ chặn' : 'Chặn'}
-                            </span>
-                            <span className="hidden lg:inline">
-                              {isBlocked ? 'Bỏ chặn' : 'Chặn'} {member.name}
-                            </span>
+                            {isBlocked ? 'Bỏ chặn' : 'Chặn'}
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>

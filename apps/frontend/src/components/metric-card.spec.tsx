@@ -18,6 +18,22 @@ describe('MetricCard', () => {
     );
     expect(screen.getByText('9.007.199.254.740.993 ₫')).toBeInTheDocument();
   });
+  it('lets a long amount wrap only after a thousands separator', () => {
+    const { container } = render(
+      <MetricCard
+        label="Tổng công nợ còn lại"
+        description="Tất cả công nợ chưa thanh toán"
+        value={formatVND('12500000000')}
+        amount="12500000000"
+        icon={CircleDollarSign}
+      />,
+    );
+
+    // <wbr> marks where a narrow card may break; it adds no characters.
+    expect(container.querySelectorAll('wbr')).toHaveLength(3);
+    expect(screen.getByText('12.500.000.000 ₫')).toBeInTheDocument();
+  });
+
   it('uses a semantic label tone for the success variant', () => {
     render(
       <MetricCard

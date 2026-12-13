@@ -110,7 +110,7 @@ export function EmailTemplatesTab() {
                   key={template.id}
                   className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 px-3 py-3 xl:table-row xl:px-0 xl:py-0"
                 >
-                  <TableCell className="col-span-2 min-w-0 break-words px-0 py-1 font-medium xl:table-cell xl:px-2 xl:py-2">
+                  <TableCell className="col-span-2 min-w-0 break-words px-0 py-1 font-medium xl:table-cell xl:w-2/5 xl:max-w-0 xl:px-2 xl:py-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <HeaderIcon icon={Mail} />
                       <TruncatedText
@@ -121,7 +121,7 @@ export function EmailTemplatesTab() {
                       </TruncatedText>
                     </div>
                   </TableCell>
-                  <TableCell className="col-span-2 flex min-w-0 flex-col gap-1 break-words px-0 py-1 xl:table-cell xl:px-2 xl:py-2">
+                  <TableCell className="col-span-2 flex min-w-0 flex-col gap-1 whitespace-normal wrap-anywhere px-0 py-1 xl:table-cell xl:w-3/5 xl:px-2 xl:py-2">
                     <span className="text-xs font-normal text-muted-foreground xl:hidden">
                       Tiêu đề
                     </span>
@@ -147,7 +147,7 @@ export function EmailTemplatesTab() {
                       <span className="mb-1 block text-xs font-normal text-muted-foreground xl:hidden">
                         Thao tác
                       </span>
-                      <div className="flex flex-wrap justify-end gap-2">
+                      <div className="flex flex-wrap justify-end gap-2 xl:flex-nowrap">
                         <Button
                           variant="outline"
                           size="sm"

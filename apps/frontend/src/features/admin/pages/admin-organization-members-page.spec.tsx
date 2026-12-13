@@ -194,11 +194,11 @@ describe('AdminOrganizationMembersPage', () => {
       // the remaining cells reflow instead of being clipped away.
       for (const table of screen.getAllByRole('table')) {
         const headerRow = within(table).getAllByRole('row')[0];
-        expect(headerRow.parentElement).toHaveClass('max-md:hidden');
+        expect(headerRow.parentElement).toHaveClass('max-lg:hidden');
       }
 
       const memberRow = screen.getByText('Nguyễn Văn A').closest('tr');
-      expect(memberRow).toHaveClass('max-md:grid');
+      expect(memberRow).toHaveClass('max-lg:grid');
       // Email, role and status fold into the row rather than scrolling off.
       expect((memberRow as HTMLElement).textContent).toContain('a@casso.vn');
       expect((memberRow as HTMLElement).textContent).toContain('Chủ sở hữu');

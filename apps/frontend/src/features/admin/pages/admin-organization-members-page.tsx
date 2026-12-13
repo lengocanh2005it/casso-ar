@@ -208,7 +208,7 @@ export function AdminOrganizationMembersPage() {
           <span className="flex flex-wrap items-center gap-2">
             <Link
               to="/admin/organizations"
-              className="inline-flex min-h-6 items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:text-foreground max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-6 items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:text-foreground max-lg:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               ← Tổ chức
             </Link>
@@ -279,10 +279,10 @@ export function AdminOrganizationMembersPage() {
         ) : (
           <div>
             <Table>
-              <TableHeader className="max-md:hidden">
+              <TableHeader className="max-lg:hidden">
                 <TableRow>
                   <TableHead>Tên</TableHead>
-                  <TableHead>Email</TableHead>
+                  <TableHead className="max-xl:hidden">Email</TableHead>
                   <TableHead>Vai trò</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Hành động</TableHead>
@@ -292,23 +292,26 @@ export function AdminOrganizationMembersPage() {
                 {members?.items.map((member) => {
                   const isBlocked = member.status === 'BLOCKED';
                   return (
-                    <TableRow key={member.id} className="max-md:grid">
-                      <TableCell className="max-md:col-span-2 max-md:row-start-1">
+                    <TableRow
+                      key={member.id}
+                      className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto]"
+                    >
+                      <TableCell className="max-lg:col-span-2 max-lg:row-start-1">
                         <TruncatedText
-                          className="block max-w-[18rem] truncate"
+                          className="block max-w-[18rem] truncate lg:max-xl:max-w-56"
                           value={member.name}
                         >
                           {member.name}
                         </TruncatedText>
                         <TruncatedText
-                          className="mt-0.5 block max-w-[18rem] truncate text-xs text-muted-foreground md:hidden"
+                          className="mt-0.5 block max-w-[18rem] truncate text-xs text-muted-foreground lg:max-xl:max-w-56 xl:hidden"
                           value={member.email}
                           translate="no"
                         >
                           {member.email}
                         </TruncatedText>
                       </TableCell>
-                      <TableCell className="max-md:hidden">
+                      <TableCell className="max-xl:hidden">
                         <TruncatedText
                           className="block max-w-[18rem] truncate"
                           value={member.email}
@@ -317,15 +320,15 @@ export function AdminOrganizationMembersPage() {
                           {member.email}
                         </TruncatedText>
                       </TableCell>
-                      <TableCell className="max-md:col-start-1 max-md:row-start-2">
+                      <TableCell className="max-lg:col-start-1 max-lg:row-start-2">
                         {ROLE_LABELS[member.role]}
                       </TableCell>
-                      <TableCell className="max-md:col-start-2 max-md:row-start-2 max-md:justify-self-end">
+                      <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:justify-self-end">
                         <Badge variant={isBlocked ? 'destructive' : 'default'}>
                           {isBlocked ? 'Bị chặn' : 'Hoạt động'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="max-md:col-span-2 max-md:row-start-3">
+                      <TableCell className="max-lg:col-span-2 max-lg:row-start-3">
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <BreakerSwitch
@@ -397,10 +400,10 @@ export function AdminOrganizationMembersPage() {
         ) : (
           <div>
             <Table>
-              <TableHeader className="max-md:hidden">
+              <TableHeader className="max-lg:hidden">
                 <TableRow>
                   <TableHead>Email</TableHead>
-                  <TableHead>Vai trò</TableHead>
+                  <TableHead className="max-xl:hidden">Vai trò</TableHead>
                   <TableHead>Ngày mời</TableHead>
                   <TableHead>Ngày hết hạn</TableHead>
                   <TableHead>Hành động</TableHead>
@@ -412,34 +415,37 @@ export function AdminOrganizationMembersPage() {
                     new Date(invite.expiresAt).getTime() < Date.now();
                   const isRevoking = revokingInviteId === invite.id;
                   return (
-                    <TableRow key={invite.id} className="max-md:grid">
-                      <TableCell className="max-md:col-span-2 max-md:row-start-1">
+                    <TableRow
+                      key={invite.id}
+                      className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto]"
+                    >
+                      <TableCell className="max-lg:col-span-2 max-lg:row-start-1">
                         <TruncatedText
-                          className="block max-w-[18rem] truncate"
+                          className="block max-w-[18rem] truncate lg:max-xl:max-w-40"
                           value={invite.email}
                           translate="no"
                         >
                           {invite.email}
                         </TruncatedText>
-                        <span className="mt-0.5 block text-xs text-muted-foreground md:hidden">
+                        <span className="mt-0.5 block text-xs text-muted-foreground xl:hidden">
                           {ROLE_LABELS[invite.role]}
                         </span>
                       </TableCell>
-                      <TableCell className="max-md:hidden">
+                      <TableCell className="max-xl:hidden">
                         {ROLE_LABELS[invite.role]}
                       </TableCell>
-                      <TableCell className="max-md:col-start-1 max-md:row-start-2">
+                      <TableCell className="max-lg:col-start-1 max-lg:row-start-2">
                         {formatDateTime(invite.invitedAt)}
                       </TableCell>
-                      <TableCell className="max-md:col-start-2 max-md:row-start-2">
-                        <span className="flex items-center gap-2">
+                      <TableCell className="max-lg:col-start-2 max-lg:row-start-2">
+                        <span className="flex flex-wrap items-center gap-2">
                           {formatDateTime(invite.expiresAt)}
                           {isExpired && (
                             <Badge variant="destructive">Đã hết hạn</Badge>
                           )}
                         </span>
                       </TableCell>
-                      <TableCell className="max-md:col-span-2 max-md:row-start-3">
+                      <TableCell className="max-lg:col-span-2 max-lg:row-start-3">
                         <div className="flex flex-wrap gap-2">
                           <InviteResendButton
                             cooldownKey={buildInvitationCooldownKey(

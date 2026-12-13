@@ -54,11 +54,11 @@ describe('AdminOrganizationsPage', () => {
       HTMLTableRowElement,
       HTMLTableRowElement,
     ];
-    expect(headerRow.parentElement).toHaveClass('max-md:hidden');
-    expect(dataRow).toHaveClass('max-md:grid');
+    expect(headerRow.parentElement).toHaveClass('max-lg:hidden');
+    expect(dataRow).toHaveClass('max-lg:grid');
     // The name cell spans the full width; status and actions share the row
     // below it, so a phone shows one organization without extra scrolling.
-    expect(dataRow.cells[0]).toHaveClass('max-md:col-span-3');
+    expect(dataRow.cells[0]).toHaveClass('max-lg:col-span-3');
     // Tax code and created date stay reachable via the folded line.
     expect(dataRow.cells[0].textContent).toContain('Tạo');
   });
@@ -210,7 +210,7 @@ describe('AdminOrganizationsPage', () => {
       await screen.findAllByRole('row')
     )[1] as HTMLTableRowElement;
 
-    // These cells used `max-md:hidden`, which collapsed them to zero height on
+    // These cells used `max-lg:hidden`, which collapsed them to zero height on
     // a phone: the tax code and its match flag were simply gone. The name cell
     // now carries them as a labelled line, like the created date already did.
     expect(dataRow.cells[0].textContent).toContain('MST 0101234567');

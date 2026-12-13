@@ -34,7 +34,7 @@ import {
 } from '@/features/reports/api/use-reports';
 import { parseTrendMonths } from '@/features/reports/trend-months';
 import type { TrendMonths } from '@/features/reports/types';
-import { formatVND } from '@/lib/format';
+import { breakableAmount, formatVND } from '@/lib/format';
 import { hasPermission } from '@/lib/rbac';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
 import { useOrganizationActivity } from '../api/use-organization-activity';
@@ -330,8 +330,8 @@ export function DashboardPage() {
                             className="font-medium"
                           />
                         </div>
-                        <span className="min-w-0 max-w-[50%] break-all rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive">
-                          {formatVND(customer.totalOverdue)}
+                        <span className="max-w-[60%] shrink-0 rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive">
+                          {breakableAmount(formatVND(customer.totalOverdue))}
                         </span>
                       </div>
                     ))}

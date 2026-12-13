@@ -83,8 +83,8 @@ describe('AdminAiUsagePage', () => {
     expect(await screen.findByText('Acme')).toBeInTheDocument();
 
     const [headerRow, dataRow] = screen.getAllByRole('row');
-    expect(headerRow.parentElement).toHaveClass('max-md:hidden');
-    expect(dataRow).toHaveClass('max-md:grid');
+    expect(headerRow.parentElement).toHaveClass('max-lg:hidden');
+    expect(dataRow).toHaveClass('max-lg:grid');
     // Model and the three counters fold into the row instead of scrolling off.
     expect(dataRow.textContent).toContain('gpt-5.5');
     expect(dataRow.textContent).toContain('42');

@@ -261,9 +261,6 @@ describe('UsersTab', () => {
     const row = email.closest('tr');
     expect(row).not.toBeNull();
     expect(row).toHaveClass('max-lg:grid');
-    expect(within(row as HTMLElement).getByText('Email')).toHaveClass(
-      'lg:hidden',
-    );
     expect(within(row as HTMLElement).getByText('Vai trò')).toHaveClass(
       'lg:hidden',
     );
@@ -273,7 +270,9 @@ describe('UsersTab', () => {
     const removeButton = within(row as HTMLElement).getByRole('button', {
       name: 'Xoá Kế toán',
     });
-    expect(within(removeButton).getByText('Xoá')).toHaveClass('lg:hidden');
+    // The row already names the member; repeating the name in the button made
+    // the actions column as wide as the longest name.
+    expect(removeButton).toHaveTextContent(/^Xoá$/);
     const ownerEmail = screen.getByText('owner@congtyb.vn');
     expect(
       within(ownerEmail.closest('tr') as HTMLElement).queryByText('Thao tác'),

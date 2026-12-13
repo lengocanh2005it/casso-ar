@@ -25,6 +25,22 @@ describe('AuditLogPagination', () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
+  it('groups the digits of a large total', () => {
+    render(
+      <AuditLogPagination
+        page={1}
+        totalPages={62}
+        total={1234}
+        onPrev={vi.fn()}
+        onNext={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText('Trang 1 / 62 • 1.234 nhật ký'),
+    ).toBeInTheDocument();
+  });
+
   it('disables Trước on the first page and Sau on the last page', () => {
     render(
       <AuditLogPagination

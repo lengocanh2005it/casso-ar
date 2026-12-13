@@ -19,7 +19,12 @@ import { QueryError } from '@/components/ui/query-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useReceivables } from '@/features/receivables/api/use-receivables';
 import { getReceivableDisplayName } from '@/features/receivables/receivable-label';
-import { formatDate, formatDateTime, formatVND } from '@/lib/format';
+import {
+  formatCount,
+  formatDate,
+  formatDateTime,
+  formatVND,
+} from '@/lib/format';
 import type { CustomerCredits } from '../api/customers-api';
 import {
   useCustomer,
@@ -158,7 +163,7 @@ export function CustomerDetailPage() {
         </div>
         {receivablesQuery.data && receivablesQuery.data.total > 0 && (
           <CardDescription>
-            {receivablesQuery.data.total} khoản phải thu
+            {formatCount(receivablesQuery.data.total)} khoản phải thu
           </CardDescription>
         )}
       </CardHeader>
@@ -225,7 +230,7 @@ export function CustomerDetailPage() {
             to={`/receivables?customerId=${encodeURIComponent(id)}`}
             className="inline-flex min-h-6 items-center rounded-sm font-medium text-primary pointer-hover:hover:underline max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Xem tất cả {receivablesQuery.data.total} khoản →
+            Xem tất cả {formatCount(receivablesQuery.data.total)} khoản →
           </Link>
         )}
       </CardContent>

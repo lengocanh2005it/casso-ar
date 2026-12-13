@@ -88,8 +88,8 @@ export function ReceivableDetailPage() {
     <div className="space-y-5">
       <div className="space-y-3">
         <BackLink to="/receivables">Công nợ</BackLink>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-auto items-start gap-3">
             <HeaderIcon icon={Receipt} />
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -116,7 +116,8 @@ export function ReceivableDetailPage() {
                 >
                   {customerName}
                 </Link>
-                <span aria-hidden="true">·</span>
+              </p>
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                 <span
                   className={
                     receivable.isOverdue
@@ -132,7 +133,7 @@ export function ReceivableDetailPage() {
             </div>
           </div>
           {!terminal && (
-            <div className="flex flex-wrap gap-2 lg:shrink-0">
+            <div className="flex shrink-0 flex-wrap gap-2 max-lg:shrink">
               <DisputeDialog
                 receivableId={receivable.id}
                 isDisputed={receivable.isDisputed}
@@ -149,7 +150,7 @@ export function ReceivableDetailPage() {
           "Tiến độ thu hồi" card repeated every amount and sat half empty. */}
       <Card className="gap-4 py-5">
         <CardContent className="@container space-y-5 px-5">
-          <dl className="grid gap-4 wrap-anywhere @sm:grid-cols-2 @2xl:grid-cols-3">
+          <dl className="grid gap-4 wrap-anywhere @sm:grid-cols-2 @3xl:grid-cols-3">
             <div>
               <dt className="text-sm text-muted-foreground">Nguyên giá</dt>
               <dd className="mt-1 text-lg font-semibold tabular-nums md:text-xl">
@@ -162,7 +163,7 @@ export function ReceivableDetailPage() {
                 {formatVND(receivable.paidAmount)}
               </dd>
             </div>
-            <div className="@sm:col-span-2 @2xl:col-span-1">
+            <div className="@sm:col-span-2 @3xl:col-span-1">
               <dt className="text-sm font-medium text-primary">Còn lại</dt>
               <dd className="mt-1 text-2xl font-semibold text-primary tabular-nums">
                 {formatVND(receivable.remainingAmount)}

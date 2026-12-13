@@ -233,13 +233,15 @@ export function AdminOrganizationsPage() {
           className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-card motion-reduce:animate-none"
         >
           <Table>
-            <TableHeader className="max-md:hidden">
+            <TableHeader className="max-lg:hidden">
               <TableRow>
                 <TableHead>Tên tổ chức</TableHead>
-                <TableHead className="font-mono">ID</TableHead>
+                <TableHead className="font-mono lg:max-xl:hidden">ID</TableHead>
                 <TableHead>Mã số thuế</TableHead>
-                <TableHead>Ngày tạo</TableHead>
-                <TableHead>Trạng thái tài khoản</TableHead>
+                <TableHead className="lg:max-xl:hidden">Ngày tạo</TableHead>
+                <TableHead className="whitespace-normal">
+                  Trạng thái tài khoản
+                </TableHead>
                 <TableHead>Thao tác</TableHead>
               </TableRow>
             </TableHeader>
@@ -250,28 +252,30 @@ export function AdminOrganizationsPage() {
                 const isPendingReview = org.status === 'PENDING_REVIEW';
 
                 return (
-                  <TableRow key={org.id} className="max-md:grid">
-                    <TableCell className="max-md:col-span-3 max-md:row-start-1">
+                  <TableRow key={org.id} className="max-lg:grid">
+                    <TableCell className="max-lg:col-span-3 max-lg:row-start-1">
                       <TruncatedText
-                        className="block max-w-[18rem] truncate"
+                        className="block max-w-56 truncate 2xl:max-w-[18rem] lg:max-xl:max-w-40"
                         value={org.name}
                       >
                         {org.name || 'Không có tên tổ chức'}
                       </TruncatedText>
                       <Link
                         to={`/admin/organizations/${org.id}/members`}
-                        className="inline-flex min-h-6 items-center rounded-md text-sm font-medium text-primary pointer-hover:hover:underline max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex min-h-6 items-center rounded-md text-sm font-medium text-primary pointer-hover:hover:underline max-lg:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         Thành viên
                       </Link>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
-                        {org.taxCode && <span>MST {org.taxCode}</span>}
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground xl:hidden">
+                        {org.taxCode && (
+                          <span className="lg:hidden">MST {org.taxCode}</span>
+                        )}
                         {/* The tax-code column is hidden below md, so the match
                             flag has to ride along here or an operator on a
                             phone cannot tell a verified tax code from a
                             mismatched one. */}
                         {org.taxCode && (
-                          <span>
+                          <span className="lg:hidden">
                             {org.taxCodeMatched ? 'Khớp' : 'Không khớp'}
                           </span>
                         )}
@@ -279,13 +283,13 @@ export function AdminOrganizationsPage() {
                         <span>Tạo {formatDateTime(org.createdAt)}</span>
                       </p>
                     </TableCell>
-                    <TableCell className="text-muted-foreground max-md:hidden">
+                    <TableCell className="text-muted-foreground max-lg:hidden lg:max-xl:hidden">
                       <TruncatedCopyId id={org.id} />
                     </TableCell>
-                    <TableCell className="text-sm max-md:hidden">
+                    <TableCell className="text-sm max-lg:hidden">
                       <span>{org.taxCode || '—'}</span>
                       {org.taxCode && (
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <div className="flex max-w-56 items-center gap-1 text-xs text-muted-foreground 2xl:max-w-[18rem] lg:max-xl:max-w-40">
                           <Badge
                             variant={
                               org.taxCodeMatched ? 'default' : 'destructive'
@@ -304,10 +308,10 @@ export function AdminOrganizationsPage() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="max-md:hidden">
+                    <TableCell className="max-lg:hidden lg:max-xl:hidden">
                       {formatDateTime(org.createdAt)}
                     </TableCell>
-                    <TableCell className="max-md:col-start-1 max-md:row-start-2">
+                    <TableCell className="max-lg:col-start-1 max-lg:row-start-2">
                       <span className="flex items-center gap-2">
                         <Badge
                           variant={
@@ -324,7 +328,7 @@ export function AdminOrganizationsPage() {
                         </Badge>
                       </span>
                     </TableCell>
-                    <TableCell className="max-md:col-start-2 max-md:row-start-2 max-md:justify-self-end">
+                    <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:justify-self-end">
                       {org.status === 'ACTIVE' || org.status === 'LOCKED' ? (
                         <AlertDialog>
                           <AlertDialogTrigger asChild>

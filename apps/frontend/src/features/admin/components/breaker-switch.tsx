@@ -52,7 +52,7 @@ export function BreakerSwitch({
     >
       <span
         className={cn(
-          'absolute top-0.5 size-6 rounded-full shadow transition-transform duration-150 ease-out motion-reduce:transition-none',
+          'absolute top-0.5 left-0 size-6 rounded-full shadow transition-transform duration-150 ease-out motion-reduce:transition-none',
           checked
             ? 'translate-x-6 bg-destructive'
             : 'translate-x-0.5 bg-primary',

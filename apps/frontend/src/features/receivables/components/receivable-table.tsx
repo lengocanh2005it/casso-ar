@@ -145,8 +145,8 @@ export function ReceivableTable({
                   to={`/receivables/${receivable.id}`}
                   className={
                     receivable.invoiceNumber
-                      ? 'flex min-h-6 max-w-48 items-center rounded-sm font-medium text-primary pointer-hover:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-xl:min-h-11 max-xl:max-w-full'
-                      : 'flex min-h-6 max-w-48 items-center rounded-sm font-medium text-muted-foreground pointer-hover:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-xl:min-h-11 max-xl:max-w-full'
+                      ? 'flex min-h-6 max-w-40 2xl:max-w-48 items-center rounded-sm font-medium text-primary pointer-hover:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-xl:min-h-11 max-xl:max-w-full'
+                      : 'flex min-h-6 max-w-40 2xl:max-w-48 items-center rounded-sm font-medium text-muted-foreground pointer-hover:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-xl:min-h-11 max-xl:max-w-full'
                   }
                 >
                   <TruncatedText
@@ -157,7 +157,7 @@ export function ReceivableTable({
                   </TruncatedText>
                 </Link>
                 {!receivable.invoiceNumber && (
-                  <p className="text-xs text-muted-foreground max-xl:hidden">
+                  <p className="max-w-40 text-xs whitespace-normal text-muted-foreground 2xl:max-w-48 max-xl:hidden">
                     Không có hóa đơn · tạo {formatDate(receivable.createdAt)}
                   </p>
                 )}
@@ -190,7 +190,7 @@ export function ReceivableTable({
                 </div>
               </TableCell>
               <TableCell className="lg:max-xl:col-start-4 max-xl:col-start-3 max-xl:row-start-2 max-xl:justify-self-end max-xl:p-0">
-                <div className="flex gap-2 max-xl:flex-col max-xl:items-end max-xl:gap-0.5 lg:max-xl:flex-row lg:max-xl:flex-wrap lg:max-xl:justify-end lg:max-xl:gap-1">
+                <div className="flex gap-2 xl:flex-wrap xl:gap-1 max-xl:flex-col max-xl:items-end max-xl:gap-0.5 lg:max-xl:flex-row lg:max-xl:flex-wrap lg:max-xl:justify-end lg:max-xl:gap-1">
                   <ReceivableStatusBadge status={receivable.status} />
                   {receivable.isDisputed && (
                     <Badge variant="outline">Tranh chấp</Badge>

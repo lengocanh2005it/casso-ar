@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import type { ReceivableStatus } from '@/features/receivables/types';
+import { formatCount } from '@/lib/format';
 import { useCsvExport } from '@/lib/use-csv-export';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
 import { exportReceivableBalanceHistoryCsv } from '../api/receivable-balance-history-api';
@@ -300,7 +301,7 @@ export function ReceivableBalanceHistoryPage() {
         <CardPagination
           page={page}
           totalPages={totalPages}
-          summary={`${listQuery.data?.total ?? 0} thay đổi`}
+          summary={`${formatCount(listQuery.data?.total ?? 0)} thay đổi`}
           onPageChange={setPage}
         />
       </SectionCard>

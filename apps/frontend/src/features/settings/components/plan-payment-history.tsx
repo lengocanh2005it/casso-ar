@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/table';
 import { PLAN_LABELS } from '@/features/plans/plans-data';
 import { usePlanPaymentHistory } from '@/features/settings/api/use-settings';
-import { formatDateTime, formatVND } from '@/lib/format';
+import { formatCount, formatDateTime, formatVND } from '@/lib/format';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
 
 const PAGE_LIMIT = 20;
@@ -201,7 +201,7 @@ export function PlanPaymentHistory({
             <CardPagination
               page={page}
               totalPages={totalPages}
-              summary={`${total} khoản thanh toán`}
+              summary={`${formatCount(total)} khoản thanh toán`}
               onPageChange={setPage}
             />
           </>
@@ -263,7 +263,7 @@ export function PlanPaymentHistory({
           <CardPagination
             page={page}
             totalPages={totalPages}
-            summary={`${total} khoản thanh toán`}
+            summary={`${formatCount(total)} khoản thanh toán`}
             onPageChange={setPage}
           />
         </>
