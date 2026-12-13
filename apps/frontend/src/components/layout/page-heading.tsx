@@ -29,7 +29,7 @@ export function PageHeading({
         className,
       )}
     >
-      <div className="flex min-w-0 max-w-full items-start gap-3">
+      <div className="flex min-w-0 max-w-full items-center gap-3">
         {Icon && <HeaderIcon icon={Icon} tone={tone} />}
         <div className="min-w-0 break-words">
           <p className="text-xs font-semibold tracking-[0.06em] text-primary uppercase">
