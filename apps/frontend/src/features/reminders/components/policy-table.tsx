@@ -34,7 +34,7 @@ function customerGroupLabel(customerGroup: string): string {
 // 6-column grid sideways on a phone. "Số quy tắc", "Ngưỡng leo thang" and
 // "Ngày tạo" fold into the details column as secondary lines.
 const MOBILE_ROW =
-  'max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1.5 max-md:px-1 max-md:py-3';
+  'max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto] max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-1.5 max-xl:px-1 max-xl:py-3';
 
 export function PolicyTable({
   policies,
@@ -64,7 +64,7 @@ export function PolicyTable({
 
   return (
     <Table>
-      <TableHeader className="max-md:hidden">
+      <TableHeader className="max-xl:hidden">
         <TableRow>
           <TableHead>Nhóm khách hàng</TableHead>
           <TableHead>Trạng thái</TableHead>
@@ -77,12 +77,12 @@ export function PolicyTable({
       <TableBody>
         {policies.map((policy) => (
           <TableRow key={policy.id} className={MOBILE_ROW}>
-            <TableCell className="max-w-64 font-medium max-md:col-start-1 max-md:max-w-none max-md:p-0">
+            <TableCell className="max-w-64 font-medium max-xl:col-start-1 max-xl:max-w-none max-xl:p-0">
               <div className="flex items-center gap-2">
                 <InitialsAvatar
                   name={customerGroupLabel(policy.customerGroup)}
                   size="sm"
-                  className="max-md:hidden"
+                  className="max-xl:hidden"
                 />
                 <div className="min-w-0 space-y-1">
                   <p className="min-w-0 font-medium">
@@ -95,23 +95,23 @@ export function PolicyTable({
                       readable when the card is ~161px wide. Holding them on
                       one line clipped the trailing "30 ngày" with no
                       ellipsis and no tooltip. */}
-                  <p className="hidden text-xs text-muted-foreground max-md:block max-md:whitespace-normal">
+                  <p className="hidden text-xs text-muted-foreground max-xl:block max-xl:whitespace-normal">
                     {policy.rules.length} quy tắc · leo thang{' '}
                     {policy.escalationThresholdDays === null
                       ? '—'
                       : `${policy.escalationThresholdDays} ngày`}
                   </p>
-                  <p className="hidden text-xs text-muted-foreground max-md:block max-md:whitespace-nowrap">
+                  <p className="hidden text-xs text-muted-foreground max-xl:block max-xl:whitespace-nowrap">
                     Tạo {formatDateTime(policy.createdAt)}
                   </p>
                 </div>
               </div>
             </TableCell>
-            <TableCell className="max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end max-md:p-0">
+            <TableCell className="max-xl:col-start-2 max-xl:row-start-1 max-xl:justify-self-end max-xl:p-0">
               {canWrite ? (
                 <label
                   htmlFor={`${policyControlId}-${policy.id}`}
-                  className="flex min-h-11 min-w-11 cursor-pointer items-center gap-2 max-md:flex-col-reverse max-md:items-end"
+                  className="flex min-h-11 min-w-11 cursor-pointer items-center gap-2 max-xl:flex-col-reverse max-xl:items-end"
                 >
                   <Switch
                     id={`${policyControlId}-${policy.id}`}
@@ -153,26 +153,26 @@ export function PolicyTable({
                 </Badge>
               )}
             </TableCell>
-            <TableCell className="max-md:hidden">
+            <TableCell className="max-xl:hidden">
               {policy.rules.length}
             </TableCell>
-            <TableCell className="max-md:hidden">
+            <TableCell className="max-xl:hidden">
               {policy.escalationThresholdDays === null
                 ? '—'
                 : `${policy.escalationThresholdDays} ngày`}
             </TableCell>
-            <TableCell className="max-md:hidden">
+            <TableCell className="max-xl:hidden">
               {formatDateTime(policy.createdAt)}
             </TableCell>
             {canWrite && (
-              <TableCell className="max-md:col-start-2 max-md:row-start-2 max-md:justify-self-end max-md:p-0">
+              <TableCell className="max-xl:col-start-2 max-xl:row-start-2 max-xl:justify-self-end max-xl:p-0">
                 {onEdit && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={() => onEdit(policy)}
-                    className="max-md:min-h-9 max-md:px-3"
+                    className="max-xl:min-h-9 max-xl:px-3"
                   >
                     Sửa
                   </Button>

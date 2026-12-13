@@ -266,16 +266,6 @@ export function ReceivableBalanceHistoryPage() {
           </Button>
         }
       />
-      <ReceivableBalanceHistoryKpis
-        summary={summaryQuery.data}
-        isLoading={false}
-      />
-      <Suspense fallback={<ChartLoadingFallback />}>
-        <ReceivableBalanceHistoryCharts
-          dailySeries={summaryQuery.data?.dailySeries ?? []}
-          sourceDistribution={summaryQuery.data?.sourceDistribution ?? []}
-        />
-      </Suspense>
       <ReceivableBalanceHistoryFilters
         values={{
           from,
@@ -287,6 +277,16 @@ export function ReceivableBalanceHistoryPage() {
         }}
         onChange={updateFilterValues}
       />
+      <ReceivableBalanceHistoryKpis
+        summary={summaryQuery.data}
+        isLoading={false}
+      />
+      <Suspense fallback={<ChartLoadingFallback />}>
+        <ReceivableBalanceHistoryCharts
+          dailySeries={summaryQuery.data?.dailySeries ?? []}
+          sourceDistribution={summaryQuery.data?.sourceDistribution ?? []}
+        />
+      </Suspense>
       <SectionCard
         icon={History}
         title="Biến động số dư"
@@ -303,7 +303,7 @@ export function ReceivableBalanceHistoryPage() {
           summary={`${listQuery.data?.total ?? 0} thay đổi`}
           onPageChange={setPage}
         />
-      </SectionCard>{' '}
+      </SectionCard>
     </div>
   );
 }

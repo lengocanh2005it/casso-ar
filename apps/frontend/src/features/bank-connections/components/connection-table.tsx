@@ -35,6 +35,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useAuth } from '@/contexts/auth-context';
+import { LANDING_STEPS } from '@/features/landing/landing-data';
 import { formatDateTime } from '@/lib/format';
 import { hasPermission } from '@/lib/rbac';
 import {
@@ -185,13 +186,30 @@ export function ConnectionTable({
 
   if (connections.length === 0) {
     return (
-      <EmptyState
-        density="compact"
-        icon={Landmark}
-        title="Chưa có kết nối ngân hàng"
-        description="Kết nối Casso Flow để tự động đồng bộ giao dịch ngân hàng."
-        action={<ConnectDialog />}
-      />
+      <div className="space-y-4">
+        <EmptyState
+          density="compact"
+          icon={Landmark}
+          title="Chưa có kết nối ngân hàng"
+          description="Kết nối Casso Flow để tự động đồng bộ giao dịch ngân hàng."
+          action={<ConnectDialog />}
+        />
+        <ol className="grid gap-3 md:grid-cols-3">
+          {LANDING_STEPS.map((step) => (
+            <li key={step.step} className="flex gap-3 rounded-lg border p-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-sm font-semibold text-primary">
+                {step.step}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{step.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {step.description}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
     );
   }
 

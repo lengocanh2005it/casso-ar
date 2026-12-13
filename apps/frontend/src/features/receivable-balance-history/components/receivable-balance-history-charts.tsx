@@ -136,23 +136,25 @@ export function ReceivableBalanceHistoryCharts({
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <table className="sr-only">
-                <caption>Số lần thay đổi công nợ theo ngày</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Ngày</th>
-                    <th scope="col">Số lần thay đổi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dailySeries.map((point) => (
-                    <tr key={point.date}>
-                      <th scope="row">{formatChartDate(point.date)}</th>
-                      <td>{point.transitions}</td>
+              <div className="sr-only">
+                <table>
+                  <caption>Số lần thay đổi công nợ theo ngày</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Ngày</th>
+                      <th scope="col">Số lần thay đổi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {dailySeries.map((point) => (
+                      <tr key={point.date}>
+                        <th scope="row">{formatChartDate(point.date)}</th>
+                        <td>{point.transitions}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
           )}
         </CardContent>

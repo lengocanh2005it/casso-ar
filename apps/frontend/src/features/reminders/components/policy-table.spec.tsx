@@ -51,7 +51,7 @@ function renderTable() {
 }
 
 describe('PolicyTable', () => {
-  // Below md the six-column table was wider than any phone viewport (648px of
+  // Below xl the six-column table was wider than any phone viewport (648px of
   // content in a 293px card), so the whole queue scrolled sideways and the
   // status label wrapped one word per line. Each row must become the same
   // 3-column card the receivables and exceptions queues already use.
@@ -59,8 +59,8 @@ describe('PolicyTable', () => {
     renderTable();
 
     const [headerRow, firstRow] = screen.getAllByRole('row');
-    expect(headerRow.parentElement).toHaveClass('max-md:hidden');
-    expect(firstRow).toHaveClass('max-md:grid');
+    expect(headerRow.parentElement).toHaveClass('max-xl:hidden');
+    expect(firstRow).toHaveClass('max-xl:grid');
   });
 
   it('keeps the status on one line and hides the columns that do not fit', () => {
@@ -77,7 +77,7 @@ describe('PolicyTable', () => {
     // counts + threshold are folded into the group cell instead.
     const firstRowCells = screen.getAllByRole('row')[1].querySelectorAll('td');
     const hiddenOnMobile = [...firstRowCells].filter((cell) =>
-      cell.className.includes('max-md:hidden'),
+      cell.className.includes('max-xl:hidden'),
     );
     expect(hiddenOnMobile).toHaveLength(3);
     expect(screen.getAllByText(/4 quy tắc · leo thang 30 ngày/)).toHaveLength(
@@ -88,7 +88,7 @@ describe('PolicyTable', () => {
   it('lets the folded counts wrap instead of clipping them on a phone', () => {
     renderTable();
 
-    // `max-md:whitespace-nowrap` kept this line single-row, but at 390px the
+    // `max-xl:whitespace-nowrap` kept this line single-row, but at 390px the
     // card gives it 161px and "4 quy tắc · leo thang 30 ngày" needs ~172 —
     // so the tail was sliced off with no ellipsis and no tooltip. The status
     // chip is the only thing here that genuinely must stay on one line.
@@ -97,8 +97,8 @@ describe('PolicyTable', () => {
       .map((node) => node.closest('p'));
 
     for (const line of folded) {
-      expect(line?.className).not.toContain('max-md:whitespace-nowrap');
-      expect(line?.className).toContain('max-md:whitespace-normal');
+      expect(line?.className).not.toContain('max-xl:whitespace-nowrap');
+      expect(line?.className).toContain('max-xl:whitespace-normal');
     }
   });
 
@@ -107,13 +107,13 @@ describe('PolicyTable', () => {
 
     const foldedFacts = screen.getAllByText(/4 quy tắc · leo thang 30 ngày/);
     for (const line of foldedFacts) {
-      expect(line).toHaveClass('hidden', 'max-md:block');
+      expect(line).toHaveClass('hidden', 'max-xl:block');
     }
 
     const editButtons = screen.getAllByRole('button', { name: 'Sửa' });
     expect(editButtons).toHaveLength(2);
     for (const button of editButtons) {
-      expect(button).toHaveClass('max-md:min-h-9', 'max-md:px-3');
+      expect(button).toHaveClass('max-xl:min-h-9', 'max-xl:px-3');
     }
   });
 });

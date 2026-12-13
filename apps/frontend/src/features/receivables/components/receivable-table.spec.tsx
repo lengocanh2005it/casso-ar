@@ -46,7 +46,7 @@ describe('ReceivableTable', () => {
     expect(label?.className).toMatch(/(^|\s)min-h-9(\s|$)/);
   });
 
-  it('hides the original-amount column below xl so status stays visible', () => {
+  it('hides the original-amount column below 2xl so status stays visible', () => {
     render(
       <MemoryRouter>
         <ReceivableTable
@@ -65,10 +65,10 @@ describe('ReceivableTable', () => {
     );
 
     expect(screen.getByText('Phải thu').closest('th')?.className).toMatch(
-      /\bmax-xl:hidden\b/,
+      /\bmax-2xl:hidden\b/,
     );
     expect(screen.getByText(/100\.000/).closest('td')?.className).toMatch(
-      /\bmax-xl:hidden\b/,
+      /\bmax-2xl:hidden\b/,
     );
   });
 
@@ -154,10 +154,10 @@ describe('ReceivableTable', () => {
 
     // CSS-only: one DOM, so text is never duplicated for screen readers.
     const [headerRow, row] = screen.getAllByRole('row');
-    expect(headerRow.parentElement).toHaveClass('max-md:hidden');
-    expect(row).toHaveClass('max-md:grid');
+    expect(headerRow.parentElement).toHaveClass('max-xl:hidden');
+    expect(row).toHaveClass('max-xl:grid');
     expect(screen.getByText('100.000 ₫', { selector: 'td' })).toHaveClass(
-      'max-xl:hidden',
+      'max-2xl:hidden',
     );
     // The per-row receipt icon repeated on every line and cost ~44px width.
     expect(screen.queryByTestId('header-icon')).not.toBeInTheDocument();

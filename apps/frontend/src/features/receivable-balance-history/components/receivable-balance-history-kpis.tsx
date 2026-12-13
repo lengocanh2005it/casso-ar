@@ -16,7 +16,7 @@ export function ReceivableBalanceHistoryKpis({
 }: KpisProps) {
   if (isLoading) {
     return (
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child]:col-span-2">
         {['total', 'affected', 'remaining'].map((skeletonKey) => (
           <Card key={skeletonKey}>
             <CardContent className="p-6">
@@ -30,7 +30,7 @@ export function ReceivableBalanceHistoryKpis({
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child]:col-span-2">
       <MetricCard
         label="Tổng số thay đổi"
         description="Số lần số dư công nợ thay đổi trong khoảng đã chọn"

@@ -23,7 +23,7 @@ import { formatDate, formatVND } from '@/lib/format';
 import { getReceivableDisplayName } from '../receivable-label';
 import type { Receivable } from '../types';
 
-// Below md each row becomes a 3-column card (checkbox | details | amount) via
+// Below xl each row becomes a 3-column card (checkbox | details | amount) via
 // CSS grid, so the same DOM serves both layouts. The status cell spans the
 // details + amount columns (grid items may share an area) so wide badges do
 // not widen the amount column and squeeze the customer name:
@@ -31,7 +31,7 @@ import type { Receivable } from '../types';
 //       INV-001 / Khoản phải thu        Đang thu
 //       29/04/2026  Quá hạn
 const MOBILE_ROW =
-  'motion-safe:animate-fade-up motion-reduce:animate-none max-md:my-1 max-md:rounded-lg max-md:border max-md:bg-background max-md:shadow-card max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-0.5 max-md:px-2 max-md:py-3';
+  'motion-safe:animate-fade-up motion-reduce:animate-none max-xl:my-1 max-xl:rounded-lg max-xl:border max-xl:bg-background max-xl:shadow-card max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)_auto] lg:max-xl:grid-cols-[auto_minmax(0,1fr)_10rem_11rem] max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-0.5 max-xl:px-2 max-xl:py-3';
 
 export function ReceivableTable({
   receivables,
@@ -82,12 +82,12 @@ export function ReceivableTable({
 
   return (
     <Table>
-      <TableHeader className="max-md:hidden">
+      <TableHeader className="max-xl:hidden">
         <TableRow>
           <TableHead className="w-10">
             <label
               htmlFor={`${selectionId}-all`}
-              className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+              className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-xl:min-h-11 max-xl:min-w-11"
             >
               <Checkbox
                 id={`${selectionId}-all`}
@@ -99,7 +99,7 @@ export function ReceivableTable({
           </TableHead>
           <TableHead>Hóa đơn</TableHead>
           <TableHead>Khách hàng</TableHead>
-          <TableHead className="max-xl:hidden text-right">Phải thu</TableHead>
+          <TableHead className="max-2xl:hidden text-right">Phải thu</TableHead>
           <TableHead className="text-right">Còn lại</TableHead>
           <TableHead>Hạn thanh toán</TableHead>
           <TableHead>Trạng thái</TableHead>
@@ -112,10 +112,10 @@ export function ReceivableTable({
 
           return (
             <TableRow key={receivable.id} className={MOBILE_ROW}>
-              <TableCell className="max-md:col-start-1 max-md:row-span-3 max-md:row-start-1 max-md:self-start max-md:p-0">
+              <TableCell className="lg:max-xl:row-span-2 lg:max-xl:self-center max-xl:col-start-1 max-xl:row-span-3 max-xl:row-start-1 max-xl:self-start max-xl:p-0">
                 <label
                   htmlFor={`${selectionId}-${receivable.id}`}
-                  className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+                  className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-xl:min-h-11 max-xl:min-w-11"
                 >
                   <Checkbox
                     id={`${selectionId}-${receivable.id}`}
@@ -126,13 +126,13 @@ export function ReceivableTable({
                   />
                 </label>
               </TableCell>
-              <TableCell className="min-w-0 whitespace-nowrap max-md:col-start-2 max-md:row-start-2 max-md:p-0 max-md:text-xs">
+              <TableCell className="min-w-0 whitespace-nowrap max-xl:col-start-2 max-xl:row-start-2 max-xl:p-0 max-xl:text-xs">
                 <Link
                   to={`/receivables/${receivable.id}`}
                   className={
                     receivable.invoiceNumber
-                      ? 'flex min-h-6 max-w-48 items-center rounded-sm font-medium text-primary pointer-hover:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:max-w-full'
-                      : 'flex min-h-6 max-w-48 items-center rounded-sm font-medium text-muted-foreground pointer-hover:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:max-w-full'
+                      ? 'flex min-h-6 max-w-48 items-center rounded-sm font-medium text-primary pointer-hover:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-xl:min-h-11 max-xl:max-w-full'
+                      : 'flex min-h-6 max-w-48 items-center rounded-sm font-medium text-muted-foreground pointer-hover:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-xl:min-h-11 max-xl:max-w-full'
                   }
                 >
                   <TruncatedText
@@ -143,31 +143,31 @@ export function ReceivableTable({
                   </TruncatedText>
                 </Link>
                 {!receivable.invoiceNumber && (
-                  <p className="text-xs text-muted-foreground max-md:hidden">
+                  <p className="text-xs text-muted-foreground max-xl:hidden">
                     Không có hóa đơn · tạo {formatDate(receivable.createdAt)}
                   </p>
                 )}
               </TableCell>
-              <TableCell className="max-w-72 max-md:col-start-2 max-md:row-start-1 max-md:max-w-none max-md:p-0">
+              <TableCell className="max-w-56 2xl:max-w-72 max-xl:col-start-2 max-xl:row-start-1 max-xl:max-w-none max-xl:p-0">
                 <div className="flex min-w-0 items-center gap-2">
                   <InitialsAvatar
                     name={customerName}
                     size="sm"
-                    className="max-md:hidden"
+                    className="max-xl:hidden"
                   />
                   <TruncatedName
                     name={customerName}
-                    className="block max-md:font-medium"
+                    className="block max-xl:font-medium"
                   />
                 </div>
               </TableCell>
-              <TableCell className="text-right whitespace-nowrap tabular-nums max-xl:hidden">
+              <TableCell className="text-right whitespace-nowrap tabular-nums max-2xl:hidden">
                 {formatVND(receivable.originalAmount)}
               </TableCell>
-              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-md:col-start-3 max-md:row-start-1 max-md:max-w-[45vw] max-md:p-0 max-md:whitespace-normal max-md:wrap-anywhere">
+              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums lg:max-xl:col-start-4 lg:max-xl:justify-self-end max-xl:col-start-3 max-xl:row-start-1 max-xl:max-w-[45vw] max-xl:p-0 max-xl:whitespace-normal max-xl:wrap-anywhere">
                 {formatVND(receivable.remainingAmount)}
               </TableCell>
-              <TableCell className="max-md:col-span-2 max-md:col-start-2 max-md:row-start-3 max-md:p-0 max-md:text-xs max-md:text-muted-foreground">
+              <TableCell className="lg:max-xl:col-span-1 lg:max-xl:col-start-3 lg:max-xl:row-span-2 lg:max-xl:row-start-1 max-xl:col-span-2 max-xl:col-start-2 max-xl:row-start-3 max-xl:p-0 max-xl:text-xs max-xl:text-muted-foreground">
                 <div className="flex items-center gap-2 whitespace-nowrap">
                   {formatDate(receivable.dueDate)}
                   {receivable.isOverdue && (
@@ -175,8 +175,8 @@ export function ReceivableTable({
                   )}
                 </div>
               </TableCell>
-              <TableCell className="max-md:col-start-3 max-md:row-start-2 max-md:justify-self-end max-md:p-0">
-                <div className="flex gap-2 max-md:flex-col max-md:items-end max-md:gap-0.5">
+              <TableCell className="lg:max-xl:col-start-4 max-xl:col-start-3 max-xl:row-start-2 max-xl:justify-self-end max-xl:p-0">
+                <div className="flex gap-2 max-xl:flex-col max-xl:items-end max-xl:gap-0.5 lg:max-xl:flex-row lg:max-xl:flex-wrap lg:max-xl:justify-end lg:max-xl:gap-1">
                   <ReceivableStatusBadge status={receivable.status} />
                   {receivable.isDisputed && (
                     <Badge variant="outline">Tranh chấp</Badge>

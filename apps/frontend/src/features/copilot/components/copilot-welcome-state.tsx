@@ -31,7 +31,7 @@ export function CopilotWelcomeState({
 }) {
   return (
     <div className="@container relative isolate flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto rounded-lg border border-primary/10 bg-background px-4 py-4 sm:px-6 sm:py-5 max-sm:overflow-visible">
-      <div className="my-auto flex flex-col items-center text-center">
+      <div className="mt-auto flex flex-col items-center text-center">
         <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-chart-2 text-primary-foreground shadow-card ring-4 ring-primary/5 sm:mb-3 sm:size-12 sm:rounded-2xl sm:ring-8 [@media(max-height:760px)]:hidden">
           <Sparkles className="size-5 sm:size-6" aria-hidden="true" />
         </div>
@@ -44,7 +44,7 @@ export function CopilotWelcomeState({
         </p>
       </div>
 
-      <div className="w-full">
+      <div className="mb-auto w-full">
         <p className="mb-3 text-center text-xs font-medium text-muted-foreground">
           Gợi ý câu hỏi
         </p>

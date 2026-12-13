@@ -27,12 +27,13 @@ async function openDataTable(page: Page, path: string): Promise<void> {
 async function assertTableGeometry(
   page: Page,
   viewportWidth: number,
+  compactRowsFrom = 1024,
 ): Promise<void> {
   await assertNoHorizontalScroll(page);
   await assertRowHeightAtMost(
     page,
     TABLE_ROWS,
-    viewportWidth >= 1024 ? 64 : 120,
+    viewportWidth >= compactRowsFrom ? 64 : 120,
   );
   await assertCellContentWithinCell(page, TABLE);
 }
@@ -112,7 +113,11 @@ test.describe('data tables', () => {
         .first()
         .click({ position: { x: 2, y: 2 } });
       await expect(checkbox).toHaveAttribute('aria-checked', 'true');
-      await assertTableGeometry(page, viewport?.width ?? 0);
+      await assertTableGeometry(
+        page,
+        viewport?.width ?? 0,
+        path === '/receivables' ? 1280 : 1024,
+      );
     });
   }
 
@@ -187,6 +192,32 @@ test.describe('data tables', () => {
     });
   }
 
+  for (const path of ['/receivables', '/reminders']) {
+    test(`${path} never hides columns behind a sideways scroll`, async ({
+      page,
+      viewport,
+    }) => {
+      const width = viewport?.width ?? 0;
+      // 1280 is the common laptop width and no project covers it.
+      // 768 is the tightest content width: the sidebar is already open.
+      for (const next of width === 1024 ? [768, 1024, 1280] : [width]) {
+        await page.setViewportSize({
+          width: next,
+          height: viewport?.height ?? 900,
+        });
+        await openDataTable(page, path);
+        await expect
+          .poll(() =>
+            page
+              .locator('[data-slot="table-container"]')
+              .first()
+              .evaluate((box) => box.scrollWidth - box.clientWidth),
+          )
+          .toBeLessThanOrEqual(1);
+      }
+    });
+  }
+
   test('receivable detail tabs keep every label whole', async ({ page }) => {
     await installDataTableApiFixture(page);
     await page.route('**/api/v1/receivables/viewport-receivable-1', (route) =>
@@ -241,13 +272,24 @@ test.describe('data tables', () => {
     expect(violations).toEqual([]);
   });
 
+  test('keeps a receivable card to two lines on a small laptop', async ({
+    page,
+    viewport,
+  }) => {
+    const width = viewport?.width ?? 0;
+    test.skip(width < 1024 || width >= 1280, 'narrow stacks, wide tables');
+    await openDataTable(page, '/receivables');
+    const row = await page.locator(TABLE_ROWS).first().boundingBox();
+    expect(row?.height ?? Number.NaN).toBeLessThanOrEqual(96);
+  });
+
   test('receivables table clips and reveals the full long name', async ({
     page,
     viewport,
   }) => {
     await openDataTable(page, '/receivables');
-    await assertTableGeometry(page, viewport?.width ?? 0);
-    await assertResponsiveGrid(page, viewport?.width ?? 0);
+    await assertTableGeometry(page, viewport?.width ?? 0, 1280);
+    await assertResponsiveGrid(page, viewport?.width ?? 0, 1280);
     await assertLongNameTooltip(page);
   });
 
@@ -268,9 +310,9 @@ test.describe('data tables', () => {
     const viewportWidth = viewport?.width ?? 0;
     await openDataTable(page, '/reminders');
     await assertTableGeometry(page, viewportWidth);
-    // Below md each execution is a card (header hidden, row is a grid);
-    // from md up it is a plain table again.
-    await assertResponsiveGrid(page, viewportWidth);
+    // Below lg each execution is a card (header hidden, row is a grid):
+    // at 768 the open sidebar leaves too little width for four columns.
+    await assertResponsiveGrid(page, viewportWidth, 1024);
     await assertLongNameTooltip(page);
   });
 

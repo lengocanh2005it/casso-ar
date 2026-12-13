@@ -492,6 +492,49 @@ test.describe('dashboard viewport layout', () => {
 });
 
 test.describe('reports viewport layout', () => {
+  test('keeps ageing axis labels below the bars', async ({ page }) => {
+    await openAppSurface(
+      page,
+      '/reports',
+      async (readyPage) => {
+        await expect(
+          readyPage.getByText('Trục dọc: 100% là nhóm tuổi nợ'),
+        ).toBeVisible();
+      },
+      {
+        'v1/reports/dashboard-summary': { body: SUMMARY },
+        'v1/reports/aging': { body: AGING_REPORT },
+        'v1/reports/aging/customers': {
+          body: { items: [], total: 0, page: 1, limit: 20 },
+        },
+        'v1/reports/trend': { body: { ...TREND, months: 12 } },
+      },
+    );
+
+    const chart = page.getByRole('img', {
+      name: 'Biểu đồ tỷ lệ so với nhóm tuổi nợ cao nhất',
+    });
+    await expect(
+      chart.locator('.recharts-bar-rectangle').first(),
+    ).toBeVisible();
+    const baseline = await chart
+      .locator('.recharts-cartesian-grid-horizontal line')
+      .evaluateAll((lines) =>
+        Math.max(...lines.map((line) => line.getBoundingClientRect().y)),
+      );
+    const labelTop = await chart.locator('text').evaluateAll((texts) =>
+      Math.min(
+        ...texts
+          .filter((text) => /ngày|hạn/u.test(text.textContent ?? ''))
+          .map((text) => {
+            const firstLine = text.firstElementChild as Element;
+            return firstLine.getBoundingClientRect().top;
+          }),
+      ),
+    );
+    expect(labelTop).toBeGreaterThanOrEqual(baseline);
+  });
+
   for (const [label, count] of [
     ['empty', 0],
     ['one item', 1],
@@ -718,7 +761,8 @@ test.describe('reports viewport layout', () => {
     );
     await assertTextInsideContainer(
       page
-        .locator('.divide-y > div.flex')
+        .locator('[data-slot="card"]')
+        .filter({ hasText: 'Khách hàng quá hạn nhiều nhất' })
         .getByText(/123\.456\.789\.012\.345\.678\.901\.234\.567\.889/u),
       'div.flex',
     );
@@ -740,6 +784,163 @@ test.describe('reports viewport layout', () => {
     );
     await assertNoHorizontalScroll(page);
   });
+});
+
+test('keeps an everyday balance on one line in the history KPI card', async ({
+  page,
+}) => {
+  await openAppSurface(
+    page,
+    '/receivable-balance-history',
+    async (readyPage) => {
+      await expect(readyPage.getByText('Số dư còn lại mới nhất')).toBeVisible();
+    },
+    {
+      'v1/receivable-balance-history': {
+        body: { items: [], total: 0, page: 1, limit: 20 },
+      },
+      'v1/receivable-balance-history/summary': {
+        body: {
+          totalTransitions: 112,
+          affectedReceivables: 67,
+          latestRemainingAmount: '616000000',
+          dailySeries: [],
+          sourceDistribution: [],
+        },
+      },
+    },
+  );
+
+  const lines = await page
+    .locator('[data-slot="card"]')
+    .filter({ hasText: 'Số dư còn lại mới nhất' })
+    .getByText(/616\.000\.000/u)
+    .evaluate((value) =>
+      Math.round(
+        value.getBoundingClientRect().height /
+          Number.parseFloat(getComputedStyle(value).lineHeight),
+      ),
+    );
+  expect(lines).toBe(1);
+});
+
+test('keeps a balance-history card compact between phone and desktop', async ({
+  page,
+  viewport,
+}) => {
+  const width = viewport?.width ?? 0;
+  test.skip(width < 768 || width >= 1280, 'phones stack, wide screens table');
+  await openAppSurface(
+    page,
+    '/receivable-balance-history',
+    async (readyPage) => {
+      await expect(readyPage.getByText('Boundary Customer')).toBeVisible();
+    },
+    {
+      'v1/receivable-balance-history': {
+        body: {
+          items: [
+            {
+              id: 'history-1',
+              sequence: 1,
+              receivableId: 'receivable-1',
+              invoiceNumber: 'HD-2026-0046',
+              customerId: 'customer-1',
+              customerName: 'Boundary Customer',
+              status: 'OPEN',
+              remainingAmount: '16500000',
+              effectiveAt: '2026-10-09T10:00:00.000Z',
+              changeSource: 'CREATE',
+              reasonCode: 'RECEIVABLE_CREATED',
+              actorType: 'SYSTEM',
+              actorUserId: null,
+              actorDisplayName: null,
+              transitionReferenceId: null,
+              note: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      },
+      'v1/receivable-balance-history/summary': {
+        body: {
+          totalTransitions: 1,
+          affectedReceivables: 1,
+          latestRemainingAmount: '16500000',
+          dailySeries: [],
+          sourceDistribution: [],
+        },
+      },
+    },
+  );
+
+  const row = await page.getByRole('row').nth(0).boundingBox();
+  expect(row?.height ?? Number.NaN).toBeLessThanOrEqual(200);
+});
+
+test('fits the balance-history table on a 1536px screen', async ({
+  page,
+  viewport,
+}) => {
+  test.skip((viewport?.width ?? 0) !== 1024, 'one project is enough');
+  await page.setViewportSize({ width: 1536, height: 800 });
+  const name = 'Công ty TNHH Thương mại Dịch vụ Xuất nhập khẩu Hoàng Gia';
+  await openAppSurface(
+    page,
+    '/receivable-balance-history',
+    async (readyPage) => {
+      await expect(readyPage.getByText(name)).toBeVisible();
+    },
+    {
+      'v1/receivable-balance-history': {
+        body: {
+          items: [
+            {
+              id: 'history-1',
+              sequence: 1,
+              receivableId: 'receivable-1',
+              invoiceNumber: 'HD-2026-0046',
+              customerId: 'customer-1',
+              customerName: name,
+              status: 'PARTIALLY_PAID',
+              remainingAmount: '616000000',
+              effectiveAt: '2026-10-09T10:00:00.000Z',
+              changeSource: 'ROLLOUT_BASELINE',
+              reasonCode: 'RECEIVABLE_CREATED',
+              actorType: 'USER',
+              actorUserId: 'user-1',
+              actorDisplayName: 'Nguyễn Hoàng Minh Anh Thư',
+              transitionReferenceId: null,
+              note: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      },
+      'v1/receivable-balance-history/summary': {
+        body: {
+          totalTransitions: 1,
+          affectedReceivables: 1,
+          latestRemainingAmount: '616000000',
+          dailySeries: [],
+          sourceDistribution: [],
+        },
+      },
+    },
+  );
+
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-slot="table-container"]')
+        .first()
+        .evaluate((box) => box.scrollWidth - box.clientWidth),
+    )
+    .toBeLessThanOrEqual(1);
 });
 
 test('keeps exact large VND values inside balance-history cards and rows', async ({
@@ -970,6 +1171,26 @@ async function openCopilot(
 }
 
 test.describe('Copilot viewport layout', () => {
+  test('keeps the welcome heading and suggestions together on a tall screen', async ({
+    page,
+    viewport,
+  }) => {
+    await page.setViewportSize({
+      width: viewport?.width ?? 1024,
+      height: 1200,
+    });
+    await openCopilot(page, 0, 'light');
+
+    const heading = await page
+      .getByRole('heading', { name: 'Bạn muốn xử lý công nợ nào?' })
+      .boundingBox();
+    const suggestions = await page.getByText('Gợi ý câu hỏi').boundingBox();
+    // The description sits between them; anything more is dead space.
+    expect(
+      (suggestions?.y ?? 0) - ((heading?.y ?? 0) + (heading?.height ?? 0)),
+    ).toBeLessThanOrEqual(96);
+  });
+
   for (const theme of ['light', 'dark'] as const) {
     test(`keeps the composer fully visible below the bank connection warning in ${theme} mode`, async ({
       page,
@@ -1971,6 +2192,29 @@ test.describe('operator viewport layout', () => {
       await assertNoHorizontalScroll(page);
     });
   }
+
+  test('keeps screen-reader chart tables from widening the page', async ({
+    page,
+  }) => {
+    const organizationName =
+      'Công ty TNHH Giải pháp Công nghệ Thương mại Dịch vụ Xuất nhập khẩu Toàn Cầu';
+    await openAppSurface(
+      page,
+      '/admin/dashboard',
+      async (readyPage) => {
+        await expect(readyPage.locator('table caption').first()).toBeAttached();
+      },
+      {
+        ...adminRoutes(1),
+        'v1/admin/ai-usage': {
+          body: { items: [{ ...adminUsage(1), organizationName }] },
+        },
+      },
+      'light',
+      operatorToken,
+    );
+    await assertNoHorizontalScroll(page);
+  });
 
   test('all operator routes meet dark-mode contrast', async ({ page }) => {
     const routes = adminRoutes(1);

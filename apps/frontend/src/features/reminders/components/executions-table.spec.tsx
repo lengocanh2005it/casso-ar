@@ -69,8 +69,8 @@ describe('ExecutionsTable', () => {
     // hides and each row becomes a grid card, so nothing needs a sideways
     // swipe to reach the status badge (previously clipped off-screen).
     const rows = screen.getAllByRole('row');
-    expect(rows[0].closest('thead')).toHaveClass('max-md:hidden');
-    expect(rows[1]).toHaveClass('max-md:grid');
+    expect(rows[0].closest('thead')).toHaveClass('max-lg:hidden');
+    expect(rows[1]).toHaveClass('max-lg:grid');
   });
 
   it('clips a long customer name so the row stays one line tall', async () => {

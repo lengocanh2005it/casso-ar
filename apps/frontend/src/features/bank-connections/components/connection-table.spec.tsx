@@ -166,6 +166,9 @@ describe('ConnectionTable', () => {
 
     expect(screen.getByTestId('empty-state')).toBeInTheDocument();
     expect(screen.getByText('Chưa có kết nối ngân hàng')).toBeInTheDocument();
+    // What happens after connecting, so the page is not one lone button.
+    expect(screen.getByText('Nhận giao dịch tự động')).toBeInTheDocument();
+    expect(screen.getByText('Đối chiếu công nợ')).toBeInTheDocument();
   });
 
   it('aligns the account number and last-sync columns like other money/date tables', () => {

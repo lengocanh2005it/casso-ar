@@ -19,6 +19,25 @@ test.describe('landing page', () => {
     await assertNoHorizontalScroll(page);
   });
 
+  test('joins the three step numbers with the connector line', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) < 768, 'the steps stack on phones');
+    const section = page.locator('#cach-hoat-dong');
+    await section.scrollIntoViewIfNeeded();
+    const line = await section.locator('.h-px').boundingBox();
+    const first = await section.locator('.size-14').first().boundingBox();
+    const last = await section.locator('.size-14').last().boundingBox();
+
+    expect(line?.x ?? Number.NaN).toBeLessThanOrEqual(
+      (first?.x ?? 0) + (first?.width ?? 0) + 1,
+    );
+    expect((line?.x ?? 0) + (line?.width ?? 0)).toBeGreaterThanOrEqual(
+      (last?.x ?? Number.NaN) - 1,
+    );
+  });
+
   test('keeps the mobile nav trigger a 44px tap target', async ({
     page,
     viewport,

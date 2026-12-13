@@ -84,7 +84,6 @@ function AgingBucketTick({
     <text
       x={x}
       y={y}
-      dy={CHART_TICK.fontSize}
       textAnchor="middle"
       fill={CHART_TICK.fill}
       fontSize={CHART_TICK.fontSize}
@@ -95,7 +94,7 @@ function AgingBucketTick({
           x={x}
           /* recharts positions the tick by y; the first line starts there and
              the rest stack one line down. */
-          dy={index === 0 ? 0 : CHART_TICK.fontSize + 2}
+          dy={CHART_TICK.fontSize + (index === 0 ? 0 : 2)}
         >
           {line}
         </tspan>
@@ -145,6 +144,7 @@ export function AgingChart({ report }: { report: AgingReport }) {
             <XAxis
               dataKey="bucket"
               interval={0}
+              height={40}
               tickLine={false}
               axisLine={false}
               tick={<AgingBucketTick />}

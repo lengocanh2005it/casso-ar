@@ -149,33 +149,35 @@ export function ReportsTrendChart({ trend }: { trend: ReportsTrend }) {
       <p className="text-xs text-muted-foreground">
         Trục dọc: 100% là giá trị tháng cao nhất.
       </p>
-      <table className="sr-only">
-        <caption>Giá trị biểu đồ xu hướng công nợ và thu hồi</caption>
-        <thead>
-          <tr>
-            <th scope="col">Tháng</th>
-            <th scope="col">Công nợ còn lại</th>
-            <th scope="col">Đã thu</th>
-          </tr>
-        </thead>
-        <tbody>
-          {trend.items.map((point) => (
-            <tr key={point.month}>
-              <th scope="row">{formatTrendMonthLabel(point.month)}</th>
-              <td>
-                {point.outstanding === null
-                  ? 'Chưa có dữ liệu'
-                  : formatVND(point.outstanding)}
-              </td>
-              <td>
-                {point.collected === null
-                  ? 'Chưa có dữ liệu'
-                  : formatVND(point.collected)}
-              </td>
+      <div className="sr-only">
+        <table>
+          <caption>Giá trị biểu đồ xu hướng công nợ và thu hồi</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tháng</th>
+              <th scope="col">Công nợ còn lại</th>
+              <th scope="col">Đã thu</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {trend.items.map((point) => (
+              <tr key={point.month}>
+                <th scope="row">{formatTrendMonthLabel(point.month)}</th>
+                <td>
+                  {point.outstanding === null
+                    ? 'Chưa có dữ liệu'
+                    : formatVND(point.outstanding)}
+                </td>
+                <td>
+                  {point.collected === null
+                    ? 'Chưa có dữ liệu'
+                    : formatVND(point.collected)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <ul
         aria-label="Chú giải biểu đồ"
         className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground"

@@ -68,7 +68,7 @@ export function CustomerAgingTable({ page }: { page: CustomerAgingPage }) {
       <TableBody>
         {page.items.map((row) => (
           <TableRow key={row.customerId} className={MOBILE_ROW}>
-            <TableCell className="max-w-56 xl:max-w-80 max-md:col-start-1 max-md:row-start-1 max-md:max-w-none">
+            <TableCell className="max-w-56 2xl:max-w-80 max-md:col-start-1 max-md:row-start-1 max-md:max-w-none">
               <div className="flex min-w-0 items-center gap-2 max-md:items-start">
                 <InitialsAvatar name={row.customerName} size="sm" />
                 <div className="min-w-0">

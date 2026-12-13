@@ -191,7 +191,7 @@ export function SettingsPage() {
       <Tabs value={resolvedTab} onValueChange={handleTabChange}>
         <TabsList
           id="settings-tabs-list"
-          className="tabs-scrollable w-fit max-w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 shadow-card max-lg:grid max-lg:!h-auto max-lg:w-full max-lg:max-w-none max-lg:grid-cols-2 max-lg:overflow-visible"
+          className="tabs-scrollable w-fit max-w-full justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 shadow-card max-xl:grid max-xl:!h-auto max-xl:w-full max-xl:max-w-none max-xl:grid-cols-2 max-xl:overflow-visible"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -201,10 +201,10 @@ export function SettingsPage() {
                 value={tab.value}
                 disabled={tab.locked}
                 className={cn(
-                  'shrink-0 gap-1.5 max-lg:h-auto max-lg:min-h-11 max-lg:min-w-0 max-lg:justify-start max-lg:whitespace-normal max-lg:px-3 max-lg:text-xs',
+                  'shrink-0 gap-1.5 max-xl:h-auto max-xl:min-h-11 max-xl:min-w-0 max-xl:justify-start max-xl:whitespace-normal max-xl:px-3 max-xl:text-xs',
                   !mobileTabsExpanded &&
                     !compactMobileTabValues.has(tab.value) &&
-                    'max-lg:hidden',
+                    'max-xl:hidden',
                 )}
               >
                 <Icon className="size-3.5 shrink-0" />
@@ -214,7 +214,7 @@ export function SettingsPage() {
             );
           })}
         </TabsList>
-        <div className="lg:hidden">
+        <div className="xl:hidden">
           <Button
             type="button"
             variant="ghost"

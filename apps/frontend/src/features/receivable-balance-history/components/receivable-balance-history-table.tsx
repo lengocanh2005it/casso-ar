@@ -42,8 +42,8 @@ const REASON_CODE_LABELS: Record<string, string> = {
 
 function DetailRow({ item }: { item: ReceivableBalanceHistoryListItem }) {
   return (
-    <TableRow className="bg-muted/30 max-md:grid">
-      <TableCell colSpan={8} className="max-md:col-span-2">
+    <TableRow className="bg-muted/30 max-xl:grid">
+      <TableCell colSpan={8} className="md:max-xl:col-span-3 max-xl:col-span-2">
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">Lý do</dt>
@@ -84,7 +84,7 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
       <Table>
-        <TableHeader className="max-md:hidden">
+        <TableHeader className="max-xl:hidden">
           <TableRow>
             <TableHead>Thời điểm</TableHead>
             <TableHead>Mã hóa đơn</TableHead>
@@ -92,7 +92,7 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
             <TableHead>Trạng thái</TableHead>
             <TableHead>Số dư còn lại</TableHead>
             <TableHead>Nguồn thay đổi</TableHead>
-            <TableHead className="md:max-xl:hidden">Tác nhân</TableHead>
+            <TableHead className="xl:max-2xl:hidden">Tác nhân</TableHead>
             <TableHead>
               <span className="sr-only">Chi tiết</span>
             </TableHead>
@@ -108,72 +108,72 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
 
             return (
               <Fragment key={item.id}>
-                {/* Below md: timestamp / balance as an unlabelled title line,
+                {/* Below xl: timestamp / balance as an unlabelled title line,
                   then the five secondary fields with breathing room between
                   them. A label on all eight fields stacked into a 309px card
                   with 8px between rows, so each label sat on the value above
                   it — /exceptions and /customers give the title line no label
                   for the same reason. */}
-                <TableRow className="align-middle max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-3 max-md:border-b-0 max-md:border-t max-md:px-1 max-md:py-4">
-                  <TableCell className="max-md:col-start-1 max-md:row-start-1 max-md:p-0 max-md:text-sm max-md:text-muted-foreground max-md:whitespace-nowrap">
+                <TableRow className="md:max-xl:grid-cols-3 align-middle max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto] max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-3 max-xl:border-b-0 max-xl:border-t max-xl:px-1 max-xl:py-4">
+                  <TableCell className="max-xl:col-start-1 max-xl:row-start-1 max-xl:p-0 max-xl:text-sm max-xl:text-muted-foreground max-xl:whitespace-nowrap">
                     {formatDateTime(item.effectiveAt)}
                   </TableCell>
-                  <TableCell className="max-w-48 max-md:col-span-2 max-md:col-start-1 max-md:row-start-2 max-md:max-w-none max-md:p-0 max-md:text-sm">
-                    <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                  <TableCell className="md:max-xl:col-span-1 md:max-xl:col-start-1 max-w-48 2xl:max-w-56 min-[1800px]:max-w-80 max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-2 max-xl:max-w-none max-xl:p-0 max-xl:text-sm">
+                    <span className="mb-1 block text-xs text-muted-foreground xl:hidden">
                       Mã hóa đơn
                     </span>
                     <TruncatedText
-                      className="block max-w-48 truncate max-md:max-w-none max-md:whitespace-normal max-md:break-words"
+                      className="block max-w-48 2xl:max-w-56 min-[1800px]:max-w-80 truncate max-xl:max-w-none max-xl:whitespace-normal max-xl:break-words"
                       value={item.invoiceNumber}
                     >
                       {item.invoiceNumber ?? 'Khoản phải thu'}
                     </TruncatedText>
                   </TableCell>
-                  <TableCell className="max-w-48 max-md:col-span-2 max-md:col-start-1 max-md:row-start-3 max-md:max-w-none max-md:p-0 max-md:text-sm">
-                    <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                  <TableCell className="md:max-xl:col-span-1 md:max-xl:col-start-2 md:max-xl:row-start-2 max-w-48 2xl:max-w-56 min-[1800px]:max-w-80 max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-3 max-xl:max-w-none max-xl:p-0 max-xl:text-sm">
+                    <span className="mb-1 block text-xs text-muted-foreground xl:hidden">
                       Khách hàng
                     </span>
                     <TruncatedText
                       // `truncate` stops a table cell spilling into the next
                       // column. On a card the cell owns the full width, so the
                       // same class hides whole words ("…Nông nghiệp Đ...") with
-                      // no way to read them. Below md there is room to wrap.
-                      className="block max-w-48 truncate max-md:max-w-none max-md:whitespace-normal max-md:break-words"
+                      // no way to read them. Below xl there is room to wrap.
+                      className="block max-w-48 2xl:max-w-56 min-[1800px]:max-w-80 truncate max-xl:max-w-none max-xl:whitespace-normal max-xl:break-words"
                       value={item.customerName}
                     >
                       {item.customerName ?? 'Chưa có tên khách hàng'}
                     </TruncatedText>
                   </TableCell>
-                  <TableCell className="max-md:col-start-1 max-md:row-start-4 max-md:p-0 max-md:text-sm">
-                    <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                  <TableCell className="md:max-xl:col-start-3 md:max-xl:row-start-2 max-xl:col-start-1 max-xl:row-start-4 max-xl:p-0 max-xl:text-sm">
+                    <span className="mb-1 block text-xs text-muted-foreground xl:hidden">
                       Trạng thái
                     </span>
                     <ReceivableStatusBadge status={item.status} />
                   </TableCell>
-                  <TableCell className="tabular-nums font-semibold max-md:col-start-2 max-md:row-start-1 max-md:min-w-0 max-md:max-w-[45vw] max-md:p-0 max-md:text-right max-md:text-base max-md:break-all">
+                  <TableCell className="md:max-xl:col-start-3 tabular-nums font-semibold max-xl:col-start-2 max-xl:row-start-1 max-xl:min-w-0 max-xl:max-w-[45vw] max-xl:p-0 max-xl:text-right max-xl:text-base max-xl:break-all">
                     {formatVND(item.remainingAmount)}
                   </TableCell>
-                  <TableCell className="max-md:col-start-1 max-md:row-start-5 max-md:p-0 max-md:text-sm">
-                    <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                  <TableCell className="md:max-xl:row-start-3 max-xl:col-start-1 max-xl:row-start-5 max-xl:p-0 max-xl:text-sm">
+                    <span className="mb-1 block text-xs text-muted-foreground xl:hidden">
                       Nguồn thay đổi
                     </span>
                     {CHANGE_SOURCE_LABELS[item.changeSource] ??
                       'Nguồn thay đổi khác'}
                   </TableCell>
-                  <TableCell className="md:max-xl:hidden max-md:col-start-2 max-md:row-start-5 max-md:p-0 max-md:text-sm max-md:text-right">
-                    <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                  <TableCell className="md:max-xl:row-start-3 md:max-xl:text-left xl:max-2xl:hidden max-xl:col-start-2 max-xl:row-start-5 max-xl:p-0 max-xl:text-sm max-xl:text-right">
+                    <span className="mb-1 block text-xs text-muted-foreground xl:hidden">
                       Tác nhân
                     </span>
-                    <div className="min-w-0 max-w-56 max-md:max-w-none">
+                    <div className="min-w-0 max-w-56 max-xl:max-w-none">
                       <TruncatedText
                         value={actorText}
-                        className="block truncate max-md:whitespace-normal max-md:break-words"
+                        className="block truncate max-xl:whitespace-normal max-xl:break-words"
                       >
                         {actorText}
                       </TruncatedText>
                     </div>
                   </TableCell>
-                  <TableCell className="max-md:col-span-2 max-md:col-start-1 max-md:row-start-6 max-md:p-0">
+                  <TableCell className="md:max-xl:col-span-1 md:max-xl:col-start-3 md:max-xl:row-start-3 md:max-xl:self-end md:max-xl:justify-self-end max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-6 max-xl:p-0">
                     {/* No "Chi tiết" label here: the button below already says
                       it, so the label rendered the word twice in a row. */}
                     <Button
