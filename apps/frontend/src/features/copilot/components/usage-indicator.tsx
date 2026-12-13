@@ -15,13 +15,13 @@ export function UsageIndicator() {
   const isNearLimit = percentUsed >= 80;
 
   return (
-    <div className="w-full max-w-xs space-y-1.5 sm:w-64">
+    <div className="w-full max-w-xs space-y-1.5 sm:w-fit sm:max-w-none">
       <p
         className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs text-primary dark:border-primary/30 dark:bg-primary/10"
         aria-live="polite"
       >
         <Gauge aria-hidden="true" className="size-3.5 shrink-0" />
-        <span>
+        <span className="sm:whitespace-nowrap">
           Đã dùng {numberFormatter.format(data.turnsUsed)}/
           {numberFormatter.format(data.turnsLimit)} lượt Copilot trong tháng này
         </span>

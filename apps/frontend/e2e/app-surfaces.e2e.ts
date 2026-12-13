@@ -1171,6 +1171,22 @@ async function openCopilot(
 }
 
 test.describe('Copilot viewport layout', () => {
+  test('keeps the usage count on one line', async ({ page, viewport }) => {
+    test.skip((viewport?.width ?? 0) < 640, 'the pill is hidden on phones');
+    await openCopilot(page, 0, 'light', true, 10);
+
+    const lines = await page
+      .getByText('Đã dùng 10/50 lượt Copilot trong tháng này')
+      .evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set(
+          [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+        ).size;
+      });
+    expect(lines).toBe(1);
+  });
+
   test('keeps the welcome heading and suggestions together on a tall screen', async ({
     page,
     viewport,
