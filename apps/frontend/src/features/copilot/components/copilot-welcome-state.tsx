@@ -10,7 +10,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { formatDate, formatVND } from '@/lib/format';
-import type { CopilotAttentionCard } from '../types';
+import type {
+  CopilotAttentionCard,
+  CopilotAttentionCardSource,
+} from '../types';
 
 interface CardView {
   icon: LucideIcon;
@@ -83,16 +86,18 @@ function toView(card: CopilotAttentionCard): CardView {
 const cardShellClass =
   'flex min-h-20 items-start gap-3 rounded-2xl border border-border/80 bg-background/90 p-4 text-left shadow-card';
 
+const KIND_ICON: Record<CopilotAttentionCard['kind'], LucideIcon> = {
+  EXCEPTION_QUEUE: Inbox,
+  LARGEST_OVERDUE: Clock3,
+  TOP_RISK: ShieldAlert,
+};
+
 export function CopilotWelcomeState({
-  cards,
-  isLoading = false,
-  hasError = false,
+  sources,
   cardsDisabled = false,
   onSuggestionClick,
 }: {
-  cards?: CopilotAttentionCard[];
-  isLoading?: boolean;
-  hasError?: boolean;
+  sources: Array<CopilotAttentionCardSource | null>;
   cardsDisabled?: boolean;
   onSuggestionClick: (text: string) => void;
 }) {
@@ -121,81 +126,99 @@ export function CopilotWelcomeState({
         <p className="mb-3 text-center text-xs font-medium text-muted-foreground">
           Việc cần xử lý
         </p>
-        {isLoading ? (
-          <div
-            aria-busy="true"
-            className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground"
-          >
-            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-            Đang tải việc cần xử lý…
-          </div>
-        ) : hasError ? (
-          <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-            <CircleAlert
-              aria-hidden="true"
-              className="size-4 text-destructive/70"
-            />
-            Không tải được việc cần xử lý.
-          </div>
-        ) : (
-          <div className="grid w-full gap-3 @3xl:grid-cols-3 @sm:max-3xl:grid-cols-2 @sm:max-3xl:[&>*]:col-span-1 @sm:max-3xl:[&>*:last-child:nth-child(odd)]:col-span-2">
-            {(cards ?? []).map((card) => {
-              const view = toView(card);
-              const Icon = card.status === 'error' ? CircleAlert : view.icon;
-              const detail =
-                card.status === 'error'
-                  ? ERROR_DETAIL
-                  : card.status === 'empty'
-                    ? EMPTY_DETAIL[card.kind]
-                    : view.detail;
-              const body = (
-                <>
+        <div className="grid w-full gap-3 @3xl:grid-cols-3 @sm:max-3xl:grid-cols-2 @sm:max-3xl:[&>*]:col-span-1 @sm:max-3xl:[&>*:last-child:nth-child(odd)]:col-span-2">
+          {sources.map((source) => {
+            if (!source) return null;
+
+            if (source.status === 'loading') {
+              const KindIcon = KIND_ICON[source.kind];
+              return (
+                <div
+                  key={source.kind}
+                  aria-busy="true"
+                  className={cardShellClass}
+                >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
-                    <Icon className="size-4" aria-hidden="true" />
+                    <KindIcon className="size-4" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium leading-5 text-foreground">
-                      {view.title}
+                      {GENERIC_TITLE[source.kind]}
                     </span>
-                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                      {detail}
+                    <span className="mt-1 flex items-center gap-1.5 text-xs leading-5 text-muted-foreground">
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-3 animate-spin"
+                      />
+                      Đang tải…
                     </span>
                   </span>
-                </>
+                </div>
               );
+            }
 
-              if (card.status !== 'ready') {
-                return (
-                  <div key={card.kind} className={cardShellClass}>
-                    {body}
-                    {card.status === 'error' && (
-                      <AlertCircle
-                        aria-hidden="true"
-                        className="mt-0.5 size-4 shrink-0 text-destructive/70"
-                      />
-                    )}
-                  </div>
-                );
-              }
+            const card = source.card;
+            const view: CardView = card
+              ? toView(card)
+              : {
+                  icon: KIND_ICON[source.kind],
+                  title: GENERIC_TITLE[source.kind],
+                  detail: '',
+                };
+            const Icon = source.status === 'error' ? CircleAlert : view.icon;
+            const detail =
+              source.status === 'error'
+                ? ERROR_DETAIL
+                : source.status === 'empty'
+                  ? EMPTY_DETAIL[source.kind]
+                  : view.detail;
+            const body = (
+              <>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+                  <Icon className="size-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium leading-5 text-foreground">
+                    {view.title}
+                  </span>
+                  <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                    {detail}
+                  </span>
+                </span>
+              </>
+            );
 
+            if (source.status !== 'ready' || !card) {
               return (
-                <button
-                  key={card.kind}
-                  type="button"
-                  disabled={cardsDisabled}
-                  onClick={() => onSuggestionClick(card.prompt)}
-                  className={`${cardShellClass} group transition-[border-color,background-color,box-shadow,transform] motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none hover:border-primary/35 hover:bg-background hover:shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
-                >
+                <div key={source.kind} className={cardShellClass}>
                   {body}
-                  <ArrowUpRight
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-primary"
-                  />
-                </button>
+                  {source.status === 'error' && (
+                    <AlertCircle
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-destructive/70"
+                    />
+                  )}
+                </div>
               );
-            })}
-          </div>
-        )}
+            }
+
+            return (
+              <button
+                key={source.kind}
+                type="button"
+                disabled={cardsDisabled}
+                onClick={() => onSuggestionClick(card.prompt)}
+                className={`${cardShellClass} group transition-[border-color,background-color,box-shadow,transform] motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none hover:border-primary/35 hover:bg-background hover:shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
+              >
+                {body}
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-primary"
+                />
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -243,26 +243,68 @@ export class CopilotController {
     );
   }
 
-  @Get('attention-cards')
+  @Get('attention-cards/exception-queue')
   @ApiOperation({
-    summary:
-      'List up to three Copilot welcome cards: pending Exception Queue transfers, largest overdue receivable and highest-risk receivable',
+    summary: 'Copilot welcome card: Exception Queue transfers awaiting review',
   })
-  @ApiOkResponse({ type: [CopilotAttentionCardDto] })
+  @ApiOkResponse({ type: CopilotAttentionCardDto })
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+  )
+  @RequirePermission(Permission.PAYMENT_ALLOCATE)
+  async attentionExceptionCard() {
+    const card =
+      await this.requireAttentionCardsUseCase().getExceptionQueueCard();
+    if (!card)
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        'Bạn không có quyền xem Exception Queue.',
+      );
+    return toCopilotAttentionCardDto(card);
+  }
+
+  @Get('attention-cards/largest-overdue')
+  @ApiOperation({
+    summary: 'Copilot welcome card: largest overdue receivable',
+  })
+  @ApiOkResponse({ type: CopilotAttentionCardDto })
   @ApiErrorResponse(
     ErrorCode.UNAUTHORIZED,
     ErrorCode.FORBIDDEN,
     ErrorCode.INTERNAL_SERVER_ERROR,
   )
   @RequirePermission(Permission.RECEIVABLE_READ)
-  async attentionCards() {
+  async attentionLargestOverdueCard() {
+    const card =
+      await this.requireAttentionCardsUseCase().getLargestOverdueCard();
+    return toCopilotAttentionCardDto(card);
+  }
+
+  @Get('attention-cards/top-risk')
+  @ApiOperation({
+    summary: 'Copilot welcome card: highest-risk receivable',
+  })
+  @ApiOkResponse({ type: CopilotAttentionCardDto })
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+  )
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async attentionTopRiskCard() {
+    const card = await this.requireAttentionCardsUseCase().getTopRiskCard();
+    return toCopilotAttentionCardDto(card);
+  }
+
+  private requireAttentionCardsUseCase(): GetCopilotAttentionCardsUseCase {
     if (!this.getCopilotAttentionCardsUseCase)
       throw new AppError(
         ErrorCode.INTERNAL_SERVER_ERROR,
         'Thẻ việc cần xử lý chưa được cấu hình.',
       );
-    const cards = await this.getCopilotAttentionCardsUseCase.execute();
-    return cards.map(toCopilotAttentionCardDto);
+    return this.getCopilotAttentionCardsUseCase;
   }
 
   @Get('usage')

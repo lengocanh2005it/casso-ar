@@ -208,11 +208,12 @@ export function CopilotPage() {
   // turn lets users type and send into a dead end. The server message still
   // wins when it arrives (e.g. the plan limit changed mid-session).
   const { data: usage } = useCopilotUsage();
-  const {
-    data: attentionCards,
-    isLoading: isLoadingAttentionCards,
-    isError: hasAttentionCardsError,
-  } = useCopilotAttentionCards(hasCopilotAccess);
+  const { sources: attentionSources } = useCopilotAttentionCards({
+    enabled: hasCopilotAccess,
+    canViewExceptions: user
+      ? hasPermission(user.role, Permission.PAYMENT_ALLOCATE)
+      : false,
+  });
   const quotaExhausted =
     !!usage && usage.turnsLimit > 0 && usage.turnsUsed >= usage.turnsLimit;
   const quotaBlocked = quotaExhausted || !!quotaExceededMessage;
@@ -579,9 +580,7 @@ export function CopilotPage() {
                   />
                 ) : (
                   <CopilotWelcomeState
-                    cards={attentionCards}
-                    isLoading={isLoadingAttentionCards}
-                    hasError={hasAttentionCardsError}
+                    sources={attentionSources}
                     cardsDisabled={quotaBlocked}
                     onSuggestionClick={fillComposer}
                   />

@@ -69,92 +69,98 @@ function makeUseCase({
 }
 
 describe('GetCopilotAttentionCardsUseCase', () => {
-  it('returns ready exception, largest overdue and top risk cards with grounded prompts', async () => {
-    const { useCase, findOverdue, rankRisk } = makeUseCase();
+  it('returns a ready exception card with a grounded prompt', async () => {
+    const { useCase } = makeUseCase();
 
-    const cards = await useCase.execute();
+    const card = await useCase.getExceptionQueueCard();
+
+    expect(card).toMatchObject({
+      kind: 'EXCEPTION_QUEUE',
+      status: 'ready',
+      count: 3,
+    });
+    expect(card?.prompt).toContain('Exception Queue');
+  });
+
+  it('returns null for roles without PAYMENT_ALLOCATE and never queries the count', async () => {
+    const { useCase, exceptionCount } = makeUseCase({ role: 'SALES_REP' });
+
+    await expect(useCase.getExceptionQueueCard()).resolves.toBeNull();
+    expect(exceptionCount).not.toHaveBeenCalled();
+  });
+
+  it('marks the exception card empty when the queue is clear and error when the count fails', async () => {
+    await expect(
+      makeUseCase({ count: 0 }).useCase.getExceptionQueueCard(),
+    ).resolves.toMatchObject({ status: 'empty', count: 0 });
+    await expect(
+      makeUseCase({
+        countError: new Error('db down'),
+      }).useCase.getExceptionQueueCard(),
+    ).resolves.toMatchObject({ kind: 'EXCEPTION_QUEUE', status: 'error' });
+  });
+
+  it('returns the largest overdue receivable as a ready card', async () => {
+    const { useCase, findOverdue } = makeUseCase();
+
+    const card = await useCase.getLargestOverdueCard();
 
     expect(findOverdue.execute).toHaveBeenCalledWith({
       limit: 1,
       sortBy: 'amount_desc',
     });
-    expect(rankRisk.execute).toHaveBeenCalledWith({ limit: 1 });
-    expect(cards).toHaveLength(3);
-    expect(cards[0]).toMatchObject({
-      kind: 'EXCEPTION_QUEUE',
-      status: 'ready',
-      count: 3,
-    });
-    expect(cards[0].prompt).toContain('Exception Queue');
-    expect(cards[1]).toMatchObject({
+    expect(card).toMatchObject({
       kind: 'LARGEST_OVERDUE',
       status: 'ready',
       customerName: 'An Phát',
       invoiceNumber: 'HD-001',
       remainingAmount: 5000000,
     });
-    expect(cards[1].prompt).toContain('An Phát');
-    expect(cards[1].prompt).toContain('HD-001');
-    expect(cards[2]).toMatchObject({
+    expect(card.prompt).toContain('An Phát');
+    expect(card.prompt).toContain('HD-001');
+  });
+
+  it('marks the overdue card empty with no data and error when its source fails', async () => {
+    await expect(
+      makeUseCase({ overdueItems: [] }).useCase.getLargestOverdueCard(),
+    ).resolves.toMatchObject({ status: 'empty' });
+    await expect(
+      makeUseCase({
+        overdueError: new Error('db down'),
+      }).useCase.getLargestOverdueCard(),
+    ).resolves.toMatchObject({ kind: 'LARGEST_OVERDUE', status: 'error' });
+  });
+
+  it('returns the top-risk receivable as a ready card', async () => {
+    const { useCase, rankRisk } = makeUseCase();
+
+    const card = await useCase.getTopRiskCard();
+
+    expect(rankRisk.execute).toHaveBeenCalledWith({ limit: 1 });
+    expect(card).toMatchObject({
       kind: 'TOP_RISK',
       status: 'ready',
       customerName: 'Bình Minh',
       riskScore: 75,
       riskBand: 'HIGH',
     });
-    expect(cards[2].prompt).toContain('Bình Minh');
+    expect(card.prompt).toContain('Bình Minh');
   });
 
-  it('marks a card empty when its source has no data', async () => {
-    const { useCase } = makeUseCase({
-      count: 0,
-      overdueItems: [],
-      riskItems: [],
-    });
-
-    const cards = await useCase.execute();
-
-    expect(cards.map((card) => card.status)).toEqual([
-      'empty',
-      'empty',
-      'empty',
-    ]);
+  it('marks the risk card empty when there is no candidate or no risk signal', async () => {
+    await expect(
+      makeUseCase({ riskItems: [] }).useCase.getTopRiskCard(),
+    ).resolves.toMatchObject({ status: 'empty' });
+    await expect(
+      makeUseCase({
+        riskItems: [{ ...RISK_ITEM, riskScore: 0, riskBand: 'LOW' }],
+      }).useCase.getTopRiskCard(),
+    ).resolves.toMatchObject({ status: 'empty' });
   });
 
-  it('isolates a failing source to an error card without breaking the others', async () => {
-    const { useCase } = makeUseCase({
-      overdueError: new Error('db down'),
-    });
-
-    const cards = await useCase.execute();
-
-    expect(cards[0]).toMatchObject({ status: 'ready' });
-    expect(cards[1]).toMatchObject({
-      kind: 'LARGEST_OVERDUE',
-      status: 'error',
-    });
-    expect(cards[2]).toMatchObject({ status: 'ready' });
-  });
-
-  it('marks the risk card empty when the top candidate carries no risk signal', async () => {
-    const { useCase } = makeUseCase({
-      riskItems: [{ ...RISK_ITEM, riskScore: 0, riskBand: 'LOW' }],
-    });
-
-    const cards = await useCase.execute();
-
-    expect(cards[2]).toMatchObject({ kind: 'TOP_RISK', status: 'empty' });
-  });
-
-  it('omits the exception card for roles without PAYMENT_ALLOCATE and never queries it', async () => {
-    const { useCase, exceptionCount } = makeUseCase({ role: 'SALES_REP' });
-
-    const cards = await useCase.execute();
-
-    expect(exceptionCount).not.toHaveBeenCalled();
-    expect(cards.map((card) => card.kind)).toEqual([
-      'LARGEST_OVERDUE',
-      'TOP_RISK',
-    ]);
+  it('marks the risk card error when its source fails', async () => {
+    await expect(
+      makeUseCase({ riskError: new Error('db down') }).useCase.getTopRiskCard(),
+    ).resolves.toMatchObject({ kind: 'TOP_RISK', status: 'error' });
   });
 });

@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { CopilotAttentionCard } from '../types';
+import type {
+  CopilotAttentionCard,
+  CopilotAttentionCardSource,
+} from '../types';
 import { CopilotWelcomeState } from './copilot-welcome-state';
 
 const base = {
@@ -14,37 +17,54 @@ const base = {
   reasons: [],
 };
 
-const READY_CARDS: CopilotAttentionCard[] = [
-  {
+function readyCard(
+  overrides: Partial<CopilotAttentionCard>,
+): CopilotAttentionCard {
+  return {
     ...base,
     kind: 'EXCEPTION_QUEUE',
     status: 'ready',
-    count: 3,
-    prompt:
-      'Có bao nhiêu khoản chuyển tiền trong Exception Queue đang chờ xử lý?',
+    prompt: '',
+    ...overrides,
+  };
+}
+
+const READY_SOURCES: CopilotAttentionCardSource[] = [
+  {
+    kind: 'EXCEPTION_QUEUE',
+    status: 'ready',
+    card: readyCard({
+      count: 3,
+      prompt:
+        'Có bao nhiêu khoản chuyển tiền trong Exception Queue đang chờ xử lý?',
+    }),
   },
   {
-    ...base,
     kind: 'LARGEST_OVERDUE',
     status: 'ready',
-    customerName: 'An Phát',
-    invoiceNumber: 'HD-001',
-    remainingAmount: 5000000,
-    dueDate: '2026-12-01T00:00:00.000Z',
-    prompt: 'Phân tích khoản quá hạn lớn nhất: An Phát, HD-001.',
+    card: readyCard({
+      kind: 'LARGEST_OVERDUE',
+      customerName: 'An Phát',
+      invoiceNumber: 'HD-001',
+      remainingAmount: 5000000,
+      dueDate: '2026-12-01T00:00:00.000Z',
+      prompt: 'Phân tích khoản quá hạn lớn nhất: An Phát, HD-001.',
+    }),
   },
   {
-    ...base,
     kind: 'TOP_RISK',
     status: 'ready',
-    customerName: 'Bình Minh',
-    invoiceNumber: 'HD-002',
-    remainingAmount: 3000000,
-    dueDate: '2026-12-05T00:00:00.000Z',
-    riskScore: 75,
-    riskBand: 'HIGH',
-    reasons: ['Quá hạn 10 ngày'],
-    prompt: 'Phân tích khoản rủi ro cao nhất: Bình Minh.',
+    card: readyCard({
+      kind: 'TOP_RISK',
+      customerName: 'Bình Minh',
+      invoiceNumber: 'HD-002',
+      remainingAmount: 3000000,
+      dueDate: '2026-12-05T00:00:00.000Z',
+      riskScore: 75,
+      riskBand: 'HIGH',
+      reasons: ['Quá hạn 10 ngày'],
+      prompt: 'Phân tích khoản rủi ro cao nhất: Bình Minh.',
+    }),
   },
 ];
 
@@ -53,7 +73,7 @@ describe('CopilotWelcomeState', () => {
     const onSuggestionClick = vi.fn();
     render(
       <CopilotWelcomeState
-        cards={READY_CARDS}
+        sources={READY_SOURCES}
         onSuggestionClick={onSuggestionClick}
       />,
     );
@@ -69,24 +89,35 @@ describe('CopilotWelcomeState', () => {
     );
   });
 
-  it('renders empty state per card instead of buttons', () => {
-    const cards: CopilotAttentionCard[] = READY_CARDS.map((card) => ({
-      ...card,
-      status: 'empty',
-    }));
-    render(<CopilotWelcomeState cards={cards} onSuggestionClick={vi.fn()} />);
+  it('renders empty state per card instead of buttons, with generic titles', () => {
+    const sources: CopilotAttentionCardSource[] = READY_SOURCES.map(
+      (source) => ({
+        kind: source.kind,
+        status: 'empty',
+        card: source.card ? { ...source.card, status: 'empty' } : undefined,
+      }),
+    );
+    render(
+      <CopilotWelcomeState sources={sources} onSuggestionClick={vi.fn()} />,
+    );
 
     expect(
       screen.queryByRole('button', { name: /quá hạn lớn nhất/i }),
     ).not.toBeInTheDocument();
     expect(screen.getAllByText(/chưa có/i).length).toBeGreaterThan(0);
+    expect(screen.getByText('Quá hạn lớn nhất')).toBeInTheDocument();
+    expect(screen.queryByText(/Quá hạn lớn nhất:/)).not.toBeInTheDocument();
   });
 
   it('shows an error card without breaking the ready cards', () => {
-    const cards: CopilotAttentionCard[] = READY_CARDS.map((card) =>
-      card.kind === 'LARGEST_OVERDUE' ? { ...card, status: 'error' } : card,
+    const sources: CopilotAttentionCardSource[] = READY_SOURCES.map((source) =>
+      source.kind === 'LARGEST_OVERDUE'
+        ? { kind: source.kind, status: 'error' as const }
+        : source,
     );
-    render(<CopilotWelcomeState cards={cards} onSuggestionClick={vi.fn()} />);
+    render(
+      <CopilotWelcomeState sources={sources} onSuggestionClick={vi.fn()} />,
+    );
 
     expect(screen.getByText(/không tải được/i)).toBeInTheDocument();
     expect(screen.getByText(/Bình Minh/)).toBeInTheDocument();
@@ -95,35 +126,30 @@ describe('CopilotWelcomeState', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('uses generic titles for empty cards instead of blank names', () => {
-    const cards: CopilotAttentionCard[] = READY_CARDS.map((card) => ({
-      ...card,
-      status: 'empty',
-    }));
-    render(<CopilotWelcomeState cards={cards} onSuggestionClick={vi.fn()} />);
-
-    expect(screen.getByText('Quá hạn lớn nhất')).toBeInTheDocument();
-    expect(screen.queryByText(/Quá hạn lớn nhất:/)).not.toBeInTheDocument();
-  });
-
-  it('shows a whole-request error when the cards query itself failed', () => {
+  it('keeps ready cards usable while another source is still loading', () => {
+    const sources: CopilotAttentionCardSource[] = READY_SOURCES.map((source) =>
+      source.kind === 'TOP_RISK'
+        ? { kind: source.kind, status: 'loading' as const }
+        : source,
+    );
     render(
-      <CopilotWelcomeState
-        hasError
-        cards={undefined}
-        onSuggestionClick={vi.fn()}
-      />,
+      <CopilotWelcomeState sources={sources} onSuggestionClick={vi.fn()} />,
     );
 
+    expect(screen.getByText(/Bình Minh|đang tải/i)).toBeInTheDocument();
+    expect(screen.getByText(/An Phát/)).toBeInTheDocument();
     expect(
-      screen.getByText(/không tải được việc cần xử lý/i),
+      screen.getByRole('button', { name: /quá hạn lớn nhất/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /rủi ro cao nhất/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('disables ready cards when composing is blocked', () => {
     render(
       <CopilotWelcomeState
-        cards={READY_CARDS}
+        sources={READY_SOURCES}
         cardsDisabled
         onSuggestionClick={vi.fn()}
       />,
@@ -134,21 +160,12 @@ describe('CopilotWelcomeState', () => {
     ).toBeDisabled();
   });
 
-  it('shows a loading state while cards are fetching', () => {
-    render(
-      <CopilotWelcomeState
-        isLoading
-        cards={undefined}
-        onSuggestionClick={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText(/đang tải/i)).toBeInTheDocument();
-  });
-
   it('does not create a nested scroll region on small screens', () => {
     const { container } = render(
-      <CopilotWelcomeState cards={READY_CARDS} onSuggestionClick={vi.fn()} />,
+      <CopilotWelcomeState
+        sources={READY_SOURCES}
+        onSuggestionClick={vi.fn()}
+      />,
     );
 
     expect(container.firstChild).toHaveClass(

@@ -121,6 +121,12 @@ export interface CopilotAttentionCard {
   reasons: string[];
 }
 
+export interface CopilotAttentionCardSource {
+  kind: CopilotAttentionCard['kind'];
+  status: 'loading' | 'ready' | 'empty' | 'error';
+  card?: CopilotAttentionCard;
+}
+
 export interface CopilotPendingAction {
   id: string;
   actionType: 'SEND_REMINDER_EMAIL';

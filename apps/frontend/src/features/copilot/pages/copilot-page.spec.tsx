@@ -39,26 +39,46 @@ const USAGE = {
 const CONVERSATIONS_PAGE = { items: [], total: 0 };
 const EMPTY_DRAFTS_PAGE = { items: [], total: 0 };
 
-const ATTENTION_CARDS = [
-  {
+const ATTENTION_CARD_BASE = {
+  count: null,
+  customerName: null,
+  invoiceNumber: null,
+  remainingAmount: null,
+  dueDate: null,
+  riskScore: null,
+  riskBand: null,
+  reasons: [],
+};
+const ATTENTION_CARDS: Record<string, unknown> = {
+  '/api/v1/copilot/attention-cards/exception-queue': {
+    ...ATTENTION_CARD_BASE,
+    kind: 'EXCEPTION_QUEUE',
+    status: 'empty',
+    count: 0,
+    prompt: 'Exception Queue?',
+  },
+  '/api/v1/copilot/attention-cards/largest-overdue': {
+    ...ATTENTION_CARD_BASE,
     kind: 'LARGEST_OVERDUE',
     status: 'ready',
     prompt: 'Phân tích khoản quá hạn lớn nhất: An Phát, HD-001.',
-    count: null,
     customerName: 'An Phát',
     invoiceNumber: 'HD-001',
     remainingAmount: 5000000,
     dueDate: '2026-12-01T00:00:00.000Z',
-    riskScore: null,
-    riskBand: null,
-    reasons: [],
   },
-];
+  '/api/v1/copilot/attention-cards/top-risk': {
+    ...ATTENTION_CARD_BASE,
+    kind: 'TOP_RISK',
+    status: 'empty',
+    prompt: 'Rủi ro cao nhất?',
+  },
+};
 
 function routeApiRequest(config: { url: string; method?: string }) {
   if (config.url.endsWith('/usage')) return Promise.resolve(USAGE);
-  if (config.url === '/api/v1/copilot/attention-cards') {
-    return Promise.resolve(ATTENTION_CARDS);
+  if (config.url in ATTENTION_CARDS) {
+    return Promise.resolve(ATTENTION_CARDS[config.url]);
   }
   if (
     config.url === '/api/v1/copilot/conversations' &&
@@ -1298,7 +1318,9 @@ describe('CopilotPage', () => {
     });
     // Opening the page fetched only the deterministic cards endpoint.
     expect(apiRequest).toHaveBeenCalledWith(
-      expect.objectContaining({ url: '/api/v1/copilot/attention-cards' }),
+      expect.objectContaining({
+        url: '/api/v1/copilot/attention-cards/largest-overdue',
+      }),
     );
     expect(fetchMock).not.toHaveBeenCalled();
 

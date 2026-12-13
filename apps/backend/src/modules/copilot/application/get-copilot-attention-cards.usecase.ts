@@ -98,48 +98,55 @@ export class GetCopilotAttentionCardsUseCase {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  async execute(): Promise<CopilotAttentionCard[]> {
-    // Tenant scope is enforced inside every source (repositories key on
-    // organizationId; SALES_REP scoping lives in the tools), so a missing
-    // tenant context must fail before any of them run.
+  // Tenant scope is enforced inside every source (repositories key on
+  // organizationId; SALES_REP scoping lives in the tools), so a missing
+  // tenant context must fail before any of them run. Each card is its own
+  // endpoint so one slow or failing source never blocks the other cards.
+  private assertTenant(): void {
     this.tenantContext.getOrganizationId();
+  }
+
+  async getExceptionQueueCard(): Promise<CopilotExceptionQueueAttentionCard | null> {
+    this.assertTenant();
     const role = this.tenantContext.getCurrentUser()?.role;
     const canViewExceptions =
       role !== undefined &&
       ROLE_PERMISSIONS[role].includes(Permission.PAYMENT_ALLOCATE);
-
-    const [exceptionCard, overdueCard, riskCard] = await Promise.all([
-      canViewExceptions
-        ? this.exceptionCard().catch(
-            (): CopilotAttentionCard => ({
-              kind: 'EXCEPTION_QUEUE',
-              status: 'error',
-              count: null,
-              prompt: EXCEPTION_PROMPT,
-            }),
-          )
-        : Promise.resolve(null),
-      this.largestOverdueCard().catch(
-        (): CopilotAttentionCard => blankOverdueCard('error'),
-      ),
-      this.topRiskCard().catch(
-        (): CopilotAttentionCard => blankRiskCard('error'),
-      ),
-    ]);
-
-    return [exceptionCard, overdueCard, riskCard].filter(
-      (card): card is CopilotAttentionCard => card !== null,
-    );
+    if (!canViewExceptions) return null;
+    try {
+      const count = await this.exceptionCountQuery.countQueue();
+      return {
+        kind: 'EXCEPTION_QUEUE',
+        status: count > 0 ? 'ready' : 'empty',
+        count,
+        prompt: EXCEPTION_PROMPT,
+      };
+    } catch {
+      return {
+        kind: 'EXCEPTION_QUEUE',
+        status: 'error',
+        count: null,
+        prompt: EXCEPTION_PROMPT,
+      };
+    }
   }
 
-  private async exceptionCard(): Promise<CopilotExceptionQueueAttentionCard> {
-    const count = await this.exceptionCountQuery.countQueue();
-    return {
-      kind: 'EXCEPTION_QUEUE',
-      status: count > 0 ? 'ready' : 'empty',
-      count,
-      prompt: EXCEPTION_PROMPT,
-    };
+  async getLargestOverdueCard(): Promise<CopilotLargestOverdueAttentionCard> {
+    this.assertTenant();
+    try {
+      return await this.largestOverdueCard();
+    } catch {
+      return blankOverdueCard('error');
+    }
+  }
+
+  async getTopRiskCard(): Promise<CopilotTopRiskAttentionCard> {
+    this.assertTenant();
+    try {
+      return await this.topRiskCard();
+    } catch {
+      return blankRiskCard('error');
+    }
   }
 
   private async largestOverdueCard(): Promise<CopilotLargestOverdueAttentionCard> {
