@@ -12,6 +12,7 @@ import type {
 import type { CopilotDraftListItem } from '../../application/list-copilot-drafts.usecase';
 import type { CopilotPendingAction } from '../../application/pending-action-repository.port';
 import { DraftReminderEmailTool } from '../../application/tools/draft-reminder-email.tool';
+import { PrepareBatchReminderDraftsTool } from '../../application/tools/prepare-batch-reminder-drafts.tool';
 import { toCopilotInsightCards } from '../copilot-insight-card.mapper';
 import {
   type CopilotInsightCardDto,
@@ -157,9 +158,9 @@ export const toCopilotMessageDto = (
     drafts: (message.toolCalls ?? [])
       .flatMap((call) => {
         if (call?.name === DraftReminderEmailTool.NAME) return [call.output];
-        // Mirrors PrepareBatchReminderDraftsTool.NAME; its created items are
-        // draft-shaped, failed items are filtered by the guard below.
-        if (call?.name === 'prepareBatchReminderDrafts') {
+        // The batch tool's created items are draft-shaped; failed items are
+        // filtered by the guard below.
+        if (call?.name === PrepareBatchReminderDraftsTool.NAME) {
           const items = (call.output as { items?: unknown } | null)?.items;
           return Array.isArray(items) ? items : [];
         }

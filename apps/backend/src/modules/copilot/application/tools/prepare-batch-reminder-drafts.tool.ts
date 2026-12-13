@@ -6,6 +6,7 @@ import {
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
+import { escapeHtml } from '../../../../common/email/casso-email-template';
 import { AppError } from '../../../../common/errors/app-error';
 import { ErrorCode } from '../../../../common/errors/error-code';
 import {
@@ -26,8 +27,9 @@ import type { CopilotJsonSchema } from '../copilot-tool-registry';
 import type { ReminderConfirmationSnapshot } from '../draft-repository.port';
 import {
   COPILOT_PENDING_ACTION_REPOSITORY,
-  enrichSendReminderEmailPayload,
   type ICopilotPendingActionRepository,
+  PENDING_ACTION_EXPIRY_MINUTES,
+  type SendReminderEmailPayload,
 } from '../pending-action-repository.port';
 import { DraftReminderEmailTool } from './draft-reminder-email.tool';
 
@@ -73,14 +75,6 @@ export interface PrepareBatchReminderDraftsResult {
 
 export interface PrepareBatchReminderDraftsInput {
   receivableIds: string[];
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 // Deterministic template from the receivable's real facts: preparing 10
@@ -158,6 +152,23 @@ export class PrepareBatchReminderDraftsTool {
       throw new AppError(
         ErrorCode.VALIDATION_ERROR,
         `Mỗi lượt chỉ chuẩn bị tối đa ${MAX_BATCH_DRAFTS} bản nháp nhắc thanh toán.`,
+      );
+    }
+    // The cap is per turn, not per tool call: pendings already waiting in
+    // this conversation count against it, so repeated calls in one turn (or
+    // a new batch while an old one is still unconfirmed) cannot accumulate
+    // past the limit.
+    const liveCount = (
+      await this.pendingActionRepo.findCurrentPendings(conversationId)
+    ).filter(
+      (action) =>
+        Date.now() - action.createdAt.getTime() <=
+        PENDING_ACTION_EXPIRY_MINUTES * 60_000,
+    ).length;
+    if (uniqueIds.length + liveCount > MAX_BATCH_DRAFTS) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        `Đã có ${liveCount} đề xuất gửi đang chờ xác nhận; mỗi lượt chỉ chuẩn bị tối đa ${MAX_BATCH_DRAFTS} bản nháp.`,
       );
     }
 
@@ -294,13 +305,17 @@ export class PrepareBatchReminderDraftsTool {
         userId,
         manager,
       );
-      const payload = await enrichSendReminderEmailPayload(
-        { draftId: draft.draftId, receivableId: receivable.id, snapshot },
-        organizationId,
-        this.receivableRepo,
-        this.customerRepo,
-        this.invoiceRepo,
-      );
+      // Facts were already loaded above for validation/template; build the
+      // display payload from them instead of re-fetching inside the tx.
+      const payload: SendReminderEmailPayload = {
+        draftId: draft.draftId,
+        receivableId: receivable.id,
+        snapshot,
+        customerName: customer.name,
+        invoiceNumber,
+        remainingAmount: receivable.remainingAmount,
+        dueDate: receivable.dueDate.toISOString(),
+      };
       const action = await this.pendingActionRepo.create(
         conversationId,
         payload,

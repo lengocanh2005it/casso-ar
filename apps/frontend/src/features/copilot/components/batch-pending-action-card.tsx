@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { formatDate, formatVND } from '@/lib/format';
 import { useUpdateCopilotDraft } from '../api/use-copilot-drafts';
 import type { CopilotMessageDraft, CopilotPendingAction } from '../types';
 import { EmailDraftPreview } from './email-draft-preview';
@@ -16,19 +17,9 @@ export interface BatchPendingActionItem {
   draft?: CopilotMessageDraft;
 }
 
-function formatAmount(amount: number): string {
-  return `${new Intl.NumberFormat('vi-VN').format(amount)} VND`;
-}
-
 function formatDueDate(iso: string): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(date);
+  return Number.isNaN(date.getTime()) ? iso : formatDate(date);
 }
 
 function BatchDraftRow({
@@ -95,7 +86,7 @@ function BatchDraftRow({
             <span>Số tiền còn lại: </span>
             <span>
               {action.payload.remainingAmount !== undefined
-                ? formatAmount(action.payload.remainingAmount)
+                ? formatVND(action.payload.remainingAmount)
                 : '—'}
             </span>
             <span> · </span>

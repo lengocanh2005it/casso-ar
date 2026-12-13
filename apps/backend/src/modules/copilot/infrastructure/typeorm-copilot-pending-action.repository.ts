@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager } from 'typeorm';
-import { Not, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { BaseRepository } from '../../../common/tenancy/base.repository';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import type {
@@ -185,6 +185,15 @@ export class TypeOrmCopilotPendingActionRepository
         select: PENDING_ACTION_SELECT,
         order: { createdAt: 'ASC' },
       },
+    );
+    return rows.map(toDomain);
+  }
+
+  async findByIds(ids: string[]): Promise<CopilotPendingAction[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.scopedFindMany(
+      { id: In(ids) },
+      { select: PENDING_ACTION_SELECT },
     );
     return rows.map(toDomain);
   }

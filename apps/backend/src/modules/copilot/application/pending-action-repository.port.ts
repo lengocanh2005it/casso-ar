@@ -101,6 +101,7 @@ export interface ICopilotPendingActionRepository {
     conversationId: string,
   ): Promise<CopilotPendingAction | null>;
   findCurrentPendings(conversationId: string): Promise<CopilotPendingAction[]>;
+  findByIds(ids: string[]): Promise<CopilotPendingAction[]>;
   findLatestResolved(
     conversationId: string,
   ): Promise<CopilotPendingAction | null>;

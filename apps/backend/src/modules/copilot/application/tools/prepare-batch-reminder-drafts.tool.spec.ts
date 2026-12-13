@@ -109,6 +109,7 @@ function buildTool(
         status: 'PENDING',
       }),
     ),
+    findCurrentPendings: jest.fn().mockResolvedValue([]),
   };
   const dataSource = {
     transaction: jest.fn(
@@ -272,6 +273,26 @@ describe('PrepareBatchReminderDraftsTool', () => {
       status: 'failed',
       errorCode: ErrorCode.RECEIVABLE_NOT_FOUND,
     });
+  });
+
+  it('counts live pendings already waiting in the conversation against the per-turn cap', async () => {
+    const { tool, draftRepo, pendingActionRepo } = buildTool();
+    pendingActionRepo.findCurrentPendings.mockResolvedValue(
+      Array.from({ length: 9 }, (_, index) => ({
+        id: `existing-${index + 1}`,
+        createdAt: new Date(),
+      })),
+    );
+
+    await expect(
+      tool.execute(
+        { receivableIds: ['rec-1', 'rec-2', 'rec-1'] },
+        'org-1',
+        'user-1',
+        'conversation-1',
+      ),
+    ).rejects.toMatchObject({ errorCode: ErrorCode.VALIDATION_ERROR });
+    expect(draftRepo.save).not.toHaveBeenCalled();
   });
 
   it('dedupes repeated receivable ids', async () => {

@@ -64,12 +64,13 @@ export function confirmCopilotAction(
 
 export function confirmCopilotActionsBatch(
   actionIds: string[],
+  idempotencyKey: string = crypto.randomUUID(),
 ): Promise<BatchConfirmResult> {
   return apiRequest<BatchConfirmResult>({
     url: '/api/v1/copilot/actions/batch-confirm',
     method: 'POST',
     data: { actionIds },
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': idempotencyKey },
   });
 }
 

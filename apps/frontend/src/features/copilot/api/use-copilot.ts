@@ -78,6 +78,12 @@ export function useCopilotChat(
   // Bumped whenever the conversation changes so a confirm/cancel started for
   // the previous one cannot clear the new one's busy state.
   const pendingActionRequestRef = useRef(0);
+  // Reused across retries of the same batch selection: if the first response
+  // was lost after the server sent some emails, the same key returns the
+  // cached per-item results instead of reporting those items as failures.
+  const batchConfirmKeyRef = useRef<{ signature: string; key: string } | null>(
+    null,
+  );
   const blockedByPendingAction =
     (pendingAction !== null || batchPendingActions.length > 0) &&
     canResolvePendingAction;
@@ -91,7 +97,7 @@ export function useCopilotChat(
       list?: CopilotPendingAction[] | null,
     ) => {
       const actions = list ?? [];
-      if (actions.length > 1) {
+      if (actions.length > 1 || (actions.length === 1 && !single)) {
         setBatchPendingActions(actions);
         setPendingAction(null);
       } else if (actions.length === 1) {
@@ -116,6 +122,7 @@ export function useCopilotChat(
     reconcileControllerRef.current?.abort();
     reconcileControllerRef.current = null;
     pendingActionRequestRef.current += 1;
+    batchConfirmKeyRef.current = null;
     historyBaselineAppliedRef.current = false;
     setMessages([]);
     setPendingAction(null);
@@ -194,8 +201,8 @@ export function useCopilotChat(
     return () => clearTimeout(timer);
   }, [pendingAction]);
 
-  // A batch shares one 10-minute window: the oldest item expiring means the
-  // whole confirmation screen is dead, so drop it at that moment.
+  // Each batch item expires on its own 10-minute clock; prune only the items
+  // whose window has closed and keep younger ones confirmable.
   useEffect(() => {
     if (batchPendingActions.length === 0) return;
 
@@ -206,18 +213,32 @@ export function useCopilotChat(
 
     const expiresAt = Math.min(...createdTimes) + PENDING_ACTION_TTL_MS;
     const expiresIn = expiresAt - Date.now();
+    const dropExpired = () => {
+      const now = Date.now();
+      const remaining = batchPendingActions.filter((action) => {
+        const createdAt = new Date(action.createdAt).getTime();
+        return (
+          Number.isNaN(createdAt) || now - createdAt <= PENDING_ACTION_TTL_MS
+        );
+      });
+      setBatchPendingActions(remaining);
+      setBatchItemErrors((current) => {
+        const next = { ...current };
+        for (const action of batchPendingActions) {
+          if (!remaining.includes(action)) delete next[action.id];
+        }
+        return next;
+      });
+      if (remaining.length === 0) {
+        toast.info(PENDING_ACTION_EXPIRED_MESSAGE);
+      }
+    };
     if (expiresIn <= 0) {
-      setBatchPendingActions([]);
-      setBatchItemErrors({});
-      toast.info(PENDING_ACTION_EXPIRED_MESSAGE);
+      dropExpired();
       return;
     }
 
-    const timer = setTimeout(() => {
-      setBatchPendingActions([]);
-      setBatchItemErrors({});
-      toast.info(PENDING_ACTION_EXPIRED_MESSAGE);
-    }, expiresIn);
+    const timer = setTimeout(dropExpired, expiresIn);
     return () => clearTimeout(timer);
   }, [batchPendingActions]);
 
@@ -552,7 +573,17 @@ export function useCopilotChat(
     const requestId = ++pendingActionRequestRef.current;
     setBatchBusy(true);
     try {
-      const result = await confirmCopilotActionsBatch(actionIds);
+      const signature = [...actionIds].sort().join(',');
+      if (batchConfirmKeyRef.current?.signature !== signature) {
+        batchConfirmKeyRef.current = {
+          signature,
+          key: crypto.randomUUID(),
+        };
+      }
+      const result = await confirmCopilotActionsBatch(
+        actionIds,
+        batchConfirmKeyRef.current.key,
+      );
       const confirmedIds = new Set<string>();
       const failedErrors: Record<string, string> = {};
       for (const item of result.results) {

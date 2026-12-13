@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const {
   streamCopilotMessage,
   confirmCopilotAction,
+  confirmCopilotActionsBatch,
   cancelCopilotAction,
   getCopilotConversationMessages,
 } = vi.hoisted(() => ({
   streamCopilotMessage: vi.fn(),
   confirmCopilotAction: vi.fn(),
+  confirmCopilotActionsBatch: vi.fn(),
   cancelCopilotAction: vi.fn(),
   getCopilotConversationMessages: vi.fn(),
 }));
@@ -24,12 +26,15 @@ vi.mock('./copilot-api', async (importOriginal) => {
     CopilotStreamRequestError: actual.CopilotStreamRequestError,
     streamCopilotMessage: (...args: unknown[]) => streamCopilotMessage(...args),
     confirmCopilotAction: (...args: unknown[]) => confirmCopilotAction(...args),
+    confirmCopilotActionsBatch: (...args: unknown[]) =>
+      confirmCopilotActionsBatch(...args),
     cancelCopilotAction: (...args: unknown[]) => cancelCopilotAction(...args),
     getCopilotConversationMessages: (...args: unknown[]) =>
       getCopilotConversationMessages(...args),
   };
 });
 
+import type { CopilotPendingAction } from '../types';
 import { CopilotStreamRequestError } from './copilot-api';
 import { useCopilotChat } from './use-copilot';
 
@@ -65,6 +70,152 @@ describe('useCopilotChat', () => {
     );
     expect(result.current.messages[0]).toMatchObject({
       content: 'Câu hỏi cũ',
+    });
+  });
+
+  describe('batch pending actions (#548)', () => {
+    const batchAction = (id: string): CopilotPendingAction => ({
+      id,
+      actionType: 'SEND_REMINDER_EMAIL',
+      status: 'PENDING',
+      payload: { draftId: `draft-${id}`, receivableId: 'rec-1' },
+      receivableLabel: null,
+      createdAt: new Date().toISOString(),
+      resolvedAt: null,
+    });
+
+    beforeEach(() => {
+      confirmCopilotActionsBatch.mockReset();
+    });
+
+    it('restores a batch from history into batch state', async () => {
+      const first = batchAction('action-1');
+      const second = batchAction('action-2');
+      getCopilotConversationMessages.mockResolvedValue({
+        items: [],
+        pendingAction: first,
+        pendingActions: [first, second],
+      });
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+
+      await waitFor(() =>
+        expect(result.current.batchPendingActions).toEqual([first, second]),
+      );
+      expect(result.current.pendingAction).toBeNull();
+      expect(result.current.blockedByPendingAction).toBe(true);
+    });
+
+    it('routes a one-item batch turn result to batch state', async () => {
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      act(() => {
+        result.current.applyTurnResult({
+          message: {
+            id: 'm-batch',
+            role: 'ASSISTANT',
+            content: 'Đã chuẩn bị bản nháp.',
+            createdAt: new Date().toISOString(),
+          },
+          pendingAction: null,
+          pendingActions: [batchAction('action-1')],
+        });
+      });
+
+      expect(result.current.batchPendingActions).toHaveLength(1);
+      expect(result.current.pendingAction).toBeNull();
+    });
+
+    it('keeps failed items with their reasons after a partial batch confirm', async () => {
+      const first = batchAction('action-1');
+      const second = batchAction('action-2');
+      getCopilotConversationMessages.mockResolvedValue({
+        items: [],
+        pendingAction: first,
+        pendingActions: [first, second],
+      });
+      confirmCopilotActionsBatch.mockResolvedValue({
+        results: [
+          {
+            actionId: 'action-1',
+            status: 'CONFIRMED',
+            reminderExecutionId: 'execution-1',
+            errorCode: null,
+            message: null,
+          },
+          {
+            actionId: 'action-2',
+            status: 'FAILED',
+            reminderExecutionId: null,
+            errorCode: 'CONFLICT',
+            message: 'Đề xuất gửi email đã hết hạn.',
+          },
+        ],
+        succeeded: 1,
+        failed: 1,
+      });
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() =>
+        expect(result.current.batchPendingActions).toHaveLength(2),
+      );
+
+      await act(async () => {
+        await result.current.confirmBatchPendingActions([
+          'action-1',
+          'action-2',
+        ]);
+      });
+
+      expect(result.current.batchPendingActions).toEqual([second]);
+      expect(result.current.batchItemErrors).toEqual({
+        'action-2': 'Đề xuất gửi email đã hết hạn.',
+      });
+    });
+
+    it('reuses the same idempotency key when retrying the same batch selection', async () => {
+      const first = batchAction('action-1');
+      getCopilotConversationMessages.mockResolvedValue({
+        items: [],
+        pendingAction: null,
+        pendingActions: [first, batchAction('action-2')],
+      });
+      confirmCopilotActionsBatch
+        .mockRejectedValueOnce(new Error('network down'))
+        .mockResolvedValue({
+          results: [],
+          succeeded: 0,
+          failed: 0,
+        });
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() =>
+        expect(result.current.batchPendingActions).toHaveLength(2),
+      );
+
+      await act(async () => {
+        await result.current.confirmBatchPendingActions([
+          'action-1',
+          'action-2',
+        ]);
+      });
+      await act(async () => {
+        await result.current.confirmBatchPendingActions([
+          'action-2',
+          'action-1',
+        ]);
+      });
+
+      const keys = confirmCopilotActionsBatch.mock.calls.map((call) => call[1]);
+      expect(keys).toHaveLength(2);
+      expect(keys[0]).toBeTruthy();
+      expect(keys[1]).toBe(keys[0]);
     });
   });
 

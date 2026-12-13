@@ -247,6 +247,16 @@ function isValidOverdueCursor(
   );
 }
 
+// A batch turn always reports through pendingActions with no singular
+// pendingAction, even for one created item, so the frontend routes it to the
+// batch confirmation screen (full fields + edit) instead of the single card.
+function batchPendingView(actions: CopilotPendingAction[]): {
+  pendingAction: CopilotPendingAction | null;
+  pendingActions: CopilotPendingAction[];
+} {
+  return { pendingAction: null, pendingActions: actions };
+}
+
 function isDraftReminderEmailResult(
   name: string,
   result: unknown
@@ -720,11 +730,16 @@ export class CopilotChatUseCase {
       ) {
         continue;
       }
-      for (const item of (result as PrepareBatchReminderDraftsResult).items) {
-        if (item.status !== 'created') continue;
-        const action = await this.pendingActionRepo.findById(
-          item.pendingActionId
-        );
+      const createdIds = (
+        result as PrepareBatchReminderDraftsResult
+      ).items.flatMap((item) =>
+        item.status === 'created' ? [item.pendingActionId] : []
+      );
+      if (createdIds.length === 0) continue;
+      const actions = await this.pendingActionRepo.findByIds(createdIds);
+      const byId = new Map(actions.map((action) => [action.id, action]));
+      for (const id of createdIds) {
+        const action = byId.get(id);
         if (action) acc.push(action);
       }
     }
@@ -1215,12 +1230,7 @@ export class CopilotChatUseCase {
           createdAt: new Date()
         });
         this.triggerConversationSummaryMaintenance(input.conversationId);
-        return {
-          message: saved,
-          pendingAction:
-            batchPendingActions.length === 1 ? batchPendingActions[0] : null,
-          pendingActions: batchPendingActions
-        };
+        return { message: saved, ...batchPendingView(batchPendingActions) };
       }
 
       const toolResults = await Promise.all(
@@ -1359,11 +1369,7 @@ export class CopilotChatUseCase {
             yield {
               type: 'done',
               message: saved,
-              pendingAction:
-                batchPendingActions.length === 1
-                  ? batchPendingActions[0]
-                  : null,
-              pendingActions: batchPendingActions
+              ...batchPendingView(batchPendingActions)
             };
           }
           return;
@@ -1440,9 +1446,7 @@ export class CopilotChatUseCase {
           yield {
             type: 'done',
             message: saved,
-            pendingAction:
-              batchPendingActions.length === 1 ? batchPendingActions[0] : null,
-            pendingActions: batchPendingActions
+            ...batchPendingView(batchPendingActions)
           };
           return;
         }
