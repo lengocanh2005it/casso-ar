@@ -165,37 +165,48 @@ export function AdminOrganizationsPage() {
     }
   }
 
+  const heading = (
+    <PageHeading
+      eyebrow="QUẢN LÝ TỔ CHỨC"
+      title="Tổ chức"
+      description="Quản lý danh sách tổ chức và trạng thái tài khoản."
+      icon={Building2}
+      tone="info"
+    />
+  );
+
   if (organizationsQuery.isPending) {
     return (
-      <p
-        role="status"
-        aria-live="polite"
-        className="rounded-xl border bg-card p-4"
-      >
-        Đang tải tổ chức…
-      </p>
+      <div className="space-y-6">
+        {heading}
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border bg-card p-4"
+        >
+          Đang tải tổ chức…
+        </p>
+      </div>
     );
   }
 
   if (organizationsQuery.isError) {
     return (
-      <QueryError
-        message="Không thể tải danh sách tổ chức. Vui lòng thử lại."
-        onRetry={() => void organizationsQuery.refetch()}
-        isRetrying={organizationsQuery.isFetching}
-      />
+      <div className="space-y-6">
+        {heading}
+        <QueryError
+          framed
+          message="Không thể tải danh sách tổ chức. Vui lòng thử lại."
+          onRetry={() => void organizationsQuery.refetch()}
+          isRetrying={organizationsQuery.isFetching}
+        />
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <PageHeading
-        eyebrow="QUẢN LÝ TỔ CHỨC"
-        title="Tổ chức"
-        description="Quản lý danh sách tổ chức và trạng thái tài khoản."
-        icon={Building2}
-        tone="info"
-      />
+      {heading}
 
       <div
         data-testid="admin-organization-filter"

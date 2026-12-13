@@ -425,4 +425,20 @@ describe('AdminOrganizationsPage', () => {
       ),
     );
   });
+
+  it('keeps the page heading while loading and after a failure', async () => {
+    vi.mocked(adminApi.listOrganizations).mockRejectedValue(
+      new Error('network'),
+    );
+
+    renderPage();
+
+    expect(
+      screen.getByRole('heading', { name: 'Tổ chức' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Tổ chức' }),
+    ).toBeInTheDocument();
+  });
 });

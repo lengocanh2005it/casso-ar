@@ -168,21 +168,42 @@ export function AdminOrganizationMembersPage() {
     }
   }
 
-  if (organizationQuery.isPending) {
-    return (
-      <p role="status" aria-live="polite">
-        Đang tải tổ chức…
-      </p>
-    );
-  }
+  const backLink = (
+    <Link
+      to="/admin/organizations"
+      className="inline-flex min-h-6 items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:text-foreground max-lg:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      ← Tổ chức
+    </Link>
+  );
 
-  if (organizationQuery.isError) {
+  if (organizationQuery.isPending || organizationQuery.isError) {
     return (
-      <QueryError
-        message="Không thể tải tổ chức. Vui lòng thử lại."
-        onRetry={() => void organizationQuery.refetch()}
-        isRetrying={organizationQuery.isFetching}
-      />
+      <div className="space-y-6">
+        <PageHeading
+          eyebrow="QUẢN LÝ TỔ CHỨC"
+          title="Thành viên"
+          icon={Users}
+          tone="info"
+          description={backLink}
+        />
+        {organizationQuery.isPending ? (
+          <p
+            role="status"
+            aria-live="polite"
+            className="rounded-xl border bg-card p-4"
+          >
+            Đang tải tổ chức…
+          </p>
+        ) : (
+          <QueryError
+            framed
+            message="Không thể tải tổ chức. Vui lòng thử lại."
+            onRetry={() => void organizationQuery.refetch()}
+            isRetrying={organizationQuery.isFetching}
+          />
+        )}
+      </div>
     );
   }
 
@@ -206,12 +227,7 @@ export function AdminOrganizationMembersPage() {
         tone="info"
         description={
           <span className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/admin/organizations"
-              className="inline-flex min-h-6 items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:text-foreground max-lg:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              ← Tổ chức
-            </Link>
+            {backLink}
             <TruncatedCopyId id={organization.id} />
             <span>Tạo ngày {formatDateTime(organization.createdAt)}</span>
             <Badge

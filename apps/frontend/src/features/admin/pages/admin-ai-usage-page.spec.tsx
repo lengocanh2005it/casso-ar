@@ -177,4 +177,15 @@ describe('AdminAiUsagePage', () => {
       /không thể tải dữ liệu sử dụng/i,
     );
   });
+
+  it('does not claim there is no usage when the request failed', async () => {
+    vi.mocked(adminApi.getAiUsage).mockRejectedValue(new Error('network'));
+
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('admin-ai-usage-table'),
+    ).not.toBeInTheDocument();
+  });
 });

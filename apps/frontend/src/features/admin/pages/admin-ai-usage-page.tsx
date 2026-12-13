@@ -109,90 +109,93 @@ export function AdminAiUsagePage() {
           isRetrying={usageQuery.isFetching}
         />
       )}
-      <div
-        data-testid="admin-ai-usage-table"
-        className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-card motion-reduce:animate-none"
-      >
-        {usageQuery.isPending ? (
-          <TableSkeleton rows={5} />
-        ) : (
-          <Table>
-            <TableHeader className="max-lg:hidden">
-              <TableRow>
-                <TableHead>Tổ chức</TableHead>
-                <TableHead className="max-xl:hidden">Mô hình</TableHead>
-                <TableHead className="font-mono">Lượt gọi</TableHead>
-                <TableHead className="font-mono">Token</TableHead>
-                <TableHead className="font-mono">Lỗi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.length === 0 ? (
+      {(usageQuery.data || usageQuery.isPending) && (
+        <div
+          data-testid="admin-ai-usage-table"
+          className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-card motion-reduce:animate-none"
+        >
+          {usageQuery.isPending ? (
+            <TableSkeleton rows={5} />
+          ) : (
+            <Table>
+              <TableHeader className="max-lg:hidden">
                 <TableRow>
-                  <TableCell
-                    colSpan={5}
-                    className="py-8 text-center text-muted-foreground"
-                  >
-                    Chưa có dữ liệu sử dụng trong khoảng thời gian đã chọn.
-                  </TableCell>
+                  <TableHead>Tổ chức</TableHead>
+                  <TableHead className="max-xl:hidden">Mô hình</TableHead>
+                  <TableHead className="font-mono">Lượt gọi</TableHead>
+                  <TableHead className="font-mono">Token</TableHead>
+                  <TableHead className="font-mono">Lỗi</TableHead>
                 </TableRow>
-              ) : (
-                items.map((item) => (
-                  <TableRow
-                    key={`${item.organizationId}-${item.model}`}
-                    className="max-lg:grid"
-                  >
-                    <TableCell className="max-lg:col-span-2 max-lg:row-start-1">
-                      <TruncatedText
-                        className="block max-w-[18rem] truncate lg:max-xl:max-w-56"
-                        value={item.organizationName}
-                      >
-                        {item.organizationName || 'Không có tên tổ chức'}
-                      </TruncatedText>
-                      <TruncatedText
-                        className="mt-0.5 block max-w-[14rem] truncate text-xs text-muted-foreground xl:hidden"
-                        value={item.model}
-                        translate="no"
-                      >
-                        {item.model || 'Không xác định'}
-                      </TruncatedText>
-                      <span className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground lg:hidden">
-                        <span>
-                          Lượt gọi: {numberFormatter.format(item.requestCount)}
-                        </span>
-                        <span>
-                          Token: {numberFormatter.format(item.totalTokens)}
-                        </span>
-                        <span>
-                          Lỗi: {numberFormatter.format(item.errorCount)}
-                        </span>
-                      </span>
-                    </TableCell>
-                    <TableCell className="max-xl:hidden">
-                      <TruncatedText
-                        className="block max-w-[14rem] truncate"
-                        value={item.model}
-                        translate="no"
-                      >
-                        {item.model || 'Không xác định'}
-                      </TruncatedText>
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums max-lg:hidden">
-                      {numberFormatter.format(item.requestCount)}
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums max-lg:hidden">
-                      {numberFormatter.format(item.totalTokens)}
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums max-lg:hidden">
-                      {numberFormatter.format(item.errorCount)}
+              </TableHeader>
+              <TableBody>
+                {items.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={5}
+                      className="py-8 text-center text-muted-foreground"
+                    >
+                      Chưa có dữ liệu sử dụng trong khoảng thời gian đã chọn.
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+                ) : (
+                  items.map((item) => (
+                    <TableRow
+                      key={`${item.organizationId}-${item.model}`}
+                      className="max-lg:grid"
+                    >
+                      <TableCell className="max-lg:col-span-2 max-lg:row-start-1">
+                        <TruncatedText
+                          className="block max-w-[18rem] truncate lg:max-xl:max-w-56"
+                          value={item.organizationName}
+                        >
+                          {item.organizationName || 'Không có tên tổ chức'}
+                        </TruncatedText>
+                        <TruncatedText
+                          className="mt-0.5 block max-w-[14rem] truncate text-xs text-muted-foreground xl:hidden"
+                          value={item.model}
+                          translate="no"
+                        >
+                          {item.model || 'Không xác định'}
+                        </TruncatedText>
+                        <span className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground lg:hidden">
+                          <span>
+                            Lượt gọi:{' '}
+                            {numberFormatter.format(item.requestCount)}
+                          </span>
+                          <span>
+                            Token: {numberFormatter.format(item.totalTokens)}
+                          </span>
+                          <span>
+                            Lỗi: {numberFormatter.format(item.errorCount)}
+                          </span>
+                        </span>
+                      </TableCell>
+                      <TableCell className="max-xl:hidden">
+                        <TruncatedText
+                          className="block max-w-[14rem] truncate"
+                          value={item.model}
+                          translate="no"
+                        >
+                          {item.model || 'Không xác định'}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell className="font-mono tabular-nums max-lg:hidden">
+                        {numberFormatter.format(item.requestCount)}
+                      </TableCell>
+                      <TableCell className="font-mono tabular-nums max-lg:hidden">
+                        {numberFormatter.format(item.totalTokens)}
+                      </TableCell>
+                      <TableCell className="font-mono tabular-nums max-lg:hidden">
+                        {numberFormatter.format(item.errorCount)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+      )}
     </div>
   );
 }

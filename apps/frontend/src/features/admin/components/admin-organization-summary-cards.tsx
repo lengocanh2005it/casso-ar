@@ -1,5 +1,6 @@
 import { Building2, Clock, Lock, ShieldCheck } from 'lucide-react';
 import { MetricCard } from '@/components/metric-card';
+import { QueryError } from '@/components/ui/query-error';
 import { useAdminOrganizationStatus } from '../api/use-admin';
 
 const numberFormatter = new Intl.NumberFormat('vi-VN');
@@ -17,9 +18,12 @@ export function AdminOrganizationSummaryCards() {
 
   if (organizationQuery.isError) {
     return (
-      <p role="status" aria-live="polite" className="text-sm text-destructive">
-        Không thể tải trạng thái tổ chức. Vui lòng tải lại trang.
-      </p>
+      <QueryError
+        framed
+        message="Không thể tải trạng thái tổ chức. Vui lòng thử lại."
+        onRetry={() => void organizationQuery.refetch()}
+        isRetrying={organizationQuery.isFetching}
+      />
     );
   }
 

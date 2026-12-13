@@ -145,6 +145,24 @@ describe('AdminOrganizationMembersPage', () => {
     sessionStorage.clear();
   });
 
+  it('keeps a heading and a way back when the organization cannot be loaded', async () => {
+    mockReads();
+    vi.mocked(adminApi.getAdminOrganization).mockRejectedValue(
+      new Error('network'),
+    );
+
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Thành viên' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← Tổ chức' })).toHaveAttribute(
+      'href',
+      '/admin/organizations',
+    );
+  });
+
   describe('organization header', () => {
     it('shows the organization context with a back link to the organizations list', async () => {
       mockReads();
