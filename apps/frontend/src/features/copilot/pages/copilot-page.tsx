@@ -523,9 +523,11 @@ export function CopilotPage() {
               ref={scrollRef}
               data-testid="copilot-scroll"
               className={
+                /* The chat column is capped on wide screens: a full 1600px
+                   answer is an unreadable one-line-per-sentence paragraph. */
                 isEmptyConversation
-                  ? 'mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto'
-                  : 'mx-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5'
+                  ? 'mx-auto flex w-full min-h-0 max-w-3xl flex-1 flex-col overflow-y-auto'
+                  : 'mx-auto flex w-full min-h-0 max-w-3xl flex-1 flex-col gap-3 overflow-y-auto p-5'
               }
             >
               {isLoadingHistory ? (
@@ -607,7 +609,7 @@ export function CopilotPage() {
             <form
               onSubmit={onSubmit}
               data-testid="copilot-composer"
-              className="mx-3 mb-3 mt-3 flex gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+              className="mx-auto mb-3 mt-3 flex w-[calc(100%-1.5rem)] max-w-3xl gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
             >
               {canSendManual && (
                 <Popover>

@@ -225,7 +225,7 @@ export function AdminOrganizationMembersPage() {
         }
       />
 
-      <div className="flex flex-wrap items-end gap-4 rounded-xl border bg-card p-3 sm:p-4">
+      <div className="flex w-fit max-w-full flex-wrap items-end gap-4 rounded-xl border bg-card p-3 sm:p-4">
         <div className="space-y-2">
           <Label htmlFor="member-search">Tìm tên hoặc email</Label>
           <Input

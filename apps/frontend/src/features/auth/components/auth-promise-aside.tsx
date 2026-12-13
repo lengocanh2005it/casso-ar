@@ -22,7 +22,7 @@ export function AuthPromiseAside() {
   return (
     <aside
       aria-label="Casso AR giải quyết gì"
-      className="hidden w-full max-w-sm text-left lg:block"
+      className="hidden w-full max-w-md text-left lg:block lg:justify-self-end"
     >
       <p className="text-sm font-semibold tracking-wide text-primary uppercase">
         Quản lý &amp; thu hồi công nợ

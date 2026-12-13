@@ -113,7 +113,7 @@ export function SmtpTab() {
 
   if (!hasPlan) {
     return (
-      <div className="space-y-4">
+      <div className="max-w-3xl space-y-4">
         {heading}
         <Card className="border-warning/40">
           <CardContent className="space-y-4">
@@ -134,7 +134,7 @@ export function SmtpTab() {
 
   if (smtpQuery.isPending) {
     return (
-      <div className="space-y-4">
+      <div className="max-w-3xl space-y-4">
         {heading}
         <Skeleton className="h-32 w-full" />
       </div>
@@ -143,7 +143,7 @@ export function SmtpTab() {
 
   if (smtpQuery.isError) {
     return (
-      <div className="space-y-4">
+      <div className="max-w-3xl space-y-4">
         {heading}
         <QueryError
           message="Không thể tải cấu hình email riêng."
@@ -156,7 +156,7 @@ export function SmtpTab() {
 
   if (!smtpQuery.data) {
     return (
-      <div className="space-y-4">
+      <div className="max-w-3xl space-y-4">
         {heading}
         <Card className="border-info/40">
           <CardContent className="space-y-4">
@@ -174,7 +174,7 @@ export function SmtpTab() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="max-w-3xl space-y-4">
       {heading}
       <ConfiguredSmtpCard config={smtpQuery.data} />
     </div>

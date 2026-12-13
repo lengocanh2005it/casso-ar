@@ -154,6 +154,7 @@ export function ExceptionsPage() {
         {data && data.items.length === 0 && !showsEmptyPlaceholder && (
           <div role="status" aria-live="polite">
             <EmptyState
+              density="compact"
               icon={debouncedSearch ? SearchX : CheckCheck}
               title={
                 debouncedSearch

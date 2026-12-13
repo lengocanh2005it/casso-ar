@@ -103,7 +103,7 @@ export function RemindersPage() {
         className="border-info/30 [animation-delay:40ms]"
       >
         <div className="space-y-3">
-          <div className="rounded-lg border bg-muted/20 p-3">
+          <div className="max-w-md rounded-lg border bg-muted/20 p-3">
             <Input
               name="search"
               autoComplete="off"

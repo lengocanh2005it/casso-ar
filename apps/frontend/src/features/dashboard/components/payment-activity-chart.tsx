@@ -53,7 +53,7 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
         icon={CreditCard}
         title="Chưa có khoản thu nào"
         description="Tiền về tài khoản được khớp vào công nợ sẽ hiển thị theo tháng tại đây."
-        className="h-56 sm:h-72"
+        className="h-48 sm:h-56"
       />
     );
   }
@@ -106,7 +106,7 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
               name="Đã thu"
               fill="var(--chart-2)"
               radius={[4, 4, 0, 0]}
-              maxBarSize={32}
+              maxBarSize={56}
             />
           </BarChart>
         </ResponsiveContainer>

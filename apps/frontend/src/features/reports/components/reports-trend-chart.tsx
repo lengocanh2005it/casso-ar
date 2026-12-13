@@ -55,7 +55,7 @@ export function ReportsTrendChart({ trend }: { trend: ReportsTrend }) {
         icon={TrendingUp}
         title="Chưa có dữ liệu xu hướng"
         description="Biểu đồ sẽ hiển thị khi có khoản phải thu hoặc khoản thu phát sinh."
-        className="h-64 sm:h-80"
+        className="h-48 sm:h-64"
       />
     );
   }

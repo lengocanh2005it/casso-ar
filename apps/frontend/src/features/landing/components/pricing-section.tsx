@@ -46,7 +46,7 @@ export function PricingSection() {
               <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {Array.from({ length: 4 }, (_, index) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: static loading cards never reorder
-                  <Card key={index} className="flex min-h-[25rem] flex-col">
+                  <Card key={index} className="flex flex-col">
                     <CardHeader className="space-y-3">
                       <Skeleton className="h-6 w-28" />
                       <Skeleton className="h-8 w-32" />

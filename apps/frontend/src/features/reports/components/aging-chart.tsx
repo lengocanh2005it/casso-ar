@@ -112,7 +112,7 @@ export function AgingChart({ report }: { report: AgingReport }) {
         icon={CalendarClock}
         title="Chưa có công nợ để phân tích"
         description="Tuổi nợ được tính từ các khoản phải thu còn lại."
-        className="h-64 sm:h-80"
+        className="h-48 sm:h-64"
       />
     );
   }

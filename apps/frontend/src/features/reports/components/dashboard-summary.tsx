@@ -138,7 +138,7 @@ export function DashboardSummary({
         </div>
       </section>
 
-      <Card className="overflow-hidden">
+      <Card className="max-w-3xl overflow-hidden">
         <CardHeader>
           <div className="flex items-center gap-2">
             <Users aria-hidden="true" className="size-4 text-destructive" />

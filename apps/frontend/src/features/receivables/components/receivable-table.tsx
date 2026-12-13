@@ -61,12 +61,14 @@ export function ReceivableTable({
   if (receivables.length === 0) {
     return isFiltered ? (
       <EmptyState
+        density="compact"
         icon={SearchX}
         title="Không có khoản phải thu phù hợp"
         description="Thử đổi từ khóa tìm kiếm hoặc trạng thái lọc."
       />
     ) : (
       <EmptyState
+        density="compact"
         icon={Receipt}
         title="Chưa có khoản phải thu nào"
         description={

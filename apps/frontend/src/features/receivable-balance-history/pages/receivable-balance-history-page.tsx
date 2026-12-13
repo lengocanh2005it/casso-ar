@@ -190,7 +190,7 @@ export function ReceivableBalanceHistoryPage() {
 
   if (listQuery.isLoading || summaryQuery.isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeading
           eyebrow="BÁO CÁO"
           title="Lịch sử công nợ"
@@ -207,7 +207,7 @@ export function ReceivableBalanceHistoryPage() {
 
   if (listQuery.isError || summaryQuery.isError) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeading
           eyebrow="BÁO CÁO"
           title="Lịch sử công nợ"
@@ -216,7 +216,7 @@ export function ReceivableBalanceHistoryPage() {
           tone="info"
         />
         <div
-          className="flex flex-col items-center gap-3 rounded-xl border bg-card py-16 text-center text-muted-foreground"
+          className="flex flex-col items-center gap-3 rounded-xl border bg-card py-10 text-center text-muted-foreground"
           role="alert"
         >
           Không thể tải dữ liệu lịch sử công nợ. Vui lòng thử lại sau.
@@ -241,7 +241,7 @@ export function ReceivableBalanceHistoryPage() {
   const items = listQuery.data?.items ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeading
         eyebrow="BÁO CÁO"
         title="Lịch sử công nợ"

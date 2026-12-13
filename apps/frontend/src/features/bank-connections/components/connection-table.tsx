@@ -186,6 +186,7 @@ export function ConnectionTable({
   if (connections.length === 0) {
     return (
       <EmptyState
+        density="compact"
         icon={Landmark}
         title="Chưa có kết nối ngân hàng"
         description="Kết nối Casso Flow để tự động đồng bộ giao dịch ngân hàng."

@@ -215,20 +215,20 @@ export function ReceivableDetailPage() {
         </TabsContent>
         <TabsContent
           value="activity"
-          className="min-h-32 rounded-xl border bg-card p-5"
+          className="rounded-xl border bg-card p-4 sm:p-5"
         >
           <ReceivableTimeline receivableId={receivable.id} />
         </TabsContent>
         <TabsContent
           value="tasks"
-          className="min-h-32 rounded-xl border bg-card p-5"
+          className="rounded-xl border bg-card p-4 sm:p-5"
         >
           <ReceivableTasks receivableId={receivable.id} />
         </TabsContent>
         {canReadAudit && (
           <TabsContent
             value="audit"
-            className="min-h-32 rounded-xl border bg-card p-5"
+            className="rounded-xl border bg-card p-4 sm:p-5"
           >
             <ReceivableAuditTrail receivableId={receivable.id} />
           </TabsContent>
