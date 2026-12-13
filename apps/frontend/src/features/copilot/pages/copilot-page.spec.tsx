@@ -646,6 +646,35 @@ describe('CopilotPage', () => {
     );
   });
 
+  it('groups the history and drafts actions in a labelled toolbar', async () => {
+    renderPage();
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('toolbar', { name: /lịch sử và bản nháp/i }),
+      ).toBeInTheDocument(),
+    );
+  });
+
+  it('keeps Tab inside the upgrade gate', async () => {
+    mockUseAuth.mockReturnValue({
+      user: { role: 'OWNER', subscriptionPlan: 'FREE' },
+    });
+    renderPage();
+
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog).toHaveFocus());
+
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    const upgrade = screen.getByRole('button', { name: /nâng cấp gói/i });
+    expect(upgrade).toHaveFocus();
+
+    // The gate is aria-modal: tabbing past its last control wraps back
+    // instead of escaping to the app chrome behind it.
+    expect(fireEvent.keyDown(dialog, { key: 'Tab' })).toBe(false);
+    expect(upgrade).toHaveFocus();
+  });
+
   it('asks users without subscription permission to contact an administrator', async () => {
     mockUseAuth.mockReturnValue({
       user: { role: 'VIEWER', subscriptionPlan: 'FREE' },

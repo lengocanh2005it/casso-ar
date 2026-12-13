@@ -33,6 +33,9 @@ describe('SettingsPage mobile navigation', () => {
       screen.getByRole('button', { name: 'Xem thêm 5 mục' }),
     ).toHaveAttribute('aria-expanded', 'false');
     expect(
+      screen.getByRole('button', { name: 'Xem thêm 5 mục' }).className,
+    ).toMatch(/(^|\s)min-h-11(\s|$)/);
+    expect(
       screen.getByRole('tab', { name: 'Giao dịch nhận vào' }),
     ).not.toHaveClass('max-lg:hidden');
     expect(screen.getByRole('tab', { name: 'Thanh toán' })).toHaveClass(

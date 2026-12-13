@@ -135,239 +135,249 @@ export function TemplateDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 overflow-y-auto lg:auto-rows-auto lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] lg:overflow-hidden">
-          <section
-            aria-label="Thông tin và nội dung email"
-            className="min-h-0 space-y-5 border-b p-5 sm:p-7 lg:overflow-y-auto lg:border-r lg:border-b-0"
-          >
-            <Label className="block space-y-2" htmlFor="template-name">
-              <span className="block text-sm font-medium">Tên mẫu</span>
-              <Input
-                id="template-name"
-                name="name"
-                autoComplete="off"
-                value={name}
-                disabled={Boolean(template)}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Label>
-
-            <Label className="block space-y-2" htmlFor="template-subject">
-              <span className="block text-sm font-medium">Tiêu đề email</span>
-              <Input
-                id="template-subject"
-                name="subject"
-                autoComplete="off"
-                value={subject}
-                onChange={(event) => setSubject(event.target.value)}
-                placeholder="Ví dụ: Nhắc thanh toán hóa đơn {{invoiceNumber}}"
-              />
-            </Label>
-
-            <div className="space-y-2">
-              <Label htmlFor="template-body" className="text-sm font-medium">
-                Nội dung email
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 overflow-y-auto lg:auto-rows-auto lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] lg:overflow-hidden">
+            <section
+              aria-label="Thông tin và nội dung email"
+              className="min-h-0 space-y-5 border-b p-5 sm:p-7 lg:overflow-y-auto lg:border-r lg:border-b-0"
+            >
+              <Label className="block space-y-2" htmlFor="template-name">
+                <span className="block text-sm font-medium">Tên mẫu</span>
+                <Input
+                  id="template-name"
+                  name="name"
+                  autoComplete="off"
+                  value={name}
+                  disabled={Boolean(template)}
+                  onChange={(event) => setName(event.target.value)}
+                />
               </Label>
-              <EmailRichEditor
-                id="template-body"
-                value={bodyHtml}
-                onChange={setBodyHtml}
-                placeholder="Chào {{customerName}}, bạn vui lòng thanh toán hóa đơn {{invoiceNumber}}."
-              />
-              <p className="text-xs text-muted-foreground">
-                Dùng thanh công cụ để định dạng. Thay đổi sẽ hiện ngay trong bản
-                xem trước.
-              </p>
-            </div>
 
-            <div className="space-y-3 rounded-lg border bg-muted/25 p-4">
-              <div>
-                <h3 className="text-sm font-medium">
-                  Thông tin có thể tự điền
-                </h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Dùng đúng tên biến trong tiêu đề hoặc nội dung email.
+              <Label className="block space-y-2" htmlFor="template-subject">
+                <span className="block text-sm font-medium">Tiêu đề email</span>
+                <Input
+                  id="template-subject"
+                  name="subject"
+                  autoComplete="off"
+                  value={subject}
+                  onChange={(event) => setSubject(event.target.value)}
+                  placeholder="Ví dụ: Nhắc thanh toán hóa đơn {{invoiceNumber}}"
+                />
+              </Label>
+
+              <div className="space-y-2">
+                <Label htmlFor="template-body" className="text-sm font-medium">
+                  Nội dung email
+                </Label>
+                <EmailRichEditor
+                  id="template-body"
+                  value={bodyHtml}
+                  onChange={setBodyHtml}
+                  placeholder="Chào {{customerName}}, bạn vui lòng thanh toán hóa đơn {{invoiceNumber}}."
+                />
+                <p className="text-xs text-muted-foreground">
+                  Dùng thanh công cụ để định dạng. Thay đổi sẽ hiện ngay trong
+                  bản xem trước.
                 </p>
               </div>
-              <ul className="flex flex-wrap gap-2">
-                {TEMPLATE_VARIABLES.map((variable) => (
-                  <li
-                    key={variable.name}
-                    className="inline-flex items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 text-xs"
-                  >
-                    <code className="font-mono text-foreground">
-                      {'{{'}
-                      {variable.name}
-                      {'}}'}
-                    </code>
-                    <span className="text-muted-foreground">
-                      {variable.label}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
 
-            <section className="space-y-3 rounded-lg border p-4">
-              <div className="flex items-start justify-between gap-3">
+              <div className="space-y-3 rounded-lg border bg-muted/25 p-4">
                 <div>
-                  <h3 className="text-sm font-medium">File gửi kèm</h3>
+                  <h3 className="text-sm font-medium">
+                    Thông tin có thể tự điền
+                  </h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    PDF, PNG hoặc JPG · tối đa 10 MB mỗi file, tổng 25 MB.
+                    Dùng đúng tên biến trong tiêu đề hoặc nội dung email.
                   </p>
                 </div>
-                {template && (
-                  <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs text-secondary-foreground">
-                    {template.attachments.length}/5
-                  </span>
-                )}
+                <ul className="flex flex-wrap gap-2">
+                  {TEMPLATE_VARIABLES.map((variable) => (
+                    <li
+                      key={variable.name}
+                      className="inline-flex items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 text-xs"
+                    >
+                      <code className="font-mono text-foreground">
+                        {'{{'}
+                        {variable.name}
+                        {'}}'}
+                      </code>
+                      <span className="text-muted-foreground">
+                        {variable.label}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
-              {template ? (
-                <>
-                  {template.attachments.length > 0 ? (
-                    <ul className="divide-y rounded-md border">
-                      {template.attachments.map((attachment) => (
-                        <li
-                          key={attachment.id}
-                          className="flex min-w-0 items-start justify-between gap-3 p-3"
-                        >
-                          <div className="min-w-0 space-y-1">
-                            <p className="break-all text-sm font-medium">
-                              {attachment.filename}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {attachment.mimeType}
-                            </p>
-                            {attachment.mimeType.startsWith('image/') && (
-                              <p className="break-all text-xs text-muted-foreground">
-                                Chèn ảnh trong HTML:{' '}
-                                <code className="font-mono text-foreground">
-                                  {`<img src="cid:${attachment.filename}" alt="" />`}
-                                </code>
-                              </p>
-                            )}
-                          </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Xóa ${attachment.filename}`}
-                            disabled={deleteAttachment.isPending}
-                            onClick={() =>
-                              deleteAttachment.mutate({
-                                templateId: template.id,
-                                attachmentId: attachment.id,
-                              })
-                            }
+              <section className="space-y-3 rounded-lg border p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-medium">File gửi kèm</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      PDF, PNG hoặc JPG · tối đa 10 MB mỗi file, tổng 25 MB.
+                    </p>
+                  </div>
+                  {template && (
+                    <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs text-secondary-foreground">
+                      {template.attachments.length}/5
+                    </span>
+                  )}
+                </div>
+
+                {template ? (
+                  <>
+                    {template.attachments.length > 0 ? (
+                      <ul className="divide-y rounded-md border">
+                        {template.attachments.map((attachment) => (
+                          <li
+                            key={attachment.id}
+                            className="flex min-w-0 items-start justify-between gap-3 p-3"
                           >
-                            Xóa
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                      Chưa có file nào được đính kèm.
-                    </p>
-                  )}
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/pdf,image/png,image/jpeg"
-                    aria-label="Chọn tệp gửi kèm"
-                    disabled={
-                      uploadAttachment.isPending ||
-                      template.attachments.length >= 5
-                    }
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={
-                      uploadAttachment.isPending ||
-                      template.attachments.length >= 5
-                    }
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Chọn tệp gửi kèm
-                  </Button>
-                  {uploadAttachment.isPending && (
-                    <p role="status" className="text-xs text-muted-foreground">
-                      Đang tải file lên…
-                    </p>
-                  )}
-                </>
-              ) : (
-                <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                  Lưu mẫu trước, sau đó bạn có thể thêm file gửi kèm.
-                </p>
-              )}
+                            <div className="min-w-0 space-y-1">
+                              <p className="break-all text-sm font-medium">
+                                {attachment.filename}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {attachment.mimeType}
+                              </p>
+                              {attachment.mimeType.startsWith('image/') && (
+                                <p className="break-all text-xs text-muted-foreground">
+                                  Chèn ảnh trong HTML:{' '}
+                                  <code className="font-mono text-foreground">
+                                    {`<img src="cid:${attachment.filename}" alt="" />`}
+                                  </code>
+                                </p>
+                              )}
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Xóa ${attachment.filename}`}
+                              disabled={deleteAttachment.isPending}
+                              onClick={() =>
+                                deleteAttachment.mutate({
+                                  templateId: template.id,
+                                  attachmentId: attachment.id,
+                                })
+                              }
+                            >
+                              Xóa
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                        Chưa có file nào được đính kèm.
+                      </p>
+                    )}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="application/pdf,image/png,image/jpeg"
+                      aria-label="Chọn tệp gửi kèm"
+                      disabled={
+                        uploadAttachment.isPending ||
+                        template.attachments.length >= 5
+                      }
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={
+                        uploadAttachment.isPending ||
+                        template.attachments.length >= 5
+                      }
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      Chọn tệp gửi kèm
+                    </Button>
+                    {uploadAttachment.isPending && (
+                      <p
+                        role="status"
+                        className="text-xs text-muted-foreground"
+                      >
+                        Đang tải file lên…
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                    Lưu mẫu trước, sau đó bạn có thể thêm file gửi kèm.
+                  </p>
+                )}
+              </section>
             </section>
-          </section>
 
-          <section
-            aria-label="Bản xem trước email"
-            className="min-h-80 space-y-4 bg-muted/35 p-5 sm:p-7 lg:overflow-y-auto"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold">Bản xem trước</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Nội dung mẫu · cập nhật khi bạn nhập
-                </p>
-              </div>
-            </div>
-
-            <div className="overflow-hidden rounded-lg border bg-background shadow-card">
-              <div className="space-y-2 border-b px-4 py-3">
-                <div className="flex gap-2 text-xs">
-                  <span className="w-14 shrink-0 text-muted-foreground">
-                    Đến
-                  </span>
-                  <span className="truncate">ketoan@abccompany.vn</span>
-                </div>
-                <div className="flex gap-2 text-xs">
-                  <span className="w-14 shrink-0 text-muted-foreground">
-                    Tiêu đề
-                  </span>
-                  <span className="min-w-0 break-words font-medium">
-                    {previewSubject || 'Chưa có tiêu đề'}
-                  </span>
+            <section
+              aria-label="Bản xem trước email"
+              className="min-h-80 space-y-4 bg-muted/35 p-5 sm:p-7 lg:overflow-y-auto"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold">Bản xem trước</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Nội dung mẫu · cập nhật khi bạn nhập
+                  </p>
                 </div>
               </div>
-              <iframe
-                title="Bản xem trước nội dung email"
-                className="h-[440px] w-full bg-white"
-                sandbox=""
-                srcDoc={createEmailPreviewDocument(previewBody)}
-              />
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Bản xem trước dùng dữ liệu minh họa. Ảnh đã tải lên sẽ hiển thị
-              trong email thật khi bạn chèn mã <code>cid:</code> tương ứng.
-            </p>
-          </section>
-        </div>
 
-        <DialogFooter className="shrink-0 border-t bg-background px-5 py-3 sm:px-7">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-          >
-            Hủy
-          </Button>
-          <Button
-            type="button"
-            disabled={pending || uploadAttachment.isPending}
-            onClick={submit}
-          >
-            {pending ? 'Đang lưu…' : 'Lưu mẫu'}
-          </Button>
-        </DialogFooter>
+              <div className="overflow-hidden rounded-lg border bg-background shadow-card">
+                <div className="space-y-2 border-b px-4 py-3">
+                  <div className="flex gap-2 text-xs">
+                    <span className="w-14 shrink-0 text-muted-foreground">
+                      Đến
+                    </span>
+                    <span className="truncate">ketoan@abccompany.vn</span>
+                  </div>
+                  <div className="flex gap-2 text-xs">
+                    <span className="w-14 shrink-0 text-muted-foreground">
+                      Tiêu đề
+                    </span>
+                    <span className="min-w-0 break-words font-medium">
+                      {previewSubject || 'Chưa có tiêu đề'}
+                    </span>
+                  </div>
+                </div>
+                <iframe
+                  title="Bản xem trước nội dung email"
+                  className="h-[440px] w-full bg-white"
+                  sandbox=""
+                  srcDoc={createEmailPreviewDocument(previewBody)}
+                />
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Bản xem trước dùng dữ liệu minh họa. Ảnh đã tải lên sẽ hiển thị
+                trong email thật khi bạn chèn mã <code>cid:</code> tương ứng.
+              </p>
+            </section>
+          </div>
+
+          <DialogFooter className="shrink-0 border-t bg-background px-5 py-3 sm:px-7">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              disabled={pending || uploadAttachment.isPending}
+            >
+              {pending ? 'Đang lưu…' : 'Lưu mẫu'}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

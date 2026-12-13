@@ -107,6 +107,7 @@ export class ReminderExecutionsController {
   async list(@Query() query: ListReminderExecutionsQueryDto) {
     const result = await this.listExecutionsUseCase.execute({
       receivableId: query.receivableId,
+      search: query.search,
       status: query.status,
       page: query.page,
       limit: query.limit,

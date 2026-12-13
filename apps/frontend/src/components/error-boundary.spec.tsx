@@ -57,6 +57,10 @@ describe('ErrorBoundary', () => {
 
     expect(reload).not.toHaveBeenCalled();
     expect(screen.getByText(/đã xảy ra lỗi/i)).toBeInTheDocument();
+    // Raw error text (stack-adjacent internals like "policies.map is not a
+    // function") must never reach business users — not even behind DEV,
+    // since staging/dev deployments are shown to them too.
+    expect(screen.queryByText('Something exploded')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /^thử lại$/i }),
     ).toBeInTheDocument();

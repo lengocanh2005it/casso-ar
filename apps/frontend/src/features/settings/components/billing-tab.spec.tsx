@@ -88,7 +88,10 @@ describe('BillingTab', () => {
       screen.getByText('Quản lý gói dịch vụ, giới hạn sử dụng và nâng cấp.'),
     ).toBeInTheDocument();
     expect(screen.getAllByText('Giá gói')).toHaveLength(4);
-    expect(screen.getAllByText('Miễn phí')).toHaveLength(2);
+    // The FREE card title already reads "Miễn phí"; its price line shows
+    // the 0 ₫ amount instead of repeating the word.
+    expect(screen.getAllByText('Miễn phí')).toHaveLength(1);
+    expect(screen.getByText(/^0\s₫$/)).toBeInTheDocument();
     expect(screen.getByText(/299\.000/)).toBeInTheDocument();
     expect(screen.getByText(/^999\.000/)).toBeInTheDocument();
     expect(screen.getByText(/2\.999\.000/)).toBeInTheDocument();

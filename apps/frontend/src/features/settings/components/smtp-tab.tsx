@@ -146,7 +146,7 @@ export function SmtpTab() {
       <div className="space-y-4">
         {heading}
         <QueryError
-          message="Không thể tải cấu hình SMTP."
+          message="Không thể tải cấu hình email riêng."
           onRetry={() => void smtpQuery.refetch()}
           isRetrying={smtpQuery.isFetching}
         />
@@ -164,7 +164,7 @@ export function SmtpTab() {
               Chưa cấu hình — email nhắc nợ đang gửi từ casso.vn.
             </p>
             <SmtpConfigDialog
-              trigger={<Button>Cấu hình SMTP</Button>}
+              trigger={<Button>Cấu hình email riêng</Button>}
               existingConfig={null}
             />
           </CardContent>

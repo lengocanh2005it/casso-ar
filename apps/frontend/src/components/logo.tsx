@@ -7,13 +7,21 @@ interface LogoProps {
   wordmarkClassName?: string;
 }
 
-function CassoIcon({ className }: { className?: string }) {
+function CassoIcon({
+  className,
+  decorative = false,
+}: {
+  className?: string;
+  decorative?: boolean;
+}) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 428 428"
       className={cn('text-primary', className)}
-      role="img"
+      aria-hidden={decorative || undefined}
+      focusable={decorative ? 'false' : undefined}
+      role={decorative ? undefined : 'img'}
     >
       <title>CASSO</title>
       <path
@@ -42,7 +50,7 @@ export function Logo({
         className,
       )}
     >
-      <CassoIcon className={cn('h-8 w-8 shrink-0', iconClassName)} />
+      <CassoIcon decorative className={cn('h-8 w-8 shrink-0', iconClassName)} />
       <span
         className={cn(
           'text-lg font-bold tracking-tight text-primary',

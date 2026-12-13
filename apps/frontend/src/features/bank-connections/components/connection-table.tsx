@@ -103,16 +103,16 @@ function AuthorizationActions({
         <Dialog open={rotationOpen} onOpenChange={setRotationOpen}>
           <DialogTrigger asChild>
             <Button variant="outline" size="sm">
-              Đổi API Key
+              Đổi mã kết nối
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                Đổi API Key <span className="text-primary">Casso Flow</span>
+                Đổi mã kết nối <span className="text-primary">Casso Flow</span>
               </DialogTitle>
               <DialogDescription>
-                Nhập API Key mới để cập nhật quyền truy cập cho các tài khoản
+                Nhập mã kết nối mới để cập nhật quyền truy cập cho các tài khoản
                 trong nhóm này.
               </DialogDescription>
             </DialogHeader>
@@ -201,7 +201,7 @@ export function ConnectionTable({
           <TableHead className="min-w-40">Ngân hàng</TableHead>
           <TableHead className="min-w-44 text-right">Số tài khoản</TableHead>
           <TableHead className="min-w-36">Trạng thái</TableHead>
-          <TableHead className="min-w-36 text-right">
+          <TableHead className="min-w-36 text-right md:max-xl:hidden">
             Đồng bộ gần nhất
           </TableHead>
           {canManage && <TableHead className="min-w-32">Thao tác</TableHead>}
@@ -237,7 +237,7 @@ export function ConnectionTable({
                     label={statusLabels[connection.status]}
                   />
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-right tabular-nums max-md:col-start-2 max-md:row-start-3 max-md:p-0 max-md:text-sm">
+                <TableCell className="whitespace-nowrap text-right tabular-nums md:max-xl:hidden max-md:col-start-2 max-md:row-start-3 max-md:p-0 max-md:text-sm">
                   <span className="mb-1 block text-xs text-muted-foreground md:hidden">
                     Đồng bộ gần nhất
                   </span>

@@ -49,8 +49,8 @@ describe('ResendCodeButton', () => {
     ).toBeDisabled();
   });
 
-  it('exposes the countdown to screen readers via an adjacent status message', () => {
-    render(
+  it('keeps the visual countdown out of live regions', () => {
+    const { container } = render(
       <ResendCodeButton
         label="Gửi lại mã"
         pending={false}
@@ -59,9 +59,12 @@ describe('ResendCodeButton', () => {
       />,
     );
 
-    const status = screen.getByRole('status');
-    expect(status).toHaveAttribute('aria-live', 'polite');
-    expect(status).toHaveTextContent('17 giây');
+    // A live region would announce every second tick; the countdown is
+    // visual-only and the button label carries the same information.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(container.querySelector('[aria-hidden="true"]')).toHaveTextContent(
+      '17 giây',
+    );
   });
 
   it('does not render a status message when there is no cooldown', () => {

@@ -53,7 +53,8 @@ export function InitialsAvatar({
     return (
       <img
         src={avatarUrl}
-        alt={name}
+        alt=""
+        aria-hidden="true"
         width={SIZE_PIXELS[size]}
         height={SIZE_PIXELS[size]}
         className={cn(
@@ -67,6 +68,7 @@ export function InitialsAvatar({
 
   return (
     <div
+      aria-hidden="true"
       className={cn(
         'flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold leading-none',
         toneForName(name),

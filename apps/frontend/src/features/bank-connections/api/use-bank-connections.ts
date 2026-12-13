@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/auth-context';
-import { getApiErrorCode } from '@/lib/api-client';
 import {
   confirmCassoFlow,
   disconnectConnection,
@@ -74,7 +73,7 @@ export function useRotateCassoFlowAuthorization() {
       void queryClient.invalidateQueries({ queryKey });
       void refreshUser();
     },
-    onError: () => toast.error('Không thể đổi API Key Casso Flow.'),
+    onError: () => toast.error('Không thể đổi mã kết nối Casso Flow.'),
   });
 }
 
@@ -101,13 +100,6 @@ export function useRevealCassoFlowApiKey() {
       authorizationId: string;
       password: string;
     }) => revealCassoFlowApiKey(authorizationId, { password }),
-    onError: (error) => {
-      if (getApiErrorCode(error) === 'UNAUTHORIZED') {
-        toast.error('Mật khẩu không đúng.');
-        return;
-      }
-      toast.error('Không thể hiện API Key.');
-    },
   });
 }
 

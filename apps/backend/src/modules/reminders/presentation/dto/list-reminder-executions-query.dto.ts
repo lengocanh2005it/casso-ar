@@ -1,6 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { MAX_SEARCH_LENGTH } from '../../../../common/validation/search-length';
 import { ReminderExecutionStatus } from '../../domain/reminder-execution';
 
 export class ListReminderExecutionsQueryDto {
@@ -8,6 +17,17 @@ export class ListReminderExecutionsQueryDto {
   @IsOptional()
   @IsString()
   receivableId?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    description:
+      'Search by invoice number or customer name (case-insensitive substring)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_SEARCH_LENGTH)
+  search?: string;
 
   @ApiProperty({ enum: ReminderExecutionStatus, required: false })
   @IsOptional()

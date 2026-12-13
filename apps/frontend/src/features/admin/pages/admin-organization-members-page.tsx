@@ -208,7 +208,7 @@ export function AdminOrganizationMembersPage() {
           <span className="flex flex-wrap items-center gap-2">
             <Link
               to="/admin/organizations"
-              className="inline-flex min-h-6 items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-6 items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:text-foreground max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               ← Tổ chức
             </Link>
@@ -384,11 +384,7 @@ export function AdminOrganizationMembersPage() {
         {membersQuery.isPending ? (
           <TableSkeleton rows={3} />
         ) : membersQuery.isError ? (
-          <p
-            role="alert"
-            aria-live="polite"
-            className="text-sm text-destructive"
-          >
+          <p role="alert" className="text-sm text-destructive">
             Không thể tải lời mời đang chờ. Vui lòng thử lại.
           </p>
         ) : (pendingInvites?.items.length ?? 0) === 0 ? (
@@ -537,7 +533,7 @@ export function AdminOrganizationMembersPage() {
       )}
 
       {actionError && (
-        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {actionError}
         </p>
       )}

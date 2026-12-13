@@ -2,8 +2,6 @@ import { History } from 'lucide-react';
 import { Fragment } from 'react';
 import { EmptyState } from '@/components/layout/empty-state';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
-import { TooltipLabel } from '@/components/shared/tooltip-label';
-import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
 import { TruncatedText } from '@/components/shared/truncated-text';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,18 +43,8 @@ const REASON_CODE_LABELS: Record<string, string> = {
 function DetailRow({ item }: { item: ReceivableBalanceHistoryListItem }) {
   return (
     <TableRow className="bg-muted/30 max-md:grid">
-      <TableCell colSpan={7} className="max-md:col-span-2">
-        <dl className="grid gap-2 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-muted-foreground">Mã tham chiếu</dt>
-            <dd>
-              {item.transitionReferenceId ? (
-                <TruncatedCopyId id={item.transitionReferenceId} />
-              ) : (
-                '—'
-              )}
-            </dd>
-          </div>
+      <TableCell colSpan={8} className="max-md:col-span-2">
+        <dl className="grid gap-2 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted-foreground">Lý do</dt>
             <dd>
@@ -103,7 +91,8 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
             <TableHead>Khách hàng</TableHead>
             <TableHead>Trạng thái</TableHead>
             <TableHead>Số dư còn lại</TableHead>
-            <TableHead>Nguồn / Tác nhân</TableHead>
+            <TableHead>Nguồn thay đổi</TableHead>
+            <TableHead className="md:max-xl:hidden">Tác nhân</TableHead>
             <TableHead>
               <span className="sr-only">Chi tiết</span>
             </TableHead>
@@ -111,21 +100,17 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
         </TableHeader>
         <TableBody>
           {items.map((item) => {
-            const actorLine = `${
-              CHANGE_SOURCE_LABELS[item.changeSource] ?? 'Nguồn thay đổi khác'
-            } • ${
-              item.actorType
-                ? `${ACTOR_LABELS[item.actorType] ?? 'Tác nhân khác'}${
-                    item.actorDisplayName ? ` (${item.actorDisplayName})` : ''
-                  }`
-                : 'Không rõ'
-            }`;
+            const actorText = item.actorType
+              ? `${ACTOR_LABELS[item.actorType] ?? 'Tác nhân khác'}${
+                  item.actorDisplayName ? ` (${item.actorDisplayName})` : ''
+                }`
+              : 'Không rõ';
 
             return (
               <Fragment key={item.id}>
                 {/* Below md: timestamp / balance as an unlabelled title line,
-                  then the four secondary fields with breathing room between
-                  them. A label on all seven fields stacked into a 309px card
+                  then the five secondary fields with breathing room between
+                  them. A label on all eight fields stacked into a 309px card
                   with 8px between rows, so each label sat on the value above
                   it — /exceptions and /customers give the title line no label
                   for the same reason. */}
@@ -168,30 +153,24 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
                   <TableCell className="tabular-nums font-semibold max-md:col-start-2 max-md:row-start-1 max-md:min-w-0 max-md:max-w-[45vw] max-md:p-0 max-md:text-right max-md:text-base max-md:break-all">
                     {formatVND(item.remainingAmount)}
                   </TableCell>
-                  <TableCell className="max-md:col-span-2 max-md:col-start-1 max-md:row-start-5 max-md:p-0 max-md:text-sm">
+                  <TableCell className="max-md:col-start-1 max-md:row-start-5 max-md:p-0 max-md:text-sm">
                     <span className="mb-1 block text-xs text-muted-foreground md:hidden">
-                      Nguồn / Tác nhân
+                      Nguồn thay đổi
                     </span>
-                    <div className="min-w-0 max-w-56 truncate text-sm max-md:max-w-none max-md:whitespace-normal max-md:break-words">
-                      <TooltipLabel label={actorLine}>
-                        <span className="block">
-                          <span>
-                            {CHANGE_SOURCE_LABELS[item.changeSource] ??
-                              'Nguồn thay đổi khác'}
-                          </span>
-                          <span className="text-muted-foreground">
-                            {' '}
-                            •{' '}
-                            {item.actorType
-                              ? `${ACTOR_LABELS[item.actorType] ?? 'Tác nhân khác'}${
-                                  item.actorDisplayName
-                                    ? ` (${item.actorDisplayName})`
-                                    : ''
-                                }`
-                              : 'Không rõ'}
-                          </span>
-                        </span>
-                      </TooltipLabel>
+                    {CHANGE_SOURCE_LABELS[item.changeSource] ??
+                      'Nguồn thay đổi khác'}
+                  </TableCell>
+                  <TableCell className="md:max-xl:hidden max-md:col-start-2 max-md:row-start-5 max-md:p-0 max-md:text-sm max-md:text-right">
+                    <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                      Tác nhân
+                    </span>
+                    <div className="min-w-0 max-w-56 max-md:max-w-none">
+                      <TruncatedText
+                        value={actorText}
+                        className="block truncate max-md:whitespace-normal max-md:break-words"
+                      >
+                        {actorText}
+                      </TruncatedText>
                     </div>
                   </TableCell>
                   <TableCell className="max-md:col-span-2 max-md:col-start-1 max-md:row-start-6 max-md:p-0">

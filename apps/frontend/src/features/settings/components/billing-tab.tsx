@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/auth-context';
 import { usePlans } from '@/features/plans/hooks/use-plans';
 import { PLAN_FEATURE_COPY, PLAN_LABELS } from '@/features/plans/plans-data';
-import { formatPlanPrice, formatUnavailable } from '@/lib/format';
+import { formatPlanPrice, formatUnavailable, formatVND } from '@/lib/format';
 import { hasPermission } from '@/lib/rbac';
 import { useInitiatePlanUpgrade } from '../api/use-settings';
 import { PaymentDialog } from './payment-dialog';
@@ -145,7 +145,12 @@ export function BillingTab() {
         {plans.map((plan, index) => {
           const catalogEntry = catalogById.get(plan.id);
           const isCurrent = plan.id === currentPlan;
-          const price = formatPlanPrice(catalogEntry?.priceVnd);
+          // The FREE card title already says "Miễn phí"; repeating it as
+          // the price reads as a copy-paste error, so show the 0 ₫ amount.
+          const price =
+            catalogEntry === undefined || catalogEntry.priceVnd > 0
+              ? formatPlanPrice(catalogEntry?.priceVnd)
+              : formatVND(0);
 
           return (
             <Card

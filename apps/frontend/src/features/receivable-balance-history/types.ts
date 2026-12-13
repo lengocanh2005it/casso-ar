@@ -64,6 +64,7 @@ export interface ReceivableBalanceHistorySummary {
 
 export interface ReceivableBalanceHistoryFilters {
   receivableId?: string;
+  search?: string;
   from?: string;
   to?: string;
   status?: ReceivableStatus;

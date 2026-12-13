@@ -14,12 +14,12 @@ export function LandingPage() {
     <div className="min-h-svh bg-background text-foreground">
       <a
         href="#main-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-4 focus-visible:left-4 focus-visible:z-[100] focus-visible:rounded-md focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-primary-foreground"
+        className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-4 focus-visible:left-4 focus-visible:z-[100] focus-visible:inline-flex focus-visible:min-h-11 focus-visible:items-center focus-visible:rounded-md focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-primary-foreground"
       >
         Bỏ qua để đến nội dung chính
       </a>
       <LandingNavbar />
-      <main id="main-content">
+      <main id="main-content" tabIndex={-1} className="outline-none">
         <HeroSection />
         <AboutSection />
         <ProductShowcase />

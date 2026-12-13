@@ -150,11 +150,7 @@ export function CustomerBankAccountsCard({
 
           {query.isError && (
             <div className="space-y-3">
-              <p
-                role="alert"
-                aria-live="polite"
-                className="text-sm text-destructive"
-              >
+              <p role="alert" className="text-sm text-destructive">
                 Không thể tải tài khoản ngân hàng.
               </p>
               <Button

@@ -10,11 +10,7 @@ export function QueryError({
   isRetrying?: boolean;
 }) {
   return (
-    <div
-      role="alert"
-      aria-live="polite"
-      className="flex flex-wrap items-center gap-3"
-    >
+    <div role="alert" className="flex flex-wrap items-center gap-3">
       <p className="text-destructive">{message}</p>
       <Button
         type="button"

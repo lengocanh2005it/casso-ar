@@ -14,9 +14,9 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   EmailTemplate: 'Mẫu email',
   INVOICE_IMPORT: 'Nhập hóa đơn',
   CustomerBankAccount: 'Tài khoản ngân hàng KH',
-  SmtpConfig: 'Cấu hình SMTP',
+  SmtpConfig: 'Cấu hình email riêng',
   ReceivableBalanceHistory: 'Lịch sử công nợ',
-  WebhookInbox: 'Webhook nhận về',
+  WebhookInbox: 'Giao dịch nhận vào',
 };
 
 export const ACTION_TYPE_LABELS: Record<string, string> = {
@@ -30,8 +30,8 @@ export const ACTION_TYPE_LABELS: Record<string, string> = {
   REMINDER_POLICY_UPDATE: 'Cập nhật chính sách nhắc',
   BANK_CONNECTION_CREATE: 'Tạo kết nối ngân hàng',
   BANK_CONNECTION_DISCONNECT: 'Ngắt kết nối ngân hàng',
-  BANK_CONNECTION_API_KEY_ROTATE: 'Xoay API key ngân hàng',
-  BANK_CONNECTION_API_KEY_REVEAL: 'Xem API key ngân hàng',
+  BANK_CONNECTION_API_KEY_ROTATE: 'Đổi mã kết nối ngân hàng',
+  BANK_CONNECTION_API_KEY_REVEAL: 'Xem mã kết nối ngân hàng',
   SUBSCRIPTION_CHANGE_PLAN: 'Đổi gói dịch vụ',
   PLAN_UPGRADE_ORDER_CREATE: 'Tạo đơn nâng cấp gói',
   PERIOD_CHARGE_CREATE: 'Tạo phí định kỳ',
@@ -54,10 +54,10 @@ export const ACTION_TYPE_LABELS: Record<string, string> = {
   CUSTOMER_BANK_ACCOUNT_CREATE: 'Tạo tài khoản ngân hàng KH',
   CUSTOMER_BANK_ACCOUNT_UPDATE: 'Cập nhật tài khoản ngân hàng KH',
   CUSTOMER_BANK_ACCOUNT_DEACTIVATE: 'Vô hiệu tài khoản ngân hàng KH',
-  SMTP_CONFIG_SAVE: 'Lưu cấu hình SMTP',
-  SMTP_CONFIG_DELETE: 'Xóa cấu hình SMTP',
+  SMTP_CONFIG_SAVE: 'Lưu cấu hình email riêng',
+  SMTP_CONFIG_DELETE: 'Xóa cấu hình email riêng',
   RECEIVABLE_BALANCE_HISTORY_EXPORT: 'Xuất lịch sử công nợ',
-  WEBHOOK_REPROCESS: 'Xử lý lại webhook',
+  WEBHOOK_REPROCESS: 'Xử lý lại giao dịch nhận vào',
 };
 
 // Field names shown in before/after diffs. Unknown fields retain their raw key
@@ -89,7 +89,7 @@ export const FIELD_LABELS: Record<string, string> = {
   providerTransactionId: 'Mã giao dịch ngân hàng',
   taxAmount: 'Tiền thuế',
   transferContent: 'Nội dung chuyển khoản',
-  webhookInboxId: 'Webhook nhận về',
+  webhookInboxId: 'Giao dịch nhận vào',
   recommendedReceivableId: 'Khoản phải thu đề xuất',
   confidence: 'Độ tin cậy',
   isCurrent: 'Còn phù hợp',

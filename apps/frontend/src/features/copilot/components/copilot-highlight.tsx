@@ -4,6 +4,13 @@ export const HIGHLIGHT_CLASS =
   // Invoice numbers and dates must not split across lines at the hyphens.
   'inline-block rounded bg-primary/15 px-1 py-0.5 text-center font-semibold whitespace-nowrap text-primary ring-1 ring-primary/25';
 
+// Company names can run long enough to overflow a phone viewport if they
+// never wrap, so they highlight without the nowrap/inline-block pair.
+const COMPANY_HIGHLIGHT_CLASS =
+  'rounded bg-primary/15 px-1 py-0.5 font-semibold text-primary ring-1 ring-primary/25 [overflow-wrap:anywhere]';
+
+const COMPANY_NAME_PATTERN = /^(?:Công ty|Hợp tác xã|Doanh nghiệp)/;
+
 /**
  * VND amounts and dd/mm/yyyy dates are what a collections user scans for, so we
  * highlight them in the UI rather than trusting the model to mark every value.
@@ -35,7 +42,11 @@ export function renderHighlighted(
     nodes.push(
       <mark
         key={`${keyPrefix}-${start}-${index++}`}
-        className={HIGHLIGHT_CLASS}
+        className={
+          COMPANY_NAME_PATTERN.test(token)
+            ? COMPANY_HIGHLIGHT_CLASS
+            : HIGHLIGHT_CLASS
+        }
       >
         {token}
       </mark>,

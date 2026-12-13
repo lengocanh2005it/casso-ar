@@ -86,6 +86,26 @@ describe('PolicyDialog', () => {
     );
   });
 
+  it('submits when Enter is pressed in a text input', async () => {
+    renderDialog();
+    fireEvent.click(
+      await screen.findByRole('combobox', { name: /Mẫu email 1/i }),
+    );
+    fireEvent.click(screen.getByRole('option', { name: /Nhắc trước hạn/i }));
+
+    const input = screen.getByLabelText(/ngưỡng leo thang/i);
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+
+    await waitFor(() =>
+      expect(apiRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          url: '/api/v1/reminder-policies',
+        }),
+      ),
+    );
+  });
+
   it('pre-selects the existing template when editing a policy', async () => {
     const policy: ReminderPolicy = {
       id: 'policy-1',

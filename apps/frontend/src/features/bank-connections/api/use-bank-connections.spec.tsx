@@ -153,7 +153,7 @@ describe('useRevealCassoFlowApiKey', () => {
     });
   });
 
-  it('shows a Vietnamese wrong-password toast on UNAUTHORIZED', async () => {
+  it('leaves UNAUTHORIZED failures to the dialog inline alert', async () => {
     const error = new Error('unauthorized');
     revealCassoFlowApiKey.mockRejectedValueOnce(error);
     getApiErrorCode.mockReturnValue('UNAUTHORIZED');
@@ -175,6 +175,6 @@ describe('useRevealCassoFlowApiKey', () => {
       }),
     ).rejects.toThrow();
 
-    expect(toastError).toHaveBeenCalledWith('Mật khẩu không đúng.');
+    expect(toastError).not.toHaveBeenCalledWith('Mật khẩu không đúng.');
   });
 });

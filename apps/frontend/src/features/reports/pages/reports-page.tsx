@@ -148,19 +148,27 @@ export function ReportsPage() {
   }
 
   if (summaryQuery.isPending || agingQuery.isPending) {
-    return <ReportLoadingState label="Đang tải báo cáo" />;
+    return (
+      <>
+        <h1 className="sr-only">Báo cáo</h1>
+        <ReportLoadingState label="Đang tải báo cáo" />
+      </>
+    );
   }
 
   if (summaryQuery.isError || agingQuery.isError) {
     return (
-      <QueryError
-        message="Không thể tải dữ liệu báo cáo."
-        onRetry={() => {
-          void summaryQuery.refetch();
-          void agingQuery.refetch();
-        }}
-        isRetrying={summaryQuery.isFetching || agingQuery.isFetching}
-      />
+      <>
+        <h1 className="sr-only">Báo cáo</h1>
+        <QueryError
+          message="Không thể tải dữ liệu báo cáo."
+          onRetry={() => {
+            void summaryQuery.refetch();
+            void agingQuery.refetch();
+          }}
+          isRetrying={summaryQuery.isFetching || agingQuery.isFetching}
+        />
+      </>
     );
   }
 

@@ -52,6 +52,7 @@ export interface UpdateReminderPolicyInput {
 
 export interface ReminderExecutionFilters {
   receivableId?: string;
+  search?: string;
   status?: ReminderExecutionStatus;
   page?: number;
   limit?: number;

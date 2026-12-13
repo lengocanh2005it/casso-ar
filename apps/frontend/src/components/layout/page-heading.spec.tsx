@@ -18,6 +18,13 @@ describe('PageHeading', () => {
     expect(screen.getByRole('button').parentElement).toHaveClass('max-w-full');
   });
 
+  it('fades up on mount like the section cards below it', () => {
+    const { container } = render(
+      <PageHeading eyebrow="EYEBROW" title="Title" />,
+    );
+    expect(container.firstElementChild).toHaveClass('animate-fade-up');
+  });
+
   it('renders no icon when icon is omitted', () => {
     const { container } = render(
       <PageHeading eyebrow="EYEBROW" title="Title" />,

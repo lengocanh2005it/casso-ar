@@ -69,7 +69,7 @@ describe('CreateReceivableDialog', () => {
     fireEvent.click(screen.getByText('Tạo khoản phải thu'));
     await selectCustomer();
     fireEvent.change(screen.getByLabelText(/số tiền/i), {
-      target: { value: '50000000' },
+      target: { value: '50.000.000' },
     });
     fireEvent.change(screen.getByLabelText(/hạn thanh toán/i), {
       target: { value: '2026-09-01' },
@@ -79,11 +79,25 @@ describe('CreateReceivableDialog', () => {
     await waitFor(() =>
       expect(apiRequest).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ customerId: 'c-123' }),
+          data: expect.objectContaining({
+            customerId: 'c-123',
+            originalAmount: 50_000_000,
+          }),
         }),
       ),
     );
     expect(screen.queryByLabelText(/mã khách hàng/i)).not.toBeInTheDocument();
+  });
+
+  it('hints the plain-number format for the amount field', async () => {
+    mockCustomerSearch(() => Promise.resolve({ id: 'r1' }));
+    renderDialog();
+
+    fireEvent.click(screen.getByText('Tạo khoản phải thu'));
+
+    expect(
+      screen.getByText(/chấp nhận dấu chấm phân cách/),
+    ).toBeInTheDocument();
   });
 
   it('hides the previous customer options once the search box is cleared', async () => {

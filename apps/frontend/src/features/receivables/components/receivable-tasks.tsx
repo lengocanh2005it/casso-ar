@@ -73,7 +73,7 @@ export function ReceivableTasks({ receivableId }: { receivableId: string }) {
     );
   if (isError) {
     return (
-      <p role="alert" aria-live="polite" className="text-destructive">
+      <p role="alert" className="text-destructive">
         Không thể tải công việc.
       </p>
     );
@@ -115,7 +115,7 @@ export function ReceivableTasks({ receivableId }: { receivableId: string }) {
         </form>
       )}
       {mutationError && (
-        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           Không thể cập nhật công việc.
         </p>
       )}

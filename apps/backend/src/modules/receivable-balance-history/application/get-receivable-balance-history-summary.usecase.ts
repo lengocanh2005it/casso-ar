@@ -27,6 +27,7 @@ export class GetReceivableBalanceHistorySummaryUseCase {
     const organizationId = this.tenantContext.getOrganizationId();
     const filters: ReceivableBalanceHistoryListFilters = {
       receivableId: input.filters.receivableId,
+      search: input.filters.search?.trim() || undefined,
       status: input.filters.status,
       changeSource: input.filters.changeSource,
     };

@@ -13,7 +13,8 @@ describe('QueryError', () => {
       />,
     );
 
-    expect(screen.getByRole('alert')).toHaveAttribute('aria-live', 'polite');
+    // role="alert" is implicitly assertive; no redundant polite live region.
+    expect(screen.getByRole('alert')).not.toHaveAttribute('aria-live');
     expect(screen.getByText('Không thể tải dữ liệu.')).toBeInTheDocument();
     const retry = screen.getByRole('button', { name: 'Đang thử lại…' });
     expect(retry).toBeDisabled();

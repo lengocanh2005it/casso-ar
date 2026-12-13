@@ -10,6 +10,19 @@ describe('MessageList', () => {
 
     expect(container.querySelectorAll('.animate-bounce')).toHaveLength(3);
     expect(screen.queryByText(/đang xử lý/i)).not.toBeInTheDocument();
+    expect(
+      container.querySelector('.motion-safe\\:animate-fade-up'),
+    ).not.toBeNull();
+  });
+
+  it('animates the streaming reply in like a completed message', () => {
+    const { container } = render(
+      <MessageList messages={[]} streamingContent="Xin chào" />,
+    );
+
+    expect(
+      container.querySelector('.motion-safe\\:animate-fade-up'),
+    ).not.toBeNull();
   });
 
   it('animates each completed message into the conversation', () => {

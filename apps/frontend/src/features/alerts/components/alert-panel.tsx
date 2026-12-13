@@ -59,6 +59,7 @@ function AlertRow({ alert }: { alert: AlertDto }) {
             !alert.isRead ? 'font-medium' : 'text-muted-foreground',
           )}
         >
+          {!alert.isRead && <span className="sr-only">Chưa đọc. </span>}
           {alertMessage(alert.type)}
         </span>
         <span className="block text-xs text-muted-foreground">

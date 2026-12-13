@@ -139,10 +139,10 @@ describe('AllocateCreditDialog', () => {
     fireEvent.click(screen.getByRole('option', { name: /INV-1/i }));
     const input = screen.getByLabelText(/số tiền phân bổ/i);
 
-    fireEvent.change(input, { target: { value: '1000001' } });
+    fireEvent.change(input, { target: { value: '1.000.001' } });
     expect(screen.getByRole('alert')).toBeInTheDocument();
 
-    fireEvent.change(input, { target: { value: '1000000' } });
+    fireEvent.change(input, { target: { value: '1.000.000' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(input).toHaveAttribute('aria-invalid', 'false');
   });
@@ -188,6 +188,24 @@ describe('AllocateCreditDialog', () => {
     );
     expect(screen.getByLabelText(/số tiền phân bổ/i)).not.toHaveClass(
       'font-semibold',
+    );
+  });
+
+  it('submits when Enter is pressed in the amount field', async () => {
+    postWithIdempotency.mockResolvedValueOnce({});
+    renderDialog();
+
+    fireEvent.click(screen.getByRole('combobox', { name: /khoản phải thu/i }));
+    fireEvent.click(screen.getByRole('option', { name: /INV-1/i }));
+    const input = screen.getByLabelText(/số tiền phân bổ/i);
+    fireEvent.change(input, { target: { value: '500000' } });
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+
+    await waitFor(() =>
+      expect(postWithIdempotency).toHaveBeenCalledWith(
+        '/api/v1/payments/payment-1/allocate',
+        { receivableId: 'receivable-1', amount: 500_000 },
+      ),
     );
   });
 });

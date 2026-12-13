@@ -126,11 +126,36 @@ describe('UsersTab', () => {
     expect(
       screen.getByRole('combobox', { name: 'Vai trò' }).closest('.space-y-2'),
     ).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('Kế toán')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Kế toán')[0]).toBeTruthy());
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Vai trò' }));
     expect(await screen.findByRole('option', { name: 'Kế toán' })).toBeTruthy();
     expect(screen.queryByRole('option', { name: 'Chủ sở hữu' })).toBeNull();
+  });
+
+  it('invites a member when Enter is pressed in the email input', async () => {
+    useAuth.mockReturnValue({
+      user: { id: 'owner-1', role: 'OWNER', organizationId: 'org-1' },
+    });
+    mockApi();
+    renderTab();
+
+    const emailInput = screen.getByLabelText('Email');
+    fireEvent.change(emailInput, {
+      target: { value: 'new-person@example.test' },
+    });
+    fireEvent.keyDown(emailInput, { key: 'Enter' });
+
+    await waitFor(() =>
+      expect(apiRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          data: expect.objectContaining({
+            email: 'new-person@example.test',
+          }),
+        }),
+      ),
+    );
   });
 
   it("lets an OWNER change another member's role", async () => {
@@ -140,7 +165,7 @@ describe('UsersTab', () => {
     mockApi();
     renderTab();
 
-    await waitFor(() => expect(screen.getByText('Kế toán')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Kế toán')[0]).toBeTruthy());
     fireEvent.click(
       screen.getByRole('combobox', { name: 'Vai trò của Kế toán' }),
     );
@@ -164,7 +189,7 @@ describe('UsersTab', () => {
     mockApi();
     renderTab();
 
-    await waitFor(() => expect(screen.getByText('Kế toán')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Kế toán')[0]).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Xoá Kế toán' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
 
@@ -203,7 +228,7 @@ describe('UsersTab', () => {
     mockApi();
     renderTab();
 
-    await waitFor(() => expect(screen.getByText('Kế toán')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Kế toán')[0]).toBeTruthy());
     expect(screen.queryByLabelText('Vai trò của Kế toán')).toBeNull();
     expect(screen.queryByRole('button', { name: /Xoá/ })).toBeNull();
   });
@@ -292,7 +317,7 @@ describe('UsersTab', () => {
     mockApi();
     renderTab();
 
-    await waitFor(() => expect(screen.getByText('Kế toán')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Kế toán')[0]).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Chặn Kế toán' }));
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
 
@@ -446,7 +471,7 @@ describe('UsersTab', () => {
     mockApi();
     renderTab();
 
-    await waitFor(() => expect(screen.getByText('Kế toán')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Kế toán')[0]).toBeTruthy());
     let resolveBlock!: (value: unknown) => void;
     apiRequest.mockImplementationOnce(
       () =>
@@ -492,7 +517,7 @@ describe('UsersTab', () => {
     });
     mockApi();
     const { unmount } = renderTab();
-    await waitFor(() => expect(screen.getByText('Kế toán')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Kế toán')[0]).toBeTruthy());
     expect(
       screen.queryByRole('button', { name: 'Chuyển quyền sở hữu' }),
     ).toBeNull();
@@ -502,9 +527,12 @@ describe('UsersTab', () => {
       user: { id: 'owner-1', role: 'OWNER', organizationId: 'org-1' },
     });
     renderTab();
-    await waitFor(() => expect(screen.getByText('Kế toán')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Kế toán')[0]).toBeTruthy());
     expect(
       screen.getByRole('button', { name: 'Chuyển quyền sở hữu' }),
     ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Chuyển quyền sở hữu' }).className,
+    ).toMatch(/(^|\s)min-h-9(\s|$)/);
   });
 });

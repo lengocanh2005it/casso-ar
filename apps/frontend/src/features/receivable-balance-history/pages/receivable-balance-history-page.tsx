@@ -111,6 +111,7 @@ export function ReceivableBalanceHistoryPage() {
   const from = searchParams.get('from') ?? defaultWindow.from;
   const to = searchParams.get('to') ?? defaultWindow.to;
   const receivableId = searchParams.get('receivableId') ?? '';
+  const search = searchParams.get('search') ?? '';
   const status = isValidStatus(searchParams.get('status'))
     ? (searchParams.get('status') as ReceivableStatus)
     : undefined;
@@ -124,10 +125,11 @@ export function ReceivableBalanceHistoryPage() {
       from,
       to,
       ...(receivableId ? { receivableId } : {}),
+      ...(search ? { search } : {}),
       ...(status ? { status } : {}),
       ...(changeSource ? { changeSource } : {}),
     }),
-    [from, to, receivableId, status, changeSource],
+    [from, to, receivableId, search, status, changeSource],
   );
 
   const { isExporting, exportCsv } = useCsvExport();
@@ -156,6 +158,7 @@ export function ReceivableBalanceHistoryPage() {
         'from',
         'to',
         'receivableId',
+        'search',
         'status',
         'changeSource',
       ]) {
@@ -164,6 +167,7 @@ export function ReceivableBalanceHistoryPage() {
       if (values.from) next.set('from', values.from);
       if (values.to) next.set('to', values.to);
       if (values.receivableId) next.set('receivableId', values.receivableId);
+      if (values.search) next.set('search', values.search);
       if (values.status) next.set('status', values.status);
       if (values.changeSource) {
         next.set('changeSource', values.changeSource);
@@ -272,6 +276,7 @@ export function ReceivableBalanceHistoryPage() {
           from,
           to,
           receivableId,
+          search,
           status: status ?? '',
           changeSource: changeSource ?? '',
         }}

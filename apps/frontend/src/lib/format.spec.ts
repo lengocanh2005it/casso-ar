@@ -6,11 +6,22 @@ import {
   formatUnavailable,
   formatVND,
   formatVNDCompact,
+  parseVndInput,
 } from './format';
 
 describe('format helpers', () => {
   it('formats integer VND amounts for Vietnamese users', () => {
-    expect(formatVND(50_000_000)).toBe('50.000.000 ₫');
+    // Intl vi-VN puts a non-breaking space before ₫; \s covers it.
+    expect(formatVND(50_000_000)).toMatch(/^50\.000\.000\s₫$/);
+  });
+
+  it('parses typed VND amounts with Vietnamese separators', () => {
+    expect(parseVndInput('12.500.000')).toBe(12_500_000);
+    expect(parseVndInput('12,500,000')).toBe(12_500_000);
+    expect(parseVndInput('12 500 000 ₫')).toBe(12_500_000);
+    expect(parseVndInput('12500000')).toBe(12_500_000);
+    expect(parseVndInput('')).toBe(0);
+    expect(parseVndInput('abc')).toBe(0);
   });
 
   it('formats decimal money strings past Number precision exactly', () => {

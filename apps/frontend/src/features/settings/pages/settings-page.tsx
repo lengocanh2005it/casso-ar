@@ -219,7 +219,7 @@ export function SettingsPage() {
             type="button"
             variant="ghost"
             size="sm"
-            className="w-full justify-center"
+            className="min-h-11 w-full justify-center"
             aria-expanded={mobileTabsExpanded}
             aria-controls="settings-tabs-list"
             onClick={() => setMobileTabsExpanded((expanded) => !expanded)}

@@ -115,53 +115,78 @@ export function AdminUsageCharts({
               />
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              {/* Horizontal bars: Vietnamese legal names need the vertical
+            <>
+              <div
+                role="img"
+                aria-label="Biểu đồ tổ chức dùng AI nhiều nhất trong 7 ngày"
+                className="h-full"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  {/* Horizontal bars: Vietnamese legal names need the vertical
                   axis, and as columns they collided until Recharts dropped
                   most of the ticks. */}
-              <BarChart
-                data={organizationUsage}
-                layout="vertical"
-                margin={{ left: 8, right: 16 }}
-              >
-                <CartesianGrid
-                  stroke="var(--border)"
-                  strokeDasharray="3 3"
-                  horizontal={false}
-                />
-                <XAxis
-                  type="number"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={CHART_TICK}
-                  minTickGap={12}
-                  tickFormatter={formatNumber}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="axisLabel"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={CHART_TICK}
-                  width={200}
-                />
-                <Tooltip
-                  {...CHART_TOOLTIP_STYLE}
-                  formatter={(value) => [
-                    formatNumber(Number(value)),
-                    'Lượt gọi',
-                  ]}
-                  labelFormatter={(_, payload) =>
-                    String(payload?.[0]?.payload?.organizationName ?? '')
-                  }
-                />
-                <Bar
-                  dataKey="requestCount"
-                  name="Lượt gọi"
-                  fill="var(--chart-1)"
-                />
-              </BarChart>
-            </ResponsiveContainer>
+                  <BarChart
+                    data={organizationUsage}
+                    layout="vertical"
+                    margin={{ left: 8, right: 16 }}
+                  >
+                    <CartesianGrid
+                      stroke="var(--border)"
+                      strokeDasharray="3 3"
+                      horizontal={false}
+                    />
+                    <XAxis
+                      type="number"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={CHART_TICK}
+                      minTickGap={12}
+                      tickFormatter={formatNumber}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="axisLabel"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={CHART_TICK}
+                      width={200}
+                    />
+                    <Tooltip
+                      {...CHART_TOOLTIP_STYLE}
+                      formatter={(value) => [
+                        formatNumber(Number(value)),
+                        'Lượt gọi',
+                      ]}
+                      labelFormatter={(_, payload) =>
+                        String(payload?.[0]?.payload?.organizationName ?? '')
+                      }
+                    />
+                    <Bar
+                      dataKey="requestCount"
+                      name="Lượt gọi"
+                      fill="var(--chart-1)"
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <table className="sr-only">
+                <caption>Tổ chức dùng AI nhiều nhất trong 7 ngày</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Tổ chức</th>
+                    <th scope="col">Lượt gọi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {organizationUsage.map((entry) => (
+                    <tr key={entry.organizationId}>
+                      <th scope="row">{entry.organizationName}</th>
+                      <td>{formatNumber(entry.requestCount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
         </CardContent>
       </Card>
@@ -185,46 +210,71 @@ export function AdminUsageCharts({
               />
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trend}>
-                <CartesianGrid
-                  stroke="var(--border)"
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="date"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={CHART_TICK}
-                  interval="preserveStartEnd"
-                  minTickGap={12}
-                  tickFormatter={(value: string) => formatTrendDate(value)}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  tick={CHART_TICK}
-                  tickFormatter={formatNumber}
-                />
-                <Tooltip
-                  {...CHART_TOOLTIP_STYLE}
-                  formatter={(value) => [
-                    formatNumber(Number(value)),
-                    'Lượt gọi',
-                  ]}
-                  labelFormatter={(value) => formatTrendDate(String(value))}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="requestCount"
-                  name="Lượt gọi"
-                  stroke="var(--chart-2)"
-                  strokeWidth={2}
-                  dot={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            <>
+              <div
+                role="img"
+                aria-label="Biểu đồ xu hướng dùng AI theo ngày trong 7 ngày"
+                className="h-full"
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={trend}>
+                    <CartesianGrid
+                      stroke="var(--border)"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="date"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={CHART_TICK}
+                      interval="preserveStartEnd"
+                      minTickGap={12}
+                      tickFormatter={(value: string) => formatTrendDate(value)}
+                    />
+                    <YAxis
+                      tickLine={false}
+                      axisLine={false}
+                      tick={CHART_TICK}
+                      tickFormatter={formatNumber}
+                    />
+                    <Tooltip
+                      {...CHART_TOOLTIP_STYLE}
+                      formatter={(value) => [
+                        formatNumber(Number(value)),
+                        'Lượt gọi',
+                      ]}
+                      labelFormatter={(value) => formatTrendDate(String(value))}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="requestCount"
+                      name="Lượt gọi"
+                      stroke="var(--chart-2)"
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+              <table className="sr-only">
+                <caption>Xu hướng dùng AI theo ngày trong 7 ngày</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Ngày</th>
+                    <th scope="col">Lượt gọi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {trend.map((point) => (
+                    <tr key={point.date}>
+                      <th scope="row">{formatTrendDate(point.date)}</th>
+                      <td>{formatNumber(point.requestCount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
         </CardContent>
       </Card>

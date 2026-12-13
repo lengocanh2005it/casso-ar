@@ -1,11 +1,25 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { AdminSidebar } from '@/features/admin/components/admin-sidebar';
 import { MobileSidebarWrapper } from './mobile-sidebar';
 import { ThemeToggle } from './theme-toggle';
 
 export function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false);
+  const { pathname } = useLocation();
+
+  // Same route-change focus contract as AppLayout: navigation swaps the
+  // page under a persistent shell, so land focus on main like a fresh load.
+  const mainRef = useRef<HTMLElement>(null);
+  const lastPathnameRef = useRef(pathname);
+  useEffect(() => {
+    if (lastPathnameRef.current === pathname) return;
+    lastPathnameRef.current = pathname;
+    const main = mainRef.current;
+    if (!main) return;
+    main.scrollTop = 0;
+    main.focus({ preventScroll: true });
+  }, [pathname]);
 
   return (
     <>
@@ -28,7 +42,7 @@ export function AdminLayout() {
             aria-label="Thanh điều hướng quản trị di động"
             className="flex items-center gap-3 border-b border-border px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] print:hidden md:hidden"
           >
-            <MobileSidebarWrapper>
+            <MobileSidebarWrapper mainContentId="admin-main-content">
               <AdminSidebar />
             </MobileSidebarWrapper>
             <span
@@ -43,8 +57,10 @@ export function AdminLayout() {
           </nav>
 
           <main
+            ref={mainRef}
             id="admin-main-content"
-            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 print:overflow-visible print:bg-white md:p-6 xl:p-8"
+            tabIndex={-1}
+            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 outline-none print:overflow-visible print:bg-white md:p-6 xl:p-8"
           >
             <div className="mx-auto w-full min-h-full max-w-[1600px]">
               <Outlet />

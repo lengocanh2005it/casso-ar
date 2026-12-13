@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { formatInTimeZone } from 'date-fns-tz';
 import { DataSource } from 'typeorm';
+import { toLikePattern } from '../../../common/database/like-pattern';
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
@@ -122,6 +123,19 @@ const FILTER_PREDICATES = `
   AND ($4::timestamptz IS NULL OR h."effectiveAt" < $4)
   AND ($5::text IS NULL OR h.status::text = $5)
   AND ($6::text IS NULL OR h."changeSource" = $6)
+  AND ($7::text IS NULL OR EXISTS (
+    SELECT 1
+    FROM receivables r
+    LEFT JOIN invoices i
+      ON i.id::text = r."invoiceId"
+      AND i."organizationId" = r."organizationId"
+    LEFT JOIN customers c
+      ON c.id::text = r."customerId"
+      AND c."organizationId" = r."organizationId"
+    WHERE r.id = h."receivableId"
+      AND r."organizationId" = h."organizationId"
+      AND (i."invoiceNumber" ILIKE $7 OR c.name ILIKE $7)
+  ))
 `;
 
 const LIST_SQL = `
@@ -158,7 +172,7 @@ const LIST_SQL = `
   LEFT JOIN users u ON u.id::text = actor_membership."userId"
   WHERE ${FILTER_PREDICATES}
   ORDER BY h."effectiveAt" DESC, h.sequence DESC
-  LIMIT $7 OFFSET $8
+  LIMIT $8 OFFSET $9
 `;
 
 const COUNT_SQL = `
@@ -317,6 +331,7 @@ export class TypeOrmReceivableBalanceHistoryQuery
       filters.to ? filters.to.toISOString() : null,
       filters.status ?? null,
       filters.changeSource ?? null,
+      filters.search ? toLikePattern(filters.search) : null,
     ];
   }
 

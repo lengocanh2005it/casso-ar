@@ -16,6 +16,7 @@ export function fetchReceivableBalanceHistory(
       page: query.page,
       limit: query.limit,
       ...(query.receivableId ? { receivableId: query.receivableId } : {}),
+      ...(query.search ? { search: query.search } : {}),
       ...(query.from ? { from: query.from } : {}),
       ...(query.to ? { to: query.to } : {}),
       ...(query.status ? { status: query.status } : {}),
@@ -32,6 +33,7 @@ export function fetchReceivableBalanceHistorySummary(
     method: 'GET',
     params: {
       ...(filters.receivableId ? { receivableId: filters.receivableId } : {}),
+      ...(filters.search ? { search: filters.search } : {}),
       ...(filters.from ? { from: filters.from } : {}),
       ...(filters.to ? { to: filters.to } : {}),
       ...(filters.status ? { status: filters.status } : {}),
@@ -49,6 +51,7 @@ export async function exportReceivableBalanceHistoryCsv(
     responseType: 'text',
     params: {
       ...(filters.receivableId ? { receivableId: filters.receivableId } : {}),
+      ...(filters.search ? { search: filters.search } : {}),
       ...(filters.from ? { from: filters.from } : {}),
       ...(filters.to ? { to: filters.to } : {}),
       ...(filters.status ? { status: filters.status } : {}),

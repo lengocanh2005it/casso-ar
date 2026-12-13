@@ -155,7 +155,13 @@ export function PolicyDialog({
             Chọn nhóm khách hàng và các mốc gửi email nhắc thanh toán.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
           <Label className="block space-y-2">
             <span className="block">Nhóm khách hàng</span>
             <Select
@@ -277,7 +283,7 @@ export function PolicyDialog({
               </div>
             ))}
           </div>
-        </div>
+        </form>
         <DialogFooter>
           <Button
             type="button"

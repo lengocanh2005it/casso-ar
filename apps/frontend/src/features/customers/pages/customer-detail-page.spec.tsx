@@ -137,10 +137,13 @@ describe('CustomerDetailPage', () => {
       .closest('[data-slot="card"]');
     // Container query, not sm: the card is only ~220px wide at a 768px
     // viewport (256px sidebar), where a viewport-based two-column grid
-    // truncates the email and the credit limit.
+    // truncates the email and the credit limit. The Card is the container;
+    // the content grid queries it at an explicit 28rem floor (the @md
+    // variant never matched — see the long-content viewport assertion).
+    expect(contactCard).toHaveClass('@container');
     expect(
       contactCard?.querySelector('[data-slot="card-content"]'),
-    ).toHaveClass('grid', '@container', '@md/grid-cols-2');
+    ).toHaveClass('grid', '@min-[28rem]:grid-cols-2');
 
     // Two independent stacks (main: receivables + activity, side: credit +
     // bank accounts) so a short card never stretches to its neighbour's

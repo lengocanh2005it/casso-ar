@@ -1,4 +1,5 @@
-import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
+import { QueryError } from '@/components/ui/query-error';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -15,10 +16,29 @@ import { useReceivable } from '../api/use-receivables';
 
 export function ReceivablePayments({ receivableId }: { receivableId: string }) {
   const { user } = useAuth();
-  const { data } = useReceivable(receivableId);
+  const { data, isLoading, isError, refetch, isFetching } =
+    useReceivable(receivableId);
   const membersQuery = useOrganizationMembers(user?.organizationId);
   const members = membersQuery.data?.items ?? [];
   const allocations = data?.allocations ?? [];
+
+  if (isLoading) {
+    return (
+      <div role="status" aria-label="Đang tải danh sách thanh toán">
+        <Skeleton className="h-20 w-full" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <QueryError
+        message="Không thể tải danh sách thanh toán."
+        onRetry={() => void refetch()}
+        isRetrying={isFetching}
+      />
+    );
+  }
 
   if (allocations.length === 0) {
     return (
@@ -47,13 +67,6 @@ export function ReceivablePayments({ receivableId }: { receivableId: string }) {
                 <p className="font-medium">
                   {allocation.payerName ?? 'Khoản thanh toán'}
                 </p>
-                {allocation.bankTransactionId && (
-                  <p className="text-xs text-muted-foreground">
-                    Mã giao dịch ngân hàng:{' '}
-                    <TruncatedCopyId id={allocation.bankTransactionId} />
-                  </p>
-                )}
-                <TruncatedCopyId id={allocation.paymentId} />
               </div>
             </TableCell>
             <TableCell className="tabular-nums @max-lg:p-0 @lg:whitespace-nowrap">

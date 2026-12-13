@@ -44,6 +44,7 @@ export function fetchReminderExecutions(
     method: 'GET',
     params: {
       ...(filters.receivableId ? { receivableId: filters.receivableId } : {}),
+      ...(filters.search ? { search: filters.search } : {}),
       ...(filters.status ? { status: filters.status } : {}),
       page: filters.page ?? 1,
       limit: filters.limit ?? 20,

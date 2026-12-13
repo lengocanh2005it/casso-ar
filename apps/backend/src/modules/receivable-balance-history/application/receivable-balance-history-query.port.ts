@@ -11,6 +11,7 @@ export interface HistoricalOutstandingPoint {
 
 export interface ReceivableBalanceHistoryListFilters {
   receivableId?: string;
+  search?: string;
   from?: Date; // inclusive instant; null means unbounded
   to?: Date; // inclusive instant; null means unbounded
   status?: ReceivableStatus;
@@ -20,6 +21,7 @@ export interface ReceivableBalanceHistoryListFilters {
 export interface ReceivableBalanceHistoryFilterInput
   extends ReceivableBalanceHistoryDateFilterInput {
   receivableId?: string;
+  search?: string;
   status?: ReceivableStatus;
   changeSource?: BalanceHistoryChangeSource;
 }

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { type DataSource, type EntityManager } from 'typeorm';
 import { deleteOlderThan } from '../../../common/database/delete-older-than';
+import { toLikePattern } from '../../../common/database/like-pattern';
 import { isUniqueViolation } from '../../../common/database/unique-violation';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import type { IReminderExecutionRepository } from '../application/reminder-execution-repository.port';
@@ -238,6 +239,7 @@ export class TypeOrmReminderExecutionRepository
 
   async findPage(input: {
     receivableId?: string;
+    search?: string;
     status?: ReminderExecutionStatus;
     page: number;
     limit: number;
@@ -252,6 +254,24 @@ export class TypeOrmReminderExecutionRepository
       qb.andWhere('e."receivableId" = :receivableId', {
         receivableId: input.receivableId,
       });
+    }
+    if (input.search) {
+      qb.andWhere(
+        `EXISTS (
+          SELECT 1
+          FROM receivables r
+          LEFT JOIN invoices i
+            ON i.id::text = r."invoiceId"
+            AND i."organizationId" = r."organizationId"
+          LEFT JOIN customers c
+            ON c.id::text = r."customerId"
+            AND c."organizationId" = r."organizationId"
+          WHERE r.id = e."receivableId"
+            AND r."organizationId" = e."organizationId"
+            AND (i."invoiceNumber" ILIKE :search OR c.name ILIKE :search)
+        )`,
+        { search: toLikePattern(input.search) },
+      );
     }
     if (input.status) {
       qb.andWhere('e.status = :status', { status: input.status });

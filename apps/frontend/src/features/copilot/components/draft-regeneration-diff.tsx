@@ -47,6 +47,8 @@ function renderParts(parts: DiffPart[], side: 'before' | 'after') {
                 : undefined
           }
         >
+          {part.removed && <span className="sr-only">đã xóa: </span>}
+          {part.added && <span className="sr-only">đã thêm: </span>}
           {part.value}
         </span>
       );

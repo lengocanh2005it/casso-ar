@@ -85,6 +85,24 @@ describe('TypeOrmReceivableBalanceHistoryQuery', () => {
     expect(sql).not.toContain('h."effectiveAt" <= $4');
   });
 
+  it('matches a business search term against invoice number and customer name', async () => {
+    const { queryService, queryMock } = buildQuery();
+
+    await queryService.list('org-1', { search: 'INV_1%' }, 2, 20);
+
+    const [sql, params] = queryMock.mock.calls[0] as unknown as [
+      string,
+      unknown[],
+    ];
+    // $7 is the escaped LIKE pattern; pagination shifted to $8/$9.
+    expect(params[6]).toBe('%INV\\_1\\%%');
+    expect(params[7]).toBe(20);
+    expect(params[8]).toBe(20);
+    expect(sql).toContain('i."invoiceNumber" ILIKE $7');
+    expect(sql).toContain('c.name ILIKE $7');
+    expect(sql).toContain('LIMIT $8 OFFSET $9');
+  });
+
   it('preserves an exact large list snapshot', async () => {
     const { queryService, queryMock } = buildQuery();
     queryMock

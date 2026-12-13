@@ -5,7 +5,7 @@ import { ThemeProvider } from '@/contexts/theme-context';
 import { LandingNavbar } from './landing-navbar';
 
 describe('LandingNavbar', () => {
-  it('keeps the desktop logo wordmark inline with its icon', () => {
+  it('keeps the logo wordmark visible at every width, mobile included', () => {
     render(
       <ThemeProvider>
         <MemoryRouter>
@@ -14,9 +14,9 @@ describe('LandingNavbar', () => {
       </ThemeProvider>,
     );
 
-    expect(screen.getByText('Casso AR').parentElement).toHaveClass(
-      'sm:inline-flex',
-    );
+    const wordmark = screen.getByText('Casso AR');
+    expect(wordmark.parentElement?.className).not.toMatch(/\bhidden\b/);
+    expect(wordmark.parentElement?.className).not.toMatch(/\bsm:hidden\b/);
   });
 
   it('uses the green wordmark in the desktop header', () => {

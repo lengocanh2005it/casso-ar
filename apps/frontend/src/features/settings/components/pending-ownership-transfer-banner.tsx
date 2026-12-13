@@ -30,6 +30,7 @@ export function PendingOwnershipTransferBanner({
       <div className="flex gap-2">
         <Button
           size="sm"
+          className="min-h-9"
           onClick={() => accept.mutate(request.id)}
           disabled={accept.isPending || decline.isPending}
         >
@@ -38,6 +39,7 @@ export function PendingOwnershipTransferBanner({
         <Button
           size="sm"
           variant="outline"
+          className="min-h-9"
           onClick={() => decline.mutate(request.id)}
           disabled={accept.isPending || decline.isPending}
         >

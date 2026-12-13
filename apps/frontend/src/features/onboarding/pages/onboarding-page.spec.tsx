@@ -137,7 +137,7 @@ describe('OnboardingPage', () => {
       bankingLinked: false,
     });
 
-    const input = screen.getByLabelText(/Casso Flow API Key/i);
+    const input = screen.getByLabelText(/mã kết nối Casso Flow/i);
     const previewBtn = screen.getByRole('button', { name: /xem tài khoản/i });
 
     fireEvent.change(input, { target: { value: 'test-casso-api-key' } });
@@ -186,7 +186,7 @@ describe('OnboardingPage', () => {
     });
     refreshUser.mockRejectedValueOnce(new Error('Profile refresh failed'));
 
-    fireEvent.change(screen.getByLabelText(/Casso Flow API Key/i), {
+    fireEvent.change(screen.getByLabelText(/mã kết nối Casso Flow/i), {
       target: { value: 'test-key' },
     });
     fireEvent.click(screen.getByRole('button', { name: /xem tài khoản/i }));

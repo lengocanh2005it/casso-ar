@@ -21,6 +21,7 @@ import type { IReminderExecutionRepository } from './reminder-execution-reposito
 
 export interface ListReminderExecutionsInput {
   receivableId?: string;
+  search?: string;
   status?: ReminderExecutionStatus;
   page: number;
   limit: number;
@@ -48,7 +49,10 @@ export class ListReminderExecutionsUseCase {
   async execute(
     input: ListReminderExecutionsInput,
   ): Promise<{ items: ReminderExecutionView[]; total: number }> {
-    const result = await this.executionRepo.findPage(input);
+    const result = await this.executionRepo.findPage({
+      ...input,
+      search: input.search?.trim() || undefined,
+    });
     if (result.items.length === 0) return { items: [], total: result.total };
     const receivables = await this.receivableRepo.findByIds([
       ...new Set(result.items.map((execution) => execution.receivableId)),

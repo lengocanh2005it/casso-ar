@@ -77,7 +77,7 @@ describe('AdminDashboardPage', () => {
     renderPage();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /không thể tải dữ liệu usage/i,
+      /không thể tải dữ liệu sử dụng AI/i,
     );
     expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
   });

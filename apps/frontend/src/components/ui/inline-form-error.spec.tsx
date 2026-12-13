@@ -12,7 +12,9 @@ describe('InlineFormError', () => {
     render(<InlineFormError message="Email hoặc mật khẩu không đúng." />);
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Email hoặc mật khẩu không đúng.');
-    expect(alert).toHaveAttribute('aria-live', 'polite');
+    // role="alert" is implicitly assertive; an explicit polite live
+    // region would conflict with it.
+    expect(alert).not.toHaveAttribute('aria-live');
     expect(alert).toHaveFocus();
   });
 });

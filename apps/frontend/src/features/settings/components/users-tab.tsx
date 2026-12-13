@@ -409,6 +409,12 @@ export function UsersTab() {
                 spellCheck={false}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    submit();
+                  }
+                }}
                 placeholder="email@example.com"
               />
             </label>
@@ -453,6 +459,7 @@ export function UsersTab() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="min-h-9"
                   onClick={() => setTransferDialogOpen(true)}
                 >
                   Chuyển quyền sở hữu

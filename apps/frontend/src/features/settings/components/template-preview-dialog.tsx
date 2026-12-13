@@ -40,7 +40,7 @@ export function TemplatePreviewDialog({
           </p>
         )}
         {preview.isError && (
-          <p role="alert" aria-live="polite" className="text-destructive">
+          <p role="alert" className="text-destructive">
             Không thể xem trước mẫu email.
           </p>
         )}

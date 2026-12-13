@@ -260,7 +260,7 @@ export function AdminOrganizationsPage() {
                       </TruncatedText>
                       <Link
                         to={`/admin/organizations/${org.id}/members`}
-                        className="inline-flex min-h-6 items-center rounded-md text-sm font-medium text-primary pointer-hover:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex min-h-6 items-center rounded-md text-sm font-medium text-primary pointer-hover:hover:underline max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         Thành viên
                       </Link>
@@ -432,7 +432,7 @@ export function AdminOrganizationsPage() {
         </div>
       )}
       {actionError && (
-        <p role="alert" aria-live="polite" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {actionError}
         </p>
       )}

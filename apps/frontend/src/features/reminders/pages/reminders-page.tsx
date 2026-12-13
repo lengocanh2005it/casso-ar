@@ -21,6 +21,7 @@ export function RemindersPage() {
   const { user } = useAuth();
   const { searchParams, setParam } = useUrlQueryParams();
   const receivableId = searchParams.get('receivableId') ?? '';
+  const search = searchParams.get('search') ?? '';
   const [editingPolicy, setEditingPolicy] = useState<ReminderPolicy | null>(
     null,
   );
@@ -34,6 +35,7 @@ export function RemindersPage() {
   } = useReminderPolicies();
   const executionsQuery = useReminderExecutions({
     receivableId: receivableId.trim() || undefined,
+    search: search.trim() || undefined,
     page: 1,
     limit: 20,
   });
@@ -103,15 +105,14 @@ export function RemindersPage() {
         <div className="space-y-3">
           <div className="rounded-lg border bg-muted/20 p-3">
             <Input
-              name="receivableId"
+              name="search"
               autoComplete="off"
-              aria-label="Lọc theo khoản phải thu"
-              placeholder="Lọc theo khoản phải thu…"
-              value={receivableId}
+              aria-label="Tìm theo số hóa đơn hoặc khách hàng"
+              placeholder="Tìm hóa đơn/khách…"
+              value={search}
               onChange={(event) =>
-                setParam('receivableId', event.target.value, { replace: true })
+                setParam('search', event.target.value, { replace: true })
               }
-              className="max-w-sm"
             />
           </div>
           {executionsQuery.isPending && (

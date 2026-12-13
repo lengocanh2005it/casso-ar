@@ -5,11 +5,14 @@ import {
   IsEnum,
   IsInt,
   IsOptional,
+  IsString,
   IsUUID,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
+import { MAX_SEARCH_LENGTH } from '../../../../common/validation/search-length';
 import { BalanceHistoryChangeSource } from '../../domain/balance-history-change-source';
 
 const LOCAL_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,6 +27,17 @@ export class ReceivableBalanceHistoryQueryDto {
   @IsOptional()
   @IsUUID()
   receivableId?: string;
+
+  @ApiProperty({
+    required: false,
+    type: String,
+    description:
+      'Search by invoice number or customer name (case-insensitive substring)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_SEARCH_LENGTH)
+  search?: string;
 
   @ApiProperty({
     required: false,
