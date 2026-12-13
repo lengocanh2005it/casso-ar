@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { formatInTimeZone } from 'date-fns-tz';
+import type { FindOptionsSelect, FindOptionsWhere, Repository } from 'typeorm';
 import { DataSource } from 'typeorm';
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
+import { BaseRepository } from '../../../common/tenancy/base.repository';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import type { WeeklyCollectionPeriod } from '../application/weekly-collection-report-period';
 import type {
@@ -16,6 +18,8 @@ import {
   WeeklyCollectionReport,
 } from '../domain/weekly-collection-report';
 import { WeeklyCollectionReportSettings } from '../domain/weekly-collection-report-settings';
+import { WeeklyCollectionReportOrmEntity } from './weekly-collection-report.orm-entity';
+import { WeeklyCollectionReportSettingsOrmEntity } from './weekly-collection-report-settings.orm-entity';
 
 interface MetricsRow {
   copilotTurnCount: string;
@@ -32,13 +36,6 @@ interface TopOverdueRow {
   invoiceNumber: string | null;
   remainingAmount: string;
   dueDate: string;
-}
-
-interface SettingsRow {
-  organizationId: string;
-  enabled: boolean;
-  inAppEnabled: boolean;
-  emailEnabled: boolean;
 }
 
 interface ReportRow {
@@ -149,14 +146,38 @@ function toDomain(row: ReportRow): WeeklyCollectionReport {
   });
 }
 
+const REPORT_SELECT = {
+  id: true,
+  organizationId: true,
+  weekStart: true,
+  weekEnd: true,
+  periodFrom: true,
+  periodToExclusive: true,
+  copilotTurnCount: true,
+  draftsCreated: true,
+  draftsSent: true,
+  collectedAmount: true,
+  outstandingAmount: true,
+  topOverdue: true,
+  exceptionQueueCount: true,
+  createdAt: true,
+} satisfies FindOptionsSelect<WeeklyCollectionReportOrmEntity>;
+
 @Injectable()
 export class TypeOrmWeeklyCollectionReportRepository
+  extends BaseRepository<WeeklyCollectionReportOrmEntity>
   implements IWeeklyCollectionReportRepository
 {
   constructor(
+    @InjectRepository(WeeklyCollectionReportOrmEntity)
+    reportRepo: Repository<WeeklyCollectionReportOrmEntity>,
+    @InjectRepository(WeeklyCollectionReportSettingsOrmEntity)
+    private readonly settingsRepo: Repository<WeeklyCollectionReportSettingsOrmEntity>,
     @InjectDataSource() private readonly dataSource: DataSource,
-    private readonly tenantContext: TenantContextService,
-  ) {}
+    tenantContext: TenantContextService,
+  ) {
+    super(reportRepo, tenantContext);
+  }
 
   async collectMetrics(
     organizationId: string,
@@ -210,29 +231,49 @@ export class TypeOrmWeeklyCollectionReportRepository
     organizationId: string,
   ): Promise<WeeklyCollectionReportSettings | null> {
     this.assertTenant(organizationId);
-    const [row] = await this.dataSource.query<SettingsRow[]>(
-      `
-        SELECT "organizationId", enabled, "inAppEnabled", "emailEnabled"
-        FROM weekly_collection_report_settings
-        WHERE "organizationId" = $1
-      `,
-      [organizationId],
-    );
+    const row = await this.settingsRepo.findOne({
+      select: {
+        organizationId: true,
+        enabled: true,
+        inAppEnabled: true,
+        emailEnabled: true,
+        version: true,
+      },
+      where: { organizationId },
+    });
     return row ? new WeeklyCollectionReportSettings(row) : null;
   }
 
   async saveSettings(settings: WeeklyCollectionReportSettings): Promise<void> {
     this.assertTenant(settings.organizationId);
     await this.dataSource.transaction(async (manager) => {
-      await manager.query(
+      const updatedRows: Array<{ version: number }> = await manager.query(
+        `
+          UPDATE weekly_collection_report_settings
+          SET enabled = $2,
+            "inAppEnabled" = $3,
+            "emailEnabled" = $4,
+            version = version + 1
+          WHERE "organizationId" = $1 AND version = $5
+          RETURNING version
+        `,
+        [
+          settings.organizationId,
+          settings.enabled,
+          settings.inAppEnabled,
+          settings.emailEnabled,
+          settings.version,
+        ],
+      );
+      if (updatedRows.length > 0) return;
+
+      const insertedRows: Array<{ version: number }> = await manager.query(
         `
           INSERT INTO weekly_collection_report_settings
-            ("organizationId", enabled, "inAppEnabled", "emailEnabled")
-          VALUES ($1, $2, $3, $4)
-          ON CONFLICT ("organizationId") DO UPDATE SET
-            enabled = EXCLUDED.enabled,
-            "inAppEnabled" = EXCLUDED."inAppEnabled",
-            "emailEnabled" = EXCLUDED."emailEnabled"
+            ("organizationId", enabled, "inAppEnabled", "emailEnabled", version)
+          VALUES ($1, $2, $3, $4, 1)
+          ON CONFLICT ("organizationId") DO NOTHING
+          RETURNING version
         `,
         [
           settings.organizationId,
@@ -241,6 +282,12 @@ export class TypeOrmWeeklyCollectionReportRepository
           settings.emailEnabled,
         ],
       );
+      if (insertedRows.length === 0) {
+        throw new AppError(
+          ErrorCode.OPTIMISTIC_LOCK_CONFLICT,
+          'Cài đặt báo cáo đã thay đổi, vui lòng tải lại.',
+        );
+      }
     });
   }
 
@@ -285,19 +332,21 @@ export class TypeOrmWeeklyCollectionReportRepository
     organizationId: string,
   ): Promise<WeeklyCollectionReport | null> {
     this.assertTenant(organizationId);
-    const [row] = await this.dataSource.query<ReportRow[]>(
-      `
-        SELECT id, "organizationId", "weekStart", "weekEnd", "periodFrom",
-          "periodToExclusive", "copilotTurnCount", "draftsCreated",
-          "draftsSent", "collectedAmount"::text AS "collectedAmount",
-          "outstandingAmount"::text AS "outstandingAmount", "topOverdue",
-          "exceptionQueueCount", "createdAt"
-        FROM weekly_collection_reports
-        WHERE id = $1 AND "organizationId" = $2
-      `,
-      [id, organizationId],
+    const row = await this.scopedFindOne(
+      { id } as FindOptionsWhere<WeeklyCollectionReportOrmEntity>,
+      REPORT_SELECT,
     );
-    return row ? toDomain(row) : null;
+    return row
+      ? toDomain({
+          ...row,
+          copilotTurnCount: row.copilotTurnCount,
+          draftsCreated: row.draftsCreated,
+          draftsSent: row.draftsSent,
+          collectedAmount: String(row.collectedAmount),
+          outstandingAmount: String(row.outstandingAmount),
+          exceptionQueueCount: row.exceptionQueueCount,
+        })
+      : null;
   }
 
   async findByWeekStart(
@@ -305,19 +354,21 @@ export class TypeOrmWeeklyCollectionReportRepository
     weekStart: string,
   ): Promise<WeeklyCollectionReport | null> {
     this.assertTenant(organizationId);
-    const [row] = await this.dataSource.query<ReportRow[]>(
-      `
-        SELECT id, "organizationId", "weekStart", "weekEnd", "periodFrom",
-          "periodToExclusive", "copilotTurnCount", "draftsCreated",
-          "draftsSent", "collectedAmount"::text AS "collectedAmount",
-          "outstandingAmount"::text AS "outstandingAmount", "topOverdue",
-          "exceptionQueueCount", "createdAt"
-        FROM weekly_collection_reports
-        WHERE "organizationId" = $1 AND "weekStart" = $2
-      `,
-      [organizationId, weekStart],
+    const row = await this.scopedFindOne(
+      { weekStart } as FindOptionsWhere<WeeklyCollectionReportOrmEntity>,
+      REPORT_SELECT,
     );
-    return row ? toDomain(row) : null;
+    return row
+      ? toDomain({
+          ...row,
+          copilotTurnCount: row.copilotTurnCount,
+          draftsCreated: row.draftsCreated,
+          draftsSent: row.draftsSent,
+          collectedAmount: String(row.collectedAmount),
+          outstandingAmount: String(row.outstandingAmount),
+          exceptionQueueCount: row.exceptionQueueCount,
+        })
+      : null;
   }
 
   private assertTenant(organizationId: string): void {

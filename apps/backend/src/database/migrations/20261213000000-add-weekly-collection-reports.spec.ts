@@ -16,6 +16,7 @@ describe('AddWeeklyCollectionReports20261213000000', () => {
     expect(sql).toContain('"collectedAmount" bigint NOT NULL');
     expect(sql).toContain('"outstandingAmount" bigint NOT NULL');
     expect(sql).toContain('"topOverdue" jsonb NOT NULL');
+    expect(sql).toContain('"version" integer NOT NULL DEFAULT 1');
   });
 
   it('drops both tables on rollback', async () => {

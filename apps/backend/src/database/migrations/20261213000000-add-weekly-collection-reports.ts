@@ -39,6 +39,7 @@ export class AddWeeklyCollectionReports20261213000000
         "enabled" boolean NOT NULL DEFAULT false,
         "inAppEnabled" boolean NOT NULL DEFAULT true,
         "emailEnabled" boolean NOT NULL DEFAULT false,
+        "version" integer NOT NULL DEFAULT 1,
         CONSTRAINT "PK_weekly_collection_report_settings" PRIMARY KEY ("id")
       )
     `);

@@ -41,10 +41,21 @@ describe('WeeklyCollectionReportsController', () => {
         }),
       ),
     };
+    const idempotency = {
+      execute: jest.fn(
+        async (
+          _endpoint: string,
+          _key: string | undefined,
+          _input: unknown,
+          operation: () => Promise<unknown>,
+        ) => operation(),
+      ),
+    };
     const controller = new WeeklyCollectionReportsController(
       settingsUseCase as never,
       updateUseCase as never,
       reportUseCase as never,
+      idempotency as never,
     );
 
     await expect(controller.getSettings()).resolves.toEqual({
@@ -53,7 +64,7 @@ describe('WeeklyCollectionReportsController', () => {
       emailEnabled: false,
     });
     await expect(
-      controller.updateSettings({
+      controller.updateSettings('idempotency-key-1', {
         enabled: true,
         inAppEnabled: true,
         emailEnabled: false,
@@ -72,6 +83,12 @@ describe('WeeklyCollectionReportsController', () => {
       inAppEnabled: true,
       emailEnabled: false,
     });
+    expect(idempotency.execute).toHaveBeenCalledWith(
+      'PATCH /weekly-collection-reports/settings',
+      'idempotency-key-1',
+      expect.objectContaining({ enabled: true }),
+      expect.any(Function),
+    );
   });
 
   it('declares JWT and permission guards and permission metadata', () => {

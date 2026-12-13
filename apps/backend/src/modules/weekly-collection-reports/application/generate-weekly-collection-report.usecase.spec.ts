@@ -71,6 +71,31 @@ describe('GenerateWeeklyCollectionReportUseCase', () => {
     expect(emailQueue.add).not.toHaveBeenCalled();
   });
 
+  it('preserves a week with no data as zero metrics and an empty overdue list', async () => {
+    const { useCase, reportRepo } = buildDeps();
+    reportRepo.collectMetrics.mockResolvedValue({
+      copilotTurnCount: 0,
+      draftsCreated: 0,
+      draftsSent: 0,
+      collectedAmount: '0',
+      outstandingAmount: '0',
+      topOverdue: [],
+      exceptionQueueCount: 0,
+    });
+
+    const report = await useCase.generate(new Date('2026-12-14T01:00:00.000Z'));
+
+    expect(report).toMatchObject({
+      copilotTurnCount: 0,
+      draftsCreated: 0,
+      draftsSent: 0,
+      collectedAmount: '0',
+      outstandingAmount: '0',
+      topOverdue: [],
+      exceptionQueueCount: 0,
+    });
+  });
+
   it('delivers an enabled report to active recipients through both channels', async () => {
     const { useCase, reportRepo, createAlert, emailQueue } = buildDeps();
     reportRepo.findSettings.mockResolvedValue(

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { IdempotencyModule } from '../../common/idempotency/idempotency.module';
 import { AlertsModule } from '../alerts/alerts.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
@@ -21,6 +22,7 @@ import { WeeklyCollectionReportsController } from './presentation/weekly-collect
       WeeklyCollectionReportOrmEntity,
       WeeklyCollectionReportSettingsOrmEntity,
     ]),
+    IdempotencyModule,
     AlertsModule,
     NotificationsModule,
     OrganizationsModule,

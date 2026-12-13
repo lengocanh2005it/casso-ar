@@ -1,4 +1,10 @@
-import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+  VersionColumn,
+} from 'typeorm';
 
 @Entity({ name: 'weekly_collection_report_settings' })
 @Index(
@@ -23,4 +29,7 @@ export class WeeklyCollectionReportSettingsOrmEntity {
 
   @Column('boolean', { default: false })
   emailEnabled: boolean;
+
+  @VersionColumn()
+  version: number;
 }

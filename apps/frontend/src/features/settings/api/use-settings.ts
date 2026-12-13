@@ -98,10 +98,11 @@ export function useDeleteSmtpConfig() {
 }
 
 export function useWeeklyCollectionReportSettings(enabled = true) {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: WEEKLY_COLLECTION_REPORT_SETTINGS_KEY,
+    queryKey: [...WEEKLY_COLLECTION_REPORT_SETTINGS_KEY, user?.organizationId],
     queryFn: fetchWeeklyCollectionReportSettings,
-    enabled,
+    enabled: enabled && Boolean(user?.organizationId),
   });
 }
 

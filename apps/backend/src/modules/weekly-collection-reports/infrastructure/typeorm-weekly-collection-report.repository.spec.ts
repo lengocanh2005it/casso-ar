@@ -24,7 +24,11 @@ describe('TypeOrmWeeklyCollectionReportRepository', () => {
     const tenantContext = {
       getOrganizationId: jest.fn(() => 'org-1'),
     } as unknown as TenantContextService;
+    const reportOrmRepo = { findOne: jest.fn() };
+    const settingsOrmRepo = { findOne: jest.fn().mockResolvedValue(null) };
     const repository = new TypeOrmWeeklyCollectionReportRepository(
+      reportOrmRepo as never,
+      settingsOrmRepo as never,
       { query, transaction } as never,
       tenantContext,
     );
@@ -89,7 +93,10 @@ describe('TypeOrmWeeklyCollectionReportRepository', () => {
   });
 
   it('returns null for missing settings and writes settings in a transaction', async () => {
-    const { repository, query, transaction } = buildRepository([[], []]);
+    const { repository, query, transaction } = buildRepository([
+      [],
+      [{ version: 1 }],
+    ]);
 
     await expect(repository.findSettings('org-1')).resolves.toBeNull();
     await repository.saveSettings(

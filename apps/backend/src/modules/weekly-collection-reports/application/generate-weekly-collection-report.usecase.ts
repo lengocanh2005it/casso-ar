@@ -126,6 +126,7 @@ export class GenerateWeeklyCollectionReportUseCase {
         message: 'Weekly collection report alert delivery failed',
         organizationId: input.organizationId,
         userId: input.userId,
+        requestId: `weekly-collection-report:${input.entityId}`,
         error: error instanceof Error ? error.message : String(error),
       });
     }
@@ -157,6 +158,8 @@ export class GenerateWeeklyCollectionReportUseCase {
       this.logger.error({
         message: 'Weekly collection report email enqueue failed',
         organizationId: report.organizationId,
+        userId: 'system',
+        requestId: `weekly-collection-report:${report.id}`,
         reportId: report.id,
         to,
         error: error instanceof Error ? error.message : String(error),

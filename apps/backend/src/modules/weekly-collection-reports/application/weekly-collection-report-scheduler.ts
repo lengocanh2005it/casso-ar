@@ -33,6 +33,8 @@ export class WeeklyCollectionReportScheduler {
         this.logger.error({
           message: 'Failed to generate weekly collection report',
           organizationId,
+          userId: 'system',
+          requestId: `weekly-collection-report-scan:${now.toISOString()}`,
           error: error instanceof Error ? error.message : String(error),
         });
       }
