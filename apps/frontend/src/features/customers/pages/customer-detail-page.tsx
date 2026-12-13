@@ -115,7 +115,7 @@ export function CustomerDetailPage() {
                 {creditsQuery.data.items.map((payment) => (
                   <li
                     key={payment.paymentId}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-2"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
                   >
                     <div className="min-w-0">
                       <TruncatedText

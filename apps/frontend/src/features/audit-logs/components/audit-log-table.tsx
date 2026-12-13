@@ -253,7 +253,7 @@ export function AuditLogTable({ items, members }: AuditLogTableProps) {
 
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
-      <Table className="block lg:table">
+      <Table className="block lg:table lg:table-gutter">
         <TableHeader className="hidden lg:table-header-group">
           <TableRow>
             <TableHead>Thời điểm</TableHead>
@@ -268,7 +268,7 @@ export function AuditLogTable({ items, members }: AuditLogTableProps) {
         <TableBody className="block lg:table-row-group">
           {items.map((item) => (
             <Fragment key={item.id}>
-              <TableRow className="grid grid-cols-1 gap-y-2 px-3 py-3 lg:table-row lg:px-0 lg:py-0">
+              <TableRow className="grid grid-cols-2 gap-x-4 gap-y-2 px-3 py-3 lg:table-row lg:px-0 lg:py-0">
                 <TableCell className="flex min-w-0 flex-col gap-1 px-0 py-1 lg:table-cell lg:px-2 lg:py-2">
                   <span className="text-xs font-normal text-muted-foreground lg:hidden">
                     Thời điểm
@@ -323,7 +323,7 @@ export function AuditLogTable({ items, members }: AuditLogTableProps) {
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="flex items-center justify-between px-0 pt-1 pb-0 lg:table-cell lg:px-2 lg:py-2">
+                <TableCell className="col-span-2 flex items-center justify-between px-0 pt-1 pb-0 lg:table-cell lg:px-2 lg:py-2">
                   <span className="text-xs font-normal text-muted-foreground lg:hidden">
                     Thao tác
                   </span>

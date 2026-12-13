@@ -32,7 +32,7 @@ describe('ExceptionsPage', () => {
     );
 
     fireEvent.change(
-      await screen.findByPlaceholderText('Tìm tên, số tài khoản, nội dung…'),
+      await screen.findByPlaceholderText('Tên, tài khoản, nội dung…'),
       { target: { value: 'nguyen van a' } },
     );
 
@@ -339,10 +339,9 @@ describe('ExceptionsPage', () => {
       await screen.findByText('Không tìm thấy giao dịch phù hợp.'),
     ).toBeInTheDocument();
 
-    fireEvent.change(
-      screen.getByPlaceholderText('Tìm tên, số tài khoản, nội dung…'),
-      { target: { value: '' } },
-    );
+    fireEvent.change(screen.getByPlaceholderText('Tên, tài khoản, nội dung…'), {
+      target: { value: '' },
+    });
 
     await waitFor(() => expect(apiRequest).toHaveBeenCalledTimes(2));
     expect(

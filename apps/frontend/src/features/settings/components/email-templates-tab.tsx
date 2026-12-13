@@ -145,7 +145,7 @@ export function EmailTemplatesTab() {
                       <span className="mb-1 block text-xs font-normal text-muted-foreground xl:hidden">
                         Thao tác
                       </span>
-                      <div className="flex flex-wrap justify-end gap-2 max-xl:[&>*]:flex-1 xl:flex-nowrap">
+                      <div className="flex flex-wrap justify-end gap-2 max-xl:[&>*]:flex-auto xl:flex-nowrap">
                         <Button
                           variant="outline"
                           size="sm"

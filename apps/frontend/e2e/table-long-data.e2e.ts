@@ -624,3 +624,757 @@ test('the summary cards fill their rows without the reconciliation card', async 
     },
   );
 });
+
+/**
+ * Smallest gap between any text inside `boxes` and the left or right inner edge
+ * of its box. Negative means the text spills out.
+ */
+async function textInset(boxes: Locator): Promise<number> {
+  return boxes.evaluateAll((elements) => {
+    let smallest = Number.POSITIVE_INFINITY;
+    const range = document.createRange();
+    for (const element of elements) {
+      const style = getComputedStyle(element);
+      const outer = element.getBoundingClientRect();
+      if (outer.width === 0) continue;
+      const left = outer.left + Number.parseFloat(style.borderLeftWidth);
+      const right = outer.right - Number.parseFloat(style.borderRightWidth);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const parent = node.parentElement;
+        if (!node.textContent?.trim() || !parent) continue;
+        if (parent.closest('.sr-only') || !parent.checkVisibility()) continue;
+        const clipped = getComputedStyle(parent).overflowX !== 'visible';
+        const limit = clipped
+          ? parent.getBoundingClientRect().right
+          : Number.POSITIVE_INFINITY;
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          if (rect.width < 2) continue;
+          smallest = Math.min(
+            smallest,
+            rect.left - left,
+            right - Math.min(rect.right, limit),
+          );
+        }
+      }
+    }
+    return Math.round(smallest);
+  });
+}
+
+async function expectInset(boxes: Locator, atLeast: number, where: string) {
+  await expect(boxes.first()).toBeVisible();
+  await expect
+    .poll(() => textInset(boxes), { message: `text crowds ${where}` })
+    .toBeGreaterThanOrEqual(atLeast);
+}
+
+const settingsExtras: typeof appRoutes = {
+  'v1/plans': { body: [] },
+  'v1/payos/payment-history': {
+    body: page(
+      list((id) => ({
+        paymentKind: 'PERIOD_CHARGE',
+        orderCode: `17280000000${id}123456`,
+        planId: 'ENTERPRISE',
+        receivedAmount: AMOUNT,
+        initialOutcome: 'ACCEPTED',
+        provenance: 'PAYOS_WEBHOOK',
+        confirmedAt: DATE,
+      })),
+    ),
+  },
+  'v1/webhooks/inbox': {
+    body: page(
+      list((id) => ({
+        id: `webhook-${id}`,
+        bankConnectionId: `connection-${id}`,
+        providerTransactionId: INVOICE,
+        rawPayload: { id },
+        receivedAt: DATE,
+        status: 'FAILED',
+        processedAt: null,
+        errorMessage: SUBJECT,
+        retryCount: 2,
+      })),
+    ),
+  },
+};
+
+/** The box a table sits flush inside: its own parent. */
+const TABLE_CARD = 'main div:has(> [data-slot="table-container"])';
+
+test('table text keeps off the edge of the card around it', async ({
+  page: target,
+}, info) => {
+  const cards: Array<[string, () => Promise<void>]> = [
+    [
+      'balance history',
+      () => openApp(target, '/receivable-balance-history', 'tbody tr'),
+    ],
+    [
+      'incoming transactions',
+      () =>
+        openApp(
+          target,
+          '/settings?tab=webhook-inbox',
+          'tbody tr',
+          settingsExtras,
+        ),
+    ],
+    [
+      'organizations',
+      () => openAdmin(target, '/admin/organizations', 'tbody tr'),
+    ],
+    ['AI usage', () => openAdmin(target, '/admin/ai-usage', 'tbody tr')],
+  ];
+  for (const [name, open] of cards) {
+    await open();
+    await atEachWidth(
+      target,
+      info.project.name,
+      [1024, 1280],
+      async (width) => {
+        await expectInset(
+          target.locator(TABLE_CARD),
+          12,
+          `the ${name} card at ${width}px`,
+        );
+        await assertNoHorizontalScroll(target);
+      },
+    );
+  }
+});
+
+test('table header and footer bands pad their text', async ({
+  page: target,
+}) => {
+  await openApp(target, '/reports', 'main tfoot', {});
+  await expectInset(target.locator('main tfoot'), 8, 'the aging total band');
+
+  await openApp(
+    target,
+    '/settings?tab=billing',
+    'main thead th',
+    settingsExtras,
+  );
+  await expectInset(
+    target.locator('main thead'),
+    8,
+    'the payment history header band',
+  );
+});
+
+test('buttons keep their label off their own border on a 320px phone', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'phone', 'one narrow run is enough');
+  await target.setViewportSize({ width: 320, height: 720 });
+
+  await openApp(target, '/settings?tab=templates', 'tbody button');
+  await expectInset(target.locator('main tbody button'), 8, 'template actions');
+
+  await openApp(target, '/settings?tab=users', 'tbody tr');
+  await expectInset(
+    target.getByRole('button', { name: 'Chuyển quyền sở hữu' }),
+    8,
+    'the ownership transfer button',
+  );
+
+  const conversationId = '00000000-0000-4000-8000-000000000001';
+  await target.addInitScript((id) => {
+    crypto.randomUUID = () => id as ReturnType<typeof crypto.randomUUID>;
+  }, conversationId);
+  await openApp(target, '/copilot', 'main h1', {
+    [`v1/copilot/conversations/${conversationId}/messages`]: {
+      body: { items: [] },
+    },
+    'v1/copilot/usage': {
+      body: {
+        turnsUsed: 2,
+        turnsLimit: 50,
+        periodStart: DATE,
+        periodEnd: DATE,
+      },
+    },
+    'v1/copilot/conversations': { body: { items: [], total: 0 } },
+    'v1/copilot/drafts': { body: { items: [], total: 0 } },
+  });
+  await expectInset(
+    target.getByRole('button', { name: 'Soạn nhắc thanh toán' }),
+    8,
+    'the Copilot reminder button',
+  );
+});
+
+test('landing showcase tabs keep their label off the pill edge', async ({
+  page: target,
+}, info) => {
+  test.skip(!info.project.name.startsWith('phone'), 'phones only');
+  // A signed-in visitor is redirected away from the landing page.
+  await stubApi(target, {
+    routes: {
+      'v1/auth/refresh': { status: 401, body: {} },
+      'v1/plans': { body: [] },
+    },
+  });
+  for (const width of [320, 390]) {
+    await target.setViewportSize({ width, height: 800 });
+    await openRoute(target, '/', '[role="tab"]');
+    await expectInset(
+      target.getByRole('tab'),
+      8,
+      `a showcase tab at ${width}px`,
+    );
+    await assertNoHorizontalScroll(target);
+  }
+});
+
+test('customer payment credit rows pad their text', async ({
+  page: target,
+}) => {
+  await openApp(target, '/customers/customer-1', 'main li', {
+    'v1/customers/customer-1': {
+      body: {
+        id: 'customer-1',
+        name: COMPANY,
+        taxCode: '0312345678-001',
+        email: EMAIL,
+        phone: '0901234567',
+        defaultPaymentTermDays: 30,
+        creditLimit: AMOUNT,
+        priority: 1,
+        createdAt: DATE,
+      },
+    },
+    'v1/customers/customer-1/credits': {
+      body: {
+        customerId: 'customer-1',
+        totalAvailableAmount: AMOUNT,
+        items: [
+          {
+            paymentId: 'payment-1',
+            totalAmount: AMOUNT,
+            allocatedAmount: 0,
+            unallocatedAmount: AMOUNT,
+            payerName: COMPANY,
+            receivedAt: DATE,
+          },
+        ],
+      },
+    },
+    'v1/customers/customer-1/timeline': { body: page([]) },
+    'v1/customers/customer-1/bank-accounts': { body: { items: [], total: 0 } },
+  });
+  await expectInset(
+    target.locator('main li.rounded-md.border'),
+    12,
+    'a credit row',
+  );
+});
+
+test('dialog text keeps off its box on a 320px phone', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'phone', 'one narrow run is enough');
+  await target.setViewportSize({ width: 320, height: 720 });
+
+  await openApp(target, '/receivables/receivable-1', 'main h1');
+  await target.getByRole('button', { name: 'Đóng tranh chấp' }).click();
+  await expectInset(
+    target.getByRole('button', { name: 'Xác nhận đóng tranh chấp' }),
+    8,
+    'the close-dispute confirm button',
+  );
+
+  await openApp(target, '/settings?tab=templates', 'tbody tr');
+  await target.getByRole('button', { name: 'Tạo mẫu email' }).click();
+  await expectInset(
+    target.locator('[role="dialog"] div:has(> div > [contenteditable])'),
+    8,
+    'the email editor placeholder',
+  );
+});
+
+/** Widest hole left at the right end of any row of `grid`'s children. */
+async function widestHole(grid: Locator): Promise<number> {
+  return grid.evaluate((element) => {
+    const rows = new Map<number, number>();
+    for (const child of element.children) {
+      const box = child.getBoundingClientRect();
+      if (box.height === 0) continue;
+      const top = Math.round(box.top);
+      rows.set(top, Math.max(rows.get(top) ?? 0, box.right));
+    }
+    const { right } = element.getBoundingClientRect();
+    return Math.round(
+      Math.max(...[...rows.values()].map((end) => right - end)),
+    );
+  });
+}
+
+const plans = [
+  ['FREE', 0],
+  ['STARTER', 1_990_000],
+  ['BUSINESS', 3_980_000],
+  ['ENTERPRISE', 5_970_000],
+].map(([planId, priceVnd]) => ({
+  planId,
+  priceVnd,
+  receivableMonthlyLimit: 100_000,
+  bankConnectionLimit: 100,
+  copilotChatMonthlyLimit: 10_000,
+}));
+
+const connection = (id: number, status: string) => ({
+  id: `connection-${id}`,
+  cassoFlowAuthorizationId: 'authorization-1',
+  accountNumber: '9704220012345678901',
+  bankName: 'Vietcombank',
+  accountHolderName: COMPANY,
+  status,
+  connectedAt: DATE,
+  lastSyncAt: DATE,
+  createdAt: DATE,
+});
+
+const auditExtras: typeof appRoutes = {
+  'v1/audit-logs': {
+    body: page(
+      list((id) => ({
+        id: `audit-${id}`,
+        userId: 'member-2',
+        actionType: 'RECEIVABLE_CREATED',
+        entityType: 'Receivable',
+        entityId: `receivable-${id}`,
+        beforeState: null,
+        afterState: null,
+        ipAddress: null,
+        createdAt: DATE,
+        display: {
+          entityLabel: INVOICE,
+          customerNames: {},
+          invoiceNumbers: {},
+        },
+      })),
+    ),
+  },
+};
+
+/** How many distinct visual lines of cells each table row lays out. */
+const cellLines = (rows: Locator) =>
+  rows.evaluateAll((elements) =>
+    elements.map(
+      (row) =>
+        new Set(
+          [...row.children]
+            .map((cell) => cell.getBoundingClientRect())
+            .filter((box) => box.height > 0)
+            .map((box) => Math.round(box.top)),
+        ).size,
+    ),
+  );
+
+for (const path of ['/dashboard', '/reports'] as const) {
+  test(`${path} headline cards leave no hole in a row`, async ({
+    page: target,
+  }, info) => {
+    await openApp(target, path, 'main h1', {
+      'v1/reports/dashboard-summary': {
+        body: {
+          totalOutstanding: String(AMOUNT),
+          totalOverdue: String(AMOUNT),
+          overdueRate: 1,
+          cashForecast: {
+            forecast7d: String(AMOUNT),
+            forecast14d: String(AMOUNT),
+            forecast30d: String(AMOUNT),
+          },
+          topOverdueCustomers: [],
+          autoMatchRate: 0.99,
+          manualHandlingRate: 0.01,
+          reminderEffectiveness: 0.5,
+        },
+      },
+    });
+    const grids = target.locator(
+      'main div.grid:has(> [data-slot="card"] + [data-slot="card"])',
+    );
+    await atEachWidth(
+      target,
+      info.project.name,
+      [768, 900, 1024, 1280],
+      async (width) => {
+        await expect(grids.first()).toBeVisible();
+        for (const grid of await grids.all()) {
+          await expect
+            .poll(() => widestHole(grid), {
+              message: `a card row has a hole at ${width}px`,
+            })
+            .toBeLessThanOrEqual(2);
+        }
+      },
+    );
+  });
+}
+
+test('SMTP sender details stay inside their card', async ({ page: target }) => {
+  await openApp(target, '/settings?tab=smtp', 'main [data-slot="card"]', {
+    'v1/smtp-config': {
+      body: {
+        host: 'smtp-relay.noi-bo.nongsanthucphamsachdongbang.com.vn',
+        port: 587,
+        username: EMAIL,
+        fromAddress: EMAIL,
+        status: 'VERIFIED',
+      },
+    },
+  });
+  await expectInset(
+    target.locator('main [data-slot="card"]'),
+    12,
+    'the SMTP card',
+  );
+  await assertNoHorizontalScroll(target);
+});
+
+test('landing prices keep off the edge of their plan card', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'the four-column widths');
+  await stubApi(target, {
+    routes: {
+      'v1/auth/refresh': { status: 401, body: {} },
+      'v1/plans': { body: plans },
+    },
+  });
+  await openRoute(target, '/', '#bang-gia [data-slot="card"]');
+  await atEachWidth(target, info.project.name, [1024, 1280, 1440], (width) =>
+    expectInset(
+      target.locator('#bang-gia [data-slot="card"]'),
+      8,
+      `a plan card at ${width}px`,
+    ),
+  );
+});
+
+test('bank connection cards line their details up under the bank name', async ({
+  page: target,
+}, info) => {
+  await openApp(target, '/bank-connections', `${TABLES} tbody tr`, {
+    'v1/bank-connections': {
+      body: page([connection(1, 'ACTIVE'), connection(2, 'ERROR')]),
+    },
+  });
+  const rows = target.locator(`${TABLES} tbody tr`);
+  await atEachWidth(target, info.project.name, [768, 900], async (width) => {
+    if (width >= 1024) return;
+    await expect
+      .poll(
+        () =>
+          rows.evaluateAll((elements) =>
+            elements.map((row) => {
+              const left = (cell: Element) => {
+                const range = document.createRange();
+                range.selectNodeContents(cell.lastChild ?? cell);
+                return range.getBoundingClientRect().left;
+              };
+              const [name, account] = row.querySelectorAll('td');
+              return name && account
+                ? Math.round(left(account) - left(name))
+                : -999;
+            }),
+          ),
+        { message: `the account number drifts at ${width}px` },
+      )
+      .toEqual([0, 0]);
+    // A row with nothing to do must not keep an empty "actions" block.
+    await expect.poll(() => rows.nth(1).innerText()).not.toContain('Thao tác');
+  });
+});
+
+for (const [name, path, routes] of [
+  ['incoming transaction', '/settings?tab=webhook-inbox', settingsExtras],
+  ['audit log', '/settings?tab=audit-log', auditExtras],
+] as const) {
+  test(`${name} cards use both halves of the row`, async ({
+    page: target,
+  }, info) => {
+    await openApp(target, path, 'main tbody tr', routes);
+    await atEachWidth(target, info.project.name, [768, 900], async (width) => {
+      if (width >= 1024) return;
+      await expect
+        .poll(() => cellLines(target.locator('main tbody tr')), {
+          message: `cards are one tall column at ${width}px`,
+        })
+        .toEqual([3, 3, 3]);
+    });
+  });
+}
+
+test('a member card keeps the block switch beside the details', async ({
+  page: target,
+}, info) => {
+  await openAdmin(
+    target,
+    '/admin/organizations/org-1/members',
+    '[role="switch"]',
+  );
+  await atEachWidth(target, info.project.name, [768, 900], async (width) => {
+    if (width >= 1024) return;
+    await expect
+      .poll(
+        () =>
+          target
+            .locator('main tbody tr:has([role="switch"])')
+            .evaluateAll((rows) =>
+              rows.every((row) => {
+                const toggle = row.querySelector('[role="switch"]');
+                const role = row.children[2];
+                if (!toggle || !role) return false;
+                const box = toggle.getBoundingClientRect();
+                return (
+                  box.top < role.getBoundingClientRect().bottom &&
+                  row.getBoundingClientRect().right - box.right <= 24
+                );
+              }),
+            ),
+        { message: `the switch sits on its own line at ${width}px` },
+      )
+      .toBe(true);
+  });
+});
+
+test('the role picker shows the whole role name', async ({
+  page: target,
+}, info) => {
+  await openApp(target, '/settings?tab=users', 'main tbody tr');
+  const values = target.locator('main tbody [data-slot="select-value"]');
+  await atEachWidth(
+    target,
+    info.project.name,
+    [768, 900, 1024, 1280],
+    async (width) => {
+      await expect(values.first()).toBeVisible();
+      await expect
+        .poll(
+          () =>
+            values.evaluateAll((elements) =>
+              Math.max(
+                ...elements.map((element) =>
+                  Math.max(
+                    element.scrollWidth - element.clientWidth,
+                    element.scrollHeight - element.clientHeight,
+                  ),
+                ),
+              ),
+            ),
+          { message: `the role name is cut off at ${width}px` },
+        )
+        .toBeLessThanOrEqual(1);
+    },
+  );
+});
+
+test('invite actions share the row evenly', async ({ page: target }, info) => {
+  await openApp(target, '/settings?tab=users', 'main tbody tr');
+  const rows = target
+    .locator('main tbody tr')
+    .filter({ has: target.getByRole('button', { name: 'Thu hồi' }) });
+  await atEachWidth(target, info.project.name, [768, 900], async (width) => {
+    if (width >= 1024) return;
+    await expect(rows.first()).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          rows.evaluateAll((elements) =>
+            Math.max(
+              ...elements.map((row) => {
+                const [first, second] = [...row.querySelectorAll('button')].map(
+                  (button) => button.getBoundingClientRect().width,
+                );
+                return Math.round(Math.abs((first ?? 0) - (second ?? 0)));
+              }),
+            ),
+          ),
+        { message: `invite buttons are lopsided at ${width}px` },
+      )
+      .toBeLessThanOrEqual(2);
+  });
+});
+
+test('phone cards give a long name the room it needs', async ({
+  page: target,
+}, info) => {
+  test.skip(!info.project.name.startsWith('phone'), 'phones only');
+  const heightOf = async (text: Locator) =>
+    (await text.boundingBox())?.height ?? 0;
+
+  await openAdmin(target, '/admin/organizations', 'main tbody tr');
+  await expect
+    .poll(
+      () =>
+        heightOf(
+          target
+            .locator('main tbody span')
+            .filter({ hasText: COMPANY })
+            .first(),
+        ),
+      { message: 'the organization name is cut to one line' },
+    )
+    .toBeGreaterThan(30);
+
+  await openAdmin(target, '/admin/ai-usage', 'main tbody tr');
+  const model = target
+    .locator('main tbody span')
+    .filter({ hasText: 'claude-sonnet' })
+    .filter({ visible: true })
+    .first();
+  await expect
+    .poll(
+      () =>
+        model.evaluate((element) => element.scrollWidth - element.clientWidth),
+      { message: 'the model name is cut while its row has room' },
+    )
+    .toBeLessThanOrEqual(1);
+});
+
+test('receivable detail tabs sit in even rows on a phone', async ({
+  page: target,
+}, info) => {
+  test.skip(!info.project.name.startsWith('phone'), 'phones only');
+  await openApp(target, '/receivables/receivable-1', 'main [role="tab"]');
+  await expect
+    .poll(() =>
+      target.getByRole('tab').evaluateAll((tabs) => {
+        const rows = new Map<number, number>();
+        for (const tab of tabs) {
+          const top = Math.round(tab.getBoundingClientRect().top);
+          rows.set(top, (rows.get(top) ?? 0) + 1);
+        }
+        return [...rows.values()];
+      }),
+    )
+    .toEqual([2, 2]);
+});
+
+test('phone header actions fill their rows', async ({ page: target }, info) => {
+  test.skip(!info.project.name.startsWith('phone'), 'phones only');
+  for (const [path, button] of [
+    ['/receivables', 'Tạo khoản phải thu'],
+    ['/receivables/receivable-1', 'Xóa nợ'],
+  ] as const) {
+    await openApp(target, path, 'main h1');
+    const actions = target
+      .getByRole('button', { name: button })
+      .locator('xpath=..');
+    await expect(actions).toBeVisible();
+    await expect
+      .poll(() => widestHole(actions), {
+        message: `ragged header actions on ${path}`,
+      })
+      .toBeLessThanOrEqual(2);
+  }
+});
+
+test('plan cards sit two to a row on a tablet', async ({
+  page: target,
+}, info) => {
+  await openApp(target, '/settings?tab=billing', 'main thead th', {
+    ...settingsExtras,
+    'v1/plans': { body: plans },
+  });
+  const cards = target
+    .locator('main [data-slot="card"]')
+    .filter({ hasText: 'Giá gói' });
+  await atEachWidth(
+    target,
+    info.project.name,
+    [768, 900, 1024],
+    async (width) => {
+      if (width < 768) return;
+      await expect(cards).toHaveCount(4);
+      await expect
+        .poll(
+          async () =>
+            (await cards.nth(0).boundingBox())?.y ===
+            (await cards.nth(1).boundingBox())?.y,
+          { message: `plan cards stack one by one at ${width}px` },
+        )
+        .toBe(true);
+    },
+  );
+  await expectOneLine(
+    target.getByRole('cell', { name: 'Gia hạn gói' }),
+    target.viewportSize()?.width ?? 0,
+  );
+});
+
+test('theme options keep their names on one line', async ({
+  page: target,
+}, info) => {
+  await openApp(target, '/settings?tab=appearance', 'main fieldset');
+  await atEachWidth(
+    target,
+    info.project.name,
+    [768, 900, 1023, 1280],
+    (width) =>
+      expectOneLine(
+        target.locator('main fieldset').getByText('Hệ thống', { exact: true }),
+        width,
+      ),
+  );
+});
+
+test('search placeholders fit their boxes', async ({ page: target }, info) => {
+  for (const path of [
+    '/receivables',
+    '/exceptions',
+    '/customers',
+    '/reminders',
+    '/receivable-balance-history',
+    '/reports',
+  ]) {
+    await openApp(target, path, 'main input[placeholder]', {
+      'v1/bank-transactions/unmatched': { body: page([]) },
+      'v1/customers': { body: page([]) },
+      'v1/reminder-policies': { body: [] },
+      'v1/reminder-executions': { body: page([]) },
+    });
+    await target.evaluate(() => document.fonts.ready);
+    await atEachWidth(
+      target,
+      info.project.name,
+      [768, 900, 1024, 1280],
+      async (width) => {
+        await expect
+          .poll(
+            () =>
+              target.locator('main input[placeholder]').evaluateAll((inputs) =>
+                inputs.flatMap((element) => {
+                  const input = element as HTMLInputElement;
+                  const style = getComputedStyle(input);
+                  const pen = document.createElement('canvas').getContext('2d');
+                  if (!pen || input.clientWidth === 0) return [];
+                  pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+                  const room =
+                    input.clientWidth -
+                    Number.parseFloat(style.paddingLeft) -
+                    Number.parseFloat(style.paddingRight);
+                  const need = pen.measureText(input.placeholder).width;
+                  return need > room
+                    ? [
+                        `${input.placeholder} needs ${Math.round(need)}px of ${Math.round(room)}px`,
+                      ]
+                    : [];
+                }),
+              ),
+            { message: `a placeholder is cut off on ${path} at ${width}px` },
+          )
+          .toEqual([]);
+      },
+    );
+  }
+});

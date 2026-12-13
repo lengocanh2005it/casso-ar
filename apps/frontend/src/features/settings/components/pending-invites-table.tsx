@@ -122,7 +122,7 @@ export function PendingInvitesTable({
                       )}
                     </TableCell>
                     <TableCell className="max-lg:col-span-2 max-lg:p-0">
-                      <div className="flex flex-wrap gap-2 max-lg:[&>*]:flex-1 lg:flex-nowrap">
+                      <div className="grid grid-cols-2 gap-2 max-lg:[&_button]:w-full lg:flex lg:flex-nowrap">
                         <InviteResendButton
                           cooldownKey={buildInvitationCooldownKey(
                             organizationId ?? '',

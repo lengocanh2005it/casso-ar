@@ -312,7 +312,7 @@ export function AdminOrganizationMembersPage() {
                       key={member.id}
                       className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto]"
                     >
-                      <TableCell className="max-lg:col-span-2 max-lg:row-start-1">
+                      <TableCell className="max-lg:col-start-1 max-lg:row-start-1">
                         <TruncatedText
                           className="block max-w-[18rem] truncate lg:max-xl:max-w-56"
                           value={member.name}
@@ -339,12 +339,12 @@ export function AdminOrganizationMembersPage() {
                       <TableCell className="max-lg:col-start-1 max-lg:row-start-2">
                         {ROLE_LABELS[member.role]}
                       </TableCell>
-                      <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:justify-self-end">
+                      <TableCell className="max-lg:col-start-2 max-lg:row-start-1 max-lg:justify-self-end">
                         <Badge variant={isBlocked ? 'destructive' : 'default'}>
                           {isBlocked ? 'Bị chặn' : 'Hoạt động'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="max-lg:col-span-2 max-lg:row-start-3">
+                      <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:justify-self-end">
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <BreakerSwitch

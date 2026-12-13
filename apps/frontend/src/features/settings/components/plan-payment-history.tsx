@@ -213,7 +213,7 @@ export function PlanPaymentHistory({
             <ArrowLeftRight aria-hidden="true" className="size-3.5 shrink-0" />
             Nếu bảng rộng hơn màn hình, vuốt ngang để xem các cột còn lại
           </p>
-          <Table className="[&_td]:px-1 [&_th]:px-1 xl:[&_td]:px-2 xl:[&_th]:px-2">
+          <Table className="[&_td]:px-1 [&_th]:px-1 [&_tr>:first-child]:pl-3 [&_tr>:last-child]:pr-3 xl:[&_td]:px-2 xl:[&_th]:px-2">
             <TableCaption className="sr-only">
               Lịch sử thanh toán gói của tổ chức
             </TableCaption>
@@ -241,7 +241,9 @@ export function PlanPaymentHistory({
                       ? 'Không có dữ liệu'
                       : formatVND(item.receivedAmount)}
                   </TableCell>
-                  <TableCell>{PAYMENT_KIND_LABELS[item.paymentKind]}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {PAYMENT_KIND_LABELS[item.paymentKind]}
+                  </TableCell>
                   <TableCell>
                     <StatusBadge
                       tone={

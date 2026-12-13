@@ -32,7 +32,7 @@ const BUCKET_TONE: Record<AgingBucket, string> = {
 // Seven money columns measured 902px inside a 293px scroller on a phone, so
 // the sideways swipe was the only way to read a customer's aging.
 const MOBILE_ROW =
-  'max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-3 max-md:border-b-0 max-md:border-t max-md:px-1 max-md:py-4';
+  'max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-3 max-md:border-b-0 max-md:border-t max-md:px-3 max-md:py-4';
 
 export function CustomerAgingTable({ page }: { page: CustomerAgingPage }) {
   return (

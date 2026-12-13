@@ -42,7 +42,7 @@ const REASON_CODE_LABELS: Record<string, string> = {
 
 function DetailRow({ item }: { item: ReceivableBalanceHistoryListItem }) {
   return (
-    <TableRow className="bg-muted/30 max-xl:grid">
+    <TableRow className="bg-muted/30 max-xl:grid max-xl:px-2">
       <TableCell
         colSpan={8}
         className="min-[880px]:max-xl:col-span-3 max-xl:col-span-2"
@@ -86,7 +86,7 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
 
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
-      <Table>
+      <Table className="xl:table-gutter">
         <TableHeader className="max-xl:hidden">
           <TableRow>
             <TableHead>Thời điểm</TableHead>
@@ -117,7 +117,7 @@ export function ReceivableBalanceHistoryTable({ items }: TableProps) {
                   with 8px between rows, so each label sat on the value above
                   it — /exceptions and /customers give the title line no label
                   for the same reason. */}
-                <TableRow className="min-[880px]:max-xl:grid-cols-3 align-middle max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto] max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-3 max-xl:border-b-0 max-xl:border-t max-xl:px-1 max-xl:py-4">
+                <TableRow className="min-[880px]:max-xl:grid-cols-3 align-middle max-xl:grid max-xl:grid-cols-[minmax(0,1fr)_auto] max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-3 max-xl:border-b-0 max-xl:border-t max-xl:px-4 max-xl:py-4">
                   <TableCell className="max-xl:col-start-1 max-xl:row-start-1 max-xl:p-0 max-xl:text-sm max-xl:text-muted-foreground max-xl:whitespace-nowrap">
                     {formatDateTime(item.effectiveAt)}
                   </TableCell>

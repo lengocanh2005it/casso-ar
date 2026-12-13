@@ -104,7 +104,7 @@ export function EmailRichEditor({
       </div>
       <div className="relative">
         {isEmpty && (
-          <span className="pointer-events-none absolute top-3 left-3 text-sm text-muted-foreground">
+          <span className="pointer-events-none absolute top-3 right-3 left-3 text-sm text-muted-foreground">
             {placeholder}
           </span>
         )}

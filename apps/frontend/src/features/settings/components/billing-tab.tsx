@@ -96,7 +96,7 @@ export function BillingTab() {
       <div className="space-y-4">
         {heading}
         <div
-          className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4"
+          className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4"
           role="status"
         >
           <span className="sr-only">Đang tải các gói dịch vụ</span>
@@ -141,7 +141,7 @@ export function BillingTab() {
         />
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
         {plans.map((plan, index) => {
           const catalogEntry = catalogById.get(plan.id);
           const isCurrent = plan.id === currentPlan;

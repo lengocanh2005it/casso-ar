@@ -171,6 +171,20 @@
     sans-serif;
 }
 
+/*
+ * A table flush inside a bordered card: the primitive's 8px cell padding leaves
+ * the outer columns on the border. Apply from the breakpoint where the rows are
+ * table rows (stacked rows pad the row itself).
+ */
+@utility table-gutter {
+  & tr > :first-child {
+    padding-left: 0.75rem;
+  }
+  & tr > :last-child {
+    padding-right: 0.75rem;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

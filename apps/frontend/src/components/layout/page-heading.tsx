@@ -45,7 +45,7 @@ export function PageHeading({
           ) : null}
         </div>
       </div>
-      {actions && <div className="max-w-full">{actions}</div>}
+      {actions && <div className="max-w-full max-sm:w-full">{actions}</div>}
     </div>
   );
 }

@@ -123,7 +123,7 @@ export function ExceptionsPage() {
               type="search"
               autoComplete="off"
               aria-label="Tìm kiếm giao dịch"
-              placeholder="Tìm tên, số tài khoản, nội dung…"
+              placeholder="Tên, tài khoản, nội dung…"
               value={search}
               onChange={(event) =>
                 setParam('search', event.target.value, {
@@ -144,7 +144,7 @@ export function ExceptionsPage() {
           >
             <SelectTrigger
               aria-label="Lọc theo trạng thái"
-              className="w-full sm:w-52"
+              className="w-full sm:w-40 lg:w-52"
             >
               <SelectValue placeholder="Tất cả trạng thái" />
             </SelectTrigger>
@@ -246,7 +246,7 @@ export function ExceptionsPage() {
                   <TableRow
                     key={row.transaction.id}
                     className={cn(
-                      'motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-0 max-lg:px-2 max-lg:py-1',
+                      'motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-0 max-lg:pl-2 max-lg:pr-3 max-lg:py-1',
                       !canAllocate && 'max-lg:pr-3 max-lg:pl-0 max-lg:py-2',
                     )}
                   >

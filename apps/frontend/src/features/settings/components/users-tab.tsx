@@ -127,7 +127,7 @@ const MembersTable = memo(function MembersTable({
           return (
             <TableRow
               key={member.id}
-              className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:gap-y-3 max-lg:rounded-lg max-lg:border max-lg:bg-background max-lg:p-3"
+              className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-start max-lg:gap-x-3 max-lg:gap-y-3 max-lg:rounded-lg max-lg:border max-lg:bg-background max-lg:p-3"
             >
               {/* Name over address: a column each pushed role, status and
                   actions off screen as soon as either value was long. */}
@@ -145,7 +145,7 @@ const MembersTable = memo(function MembersTable({
                   </div>
                 </div>
               </TableCell>
-              <TableCell className="min-w-0 max-lg:col-start-1 max-lg:row-start-2 max-lg:p-0 lg:whitespace-nowrap">
+              <TableCell className="min-w-0 max-lg:col-start-1 max-lg:row-start-2 max-lg:p-0 max-sm:col-span-2 lg:whitespace-nowrap">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                   Vai trò
                 </span>
@@ -169,8 +169,8 @@ const MembersTable = memo(function MembersTable({
                   ROLE_LABELS[member.role]
                 )}
               </TableCell>
-              <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:p-0 max-lg:text-right">
-                <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
+              <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:p-0 max-lg:text-right max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-3 max-sm:flex max-sm:items-center max-sm:justify-between">
+                <span className="mb-1 block text-xs text-muted-foreground max-sm:mb-0 lg:hidden">
                   Trạng thái
                 </span>
                 <StatusBadge
@@ -184,7 +184,7 @@ const MembersTable = memo(function MembersTable({
                 />
               </TableCell>
               {showActions && (
-                <TableCell className="min-w-0 max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-3 max-lg:p-0">
+                <TableCell className="min-w-0 max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-3 max-lg:p-0 max-sm:row-start-4">
                   {!isSelf && (
                     <span className="mb-2 block text-xs text-muted-foreground lg:hidden">
                       Thao tác
@@ -450,7 +450,7 @@ export function UsersTab() {
           icon={Users}
           title="Thành viên"
           action={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {isOwner && (
                 <Button
                   variant="outline"

@@ -68,7 +68,7 @@ export function ReceivablesPage() {
         icon={Receipt}
         tone="brand"
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             {canExport && (
               <Button
                 variant="outline"

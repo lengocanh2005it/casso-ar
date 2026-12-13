@@ -133,7 +133,7 @@ export function ReceivableDetailPage() {
             </div>
           </div>
           {!terminal && (
-            <div className="flex shrink-0 flex-wrap gap-2 max-lg:shrink">
+            <div className="flex shrink-0 flex-wrap gap-2 max-lg:shrink max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
               <DisputeDialog
                 receivableId={receivable.id}
                 isDisputed={receivable.isDisputed}
@@ -195,7 +195,7 @@ export function ReceivableDetailPage() {
         value={activeTab}
         onValueChange={(value) => setParam('tab', value)}
       >
-        <TabsList className="flex-wrap !h-auto gap-0.5">
+        <TabsList className="flex-wrap !h-auto gap-0.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
           <TabsTrigger value="payments">Thanh toán</TabsTrigger>
           <TabsTrigger value="activity">Hoạt động</TabsTrigger>
           <TabsTrigger value="tasks">Công việc</TabsTrigger>

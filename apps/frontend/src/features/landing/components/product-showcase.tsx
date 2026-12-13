@@ -127,7 +127,7 @@ export function ProductShowcase() {
                     <TabsTrigger
                       key={screen.id}
                       value={screen.id}
-                      className="group isolate h-auto min-h-11 flex-auto whitespace-nowrap rounded-full px-1 py-2 text-xs font-medium data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary-foreground sm:px-4 sm:text-sm"
+                      className="group isolate h-auto min-h-11 flex-auto whitespace-nowrap rounded-full px-2 py-2 text-xs font-medium data-[state=active]:bg-transparent data-[state=active]:text-primary-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary-foreground sm:px-4 sm:text-sm"
                     >
                       {activeScreen === screen.id && (
                         <motion.span
@@ -143,7 +143,10 @@ export function ProductShowcase() {
                         />
                       )}
                       <span className="relative z-10 inline-flex items-center gap-1 whitespace-nowrap group-data-[state=active]:text-primary-foreground sm:gap-2">
-                        <Icon className="size-4" aria-hidden="true" />
+                        <Icon
+                          className="size-4 max-sm:hidden"
+                          aria-hidden="true"
+                        />
                         {screen.tabLabel}
                       </span>
                     </TabsTrigger>

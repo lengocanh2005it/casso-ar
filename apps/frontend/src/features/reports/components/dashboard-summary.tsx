@@ -40,7 +40,7 @@ export function DashboardSummary({
         >
           Công nợ hiện tại
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
           <MetricCard
             label="Tổng công nợ còn lại"
             description="Tất cả công nợ chưa thanh toán"
@@ -75,7 +75,7 @@ export function DashboardSummary({
         >
           Hiệu quả thu hồi
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
           <MetricCard
             label="Khớp tự động"
             description="Tỷ lệ giao dịch khớp tự động"
@@ -110,7 +110,7 @@ export function DashboardSummary({
         >
           Dự báo dòng tiền
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
           <MetricCard
             label="Dự báo thu 7 ngày"
             description="Dự kiến thu trong 7 ngày tới"

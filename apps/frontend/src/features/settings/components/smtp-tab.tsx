@@ -36,7 +36,7 @@ function ConfiguredSmtpCard({ config }: { config: SmtpConfig }) {
     >
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="break-words font-medium">
+          <p className="min-w-0 wrap-anywhere font-medium">
             {config.fromAddress} · {config.host}:{config.port}
           </p>
           <Badge variant={isConnected ? 'default' : 'destructive'}>

@@ -40,7 +40,7 @@ export function ReceivableFilters({
     >
       <SelectTrigger
         aria-label="Lọc theo trạng thái"
-        className={cn('w-full sm:w-52', status && STATUS_TONES[status])}
+        className={cn('w-full sm:w-40 lg:w-52', status && STATUS_TONES[status])}
       >
         <SelectValue placeholder="Tất cả trạng thái" />
       </SelectTrigger>

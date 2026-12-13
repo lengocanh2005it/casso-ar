@@ -243,7 +243,7 @@ export function AdminOrganizationsPage() {
           data-testid="admin-organization-table"
           className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-card motion-reduce:animate-none"
         >
-          <Table>
+          <Table className="lg:table-gutter">
             <TableHeader className="max-lg:hidden">
               <TableRow>
                 <TableHead>Tên tổ chức</TableHead>
@@ -263,10 +263,10 @@ export function AdminOrganizationsPage() {
                 const isPendingReview = org.status === 'PENDING_REVIEW';
 
                 return (
-                  <TableRow key={org.id} className="max-lg:grid">
+                  <TableRow key={org.id} className="max-lg:grid max-lg:px-2">
                     <TableCell className="max-lg:col-span-3 max-lg:row-start-1">
                       <TruncatedText
-                        className="block max-w-56 truncate 2xl:max-w-[18rem] lg:max-xl:max-w-40"
+                        className="block max-w-56 truncate max-sm:line-clamp-2 max-sm:max-w-full max-sm:whitespace-normal 2xl:max-w-[18rem] lg:max-xl:max-w-40"
                         value={org.name}
                       >
                         {org.name || 'Không có tên tổ chức'}

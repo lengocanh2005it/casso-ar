@@ -136,6 +136,11 @@ describe('AdminAiUsagePage', () => {
     expect(
       await screen.findByText(/chưa có dữ liệu sử dụng/i),
     ).toBeInTheDocument();
+
+    // Same icon-and-box treatment as the other admin lists, not a bare line
+    // under an empty table header.
+    expect(screen.getByTestId('empty-state')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
   it('gives the filter bar the same lifted card treatment as the enterprise app', () => {

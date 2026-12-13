@@ -32,7 +32,7 @@ import type { Receivable } from '../types';
 //       INV-001 / Khoản phải thu        Đang thu
 //       29/04/2026  Quá hạn
 const MOBILE_ROW =
-  'motion-safe:animate-fade-up motion-reduce:animate-none max-xl:my-1 max-xl:rounded-lg max-xl:border max-xl:bg-background max-xl:shadow-card max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)_auto] lg:max-xl:grid-cols-[auto_minmax(0,1fr)_10rem_11rem] max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-0.5 max-xl:px-2 max-xl:py-3';
+  'motion-safe:animate-fade-up motion-reduce:animate-none max-xl:my-1 max-xl:rounded-lg max-xl:border max-xl:bg-background max-xl:shadow-card max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)_auto] lg:max-xl:grid-cols-[auto_minmax(0,1fr)_10rem_11rem] max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-0.5 max-xl:pl-2 max-xl:pr-3 max-xl:py-3';
 
 export function ReceivableTable({
   receivables,

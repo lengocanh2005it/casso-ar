@@ -38,6 +38,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { LANDING_STEPS } from '@/features/landing/landing-data';
 import { formatDateTime } from '@/lib/format';
 import { hasPermission } from '@/lib/rbac';
+import { cn } from '@/lib/utils';
 import {
   useDisconnectConnection,
   usePreviewCassoFlowAuthorizationRotation,
@@ -268,7 +269,7 @@ export function ConnectionTable({
                 <TableCell className="min-w-40 max-w-56 break-words font-medium max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-1 max-lg:max-w-none max-lg:p-0 max-lg:text-base">
                   {connection.bankName}
                 </TableCell>
-                <TableCell className="min-w-44 max-w-56 break-all text-right tabular-nums max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-2 max-lg:max-w-none max-lg:p-0 max-lg:text-sm max-lg:text-right">
+                <TableCell className="min-w-44 max-w-56 break-all text-right tabular-nums max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-2 max-lg:max-w-none max-lg:p-0 max-lg:text-sm max-lg:text-left">
                   <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                     Số tài khoản
                   </span>
@@ -292,7 +293,12 @@ export function ConnectionTable({
                     : '—'}
                 </TableCell>
                 {canManage && (
-                  <TableCell className="min-w-32 max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-4 max-lg:p-0 max-lg:text-sm">
+                  <TableCell
+                    className={cn(
+                      'min-w-32 max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-4 max-lg:p-0 max-lg:text-sm',
+                      connection.status !== 'ACTIVE' && 'max-lg:hidden',
+                    )}
+                  >
                     <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                       Thao tác
                     </span>

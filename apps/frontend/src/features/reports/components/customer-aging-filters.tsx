@@ -54,7 +54,7 @@ export function CustomerAgingFilters({
         name="search"
         autoComplete="off"
         aria-label="Tìm khách hàng"
-        placeholder="Tìm theo tên, mã số thuế hoặc số điện thoại…"
+        placeholder="Tìm tên, mã số thuế, SĐT…"
         value={search}
         onChange={(event) => onSearchChange(event.target.value)}
         className="w-full sm:max-w-lg"
