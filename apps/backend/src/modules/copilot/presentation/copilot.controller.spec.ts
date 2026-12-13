@@ -102,6 +102,7 @@ describe('CopilotController', () => {
         insightCards: [],
       },
       pendingAction: null,
+      pendingActions: [],
     });
     expect(deps.copilotChatUseCase.execute).toHaveBeenCalledWith({
       conversationId: 'conversation-1',

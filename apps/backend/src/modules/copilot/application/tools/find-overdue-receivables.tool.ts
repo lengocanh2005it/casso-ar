@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { AppError } from '../../../../common/errors/app-error';
+import { ErrorCode } from '../../../../common/errors/error-code';
 import { TenantContextService } from '../../../../common/tenancy/tenant-context';
 import type { ICustomerRepository } from '../../../customers/application/customer-repository.port';
 import { CUSTOMER_REPOSITORY } from '../../../customers/application/customer-repository.port';
@@ -48,6 +50,13 @@ export const FIND_OVERDUE_RECEIVABLES_SCHEMA: CopilotJsonSchema = {
       description:
         'Ordering for the page. Use amount_desc for ranking questions such as "khách hàng nào nợ nhiều nhất"; leave unset (due_date_asc) for lists and for continuing a previous page.',
     },
+    minDaysOverdue: {
+      type: 'integer',
+      minimum: 0,
+      maximum: 365,
+      description:
+        'Only return receivables overdue by more than this many days (for example 30 for "quá hạn trên 30 ngày"). Leave unset for every overdue receivable.',
+    },
   },
   required: [],
 };
@@ -57,6 +66,7 @@ export interface FindOverdueReceivablesInput {
   limit?: number;
   cursor?: { dueDate: string; receivableId: string };
   sortBy?: OverdueReceivableSort;
+  minDaysOverdue?: number;
 }
 
 export interface OverdueReceivableCandidate {
@@ -93,6 +103,17 @@ export class FindOverdueReceivablesTool {
     now = new Date(),
   ): Promise<FindOverdueReceivablesResult> {
     const { limit: validatedLimit } = validateSearchAndLimit(input);
+    if (
+      input.minDaysOverdue !== undefined &&
+      (!Number.isInteger(input.minDaysOverdue) ||
+        input.minDaysOverdue < 0 ||
+        input.minDaysOverdue > 365)
+    ) {
+      throw new AppError(
+        ErrorCode.VALIDATION_ERROR,
+        'minDaysOverdue phải là số nguyên từ 0 đến 365.',
+      );
+    }
 
     const organizationId = this.tenantContext.getOrganizationId();
     const currentUser = this.tenantContext.getCurrentUser();
@@ -127,7 +148,12 @@ export class FindOverdueReceivablesTool {
 
     const receivables = await this.receivableRepo.findOverdueCandidates({
       organizationId,
-      referenceDate: now,
+      // dueDate < referenceDate in the repository, so shifting the reference
+      // back yields strictly more than minDaysOverdue days overdue.
+      referenceDate:
+        input.minDaysOverdue !== undefined
+          ? new Date(now.getTime() - input.minDaysOverdue * 86_400_000)
+          : now,
       salesRepresentativeId,
       customerIdIn,
       invoiceIdIn,

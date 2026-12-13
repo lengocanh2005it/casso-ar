@@ -226,9 +226,11 @@ export class CopilotController {
           conversationId,
           ...dto,
         });
+        const pendingAction = toCopilotPendingActionDto(result.pendingAction);
         return {
           message: toCopilotMessageDto(result.message),
-          pendingAction: toCopilotPendingActionDto(result.pendingAction),
+          pendingAction,
+          pendingActions: [pendingAction],
         };
       },
     );
@@ -461,6 +463,9 @@ export class CopilotController {
           pendingAction: result.pendingAction
             ? toCopilotPendingActionDto(result.pendingAction)
             : null,
+          pendingActions: (result.pendingActions ?? []).map(
+            toCopilotPendingActionDto,
+          ),
         };
       },
     );
@@ -554,6 +559,9 @@ export class CopilotController {
                 pendingAction: event.pendingAction
                   ? toCopilotPendingActionDto(event.pendingAction)
                   : null,
+                pendingActions: (event.pendingActions ?? []).map(
+                  toCopilotPendingActionDto,
+                ),
               };
             }
             if (event.type === 'error') {

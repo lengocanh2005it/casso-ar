@@ -382,7 +382,9 @@ describe('CopilotChatUseCase', () => {
           id: 'receivable-1',
           organizationId: 'org-1',
           customerId: 'customer-1',
-          invoiceId: 'invoice-1'
+          invoiceId: 'invoice-1',
+          remainingAmount: 8_000_000,
+          dueDate: new Date('2026-08-01T00:00:00Z')
         })
       },
       customerRepo: {
@@ -439,7 +441,9 @@ describe('CopilotChatUseCase', () => {
         draftId: 'draft-1',
         receivableId: 'receivable-1',
         customerName: 'Công ty An Phát',
-        invoiceNumber: 'INV-2026-001'
+        invoiceNumber: 'INV-2026-001',
+        remainingAmount: 8_000_000,
+        dueDate: '2026-08-01T00:00:00.000Z'
       },
       expect.anything()
     );

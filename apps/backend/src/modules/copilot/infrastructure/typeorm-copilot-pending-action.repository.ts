@@ -176,6 +176,19 @@ export class TypeOrmCopilotPendingActionRepository
     return rows[0] ? toDomain(rows[0]) : null;
   }
 
+  async findCurrentPendings(
+    conversationId: string,
+  ): Promise<CopilotPendingAction[]> {
+    const rows = await this.scopedFindMany(
+      { conversationId, status: 'PENDING' },
+      {
+        select: PENDING_ACTION_SELECT,
+        order: { createdAt: 'ASC' },
+      },
+    );
+    return rows.map(toDomain);
+  }
+
   async findLatestResolved(
     conversationId: string,
   ): Promise<CopilotPendingAction | null> {

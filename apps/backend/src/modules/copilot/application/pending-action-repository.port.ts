@@ -20,6 +20,10 @@ export interface SendReminderEmailPayload {
   flowId?: string | null;
   customerName?: string | null;
   invoiceNumber?: string | null;
+  // Display facts for the confirmation screen (#548); snapshot stays the
+  // authority for confirm-time revalidation.
+  remainingAmount?: number;
+  dueDate?: string;
   snapshot?: ReminderConfirmationSnapshot | null;
 }
 
@@ -54,6 +58,8 @@ export async function enrichSendReminderEmailPayload(
     ...payload,
     ...(customerName ? { customerName } : {}),
     ...(invoiceNumber ? { invoiceNumber } : {}),
+    remainingAmount: receivable.remainingAmount,
+    dueDate: receivable.dueDate.toISOString(),
   };
 }
 
@@ -94,6 +100,7 @@ export interface ICopilotPendingActionRepository {
   findCurrentPending(
     conversationId: string,
   ): Promise<CopilotPendingAction | null>;
+  findCurrentPendings(conversationId: string): Promise<CopilotPendingAction[]>;
   findLatestResolved(
     conversationId: string,
   ): Promise<CopilotPendingAction | null>;
