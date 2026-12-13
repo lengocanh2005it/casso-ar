@@ -1,4 +1,5 @@
 import { BarChart3 } from 'lucide-react';
+import { useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -93,6 +94,9 @@ export function AdminUsageCharts({
   trend,
 }: AdminUsageChartsProps) {
   const organizationUsage = rollUpByOrganization(topOrganizations);
+  // A fixed 200px of names left a phone only a third of the card for bars.
+  const [chartWidth, setChartWidth] = useState(0);
+  const axisWidth = chartWidth ? Math.min(200, chartWidth * 0.4) : 200;
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
@@ -121,7 +125,11 @@ export function AdminUsageCharts({
                 aria-label="Biểu đồ tổ chức dùng AI nhiều nhất trong 7 ngày"
                 className="h-full"
               >
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer
+                  width="100%"
+                  height="100%"
+                  onResize={(width) => setChartWidth(width)}
+                >
                   {/* Horizontal bars: Vietnamese legal names need the vertical
                   axis, and as columns they collided until Recharts dropped
                   most of the ticks. */}
@@ -149,7 +157,7 @@ export function AdminUsageCharts({
                       tickLine={false}
                       axisLine={false}
                       tick={CHART_TICK}
-                      width={200}
+                      width={axisWidth}
                     />
                     <Tooltip
                       {...CHART_TOOLTIP_STYLE}

@@ -230,12 +230,20 @@ async function openApp(
   await openRoute(target, path, ready);
 }
 
-async function openAdmin(target: Page, path: string, ready: string) {
+async function openAdmin(
+  target: Page,
+  path: string,
+  ready: string,
+  routes: typeof adminRoutes = {},
+) {
   const token = `e30.${btoa(JSON.stringify({ isOperator: true, exp: 4_102_444_800 }))}.`;
   await target.addInitScript(() => {
     localStorage.setItem('casso:has-session', '1');
   });
-  await stubApi(target, { accessToken: token, routes: adminRoutes });
+  await stubApi(target, {
+    accessToken: token,
+    routes: { ...adminRoutes, ...routes },
+  });
   await openRoute(target, path, ready);
 }
 
@@ -509,4 +517,31 @@ test('receivable detail gives a long title and its balance room', async ({
       width,
     );
   });
+});
+
+test('the busiest-organizations bars keep room on a narrow card', async ({
+  page: target,
+}, info) => {
+  test.skip(!info.project.name.startsWith('phone'), 'a narrow card only');
+  await openAdmin(target, '/admin/dashboard', '.recharts-bar-rectangle', {
+    'v1/admin/organizations/summary': {
+      body: {
+        total: 3,
+        statusCounts: { ACTIVE: 1, LOCKED: 1, PENDING_REVIEW: 1 },
+      },
+    },
+    'v1/admin/ai-usage/trend': { body: { items: [] } },
+  });
+  const chart = target.getByRole('img', { name: /Biểu đồ tổ chức/ });
+
+  await expect
+    .poll(async () => {
+      const whole = await chart.boundingBox();
+      const bar = await chart
+        .locator('.recharts-bar-rectangle')
+        .first()
+        .boundingBox();
+      return (bar?.width ?? 0) / (whole?.width ?? 1);
+    })
+    .toBeGreaterThan(0.4);
 });
