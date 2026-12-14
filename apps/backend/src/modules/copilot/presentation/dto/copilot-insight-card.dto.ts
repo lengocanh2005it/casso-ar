@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CopilotInsightPromptDto {
-  @ApiProperty({ enum: ['PAYMENT_HISTORY', 'DRAFT_REMINDER', 'CONTINUE'] })
-  intent: 'PAYMENT_HISTORY' | 'DRAFT_REMINDER' | 'CONTINUE';
+  @ApiProperty({
+    enum: ['PAYMENT_HISTORY', 'DRAFT_REMINDER', 'CONTINUE', 'EXPLAIN'],
+  })
+  intent: 'PAYMENT_HISTORY' | 'DRAFT_REMINDER' | 'CONTINUE' | 'EXPLAIN';
   label: string;
   prompt: string;
 }

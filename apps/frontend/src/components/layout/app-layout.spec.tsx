@@ -174,11 +174,19 @@ describe('AppLayout', () => {
       renderAppLayoutFor(role, bankingLinked);
 
       if (bankingLinked) {
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+        expect(
+          screen.queryByText(
+            'Tổ chức chưa có kết nối ngân hàng đang hoạt động.',
+          ),
+        ).not.toBeInTheDocument();
         return;
       }
 
-      expect(screen.getByRole('status')).toHaveTextContent(
+      const syncBanner = screen
+        .getByText('Tổ chức chưa có kết nối ngân hàng đang hoạt động.')
+        .closest('[role="status"]');
+      expect(syncBanner).not.toBeNull();
+      expect(syncBanner).toHaveTextContent(
         /tự động đồng bộ giao dịch.*không khả dụng/i,
       );
       if (canManage) {
@@ -186,7 +194,7 @@ describe('AppLayout', () => {
           screen.getByRole('link', { name: /quản lý kết nối ngân hàng/i }),
         ).toHaveAttribute('href', '/bank-connections');
       } else {
-        expect(screen.getByRole('status')).toHaveTextContent(
+        expect(syncBanner).toHaveTextContent(
           /liên hệ chủ sở hữu hoặc quản lý tài chính/i,
         );
         expect(

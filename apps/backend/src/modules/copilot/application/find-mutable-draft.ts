@@ -23,6 +23,7 @@ export async function findMutableDraft(
   draftRepo: ICopilotDraftRepository,
   pendingActionRepo: ICopilotPendingActionRepository,
   manager?: EntityManager,
+  options?: { allowPending?: boolean },
 ): Promise<MutableDraft> {
   const draft = manager
     ? await draftRepo.findByIdForUpdate(draftId, manager)
@@ -37,7 +38,10 @@ export async function findMutableDraft(
   );
   const latest = latestActions.get(draftId) ?? null;
   const status = deriveCopilotDraftStatus(latest, new Date());
-  if (status === 'PENDING' || status === 'CONFIRMED') {
+  if (
+    status === 'CONFIRMED' ||
+    (status === 'PENDING' && !options?.allowPending)
+  ) {
     throw new AppError(
       ErrorCode.CONFLICT,
       status === 'PENDING'

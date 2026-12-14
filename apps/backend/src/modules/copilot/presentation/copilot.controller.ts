@@ -26,7 +26,6 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import type { AuthenticatedUser } from '../../../common/auth/authenticated-user';
 import { JwtAuthGuard } from '../../../common/auth/jwt-auth.guard';
-import { PaginationDto } from '../../../common/dto/pagination.dto';
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { IdempotencyService } from '../../../common/idempotency/idempotency.service';
@@ -35,11 +34,13 @@ import { RequirePermission } from '../../../common/rbac/require-permission.decor
 import { ApiErrorResponse } from '../../../common/swagger/api-error-response.decorator';
 import { ApiIdempotencyKey } from '../../../common/swagger/api-idempotency-key.decorator';
 import { successResponseSchema } from '../../../common/swagger/success-response-schema';
+import { BatchConfirmPendingActionsUseCase } from '../application/batch-confirm-pending-actions.usecase';
 import { CancelPendingActionUseCase } from '../application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from '../application/confirm-pending-action.usecase';
 import { CopilotChatUseCase } from '../application/copilot-chat.usecase';
 import { CreateGuidedReminderDraftUseCase } from '../application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from '../application/delete-copilot-draft.usecase';
+import { GetCopilotAttentionCardsUseCase } from '../application/get-copilot-attention-cards.usecase';
 import { GetCopilotConversationMessagesUseCase } from '../application/get-copilot-conversation-messages.usecase';
 import { GetCopilotUsageUseCase } from '../application/get-copilot-usage.usecase';
 import { ListCopilotConversationsUseCase } from '../application/list-copilot-conversations.usecase';
@@ -51,6 +52,15 @@ import { RegenerateCopilotDraftUseCase } from '../application/regenerate-copilot
 import { ReopenCopilotDraftUseCase } from '../application/reopen-copilot-draft.usecase';
 import { UpdateCopilotDraftUseCase } from '../application/update-copilot-draft.usecase';
 import { CopilotRateLimitGuard } from './copilot-rate-limit.guard';
+import {
+  BatchConfirmActionsDto,
+  BatchConfirmPendingActionsResponseDto,
+} from './dto/batch-confirm-actions.dto';
+import {
+  CopilotAttentionCardDto,
+  toCopilotAttentionCardDto,
+} from './dto/copilot-attention-card.dto';
+import { CopilotConversationsQueryDto } from './dto/copilot-conversations-query.dto';
 import { CopilotDraftsQueryDto } from './dto/copilot-drafts-query.dto';
 import {
   CopilotChatResponseDto,
@@ -105,6 +115,10 @@ export class CopilotController {
     private readonly recordGuidedEventUseCase?: RecordGuidedEventUseCase,
     @Optional()
     private readonly createGuidedReminderDraftUseCase?: CreateGuidedReminderDraftUseCase,
+    @Optional()
+    private readonly batchConfirmPendingActionsUseCase?: BatchConfirmPendingActionsUseCase,
+    @Optional()
+    private readonly getCopilotAttentionCardsUseCase?: GetCopilotAttentionCardsUseCase,
   ) {}
 
   @Get('guided/customers')
@@ -219,12 +233,78 @@ export class CopilotController {
           conversationId,
           ...dto,
         });
+        const pendingAction = toCopilotPendingActionDto(result.pendingAction);
         return {
           message: toCopilotMessageDto(result.message),
-          pendingAction: toCopilotPendingActionDto(result.pendingAction),
+          pendingAction,
+          pendingActions: [pendingAction],
         };
       },
     );
+  }
+
+  @Get('attention-cards/exception-queue')
+  @ApiOperation({
+    summary: 'Copilot welcome card: Exception Queue transfers awaiting review',
+  })
+  @ApiOkResponse({ type: CopilotAttentionCardDto })
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+  )
+  @RequirePermission(Permission.PAYMENT_ALLOCATE)
+  async attentionExceptionCard() {
+    const card =
+      await this.requireAttentionCardsUseCase().getExceptionQueueCard();
+    if (!card)
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        'Bạn không có quyền xem Exception Queue.',
+      );
+    return toCopilotAttentionCardDto(card);
+  }
+
+  @Get('attention-cards/largest-overdue')
+  @ApiOperation({
+    summary: 'Copilot welcome card: largest overdue receivable',
+  })
+  @ApiOkResponse({ type: CopilotAttentionCardDto })
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+  )
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async attentionLargestOverdueCard() {
+    const card =
+      await this.requireAttentionCardsUseCase().getLargestOverdueCard();
+    return toCopilotAttentionCardDto(card);
+  }
+
+  @Get('attention-cards/top-risk')
+  @ApiOperation({
+    summary: 'Copilot welcome card: highest-risk receivable',
+  })
+  @ApiOkResponse({ type: CopilotAttentionCardDto })
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+  )
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async attentionTopRiskCard() {
+    const card = await this.requireAttentionCardsUseCase().getTopRiskCard();
+    return toCopilotAttentionCardDto(card);
+  }
+
+  private requireAttentionCardsUseCase(): GetCopilotAttentionCardsUseCase {
+    if (!this.getCopilotAttentionCardsUseCase)
+      throw new AppError(
+        ErrorCode.INTERNAL_SERVER_ERROR,
+        'Thẻ việc cần xử lý chưa được cấu hình.',
+      );
+    return this.getCopilotAttentionCardsUseCase;
   }
 
   @Get('usage')
@@ -250,6 +330,7 @@ export class CopilotController {
       query.page,
       query.limit,
       query.status,
+      query.search,
     );
     return toCopilotDraftsPageResponse(page);
   }
@@ -395,10 +476,11 @@ export class CopilotController {
     ErrorCode.FORBIDDEN,
   )
   @RequirePermission(Permission.RECEIVABLE_READ)
-  async listConversations(@Query() query: PaginationDto) {
+  async listConversations(@Query() query: CopilotConversationsQueryDto) {
     const page = await this.listCopilotConversationsUseCase.execute(
       query.page,
       query.limit,
+      query.search,
     );
     return toCopilotConversationsPageResponse(page);
   }
@@ -454,6 +536,9 @@ export class CopilotController {
           pendingAction: result.pendingAction
             ? toCopilotPendingActionDto(result.pendingAction)
             : null,
+          pendingActions: (result.pendingActions ?? []).map(
+            toCopilotPendingActionDto,
+          ),
         };
       },
     );
@@ -547,6 +632,9 @@ export class CopilotController {
                 pendingAction: event.pendingAction
                   ? toCopilotPendingActionDto(event.pendingAction)
                   : null,
+                pendingActions: (event.pendingActions ?? []).map(
+                  toCopilotPendingActionDto,
+                ),
               };
             }
             if (event.type === 'error') {
@@ -576,6 +664,42 @@ export class CopilotController {
 
     writeEvent('done', payload);
     response.end();
+  }
+
+  @Post('actions/batch-confirm')
+  @ApiOperation({ summary: 'Confirm a batch of pending Copilot actions' })
+  @ApiIdempotencyKey()
+  @ApiCreatedResponse({ type: BatchConfirmPendingActionsResponseDto })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.INTERNAL_SERVER_ERROR,
+    ErrorCode.IDEMPOTENCY_KEY_REUSED,
+  )
+  @RequirePermission(Permission.REMINDER_SEND_MANUAL)
+  async batchConfirm(
+    @Body() dto: BatchConfirmActionsDto,
+    @Req() req: Request,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ) {
+    const user = req.user as AuthenticatedUser;
+    return this.idempotency.execute(
+      'POST /copilot/actions/batch-confirm',
+      idempotencyKey,
+      dto,
+      async () => {
+        if (!this.batchConfirmPendingActionsUseCase)
+          throw new AppError(
+            ErrorCode.INTERNAL_SERVER_ERROR,
+            'Xác nhận gửi hàng loạt chưa được cấu hình.',
+          );
+        return this.batchConfirmPendingActionsUseCase.execute(
+          dto.actionIds,
+          user.userId,
+        );
+      },
+    );
   }
 
   @Post('actions/:actionId/confirm')

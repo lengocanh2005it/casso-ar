@@ -16,7 +16,9 @@ export function AppLayout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   useAlertsStream(
-    user?.role === 'OWNER' ? `${user.id}:${user.organizationId}` : null,
+    user && hasPermission(user.role, Permission.ALERT_READ)
+      ? `${user.id}:${user.organizationId}`
+      : null,
   );
 
   // Route changes swap the page under a persistent shell: without moving

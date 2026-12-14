@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { getApiErrorCode } from '@/lib/api-client';
 import type {
@@ -11,6 +11,7 @@ import {
   CopilotStreamRequestError,
   cancelCopilotAction,
   confirmCopilotAction,
+  confirmCopilotActionsBatch,
   getCopilotConversationMessages,
   streamCopilotMessage,
 } from './copilot-api';
@@ -34,6 +35,13 @@ export function useCopilotChat(
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
   const [pendingAction, setPendingAction] =
     useState<CopilotPendingAction | null>(null);
+  const [batchPendingActions, setBatchPendingActions] = useState<
+    CopilotPendingAction[]
+  >([]);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchItemErrors, setBatchItemErrors] = useState<
+    Record<string, string>
+  >({});
   const [isSending, setIsSending] = useState(false);
   // True from the send until the first delta or any terminal event. The log is
   // aria-busy while sending, so the wait must be announced from outside it.
@@ -70,8 +78,39 @@ export function useCopilotChat(
   // Bumped whenever the conversation changes so a confirm/cancel started for
   // the previous one cannot clear the new one's busy state.
   const pendingActionRequestRef = useRef(0);
+  // Reused across retries of the same batch selection: if the first response
+  // was lost after the server sent some emails, the same key returns the
+  // cached per-item results instead of reporting those items as failures.
+  const batchConfirmKeyRef = useRef<{ signature: string; key: string } | null>(
+    null,
+  );
   const blockedByPendingAction =
-    pendingAction !== null && canResolvePendingAction;
+    (pendingAction !== null || batchPendingActions.length > 0) &&
+    canResolvePendingAction;
+
+  // A batch turn carries several independent pending actions; a single-item
+  // turn carries one. Route both shapes onto the matching state so the page
+  // renders either the single card or the batch card, never both.
+  const applyPendingState = useCallback(
+    (
+      single: CopilotPendingAction | null | undefined,
+      list?: CopilotPendingAction[] | null,
+    ) => {
+      const actions = list ?? [];
+      if (actions.length > 1 || (actions.length === 1 && !single)) {
+        setBatchPendingActions(actions);
+        setPendingAction(null);
+      } else if (actions.length === 1) {
+        setPendingAction(actions[0]);
+        setBatchPendingActions([]);
+      } else {
+        setPendingAction(single ?? null);
+        setBatchPendingActions([]);
+      }
+      setBatchItemErrors({});
+    },
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -83,9 +122,13 @@ export function useCopilotChat(
     reconcileControllerRef.current?.abort();
     reconcileControllerRef.current = null;
     pendingActionRequestRef.current += 1;
+    batchConfirmKeyRef.current = null;
     historyBaselineAppliedRef.current = false;
     setMessages([]);
     setPendingAction(null);
+    setBatchPendingActions([]);
+    setBatchBusy(false);
+    setBatchItemErrors({});
     setBusyState(null);
     setIsSending(false);
     setIsWaitingForResponse(false);
@@ -108,7 +151,7 @@ export function useCopilotChat(
         historyBaselineAppliedRef.current = true;
         messagesRef.current = page.items;
         setMessages(page.items);
-        setPendingAction(page.pendingAction ?? null);
+        applyPendingState(page.pendingAction, page.pendingActions);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -131,7 +174,7 @@ export function useCopilotChat(
       reconcileControllerRef.current?.abort();
       reconcileControllerRef.current = null;
     };
-  }, [conversationId]);
+  }, [conversationId, applyPendingState]);
 
   // An expired proposal is refused by the backend, so blocking the composer on
   // it would trap the input: drop it at the same moment the server would.
@@ -157,6 +200,47 @@ export function useCopilotChat(
     }, expiresIn);
     return () => clearTimeout(timer);
   }, [pendingAction]);
+
+  // Each batch item expires on its own 10-minute clock; prune only the items
+  // whose window has closed and keep younger ones confirmable.
+  useEffect(() => {
+    if (batchPendingActions.length === 0) return;
+
+    const createdTimes = batchPendingActions
+      .map((action) => new Date(action.createdAt).getTime())
+      .filter((time) => !Number.isNaN(time));
+    if (createdTimes.length === 0) return;
+
+    const expiresAt = Math.min(...createdTimes) + PENDING_ACTION_TTL_MS;
+    const expiresIn = expiresAt - Date.now();
+    const dropExpired = () => {
+      const now = Date.now();
+      const remaining = batchPendingActions.filter((action) => {
+        const createdAt = new Date(action.createdAt).getTime();
+        return (
+          Number.isNaN(createdAt) || now - createdAt <= PENDING_ACTION_TTL_MS
+        );
+      });
+      setBatchPendingActions(remaining);
+      setBatchItemErrors((current) => {
+        const next = { ...current };
+        for (const action of batchPendingActions) {
+          if (!remaining.includes(action)) delete next[action.id];
+        }
+        return next;
+      });
+      if (remaining.length === 0) {
+        toast.info(PENDING_ACTION_EXPIRED_MESSAGE);
+      }
+    };
+    if (expiresIn <= 0) {
+      dropExpired();
+      return;
+    }
+
+    const timer = setTimeout(dropExpired, expiresIn);
+    return () => clearTimeout(timer);
+  }, [batchPendingActions]);
 
   // Resolves true once the server accepted the turn (2xx stream, even if it is
   // aborted later) and false when the request never reached the write.
@@ -334,7 +418,10 @@ export function useCopilotChat(
             setIsWaitingForResponse(false);
             answerCommitted = true;
             setMessages((current) => [...current, event.data.message]);
-            setPendingAction(event.data.pendingAction ?? null);
+            applyPendingState(
+              event.data.pendingAction,
+              event.data.pendingActions,
+            );
             // The committed message now carries the text. Leave the streaming
             // bubble up and the same answer renders twice until the stream
             // closes (and Playwright's strict locator sees two elements).
@@ -481,14 +568,105 @@ export function useCopilotChat(
     await resolvePendingAction('cancel');
   }
 
+  async function confirmBatchPendingActions(actionIds: string[]) {
+    if (batchBusy || actionIds.length === 0) return;
+    const requestId = ++pendingActionRequestRef.current;
+    setBatchBusy(true);
+    try {
+      const signature = [...actionIds].sort().join(',');
+      if (batchConfirmKeyRef.current?.signature !== signature) {
+        batchConfirmKeyRef.current = {
+          signature,
+          key: crypto.randomUUID(),
+        };
+      }
+      const result = await confirmCopilotActionsBatch(
+        actionIds,
+        batchConfirmKeyRef.current.key,
+      );
+      const confirmedIds = new Set<string>();
+      const failedErrors: Record<string, string> = {};
+      for (const item of result.results) {
+        if (item.status === 'CONFIRMED') {
+          confirmedIds.add(item.actionId);
+        } else {
+          failedErrors[item.actionId] =
+            item.message ?? 'Không gửi được email này.';
+        }
+      }
+      setBatchPendingActions((current) =>
+        current.filter((action) => !confirmedIds.has(action.id)),
+      );
+      setBatchItemErrors((current) => {
+        const next = { ...current };
+        for (const id of confirmedIds) delete next[id];
+        return { ...next, ...failedErrors };
+      });
+      if (result.failed === 0) {
+        toast.success(`Đã gửi ${result.succeeded} email nhắc thanh toán.`);
+      } else {
+        toast.error(
+          `Đã gửi ${result.succeeded}/${result.results.length} email. Các mục còn lại cần kiểm tra.`,
+        );
+      }
+    } catch {
+      // A whole-request failure sent nothing we know of; keep every item
+      // pending so the user can retry the selection.
+      toast.error('Không thể gửi các email nhắc thanh toán đã chọn.');
+    } finally {
+      if (pendingActionRequestRef.current === requestId) setBatchBusy(false);
+    }
+  }
+
+  async function cancelBatchPendingActions(actionIds?: string[]) {
+    const ids = actionIds ?? batchPendingActions.map((action) => action.id);
+    if (batchBusy || ids.length === 0) return;
+    const requestId = ++pendingActionRequestRef.current;
+    setBatchBusy(true);
+    try {
+      const settled = await Promise.allSettled(
+        ids.map((id) => cancelCopilotAction(id)),
+      );
+      const resolved = new Set<string>();
+      settled.forEach((outcome, index) => {
+        if (
+          outcome.status === 'fulfilled' ||
+          getApiErrorCode(outcome.reason) === 'CONFLICT'
+        ) {
+          resolved.add(ids[index]);
+        }
+      });
+      setBatchPendingActions((current) =>
+        current.filter((action) => !resolved.has(action.id)),
+      );
+      setBatchItemErrors((current) => {
+        const next = { ...current };
+        for (const id of resolved) delete next[id];
+        return next;
+      });
+      if (resolved.size === ids.length) {
+        toast.success(`Đã hủy ${resolved.size} email đang chờ.`);
+      } else {
+        toast.error('Không hủy được tất cả email đang chờ.');
+      }
+    } finally {
+      if (pendingActionRequestRef.current === requestId) setBatchBusy(false);
+    }
+  }
+
   function applyTurnResult(result: CopilotTurnResult) {
     setMessages((current) => [...current, result.message]);
-    setPendingAction(result.pendingAction);
+    applyPendingState(result.pendingAction, result.pendingActions);
   }
 
   return {
     messages,
     pendingAction,
+    batchPendingActions,
+    batchBusy,
+    batchItemErrors,
+    confirmBatchPendingActions,
+    cancelBatchPendingActions,
     send,
     stop,
     isSending,

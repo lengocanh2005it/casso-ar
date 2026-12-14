@@ -48,8 +48,15 @@ export interface CopilotMessage {
   insightCards?: CopilotInsightCard[];
 }
 
+export const COPILOT_INSIGHT_PROMPT_INTENTS = [
+  'PAYMENT_HISTORY',
+  'DRAFT_REMINDER',
+  'CONTINUE',
+  'EXPLAIN',
+] as const;
+
 export interface CopilotInsightPrompt {
-  intent: 'PAYMENT_HISTORY' | 'DRAFT_REMINDER' | 'CONTINUE';
+  intent: (typeof COPILOT_INSIGHT_PROMPT_INTENTS)[number];
   label: string;
   prompt: string;
 }
@@ -100,14 +107,55 @@ export type CopilotInsightCard =
   | CopilotRiskInsightCard
   | CopilotUnusualInsightCard;
 
+export interface CopilotAttentionCard {
+  kind: 'EXCEPTION_QUEUE' | 'LARGEST_OVERDUE' | 'TOP_RISK';
+  status: 'ready' | 'empty' | 'error';
+  prompt: string;
+  count: number | null;
+  customerName: string | null;
+  invoiceNumber: string | null;
+  remainingAmount: number | null;
+  dueDate: string | null;
+  riskScore: number | null;
+  riskBand: 'HIGH' | 'MEDIUM' | 'LOW' | null;
+  reasons: string[];
+}
+
+export interface CopilotAttentionCardSource {
+  kind: CopilotAttentionCard['kind'];
+  status: 'loading' | 'ready' | 'empty' | 'error';
+  card?: CopilotAttentionCard;
+}
+
 export interface CopilotPendingAction {
   id: string;
   actionType: 'SEND_REMINDER_EMAIL';
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
-  payload: { draftId: string; receivableId: string };
+  payload: {
+    draftId: string;
+    receivableId: string;
+    customerName?: string | null;
+    invoiceNumber?: string | null;
+    remainingAmount?: number;
+    dueDate?: string;
+  };
   receivableLabel: string | null;
   createdAt: string;
   resolvedAt: string | null;
+}
+
+export interface BatchConfirmItemResult {
+  actionId: string;
+  status: 'CONFIRMED' | 'FAILED';
+  reminderExecutionId: string | null;
+  errorCode: string | null;
+  message: string | null;
+}
+
+export interface BatchConfirmResult {
+  results: BatchConfirmItemResult[];
+  succeeded: number;
+  failed: number;
 }
 
 export type CopilotDraftStatus =

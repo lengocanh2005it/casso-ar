@@ -30,14 +30,16 @@ function renderBell() {
 describe('AlertBell', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('renders nothing when the current user is not OWNER, and never calls GET /alerts', async () => {
+  it('renders the bell for FINANCE_MANAGER, who can read organization alerts', async () => {
     useAuth.mockReturnValue({ user: { role: 'FINANCE_MANAGER' } });
+    apiRequest.mockResolvedValue({ items: [], total: 0, unreadCount: 0 });
 
-    const { container } = renderBell();
+    renderBell();
 
-    expect(container).toBeEmptyDOMElement();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(apiRequest).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole('button', { name: 'Thông báo' }),
+    ).toBeInTheDocument();
+    expect(apiRequest).toHaveBeenCalled();
   });
 
   it('renders the bell with an aria-label including the unread count for OWNER', async () => {

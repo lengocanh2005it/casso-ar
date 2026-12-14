@@ -14,6 +14,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { AI_CHAT_PROVIDER } from '../src/common/ai/ai-chat-provider.port';
 import { configureApp } from '../src/configure-app';
+import { CopilotConversationOrmEntity } from '../src/modules/copilot/infrastructure/copilot-conversation.orm-entity';
 import { CopilotDraftOrmEntity } from '../src/modules/copilot/infrastructure/copilot-draft.orm-entity';
 import { CopilotPendingActionOrmEntity } from '../src/modules/copilot/infrastructure/copilot-pending-action.orm-entity';
 import { CustomerOrmEntity } from '../src/modules/customers/infrastructure/customer.orm-entity';
@@ -151,6 +152,25 @@ describe('Copilot drafts list + reopen (e2e)', () => {
     });
   }
 
+  async function seedDraftForReceivable(
+    id: string,
+    receivableId: string,
+    subject: string,
+    createdAt: Date,
+    ownerUserId = userId,
+  ) {
+    await dataSource.getRepository(CopilotDraftOrmEntity).save({
+      id,
+      organizationId,
+      userId: ownerUserId,
+      receivableId,
+      recipientEmail: 'ap@abc.vn',
+      subject,
+      bodyHtml: '<p>body</p>',
+      createdAt,
+    });
+  }
+
   async function seedAction(
     draftId: string,
     status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED',
@@ -169,7 +189,7 @@ describe('Copilot drafts list + reopen (e2e)', () => {
     });
   }
 
-  async function seedReceivableGraph() {
+  async function seedReceivableGraph(invoiceNumber = 'HD-9') {
     const now = new Date();
     const customerId = randomUUID();
     const invoiceId = randomUUID();
@@ -190,7 +210,7 @@ describe('Copilot drafts list + reopen (e2e)', () => {
       id: invoiceId,
       organizationId,
       customerId,
-      invoiceNumber: 'HD-9',
+      invoiceNumber,
       issueDate: now,
       totalAmount: 10000000,
       taxAmount: 0,
@@ -212,7 +232,7 @@ describe('Copilot drafts list + reopen (e2e)', () => {
       createdAt: now,
       closedAt: null,
     });
-    return receivableId;
+    return { receivableId, invoiceId };
   }
 
   it('lists drafts with derived status and supports the status filter', async () => {
@@ -281,7 +301,7 @@ describe('Copilot drafts list + reopen (e2e)', () => {
       .expect(409);
   });
 
-  it('edits a DRAFTED draft, and blocks editing a PENDING one', async () => {
+  it('edits a DRAFTED draft, and allows editing a PENDING one so it can be revised before confirmation (#548)', async () => {
     const draftId = randomUUID();
     await seedDraft(draftId, new Date('2026-08-14T05:00:00Z'));
 
@@ -299,12 +319,15 @@ describe('Copilot drafts list + reopen (e2e)', () => {
     await seedDraft(pendingDraftId, new Date('2026-08-14T04:00:00Z'));
     await seedAction(pendingDraftId, 'PENDING', new Date());
 
-    await request(app?.getHttpServer())
+    const pendingUpdate = await request(app?.getHttpServer())
       .patch(`/api/v1/copilot/drafts/${pendingDraftId}`)
       .set('Authorization', `Bearer ${token}`)
       .set('Idempotency-Key', randomUUID())
       .send({ subject: 'x' })
-      .expect(409);
+      .expect(200);
+
+    expect(pendingUpdate.body.subject).toBe('x');
+    expect(pendingUpdate.body.status).toBe('PENDING');
   });
 
   it('sanitizes bodyHtml on a manual edit', async () => {
@@ -323,7 +346,7 @@ describe('Copilot drafts list + reopen (e2e)', () => {
   });
 
   it('regenerates a proposal without persisting it, and blocks a PENDING draft (#544)', async () => {
-    const receivableId = await seedReceivableGraph();
+    const { receivableId } = await seedReceivableGraph();
     const draftId = randomUUID();
     await dataSource.getRepository(CopilotDraftOrmEntity).save({
       id: draftId,
@@ -414,5 +437,212 @@ describe('Copilot drafts list + reopen (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .set('Idempotency-Key', randomUUID())
       .expect(409);
+  });
+
+  it('searches drafts by subject, customer name and invoice number, combined with status and pagination', async () => {
+    const { receivableId } = await seedReceivableGraph('HD-SEARCH-545');
+    const otherReceivableId = randomUUID();
+    const otherCustomerId = randomUUID();
+    const now = new Date();
+    await dataSource.getRepository(CustomerOrmEntity).save({
+      id: otherCustomerId,
+      organizationId,
+      name: 'Công ty Beta',
+      taxCode: `TAX-${otherCustomerId.slice(0, 8)}`,
+      email: 'beta@example.com',
+      phone: '0900000001',
+      defaultPaymentTermDays: 30,
+      creditLimit: 0,
+      priority: 0,
+      createdAt: now,
+    });
+    await dataSource.getRepository(ReceivableOrmEntity).save({
+      id: otherReceivableId,
+      organizationId,
+      customerId: otherCustomerId,
+      invoiceId: null,
+      originalAmount: 5000000,
+      paidAmount: 0,
+      dueDate: new Date('2026-12-25T00:00:00Z'),
+      status: ReceivableStatus.OPEN,
+      salesRepresentativeId: null,
+      createdAt: now,
+      closedAt: null,
+    });
+
+    const alphaDraftId = randomUUID();
+    const betaDraftId = randomUUID();
+    const unrelatedDraftId = randomUUID();
+    await seedDraftForReceivable(
+      alphaDraftId,
+      receivableId,
+      'Nhắc thanh toán',
+      new Date('2026-08-14T10:00:00Z'),
+    );
+    await seedDraftForReceivable(
+      betaDraftId,
+      otherReceivableId,
+      'Thông báo công nợ',
+      new Date('2026-08-14T09:00:00Z'),
+    );
+    await seedDraftForReceivable(
+      unrelatedDraftId,
+      otherReceivableId,
+      'Chúc mừng năm mới',
+      new Date('2026-08-14T08:00:00Z'),
+    );
+    await seedAction(alphaDraftId, 'CANCELLED', new Date());
+
+    const search = (term: string, extra: Record<string, string> = {}) =>
+      request(app?.getHttpServer())
+        .get('/api/v1/copilot/drafts')
+        .query({ search: term, ...extra })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+    const byCustomerName = await search('alpha');
+    const alphaIds = byCustomerName.body.items.map(
+      (item: { id: string }) => item.id,
+    );
+    expect(alphaIds).toContain(alphaDraftId);
+    expect(alphaIds).not.toContain(unrelatedDraftId);
+
+    // Matches the invoice number only: neither the subject nor the customer
+    // name contains this token.
+    const byInvoiceNumber = await search('search-545');
+    expect(
+      byInvoiceNumber.body.items.map((item: { id: string }) => item.id),
+    ).toEqual([alphaDraftId]);
+
+    const bySubject = await search('năm mới');
+    expect(bySubject.body.items.map((item: { id: string }) => item.id)).toEqual(
+      expect.arrayContaining([unrelatedDraftId]),
+    );
+
+    // Search combines with the status filter instead of replacing it.
+    const cancelled = await search('nhắc', { status: 'CANCELLED' });
+    expect(cancelled.body.items.map((item: { id: string }) => item.id)).toEqual(
+      [alphaDraftId],
+    );
+    const drafted = await search('nhắc', { status: 'DRAFTED' });
+    expect(drafted.body.items.map((item: { id: string }) => item.id)).toEqual(
+      [],
+    );
+
+    // Pagination applies to the searched result, not the whole list.
+    const firstPage = await search('draft', { limit: '2', page: '1' });
+    expect(firstPage.body.total).toBeGreaterThanOrEqual(3);
+    expect(firstPage.body.items).toHaveLength(2);
+    const secondPage = await search('draft', { limit: '2', page: '2' });
+    expect(
+      secondPage.body.items.map((item: { id: string }) => item.id),
+    ).not.toContain(firstPage.body.items[0].id);
+
+    // Another user's draft never leaks into the search.
+    const foreignDraftId = randomUUID();
+    await seedDraftForReceivable(
+      foreignDraftId,
+      receivableId,
+      'Nhắc thanh toán của người khác',
+      new Date('2026-08-14T07:00:00Z'),
+      randomUUID(),
+    );
+    const afterForeignSeed = await search('alpha');
+    expect(
+      afterForeignSeed.body.items.map((item: { id: string }) => item.id),
+    ).not.toContain(foreignDraftId);
+
+    // The same user in another organization is still a different tenant.
+    const foreignOrgDraftId = randomUUID();
+    await dataSource.getRepository(CopilotDraftOrmEntity).save({
+      id: foreignOrgDraftId,
+      organizationId: randomUUID(),
+      userId,
+      receivableId,
+      recipientEmail: 'ap@abc.vn',
+      subject: 'Nhắc thanh toán Alpha ở tổ chức khác',
+      bodyHtml: '<p>body</p>',
+      createdAt: new Date('2026-08-14T06:00:00Z'),
+    });
+    const afterForeignOrgSeed = await search('alpha');
+    expect(
+      afterForeignOrgSeed.body.items.map((item: { id: string }) => item.id),
+    ).not.toContain(foreignOrgDraftId);
+  });
+
+  it('searches conversations by title without leaking another user or organization', async () => {
+    const conversationRepo = dataSource.getRepository(
+      CopilotConversationOrmEntity,
+    );
+    const ownId = randomUUID();
+    const otherUserId = randomUUID();
+    const foreignUserId = randomUUID();
+    await conversationRepo.save([
+      {
+        id: ownId,
+        organizationId,
+        userId,
+        customerId: null,
+        title: 'Hỏi về công nợ Alpha',
+        createdAt: new Date('2026-08-14T10:00:00Z'),
+      },
+      {
+        id: randomUUID(),
+        organizationId,
+        userId,
+        customerId: null,
+        title: 'Soạn email nhắc thanh toán',
+        createdAt: new Date('2026-08-14T09:00:00Z'),
+      },
+      {
+        id: randomUUID(),
+        organizationId,
+        userId: otherUserId,
+        customerId: null,
+        title: 'Công nợ của người khác',
+        createdAt: new Date('2026-08-14T08:00:00Z'),
+      },
+    ]);
+
+    const response = await request(app?.getHttpServer())
+      .get('/api/v1/copilot/conversations')
+      .query({ search: 'alpha' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(response.body.items.map((item: { id: string }) => item.id)).toEqual([
+      ownId,
+    ]);
+    expect(response.body.total).toBe(1);
+
+    // The other user's conversation is invisible even without a search term.
+    const all = await request(app?.getHttpServer())
+      .get('/api/v1/copilot/conversations')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    // 3 = two of the user's own conversations + the one earlier test created
+    // through reopen; the other user's row stays out of every page.
+    expect(all.body.total).toBe(3);
+    expect(
+      all.body.items.map((item: { title: string }) => item.title),
+    ).not.toContain('Công nợ của người khác');
+
+    // A foreign organization's conversation is invisible too.
+    await conversationRepo.save({
+      id: randomUUID(),
+      organizationId: randomUUID(),
+      userId: foreignUserId,
+      customerId: null,
+      title: 'Alpha ở tổ chức khác',
+      createdAt: new Date('2026-08-14T07:00:00Z'),
+    });
+    const afterForeignOrg = await request(app?.getHttpServer())
+      .get('/api/v1/copilot/conversations')
+      .query({ search: 'alpha' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(
+      afterForeignOrg.body.items.map((item: { id: string }) => item.id),
+    ).toEqual([ownId]);
   });
 });

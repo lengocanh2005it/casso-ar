@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager } from 'typeorm';
-import { Repository } from 'typeorm';
+import type { EntityManager, FindOptionsWhere } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
+import { toLikePattern } from '../../../common/database/like-pattern';
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { BaseRepository } from '../../../common/tenancy/base.repository';
@@ -142,8 +143,12 @@ export class TypeOrmCopilotConversationRepository
     userId: string,
     page: number,
     limit: number,
+    search?: string,
   ): Promise<{ items: CopilotConversationSummary[]; total: number }> {
     const organizationId = this.tenantContext.getOrganizationId();
+    const titleFilter: FindOptionsWhere<CopilotConversationOrmEntity> = search
+      ? { title: ILike(toLikePattern(search)) }
+      : {};
     const rows = await this.ormRepo
       .createQueryBuilder('conversation')
       .leftJoin(
@@ -162,6 +167,10 @@ export class TypeOrmCopilotConversationRepository
         organizationId,
       })
       .andWhere('conversation.userId = :userId', { userId })
+      .andWhere(
+        search ? 'conversation.title ILIKE :search' : '1 = 1',
+        search ? { search: toLikePattern(search) } : {},
+      )
       .groupBy('conversation.id')
       .orderBy('"lastMessageAt"', 'DESC', 'NULLS LAST')
       .limit(limit)
@@ -174,7 +183,7 @@ export class TypeOrmCopilotConversationRepository
       }>();
 
     const total = await this.ormRepo.count({
-      where: { organizationId, userId },
+      where: { organizationId, userId, ...titleFilter },
     });
 
     return {

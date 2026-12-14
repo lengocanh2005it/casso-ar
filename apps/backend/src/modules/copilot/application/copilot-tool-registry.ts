@@ -39,6 +39,7 @@ export class CopilotToolRegistry {
     'getExceptionQueueItems',
     'getReceivableCombinationSuggestions',
     'draftReminderEmail',
+    'prepareBatchReminderDrafts',
     'sendReminderEmail',
   ] as const;
 

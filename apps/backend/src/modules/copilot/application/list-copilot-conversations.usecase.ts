@@ -19,11 +19,17 @@ export class ListCopilotConversationsUseCase {
   async execute(
     page: number,
     limit: number,
+    search?: string,
   ): Promise<{ items: CopilotConversationSummary[]; total: number }> {
     const user = this.tenantContext.getCurrentUser();
     if (!user) {
       throw new AppError(ErrorCode.UNAUTHORIZED, 'Yêu cầu đăng nhập.');
     }
-    return this.conversationRepo.listByUser(user.userId, page, limit);
+    return this.conversationRepo.listByUser(
+      user.userId,
+      page,
+      limit,
+      search?.trim() || undefined,
+    );
   }
 }

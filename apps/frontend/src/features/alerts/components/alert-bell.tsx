@@ -1,3 +1,4 @@
+import { Permission } from '@casso-ar/shared-types';
 import { Bell } from 'lucide-react';
 import {
   Popover,
@@ -5,16 +6,17 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { useAuth } from '@/contexts/auth-context';
+import { hasPermission } from '@/lib/rbac';
 import { useAlerts } from '../api/use-alerts';
 import { AlertPanel } from './alert-panel';
 
 export function AlertBell() {
   const { user } = useAuth();
-  const isOwner = user?.role === 'OWNER';
-  const { data } = useAlerts(1, false, isOwner);
+  const canReadAlerts = hasPermission(user?.role, Permission.ALERT_READ);
+  const { data } = useAlerts(1, false, canReadAlerts);
   const unreadCount = data?.unreadCount ?? 0;
 
-  if (!isOwner) return null;
+  if (!canReadAlerts) return null;
 
   const ariaLabel = `Thông báo${
     unreadCount > 0 ? `, ${unreadCount} chưa đọc` : ''

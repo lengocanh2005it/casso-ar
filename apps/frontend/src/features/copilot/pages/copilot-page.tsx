@@ -47,10 +47,13 @@ import { StatusSurface } from '@/components/ui/status-surface';
 import { useAuth } from '@/contexts/auth-context';
 import { hasPlanAccess } from '@/lib/plan-access';
 import { hasPermission } from '@/lib/rbac';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { cn } from '@/lib/utils';
 import { useCopilotUsage } from '../api/copilot-api';
 import { useCopilotChat } from '../api/use-copilot';
+import { useCopilotAttentionCards } from '../api/use-copilot-attention-cards';
 import { useCopilotConversations } from '../api/use-copilot-conversations';
+import { BatchPendingActionCard } from '../components/batch-pending-action-card';
 import { CopilotHistorySidebar } from '../components/copilot-history-sidebar';
 import { CopilotWelcomeState } from '../components/copilot-welcome-state';
 import { DraftsList } from '../components/drafts-list';
@@ -58,6 +61,7 @@ import { GuidedReminderFlow } from '../components/guided-reminder-flow';
 import { MessageList } from '../components/message-list';
 import { PendingActionCard } from '../components/pending-action-card';
 import { UsageIndicator } from '../components/usage-indicator';
+import type { CopilotInsightPrompt } from '../types';
 import {
   DRAFT_CHOICE_DEFAULT_VALUE,
   DRAFT_LANGUAGE_OPTIONS,
@@ -82,6 +86,13 @@ export function CopilotPage() {
   const [draftTone, setDraftTone] = useState<DraftTone | null>(null);
   const [draftLanguage, setDraftLanguage] = useState<DraftLanguage | null>(
     null,
+  );
+  // Lifted here (not inside the sidebar) so a closed drawer reopens on the
+  // same keyword instead of dropping it.
+  const [conversationSearch, setConversationSearch] = useState('');
+  const debouncedConversationSearch = useDebouncedValue(
+    conversationSearch,
+    250,
   );
   const [activeDrawer, setActiveDrawer] = useState<'history' | 'drafts' | null>(
     null,
@@ -170,7 +181,7 @@ export function CopilotPage() {
     loadMore: loadMoreConversations,
     startNewConversation,
     selectConversation,
-  } = useCopilotConversations();
+  } = useCopilotConversations(debouncedConversationSearch);
 
   const {
     messages,
@@ -182,6 +193,11 @@ export function CopilotPage() {
     stop,
     confirm,
     cancel,
+    batchPendingActions,
+    batchBusy,
+    batchItemErrors,
+    confirmBatchPendingActions,
+    cancelBatchPendingActions,
     applyTurnResult,
     isActiveConversation,
     busy,
@@ -200,6 +216,12 @@ export function CopilotPage() {
   // turn lets users type and send into a dead end. The server message still
   // wins when it arrives (e.g. the plan limit changed mid-session).
   const { data: usage } = useCopilotUsage();
+  const { sources: attentionSources } = useCopilotAttentionCards({
+    enabled: hasCopilotAccess,
+    canViewExceptions: user
+      ? hasPermission(user.role, Permission.PAYMENT_ALLOCATE)
+      : false,
+  });
   const quotaExhausted =
     !!usage && usage.turnsLimit > 0 && usage.turnsUsed >= usage.turnsLimit;
   const quotaBlocked = quotaExhausted || !!quotaExceededMessage;
@@ -221,10 +243,26 @@ export function CopilotPage() {
     );
   }
 
-  function selectInsightPrompt(prompt: string) {
-    if (isSending || isLoadingHistory || blockedByPendingAction || quotaBlocked)
+  // Welcome attention cards only fill the composer: opening Copilot must
+  // never spend an AI turn, and the user reviews before sending.
+  const composerBlocked =
+    isSending || isLoadingHistory || blockedByPendingAction || quotaBlocked;
+
+  function fillComposer(text: string) {
+    if (composerBlocked) return;
+    setDraft(text);
+    composerRef.current?.focus();
+  }
+
+  function selectInsightPrompt(prompt: CopilotInsightPrompt) {
+    if (composerBlocked) return;
+    if (prompt.intent === 'EXPLAIN') {
+      submitQuestion(prompt.prompt);
       return;
-    setDraft((current) => (current.trim() ? `${current} ${prompt}` : prompt));
+    }
+    setDraft((current) =>
+      current.trim() ? `${current} ${prompt.prompt}` : prompt.prompt,
+    );
     composerRef.current?.focus();
   }
 
@@ -389,6 +427,8 @@ export function CopilotPage() {
         setActiveDrawer(null);
       }}
       onClose={() => setActiveDrawer(null)}
+      search={conversationSearch}
+      onSearchChange={setConversationSearch}
     />
   );
   const draftsPanel = (
@@ -553,7 +593,11 @@ export function CopilotPage() {
                     }}
                   />
                 ) : (
-                  <CopilotWelcomeState onSuggestionClick={submitQuestion} />
+                  <CopilotWelcomeState
+                    sources={attentionSources}
+                    cardsDisabled={quotaBlocked}
+                    onSuggestionClick={fillComposer}
+                  />
                 )
               ) : (
                 <MessageList
@@ -591,6 +635,24 @@ export function CopilotPage() {
                   busyAction={busyAction}
                   onConfirm={() => void confirm()}
                   onCancel={() => void cancel()}
+                />
+              )}
+              {batchPendingActions.length > 0 && canSendManual && (
+                <BatchPendingActionCard
+                  items={batchPendingActions.map((action) => ({
+                    action,
+                    draft: messages
+                      .flatMap((message) => message.drafts ?? [])
+                      .find(
+                        (draft) => draft.draftId === action.payload.draftId,
+                      ),
+                  }))}
+                  busy={batchBusy}
+                  errors={batchItemErrors}
+                  onConfirm={(actionIds) =>
+                    void confirmBatchPendingActions(actionIds)
+                  }
+                  onCancelRemaining={() => void cancelBatchPendingActions()}
                 />
               )}
             </div>

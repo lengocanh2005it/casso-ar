@@ -39,8 +39,47 @@ const USAGE = {
 const CONVERSATIONS_PAGE = { items: [], total: 0 };
 const EMPTY_DRAFTS_PAGE = { items: [], total: 0 };
 
+const ATTENTION_CARD_BASE = {
+  count: null,
+  customerName: null,
+  invoiceNumber: null,
+  remainingAmount: null,
+  dueDate: null,
+  riskScore: null,
+  riskBand: null,
+  reasons: [],
+};
+const ATTENTION_CARDS: Record<string, unknown> = {
+  '/api/v1/copilot/attention-cards/exception-queue': {
+    ...ATTENTION_CARD_BASE,
+    kind: 'EXCEPTION_QUEUE',
+    status: 'empty',
+    count: 0,
+    prompt: 'Exception Queue?',
+  },
+  '/api/v1/copilot/attention-cards/largest-overdue': {
+    ...ATTENTION_CARD_BASE,
+    kind: 'LARGEST_OVERDUE',
+    status: 'ready',
+    prompt: 'Phân tích khoản quá hạn lớn nhất: An Phát, HD-001.',
+    customerName: 'An Phát',
+    invoiceNumber: 'HD-001',
+    remainingAmount: 5000000,
+    dueDate: '2026-12-01T00:00:00.000Z',
+  },
+  '/api/v1/copilot/attention-cards/top-risk': {
+    ...ATTENTION_CARD_BASE,
+    kind: 'TOP_RISK',
+    status: 'empty',
+    prompt: 'Rủi ro cao nhất?',
+  },
+};
+
 function routeApiRequest(config: { url: string; method?: string }) {
   if (config.url.endsWith('/usage')) return Promise.resolve(USAGE);
+  if (config.url in ATTENTION_CARDS) {
+    return Promise.resolve(ATTENTION_CARDS[config.url]);
+  }
   if (
     config.url === '/api/v1/copilot/conversations' &&
     (config.method ?? 'GET') === 'GET'
@@ -100,6 +139,8 @@ function renderPage({ withLocationProbe = false } = {}) {
 
 const INSIGHT_PROMPT =
   'Xem lịch sử thanh toán của khách hàng "An Phát", hóa đơn "HD-001".';
+const INSIGHT_EXPLAIN_PROMPT =
+  'Giải thích khoản phải thu của khách hàng "An Phát", hóa đơn "HD-001" trong thẻ thông tin trên: nêu lý do cụ thể từ dữ liệu hiện tại.';
 const INSIGHT_DATE = '2026-12-03T10:00:00Z';
 const INSIGHT_CARD = {
   kind: 'OVERDUE' as const,
@@ -122,6 +163,11 @@ const INSIGHT_CARD = {
           intent: 'DRAFT_REMINDER' as const,
           label: 'Soạn email nhắc',
           prompt: 'Soạn email nhắc cho An Phát.',
+        },
+        {
+          intent: 'EXPLAIN' as const,
+          label: 'Giải thích',
+          prompt: INSIGHT_EXPLAIN_PROMPT,
         },
       ],
     },
@@ -309,6 +355,46 @@ describe('CopilotPage', () => {
     expect(composer).toHaveValue(INSIGHT_PROMPT);
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  });
+
+  it('sends the explain prompt immediately instead of filling the composer', async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        sseResponse([
+          { event: 'delta', data: { text: 'Kết quả.' } },
+          {
+            event: 'done',
+            data: {
+              message: {
+                id: 'm-explain',
+                role: 'ASSISTANT',
+                content: 'Kết quả.',
+                createdAt: INSIGHT_DATE,
+                insightCards: [INSIGHT_CARD],
+              },
+              pendingAction: null,
+            },
+          },
+        ]),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    const composer = screen.getByRole('textbox', { name: 'Nhập câu hỏi' });
+    fireEvent.change(composer, { target: { value: 'Công nợ quá hạn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+    const explainButton = await screen.findByRole('button', {
+      name: 'Giải thích',
+    });
+    await waitFor(() => expect(explainButton).toBeEnabled());
+    fetchMock.mockClear();
+    fireEvent.change(composer, { target: { value: 'Ghi chú đang viết' } });
+    fireEvent.click(explainButton);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(
+      JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body).content,
+    ).toBe(INSIGHT_EXPLAIN_PROMPT);
+    expect(composer).toHaveValue('Ghi chú đang viết');
   });
 
   it('sends the chosen draft tone/language with the composer message (#544)', async () => {
@@ -1219,80 +1305,31 @@ describe('CopilotPage', () => {
     expect(screen.getByLabelText(/nhập câu hỏi/i)).toHaveValue('');
   });
 
-  it('puts a rejected suggestion back into the empty composer', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
-    );
-    renderPage();
-    await screen.findByText(/bạn muốn xử lý công nợ nào/i);
-
-    const suggestion = 'Khách hàng nào đang có công nợ cao nhất?';
-    fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(suggestion) }),
-    );
-
-    await waitFor(() =>
-      expect(screen.getByLabelText(/nhập câu hỏi/i)).toHaveValue(suggestion),
-    );
-  });
-
-  it('does not drop a rejected suggestion into another conversation', async () => {
-    let rejectFetch: (reason: unknown) => void = () => {};
-    const fetchMock = vi.fn().mockImplementation(
-      () =>
-        new Promise((_resolve, reject) => {
-          rejectFetch = reject;
-        }),
-    );
-    apiRequest.mockImplementation((config) => {
-      if (config.url === '/api/v1/copilot/conversations') {
-        return Promise.resolve({
-          items: [
-            {
-              id: 'c1',
-              title: 'Cuộc trò chuyện cũ',
-              createdAt: '2026-08-09T00:00:00Z',
-              lastMessageAt: '2026-08-09T00:00:00Z',
-            },
-          ],
-          total: 1,
-        });
-      }
-      if (/\/copilot\/conversations\/c1\/messages$/.test(config.url)) {
-        return Promise.resolve({ items: [] });
-      }
-      return routeApiRequest(config);
-    });
+  it('fills the composer from an attention card without calling the model (#546)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValue(new TypeError('Failed to fetch'));
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
     await screen.findByText(/bạn muốn xử lý công nợ nào/i);
 
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: /khách hàng nào đang có công nợ cao nhất/i,
+    const card = await screen.findByRole('button', {
+      name: /quá hạn lớn nhất/i,
+    });
+    // Opening the page fetched only the deterministic cards endpoint.
+    expect(apiRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/copilot/attention-cards/largest-overdue',
       }),
     );
-    await screen.findByRole('button', { name: 'Dừng' });
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Cuộc trò chuyện cũ' }),
-    );
+    fireEvent.click(card);
 
-    await act(async () => {
-      rejectFetch(new TypeError('Failed to fetch'));
-    });
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Dừng' }),
-      ).not.toBeInTheDocument(),
+    expect(screen.getByLabelText(/nhập câu hỏi/i)).toHaveValue(
+      'Phân tích khoản quá hạn lớn nhất: An Phát, HD-001.',
     );
-    // The suggestion belongs to the conversation it was clicked in.
-    expect(screen.getByLabelText(/nhập câu hỏi/i)).toHaveValue('');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('hands the question back when Stop lands before the POST is dispatched', async () => {

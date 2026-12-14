@@ -1,4 +1,10 @@
-import { CircleAlert, FilePenLine, MoreHorizontal } from 'lucide-react';
+import {
+  CircleAlert,
+  FilePenLine,
+  MoreHorizontal,
+  Search,
+  SearchX,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -14,6 +20,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import {
   Popover,
   PopoverContent,
@@ -21,6 +28,7 @@ import {
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusSurface } from '@/components/ui/status-surface';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   COPILOT_DRAFTS_PAGE_SIZE,
   useConfirmCopilotDraft,
@@ -51,8 +59,10 @@ const MUTABLE_STATUSES: CopilotDraftStatus[] = [
 
 export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const { data, isError, isLoading, isPlaceholderData, refetch } =
-    useCopilotDrafts(page);
+    useCopilotDrafts(page, undefined, debouncedSearch.trim() || undefined);
   const reopen = useReopenCopilotDraft();
   const confirm = useConfirmCopilotDraft();
   const deleteDraft = useDeleteCopilotDraft();
@@ -70,6 +80,13 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
     Math.ceil((data?.total ?? 0) / COPILOT_DRAFTS_PAGE_SIZE),
   );
   const isEmptyPage = (data?.items ?? []).length === 0;
+  const isSearching = Boolean(debouncedSearch.trim());
+
+  // A new keyword is a new result set: start at its first page.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resetting on keyword change is the whole point
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
 
   // Deleting the last row of a trailing page (or any page drifting out of
   // range) leaves an empty page: step back instead of stranding the panel. A
@@ -156,26 +173,52 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
 
   const items = data?.items ?? [];
 
+  if (items.length === 0 && isSearching) {
+    return (
+      <div className="space-y-3">
+        <SearchInput value={search} onChange={setSearch} />
+        <div
+          className="motion-safe:animate-fade-up motion-reduce:animate-none flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/20 p-5 text-center text-sm text-muted-foreground"
+          aria-label="Không tìm thấy bản nháp phù hợp"
+          role="status"
+        >
+          <SearchX aria-hidden="true" className="size-5 text-primary" />
+          <p className="font-medium text-foreground">
+            Không tìm thấy bản nháp phù hợp.
+          </p>
+          <p className="max-w-xs text-xs leading-5">
+            Thử tiêu đề email, tên khách hàng hoặc số hóa đơn khác.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (items.length === 0) {
     return (
-      <div
-        className="motion-safe:animate-fade-up motion-reduce:animate-none flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/20 p-5 text-center text-sm text-muted-foreground"
-        aria-label="Chưa có bản nháp email nào"
-        role="status"
-      >
-        <FilePenLine aria-hidden="true" className="size-5 text-primary" />
-        <p className="font-medium text-foreground">
-          Chưa có bản nháp email nào.
-        </p>
-        <p className="max-w-xs text-xs leading-5">
-          Email Copilot soạn sẽ xuất hiện tại đây để bạn xem lại trước khi gửi.
-        </p>
+      <div className="space-y-3">
+        <SearchInput value={search} onChange={setSearch} />
+        <div
+          className="motion-safe:animate-fade-up motion-reduce:animate-none flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/20 p-5 text-center text-sm text-muted-foreground"
+          aria-label="Chưa có bản nháp email nào"
+          role="status"
+        >
+          <FilePenLine aria-hidden="true" className="size-5 text-primary" />
+          <p className="font-medium text-foreground">
+            Chưa có bản nháp email nào.
+          </p>
+          <p className="max-w-xs text-xs leading-5">
+            Email Copilot soạn sẽ xuất hiện tại đây để bạn xem lại trước khi
+            gửi.
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="motion-safe:animate-fade-up motion-reduce:animate-none space-y-3">
+      <SearchInput value={search} onChange={setSearch} />
       {items.map((draft) => {
         const isDeleting = deletingDraftId === draft.id;
         const choiceLabel = `${
@@ -382,6 +425,33 @@ export function DraftsList({ canSendManual }: { canSendManual: boolean }) {
         draft={editingDraft}
         open={editDialogOpen}
         onOpenChange={setEditDialogOpen}
+      />
+    </div>
+  );
+}
+
+function SearchInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="relative">
+      <Search
+        aria-hidden="true"
+        className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input
+        name="copilot-drafts-search"
+        type="search"
+        autoComplete="off"
+        aria-label="Tìm trong bản nháp email"
+        className="h-8 bg-background pl-8 text-sm"
+        placeholder="Tìm theo tiêu đề, khách hàng, số hóa đơn…"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
       />
     </div>
   );

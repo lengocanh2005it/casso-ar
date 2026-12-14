@@ -19,6 +19,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     Permission.USER_MANAGE,
     Permission.INTERNAL_TASK_MANAGE,
     Permission.REPORT_READ,
+    Permission.COLLECTION_REPORT_MANAGE,
     Permission.AUDIT_LOG_READ,
     Permission.WEBHOOK_INBOX_READ,
     Permission.WEBHOOK_INBOX_WRITE,
@@ -28,6 +29,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     Permission.BANK_CONNECTION_READ,
     Permission.BANK_CONNECTION_MANAGE,
     Permission.BANK_CONNECTION_REVEAL_KEY,
+    Permission.ALERT_READ,
   ],
   [Role.ACCOUNTANT]: [
     Permission.RECEIVABLE_READ,

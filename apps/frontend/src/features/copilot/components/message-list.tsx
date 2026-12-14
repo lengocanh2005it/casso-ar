@@ -1,4 +1,4 @@
-import type { CopilotMessage } from '../types';
+import type { CopilotInsightPrompt, CopilotMessage } from '../types';
 import { CopilotInsightCards } from './copilot-insight-cards';
 import { CopilotMessageBubble } from './copilot-message-bubble';
 import { EmailDraftPreview } from './email-draft-preview';
@@ -17,7 +17,7 @@ export function MessageList({
   streamingContent?: string;
   isWaitingForResponse?: boolean;
   isSending?: boolean;
-  onPromptSelect?: (prompt: string) => void;
+  onPromptSelect?: (prompt: CopilotInsightPrompt) => void;
   promptsDisabled?: boolean;
   canSendManual?: boolean;
 }) {
