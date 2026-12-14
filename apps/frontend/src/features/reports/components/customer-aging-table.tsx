@@ -27,17 +27,21 @@ const BUCKET_TONE: Record<AgingBucket, string> = {
   OVERDUE_60_PLUS: 'text-destructive font-semibold',
 };
 
-// Seven money columns need ~1070px. In a narrower box each row becomes a card:
-// customer, then the buckets — three or five to a line with the total beside the
-// name, or one label/value list ending in the total on a phone.
+// Seven money columns need ~1070px at full size. Down to 54rem the table stays
+// comparable across customers by tightening up: smaller figures, less padding,
+// no avatar. Narrower than that, each row becomes a card: customer, then the
+// buckets — three or five to a line with the total beside the name, or one
+// label/value list ending in the total on a phone.
+const COMPACT_TABLE =
+  '@min-[54rem]:@max-[66.75rem]:text-xs @min-[54rem]:@max-[66.75rem]:[&_td]:px-1.5 @min-[54rem]:@max-[66.75rem]:[&_th]:px-1.5 @min-[54rem]:@max-[66.75rem]:[&_tr>:first-child]:pl-3 @min-[54rem]:@max-[66.75rem]:[&_tr>:last-child]:pr-3';
 const CARD_ROW =
-  '@max-[66.75rem]:grid @max-[66.75rem]:items-center @max-[66.75rem]:gap-x-3 @max-[66.75rem]:gap-y-3 @max-[66.75rem]:border-b-0 @max-[66.75rem]:border-t @max-[66.75rem]:px-3 @max-[66.75rem]:py-4 @max-xl:grid-cols-1 @xl:@max-[66.75rem]:grid-cols-3 @3xl:@max-[66.75rem]:grid-cols-5';
+  '@max-[54rem]:grid @max-[54rem]:items-center @max-[54rem]:gap-x-3 @max-[54rem]:gap-y-3 @max-[54rem]:border-b-0 @max-[54rem]:border-t @max-[54rem]:px-3 @max-[54rem]:py-4 @max-xl:grid-cols-1 @xl:@max-[54rem]:grid-cols-3 @3xl:@max-[54rem]:grid-cols-5';
 
 export function CustomerAgingTable({ page }: { page: CustomerAgingPage }) {
   return (
     <div className="@container">
-      <Table>
-        <TableHeader className="@max-[66.75rem]:hidden">
+      <Table className={COMPACT_TABLE}>
+        <TableHeader className="@max-[54rem]:hidden">
           <TableRow>
             <TableHead>Khách hàng</TableHead>
             {AGING_BUCKET_ORDER.map((bucket) => (
@@ -50,7 +54,7 @@ export function CustomerAgingTable({ page }: { page: CustomerAgingPage }) {
             ))}
             <TableHead
               className={cn(
-                'sticky right-0 border-l bg-muted text-right @max-[66.75rem]:static @max-[66.75rem]:shadow-none',
+                'sticky right-0 border-l bg-muted text-right @max-[54rem]:static @max-[54rem]:shadow-none',
                 STICKY_EDGE,
               )}
             >
@@ -61,13 +65,17 @@ export function CustomerAgingTable({ page }: { page: CustomerAgingPage }) {
         <TableBody>
           {page.items.map((row) => (
             <TableRow key={row.customerId} className={CARD_ROW}>
-              <TableCell className="max-w-56 2xl:max-w-80 @max-[66.75rem]:max-w-none @xl:@max-[66.75rem]:row-start-1 @xl:@max-3xl:col-span-2 @3xl:@max-[66.75rem]:col-span-4">
-                <div className="flex min-w-0 items-center gap-2 @max-[66.75rem]:items-start">
-                  <InitialsAvatar name={row.customerName} size="sm" />
+              <TableCell className="max-w-56 2xl:max-w-80 @max-[54rem]:max-w-none @xl:@max-[54rem]:row-start-1 @xl:@max-3xl:col-span-2 @3xl:@max-[54rem]:col-span-4 @min-[54rem]:@max-[66.75rem]:w-full @min-[54rem]:@max-[66.75rem]:max-w-0">
+                <div className="flex min-w-0 items-center gap-2 @max-[54rem]:items-start @min-[54rem]:@max-[66.75rem]:min-w-32">
+                  <InitialsAvatar
+                    name={row.customerName}
+                    size="sm"
+                    className="@min-[54rem]:@max-[66.75rem]:hidden"
+                  />
                   <div className="min-w-0">
                     <TruncatedName
                       name={row.customerName}
-                      className="block @max-[66.75rem]:whitespace-normal @max-[66.75rem]:break-words"
+                      className="block @max-[54rem]:whitespace-normal @max-[54rem]:break-words @min-[54rem]:@max-[66.75rem]:line-clamp-2 @min-[54rem]:@max-[66.75rem]:whitespace-normal"
                     />
                     <span className="block truncate text-xs text-muted-foreground tabular-nums">
                       {row.taxCode}
@@ -83,16 +91,16 @@ export function CustomerAgingTable({ page }: { page: CustomerAgingPage }) {
                   <TableCell
                     key={bucket}
                     className={cn(
-                      'text-right whitespace-nowrap tabular-nums @max-[66.75rem]:flex @max-xl:items-center @max-xl:justify-between @max-xl:gap-3 @max-[66.75rem]:min-w-0 @max-[66.75rem]:whitespace-normal @max-[66.75rem]:break-all @xl:@max-[66.75rem]:flex-col @xl:@max-[66.75rem]:items-start',
+                      'text-right whitespace-nowrap tabular-nums @max-[54rem]:flex @max-xl:items-center @max-xl:justify-between @max-xl:gap-3 @max-[54rem]:min-w-0 @max-[54rem]:whitespace-normal @max-[54rem]:break-all @xl:@max-[54rem]:flex-col @xl:@max-[54rem]:items-start',
                       amount === '0'
                         ? 'text-muted-foreground'
                         : BUCKET_TONE[bucket],
                     )}
                   >
-                    <span className="hidden @max-[66.75rem]:block @max-[66.75rem]:text-xs @max-[66.75rem]:text-muted-foreground">
+                    <span className="hidden @max-[54rem]:block @max-[54rem]:text-xs @max-[54rem]:text-muted-foreground">
                       {AGING_BUCKET_LABELS[bucket]}
                     </span>
-                    <span className="@max-[66.75rem]:min-w-0 @max-[66.75rem]:break-all">
+                    <span className="@max-[54rem]:min-w-0 @max-[54rem]:break-all">
                       {formatVND(amount)}
                     </span>
                   </TableCell>
@@ -102,14 +110,14 @@ export function CustomerAgingTable({ page }: { page: CustomerAgingPage }) {
                 className={cn(
                   // STICKY_EDGE paints a left-edge shadow, which only means
                   // something while the column is pinned.
-                  'sticky right-0 border-l bg-card text-right font-semibold whitespace-nowrap tabular-nums @max-[66.75rem]:static @xl:@max-[66.75rem]:row-start-1 @max-[66.75rem]:border-l-0 @max-[66.75rem]:bg-transparent @max-[66.75rem]:pl-0 @max-[66.75rem]:shadow-none @max-xl:flex @max-xl:items-center @max-xl:justify-between @max-xl:gap-3 @max-[66.75rem]:min-w-0 @max-[66.75rem]:whitespace-normal @max-[66.75rem]:break-all @xl:@max-3xl:col-start-3 @3xl:@max-[66.75rem]:col-start-5',
+                  'sticky right-0 border-l bg-card text-right font-semibold whitespace-nowrap tabular-nums @max-[54rem]:static @xl:@max-[54rem]:row-start-1 @max-[54rem]:border-l-0 @max-[54rem]:bg-transparent @max-[54rem]:pl-0 @max-[54rem]:shadow-none @max-xl:flex @max-xl:items-center @max-xl:justify-between @max-xl:gap-3 @max-[54rem]:min-w-0 @max-[54rem]:whitespace-normal @max-[54rem]:break-all @xl:@max-3xl:col-start-3 @3xl:@max-[54rem]:col-start-5',
                   STICKY_EDGE,
                 )}
               >
                 <span className="hidden @max-xl:block @max-xl:text-xs @max-xl:font-normal @max-xl:text-muted-foreground">
                   Tổng còn lại
                 </span>
-                <span className="@max-[66.75rem]:min-w-0">
+                <span className="@max-[54rem]:min-w-0">
                   {formatVND(row.totalRemaining)}
                 </span>
               </TableCell>

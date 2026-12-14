@@ -44,7 +44,7 @@ export function AlertBell() {
             )}
           </button>
         </PopoverTrigger>
-        <PopoverContent>
+        <PopoverContent aria-label="Thông báo">
           <AlertPanel />
         </PopoverContent>
       </Popover>

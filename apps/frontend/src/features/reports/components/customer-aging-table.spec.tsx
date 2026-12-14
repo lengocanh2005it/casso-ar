@@ -123,7 +123,7 @@ describe('CustomerAgingTable', () => {
     // the pin stops helping and starts covering the bucket amounts.
     expect(
       screen.getByRole('columnheader', { name: 'Tổng còn lại' }),
-    ).toHaveClass('@max-[66.75rem]:static');
+    ).toHaveClass('@max-[54rem]:static');
     expect(screen.getByText('106.000.000 ₫').closest('td')).not.toHaveClass(
       'static',
     );
@@ -131,7 +131,7 @@ describe('CustomerAgingTable', () => {
     // The shadow is only meaningful while the column is actually pinned.
     expect(
       screen.getByRole('columnheader', { name: 'Tổng còn lại' }),
-    ).toHaveClass('@max-[66.75rem]:shadow-none');
+    ).toHaveClass('@max-[54rem]:shadow-none');
   });
 
   it('turns each row into a card on a phone instead of a 7-column scroll', () => {
@@ -141,12 +141,12 @@ describe('CustomerAgingTable', () => {
     // Below md the buckets fold into a stacked list under the customer, so
     // the row is readable without a sideways swipe.
     const row = screen.getAllByRole('row')[1];
-    expect(row).toHaveClass('@max-[66.75rem]:grid');
+    expect(row).toHaveClass('@max-[54rem]:grid');
 
     // The header only makes sense while the row is a real table, so the
     // whole <thead> goes — same rule as the customers table.
     expect(screen.getAllByRole('row')[0].closest('thead')).toHaveClass(
-      '@max-[66.75rem]:hidden',
+      '@max-[54rem]:hidden',
     );
 
     // Sharing the title line with the total squeezed a long name into a 77px
@@ -178,8 +178,8 @@ describe('CustomerAgingTable', () => {
     // spilling into its neighbour, but the card gives the name the full
     // width, so below md it wraps instead.
     const name = screen.getByText('Công ty TNHH Dược phẩm Tâm An');
-    expect(name.className).toContain('@max-[66.75rem]:whitespace-normal');
-    expect(name.className).toContain('@max-[66.75rem]:break-words');
+    expect(name.className).toContain('@max-[54rem]:whitespace-normal');
+    expect(name.className).toContain('@max-[54rem]:break-words');
   });
 
   it('spaces the bucket rows the same way as the other mobile cards', () => {
@@ -188,8 +188,8 @@ describe('CustomerAgingTable', () => {
     // Five bucket rows at 8px spacing read as one dense block next to the
     // 12px padding used by /bank-connections and /receivable-balance-history.
     const row = screen.getAllByRole('row')[1];
-    expect(row.className).toContain('@max-[66.75rem]:gap-y-3');
-    expect(row.className).toContain('@max-[66.75rem]:py-4');
+    expect(row.className).toContain('@max-[54rem]:gap-y-3');
+    expect(row.className).toContain('@max-[54rem]:py-4');
   });
 
   it('drops the sticky-edge shadow from the total cell on a card', () => {
@@ -201,7 +201,7 @@ describe('CustomerAgingTable', () => {
     // left of the total. The header cell already dropped it; the body cell
     // — the one the reader actually sees the amount in — had kept it.
     expect(screen.getByText('106.000.000 ₫').closest('td')).toHaveClass(
-      '@max-[66.75rem]:shadow-none',
+      '@max-[54rem]:shadow-none',
     );
   });
 });

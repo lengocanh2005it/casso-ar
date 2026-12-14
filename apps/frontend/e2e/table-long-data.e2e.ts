@@ -1542,31 +1542,28 @@ test('the debt split keeps its amounts off the box edge', async ({
   );
 });
 
+const agingExtras = {
+  'v1/reports/aging/customers': {
+    body: page(
+      list((id) => ({
+        customerId: `customer-${id}`,
+        customerName: COMPANY,
+        taxCode: '0312345678-001',
+        buckets: [
+          'NOT_DUE',
+          'OVERDUE_1_7',
+          'OVERDUE_8_30',
+          'OVERDUE_31_60',
+          'OVERDUE_60_PLUS',
+        ].map((bucket) => ({ bucket, totalRemaining: String(AMOUNT) })),
+        totalRemaining: String(AMOUNT),
+      })),
+    ),
+  },
+};
+
 for (const [name, path, ready, routes] of [
-  [
-    'customer aging',
-    '/reports',
-    'Tổng còn lại',
-    {
-      'v1/reports/aging/customers': {
-        body: page(
-          list((id) => ({
-            customerId: `customer-${id}`,
-            customerName: COMPANY,
-            taxCode: '0312345678-001',
-            buckets: [
-              'NOT_DUE',
-              'OVERDUE_1_7',
-              'OVERDUE_8_30',
-              'OVERDUE_31_60',
-              'OVERDUE_60_PLUS',
-            ].map((bucket) => ({ bucket, totalRemaining: String(AMOUNT) })),
-            totalRemaining: String(AMOUNT),
-          })),
-        ),
-      },
-    },
-  ],
+  ['customer aging', '/reports', 'Tổng còn lại', agingExtras],
   [
     'plan payment history',
     '/settings?tab=billing',
@@ -1593,3 +1590,27 @@ for (const [name, path, ready, routes] of [
     }
   });
 }
+
+test('customer aging stays a comparable table on a laptop', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'the laptop widths');
+  await openApp(target, '/reports', 'main h1', agingExtras);
+  const table = target.locator(TABLES).filter({ hasText: 'Tổng còn lại' });
+  await atEachWidth(
+    target,
+    info.project.name,
+    [1236, 1280, 1366, 1440, 1536],
+    async (width) => {
+      await expect(
+        table.getByRole('columnheader', { name: 'Tổng còn lại' }),
+        `the aging report is not a table at ${width}px`,
+      ).toBeVisible();
+      await expectNoSidewaysScroll(table, width);
+      await expectOneLine(
+        table.locator('tbody').getByText(AMOUNT_TEXT, { exact: true }),
+        width,
+      );
+    },
+  );
+});

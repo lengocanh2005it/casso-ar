@@ -58,6 +58,14 @@ describe('AdminLayout', () => {
     );
   });
 
+  it('lets a keyboard reach the scrolling content to scroll it', () => {
+    renderLayout();
+
+    // A page with nothing focusable in it, such as an empty dashboard, could
+    // only be scrolled by mouse or touch.
+    expect(screen.getByRole('main')).toHaveAttribute('tabindex', '0');
+  });
+
   it('shows a working sign-out control for the operator', () => {
     useAuthMock.mockReturnValue({
       user: null,

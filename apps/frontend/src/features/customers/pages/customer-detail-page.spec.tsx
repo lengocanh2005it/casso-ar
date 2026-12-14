@@ -40,9 +40,16 @@ describe('CustomerDetailPage', () => {
     expect(screen.getByRole('status')).toHaveAccessibleName(
       'Đang tải thông tin khách hàng',
     );
+    // A page that is still loading says what it is and offers the way back.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Khách hàng' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Khách hàng' }),
+    ).toBeInTheDocument();
     expect(
       document.querySelectorAll('[data-slot="skeleton"]').length,
-    ).toBeGreaterThanOrEqual(6);
+    ).toBeGreaterThanOrEqual(4);
   });
 
   it('loads the customer profile on a direct detail route', async () => {

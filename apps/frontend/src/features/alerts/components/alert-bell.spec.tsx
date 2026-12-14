@@ -97,4 +97,16 @@ describe('AlertBell', () => {
       );
     });
   });
+
+  it('names the popover it opens for a screen reader', async () => {
+    useAuth.mockReturnValue({ user: { role: 'OWNER' } });
+    apiRequest.mockResolvedValue({ items: [], total: 0, unreadCount: 0 });
+
+    renderBell();
+    fireEvent.click(await screen.findByRole('button', { name: 'Thông báo' }));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Thông báo' }),
+    ).toBeInTheDocument();
+  });
 });

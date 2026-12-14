@@ -39,7 +39,13 @@ describe('ReceivableDetailPage', () => {
     expect(screen.getByRole('status')).toHaveAccessibleName(
       'Đang tải khoản phải thu',
     );
-    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBe(6);
+    // A page that is still loading says what it is and offers the way back.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Khoản phải thu' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Công nợ' })).toBeInTheDocument();
+    // The title is real now, so only the content below it is a placeholder.
+    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBe(2);
   });
 
   it('shows remaining amount and allocations', async () => {

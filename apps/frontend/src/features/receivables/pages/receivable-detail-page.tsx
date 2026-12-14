@@ -44,19 +44,21 @@ export function ReceivableDetailPage() {
 
   if (isPending)
     return (
-      <div
-        role="status"
-        aria-label="Đang tải khoản phải thu"
-        className="space-y-5"
-      >
-        <Skeleton className="h-5 w-24" />
-        <div className="flex flex-wrap items-center gap-2">
-          <Skeleton className="h-9 w-56 max-w-full" />
-          <Skeleton className="h-6 w-24" />
-          <Skeleton className="h-6 w-24" />
+      <div className="space-y-5">
+        <BackLink to="/receivables">Công nợ</BackLink>
+        <PageHeading
+          eyebrow="QUẢN LÝ CÔNG NỢ"
+          title="Khoản phải thu"
+          icon={Receipt}
+        />
+        <div
+          role="status"
+          aria-label="Đang tải khoản phải thu"
+          className="space-y-5"
+        >
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-56 w-full" />
         </div>
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-56 w-full" />
       </div>
     );
   if (isError || !receivable) {
