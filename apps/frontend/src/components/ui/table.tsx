@@ -12,7 +12,7 @@ function Table({ className, ...props }: React.ComponentProps<'table'>) {
       // ARIA ignores a label on a region-shaped section, so it is only a landmark
       // when the table is named by its own heading; otherwise it is just a scroll box.
       {...(labelledBy ? { 'aria-labelledby': labelledBy } : {})}
-      className="relative w-full overscroll-x-contain overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative w-full overscroll-x-contain overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
       <table
         data-slot="table"
@@ -37,7 +37,7 @@ function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn('[&_tr:last-child]:border-0', className)}
+      className={cn('[&_tr:last-child]:border-b-0', className)}
       {...props}
     />
   );

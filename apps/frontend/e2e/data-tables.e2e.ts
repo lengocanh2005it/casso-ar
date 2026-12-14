@@ -30,10 +30,13 @@ async function assertTableGeometry(
   compactRowsFrom = 1024,
 ): Promise<void> {
   await assertNoHorizontalScroll(page);
+  // Below a desktop a card gives the name a second line: there is no hover to
+  // read the rest with. See the README.
+  const cardLimit = viewportWidth < 1024 ? 168 : 120;
   await assertRowHeightAtMost(
     page,
     TABLE_ROWS,
-    viewportWidth >= compactRowsFrom ? 64 : 120,
+    viewportWidth >= compactRowsFrom ? 64 : cardLimit,
   );
   await assertCellContentWithinCell(page, TABLE);
 }
@@ -45,9 +48,20 @@ async function assertLongNameTooltip(page: Page): Promise<void> {
     .first();
 
   await expect(label).toBeVisible();
+  // Below a desktop table the name gets a second line: touch has no hover.
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await expect
+      .poll(async () => (await label.boundingBox())?.height)
+      .toBeGreaterThan(30);
+  }
+  // Cut sideways on one line, or below the second line on a phone.
   await expect
     .poll(() =>
-      label.evaluate((element) => element.scrollWidth > element.clientWidth),
+      label.evaluate(
+        (element) =>
+          element.scrollWidth > element.clientWidth ||
+          element.scrollHeight > element.clientHeight + 1,
+      ),
     )
     .toBe(true);
   await label.hover();

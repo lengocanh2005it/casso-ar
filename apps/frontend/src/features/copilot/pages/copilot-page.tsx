@@ -442,6 +442,9 @@ export function CopilotPage() {
           }
           icon={Bot}
           tone="ai"
+          // A landscape phone has no room for a title above a chat; it stays
+          // for screen readers.
+          className="[@media(max-height:430px)]:sr-only"
           actions={
             <span className="max-sm:hidden [@media(max-height:430px)]:hidden">
               <UsageIndicator />
@@ -525,8 +528,8 @@ export function CopilotPage() {
                 /* The chat column is capped on wide screens: a full 1600px
                    answer is an unreadable one-line-per-sentence paragraph. */
                 isEmptyConversation
-                  ? 'mx-auto flex w-full min-h-0 max-w-3xl flex-1 flex-col overflow-y-auto'
-                  : 'mx-auto flex w-full min-h-0 max-w-3xl flex-1 flex-col gap-3 overflow-y-auto p-5'
+                  ? 'mx-auto flex w-full min-h-0 max-w-3xl flex-1 flex-col scroll-py-2 overflow-y-auto'
+                  : 'mx-auto flex w-full min-h-0 max-w-3xl flex-1 flex-col gap-3 scroll-py-2 overflow-y-auto p-5'
               }
             >
               {isLoadingHistory ? (
@@ -716,10 +719,10 @@ export function CopilotPage() {
                 }
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                className="min-w-0 flex-1 border-0 bg-transparent shadow-none"
+                className="min-w-0 flex-1 border-0 bg-transparent shadow-none dark:bg-transparent"
                 disabled={blockedByPendingAction || quotaBlocked}
               />
-              <div className="relative min-h-9 min-w-20 shrink-0">
+              <div className="relative min-h-9 min-w-20 shrink-0 max-md:min-h-11">
                 <Button
                   type="submit"
                   disabled={

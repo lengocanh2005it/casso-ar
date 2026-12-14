@@ -2,8 +2,12 @@ import { BarChart3 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageHeading } from '@/components/layout/page-heading';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import {
+  TruncatedName,
+  TruncatedText,
+} from '@/components/shared/truncated-text';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { QueryError } from '@/components/ui/query-error';
@@ -111,10 +115,15 @@ export function AdminAiUsagePage() {
         />
       )}
       {usageQuery.data && items.length === 0 && (
-        <EmptyState
-          icon={BarChart3}
-          title="Chưa có dữ liệu sử dụng trong khoảng thời gian đã chọn."
-        />
+        <Card>
+          <CardContent>
+            <EmptyState
+              density="compact"
+              icon={BarChart3}
+              title="Chưa có dữ liệu sử dụng trong khoảng thời gian đã chọn."
+            />
+          </CardContent>
+        </Card>
       )}
       {(usageQuery.isPending || items.length > 0) && (
         <div
@@ -141,12 +150,9 @@ export function AdminAiUsagePage() {
                     className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)] max-lg:px-2"
                   >
                     <TableCell className="max-lg:min-w-0 lg:w-2/5 lg:max-w-0">
-                      <TruncatedText
-                        className="block truncate"
-                        value={item.organizationName}
-                      >
-                        {item.organizationName || 'Không có tên tổ chức'}
-                      </TruncatedText>
+                      <TruncatedName
+                        name={item.organizationName || 'Không có tên tổ chức'}
+                      />
                       <TruncatedText
                         className="mt-0.5 block truncate text-xs text-muted-foreground xl:hidden"
                         value={item.model}

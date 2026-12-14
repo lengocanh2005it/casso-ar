@@ -5,7 +5,10 @@ import { BackLink } from '@/components/layout/back-link';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageHeading } from '@/components/layout/page-heading';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import {
+  TruncatedText,
+  TWO_LINES_BELOW_DESKTOP,
+} from '@/components/shared/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,6 +28,7 @@ import {
   formatDateTime,
   formatVND,
 } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { CustomerCredits } from '../api/customers-api';
 import {
   useCustomer,
@@ -132,7 +136,10 @@ export function CustomerDetailPage() {
                   >
                     <div className="min-w-0">
                       <TruncatedText
-                        className="block min-w-0 truncate font-medium"
+                        className={cn(
+                          'block min-w-0 truncate font-medium',
+                          TWO_LINES_BELOW_DESKTOP,
+                        )}
                         value={payment.payerName || 'Khoản thanh toán'}
                       >
                         {payment.payerName || 'Khoản thanh toán'}
@@ -279,7 +286,7 @@ export function CustomerDetailPage() {
                 <p className="text-xs text-muted-foreground">Email</p>
                 <TruncatedText
                   value={customer.email}
-                  className="mt-1 block truncate"
+                  className={cn('mt-1 block truncate', TWO_LINES_BELOW_DESKTOP)}
                 >
                   {customer.email ?? '—'}
                 </TruncatedText>
@@ -288,7 +295,7 @@ export function CustomerDetailPage() {
                 <p className="text-xs text-muted-foreground">Số điện thoại</p>
                 <TruncatedText
                   value={customer.phone}
-                  className="mt-1 block truncate"
+                  className={cn('mt-1 block truncate', TWO_LINES_BELOW_DESKTOP)}
                 >
                   {customer.phone ?? '—'}
                 </TruncatedText>
@@ -297,7 +304,7 @@ export function CustomerDetailPage() {
                 <p className="text-xs text-muted-foreground">Mã số thuế</p>
                 <TruncatedText
                   value={customer.taxCode}
-                  className="mt-1 block truncate"
+                  className={cn('mt-1 block truncate', TWO_LINES_BELOW_DESKTOP)}
                 >
                   {customer.taxCode ?? '—'}
                 </TruncatedText>

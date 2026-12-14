@@ -49,6 +49,10 @@ export function TruncatedText({
   );
 }
 
+/** A phone row has height to spare and no hover, so give the value two lines. */
+export const TWO_LINES_BELOW_DESKTOP =
+  'max-lg:line-clamp-2 max-lg:whitespace-normal max-lg:wrap-anywhere';
+
 /**
  * Convenience wrapper for the common truncate + customer-name shape.
  *
@@ -65,7 +69,11 @@ export function TruncatedName({
 }) {
   return (
     <TruncatedText
-      className={cn('block min-w-0 truncate', className)}
+      className={cn(
+        'block min-w-0 truncate',
+        TWO_LINES_BELOW_DESKTOP,
+        className,
+      )}
       value={name}
     >
       {name}

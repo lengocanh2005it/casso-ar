@@ -34,13 +34,13 @@ export function ReceivableBalanceHistoryKpis({
       <MetricCard
         label="Tổng số thay đổi"
         description="Số lần số dư công nợ thay đổi trong khoảng đã chọn"
-        value={String(summary?.totalTransitions ?? 0)}
+        value={(summary?.totalTransitions ?? 0).toLocaleString('vi-VN')}
         icon={History}
       />
       <MetricCard
         label="Khoản phải thu bị ảnh hưởng"
         description="Số khoản phải thu có ít nhất một thay đổi"
-        value={String(summary?.affectedReceivables ?? 0)}
+        value={(summary?.affectedReceivables ?? 0).toLocaleString('vi-VN')}
         icon={Users}
         variant="warning"
       />

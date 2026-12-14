@@ -107,7 +107,7 @@ export function PendingInvitesTable({
                 {invitesQuery.data.items.map((invite) => (
                   <TableRow
                     key={invite.id}
-                    className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:gap-y-2 max-lg:rounded-lg max-lg:border max-lg:p-3"
+                    className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:gap-y-2 max-lg:rounded-lg max-lg:border-0 max-lg:ring-1 max-lg:ring-inset max-lg:ring-border max-lg:p-3"
                   >
                     <TableCell className="whitespace-normal wrap-anywhere max-lg:col-span-2 max-lg:p-0 max-lg:font-medium lg:max-w-64">
                       {invite.email}

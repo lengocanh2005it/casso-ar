@@ -229,6 +229,10 @@ describe('AdminOrganizationsPage', () => {
 
     expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
     expect(await screen.findByText(/chưa có tổ chức nào/i)).toBeInTheDocument();
+    // Framed like every other empty list, not loose on the page background.
+    expect(
+      screen.getByTestId('empty-state').closest('[data-slot="card"]'),
+    ).not.toBeNull();
   });
 
   it('announces a failed organization load with retry', async () => {

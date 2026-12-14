@@ -5,7 +5,10 @@ import { EmptyState } from '@/components/layout/empty-state';
 import { HeaderIcon } from '@/components/layout/header-icon';
 import { SectionCard } from '@/components/layout/section-card';
 import { SectionHeading } from '@/components/layout/section-heading';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import {
+  TruncatedName,
+  TruncatedText,
+} from '@/components/shared/truncated-text';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -113,12 +116,7 @@ export function EmailTemplatesTab() {
                   <TableCell className="col-span-2 min-w-0 break-words px-0 py-1 font-medium xl:table-cell xl:w-2/5 xl:max-w-0 xl:px-2 xl:py-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <HeaderIcon icon={Mail} />
-                      <TruncatedText
-                        className="min-w-0 truncate"
-                        value={template.name}
-                      >
-                        {template.name}
-                      </TruncatedText>
+                      <TruncatedName name={template.name} />
                     </div>
                   </TableCell>
                   <TableCell className="col-span-2 flex min-w-0 flex-col gap-1 whitespace-normal wrap-anywhere px-0 py-1 xl:table-cell xl:w-3/5 xl:px-2 xl:py-2">

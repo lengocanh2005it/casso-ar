@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -233,11 +234,15 @@ export function AdminOrganizationsPage() {
       </div>
 
       {items.length === 0 ? (
-        <EmptyState
-          density="compact"
-          icon={Building2}
-          title="Chưa có tổ chức nào."
-        />
+        <Card>
+          <CardContent>
+            <EmptyState
+              density="compact"
+              icon={Building2}
+              title="Chưa có tổ chức nào."
+            />
+          </CardContent>
+        </Card>
       ) : (
         <div
           data-testid="admin-organization-table"

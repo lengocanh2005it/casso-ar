@@ -32,7 +32,7 @@ import type { Receivable } from '../types';
 //       INV-001 / Khoản phải thu        Đang thu
 //       29/04/2026  Quá hạn
 const MOBILE_ROW =
-  'motion-safe:animate-fade-up motion-reduce:animate-none max-xl:my-1 max-xl:rounded-lg max-xl:border max-xl:bg-background max-xl:shadow-card max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)_auto] lg:max-xl:grid-cols-[auto_minmax(0,1fr)_10rem_11rem] max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-0.5 max-xl:pl-2 max-xl:pr-3 max-xl:py-3';
+  'motion-safe:animate-fade-up motion-reduce:animate-none max-xl:my-1 max-xl:rounded-lg max-xl:border-0 max-xl:ring-1 max-xl:ring-inset max-xl:ring-border max-xl:bg-background max-xl:shadow-card max-xl:grid max-xl:grid-cols-[auto_minmax(0,1fr)_auto] lg:max-xl:grid-cols-[auto_minmax(0,1fr)_10rem_11rem] max-xl:items-center max-xl:gap-x-3 max-xl:gap-y-0.5 max-xl:pl-2 max-xl:pr-3 max-xl:py-3 max-sm:gap-y-0 max-sm:py-1.5 max-sm:@container/receivable';
 
 export function ReceivableTable({
   receivables,
@@ -125,7 +125,7 @@ export function ReceivableTable({
               )}
             >
               {selectable && (
-                <TableCell className="lg:max-xl:row-span-2 lg:max-xl:self-center max-xl:col-start-1 max-xl:row-span-3 max-xl:row-start-1 max-xl:self-start max-xl:p-0">
+                <TableCell className="lg:max-xl:row-span-2 lg:max-xl:self-center max-xl:col-start-1 max-xl:row-span-3 max-sm:row-span-4 max-xl:row-start-1 max-xl:self-start max-xl:p-0">
                   <label
                     htmlFor={`${selectionId}-${receivable.id}`}
                     className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center max-xl:min-h-11 max-xl:min-w-11"
@@ -140,7 +140,7 @@ export function ReceivableTable({
                   </label>
                 </TableCell>
               )}
-              <TableCell className="min-w-0 whitespace-nowrap max-xl:col-start-2 max-xl:row-start-2 max-xl:p-0 max-xl:text-xs">
+              <TableCell className="min-w-0 whitespace-nowrap max-xl:col-start-2 max-xl:row-start-2 max-xl:p-0 max-xl:text-xs @max-[15rem]/receivable:col-end-4">
                 <Link
                   to={`/receivables/${receivable.id}`}
                   className={
@@ -162,7 +162,7 @@ export function ReceivableTable({
                   </p>
                 )}
               </TableCell>
-              <TableCell className="max-w-56 2xl:max-w-72 max-xl:col-start-2 max-xl:row-start-1 max-xl:max-w-none max-xl:p-0">
+              <TableCell className="max-w-56 2xl:max-w-72 max-sm:col-end-4 max-xl:col-start-2 max-xl:row-start-1 max-xl:max-w-none max-xl:p-0">
                 <div className="flex min-w-0 items-center gap-2">
                   <InitialsAvatar
                     name={customerName}
@@ -178,19 +178,19 @@ export function ReceivableTable({
               <TableCell className="text-right whitespace-nowrap tabular-nums max-2xl:hidden">
                 {formatVND(receivable.originalAmount)}
               </TableCell>
-              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums lg:max-xl:col-start-4 lg:max-xl:justify-self-end max-xl:col-start-3 max-xl:row-start-1 max-xl:max-w-[45vw] max-xl:p-0 max-xl:whitespace-normal max-xl:wrap-anywhere">
+              <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums lg:max-xl:col-start-4 lg:max-xl:justify-self-end max-xl:col-start-3 max-xl:row-start-1 max-sm:col-start-2 max-sm:col-end-4 max-sm:row-start-4 max-sm:justify-self-end max-xl:max-w-[45vw] max-sm:max-w-full max-xl:p-0 max-xl:whitespace-normal max-xl:wrap-anywhere">
                 {formatVND(receivable.remainingAmount)}
               </TableCell>
               <TableCell className="lg:max-xl:col-span-1 lg:max-xl:col-start-3 lg:max-xl:row-span-2 lg:max-xl:row-start-1 max-xl:col-span-2 max-xl:col-start-2 max-xl:row-start-3 max-xl:p-0 max-xl:text-xs max-xl:text-muted-foreground">
-                <div className="flex items-center gap-2 whitespace-nowrap">
+                <div className="flex items-center gap-2 whitespace-nowrap @max-[15rem]/receivable:flex-wrap">
                   {formatDate(receivable.dueDate)}
                   {receivable.isOverdue && (
                     <Badge variant="destructive">Quá hạn</Badge>
                   )}
                 </div>
               </TableCell>
-              <TableCell className="lg:max-xl:col-start-4 max-xl:col-start-3 max-xl:row-start-2 max-xl:justify-self-end max-xl:p-0">
-                <div className="flex gap-2 xl:flex-wrap xl:gap-1 max-xl:flex-col max-xl:items-end max-xl:gap-0.5 lg:max-xl:flex-row lg:max-xl:flex-wrap lg:max-xl:justify-end lg:max-xl:gap-1">
+              <TableCell className="lg:max-xl:col-start-4 max-xl:col-start-3 max-xl:row-start-2 max-xl:justify-self-end max-xl:p-0 @max-[15rem]/receivable:col-start-2 @max-[15rem]/receivable:col-end-4 @max-[15rem]/receivable:row-start-5 @max-[15rem]/receivable:justify-self-start">
+                <div className="flex gap-2 xl:flex-wrap xl:gap-1 max-xl:flex-col max-xl:items-end max-xl:gap-0.5 lg:max-xl:flex-row lg:max-xl:flex-wrap lg:max-xl:justify-end lg:max-xl:gap-1 @max-[15rem]/receivable:flex-row @max-[15rem]/receivable:flex-wrap">
                   <ReceivableStatusBadge status={receivable.status} />
                   {receivable.isDisputed && (
                     <Badge variant="outline">Tranh chấp</Badge>

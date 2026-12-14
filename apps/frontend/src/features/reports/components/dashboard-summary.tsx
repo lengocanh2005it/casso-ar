@@ -11,7 +11,7 @@ import {
 import { EmptyState } from '@/components/layout/empty-state';
 import { MetricCard } from '@/components/metric-card';
 import { InitialsAvatar } from '@/components/shared/initials-avatar';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import { TruncatedName } from '@/components/shared/truncated-text';
 import {
   Card,
   CardContent,
@@ -161,18 +161,16 @@ export function DashboardSummary({
               {summary.topOverdueCustomers.map((customer) => (
                 <div
                   key={customer.customerId}
-                  className="-mb-px flex items-center justify-between gap-4 border-b border-border/70 px-3 py-3 text-sm"
+                  className="-mb-px flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-border/70 px-3 py-3 text-sm"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-44 flex-1 items-center gap-3">
                     <InitialsAvatar name={customer.customerName} size="sm" />
-                    <TruncatedText
-                      className="min-w-0 truncate font-medium"
-                      value={customer.customerName}
-                    >
-                      {customer.customerName}
-                    </TruncatedText>
+                    <TruncatedName
+                      name={customer.customerName}
+                      className="font-medium"
+                    />
                   </div>
-                  <span className="max-w-[60%] shrink-0 rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive-strong">
+                  <span className="ml-auto max-w-full shrink-0 rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive-strong">
                     {breakableAmount(formatVND(customer.totalOverdue))}
                   </span>
                 </div>

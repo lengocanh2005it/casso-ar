@@ -68,7 +68,7 @@ export function CustomerTable({
         {customers.map((customer) => (
           <TableRow
             key={customer.id}
-            className="motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:gap-y-1 max-lg:px-3 max-lg:py-2"
+            className="motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:border-0 max-lg:ring-1 max-lg:ring-inset max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)] max-lg:gap-x-3 max-lg:gap-y-1 max-lg:px-3 max-lg:py-2"
           >
             <TableCell className="max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-1 max-lg:p-0">
               <div className="flex min-w-0 items-center gap-2">

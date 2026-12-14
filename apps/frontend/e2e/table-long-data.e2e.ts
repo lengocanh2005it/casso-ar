@@ -1336,6 +1336,8 @@ test('theme options keep their names on one line', async ({
 });
 
 test('search placeholders fit their boxes', async ({ page: target }, info) => {
+  // Several pages in one test: more than the default on a busy machine.
+  test.slow();
   for (const path of [
     '/receivables',
     '/exceptions',
@@ -1707,4 +1709,538 @@ test('a single day of history does not fill the chart with one slab', async ({
           ?.width,
     )
     .toBeLessThanOrEqual(64);
+});
+
+const onPhone = (projectName: string) => projectName.startsWith('phone');
+const shown = (target: Page, text: string) =>
+  target.locator('main').getByText(text).filter({ visible: true }).first();
+
+for (const [name, path, text, operator] of [
+  ['member', '/settings?tab=users', PERSON, false],
+  ['template', '/settings?tab=templates', COMPANY, false],
+  ['operator member', '/admin/organizations/org-1/members', PERSON, true],
+  ['AI usage organization', '/admin/ai-usage', COMPANY, true],
+] as const) {
+  test(`a long ${name} name takes a second line on a phone`, async ({
+    page: target,
+  }, info) => {
+    test.skip(!onPhone(info.project.name), 'phone only');
+    await (operator ? openAdmin : openApp)(target, path, 'main h1');
+    // One line of this text is 20-24px.
+    await expect
+      .poll(async () => (await shown(target, text).boundingBox())?.height)
+      .toBeGreaterThan(30);
+  });
+}
+
+for (const path of ['/dashboard', '/reports', '/receivables'] as const) {
+  test(`${path} keeps a readable name beside a large amount on a phone`, async ({
+    page: target,
+  }, info) => {
+    test.skip(!onPhone(info.project.name), 'phone only');
+    await openApp(target, path, 'main h1');
+    await expect
+      .poll(async () => (await shown(target, COMPANY).boundingBox())?.width)
+      .toBeGreaterThanOrEqual(130);
+  });
+}
+
+test('a receivable card never draws its amount over a status badge', async ({
+  page: target,
+}, info) => {
+  test.skip(!onPhone(info.project.name), 'phone only');
+  await openApp(target, '/receivables', 'main h1');
+  const card = target.locator('main tbody tr').first();
+  await expect(card).toBeVisible();
+  const amount = await card
+    .getByText(AMOUNT_TEXT)
+    .filter({ visible: true })
+    .boundingBox();
+  const badge = await card.getByText('Tranh chấp').boundingBox();
+  if (!amount || !badge) throw new Error('amount or badge is missing');
+  const apart =
+    amount.x >= badge.x + badge.width ||
+    badge.x >= amount.x + amount.width ||
+    amount.y >= badge.y + badge.height ||
+    badge.y >= amount.y + amount.height;
+  expect(apart, JSON.stringify({ amount, badge })).toBe(true);
+});
+
+// Everyday values, not stress-test ones: a phone has no hover, so anything
+// ending in "…" there cannot be read at all.
+const ORDINARY_INVOICE = 'HD-2026-0012';
+const ORDINARY_EMAIL = 'ketoan.congno@thuongmaianphat.com.vn';
+
+for (const [name, path, ready, text, routes] of [
+  [
+    'payer name',
+    '/exceptions',
+    `${TABLES} tbody tr`,
+    ORDINARY,
+    {
+      'v1/bank-transactions/unmatched': {
+        body: page(
+          list((id) => ({
+            transaction: {
+              id: `txn-${id}`,
+              amount: AMOUNT,
+              transactionDateTime: DATE,
+              counterpartyName: ORDINARY,
+              content: `${SUBJECT} ${INVOICE}`,
+            },
+            payer: { accountNumberMasked: '********1234', linkedCustomers: [] },
+            suggestions: [],
+          })),
+        ),
+      },
+    },
+  ],
+  [
+    'reminder execution',
+    '/reminders',
+    `${TABLES} tbody tr`,
+    `${ORDINARY_INVOICE} — ${ORDINARY}`,
+    {
+      'v1/reminder-policies': { body: [] },
+      'v1/reminder-executions': {
+        body: page(
+          list((id) => ({
+            id: `execution-${id}`,
+            receivableId: 'receivable-1',
+            invoiceNumber: ORDINARY_INVOICE,
+            customerName: ORDINARY,
+            status: 'SENT',
+            sentAt: DATE,
+            createdAt: DATE,
+          })),
+        ),
+      },
+    },
+  ],
+  [
+    'customer email',
+    '/customers/customer-1',
+    'main li',
+    ORDINARY_EMAIL,
+    {
+      'v1/customers/customer-1': {
+        body: {
+          id: 'customer-1',
+          name: ORDINARY,
+          taxCode: '0312345678-001',
+          email: ORDINARY_EMAIL,
+          phone: '0901234567',
+          defaultPaymentTermDays: 30,
+          creditLimit: AMOUNT,
+          priority: 1,
+          createdAt: DATE,
+        },
+      },
+      'v1/customers/customer-1/credits': {
+        body: {
+          customerId: 'customer-1',
+          totalAvailableAmount: AMOUNT,
+          items: [
+            {
+              paymentId: 'payment-1',
+              totalAmount: AMOUNT,
+              allocatedAmount: 0,
+              unallocatedAmount: AMOUNT,
+              payerName: ORDINARY,
+              receivedAt: DATE,
+            },
+          ],
+        },
+      },
+      'v1/customers/customer-1/timeline': { body: page([]) },
+      'v1/customers/customer-1/bank-accounts': {
+        body: { items: [], total: 0 },
+      },
+    },
+  ],
+] as const) {
+  test(`an everyday ${name} is never cut off on a phone`, async ({
+    page: target,
+  }, info) => {
+    test.skip(!onPhone(info.project.name), 'phone only');
+    await openApp(target, path, ready, routes);
+    await expect.poll(() => isWhole(shown(target, text))).toBe(true);
+  });
+}
+
+// A line is whole when it is painted inside the box: an outer ring is sliced
+// off by the table's scroll box, and a plain border is stripped from the last
+// row by the table body.
+const outlined = (rows: Locator) =>
+  rows.evaluateAll((all) =>
+    all.map((row) => {
+      const style = getComputedStyle(row);
+      return (
+        /0px 0px 0px 1px inset/.test(style.boxShadow) ||
+        ['Top', 'Right', 'Bottom', 'Left'].every(
+          (side) =>
+            Number.parseFloat(
+              style.getPropertyValue(`border-${side.toLowerCase()}-width`),
+            ) > 0,
+        )
+      );
+    }),
+  );
+
+for (const [path, routes] of [
+  [
+    '/customers',
+    {
+      'v1/customers': {
+        body: page(
+          list((id) => ({
+            id: `customer-${id}`,
+            name: ORDINARY,
+            taxCode: '0312345678-001',
+            email: ORDINARY_EMAIL,
+            phone: '0901234567',
+            defaultPaymentTermDays: 30,
+            creditLimit: AMOUNT,
+            priority: 1,
+            createdAt: DATE,
+          })),
+        ),
+      },
+    },
+  ],
+  [
+    '/exceptions',
+    {
+      'v1/bank-transactions/unmatched': {
+        body: page(
+          list((id) => ({
+            transaction: {
+              id: `txn-${id}`,
+              amount: AMOUNT,
+              transactionDateTime: DATE,
+              counterpartyName: ORDINARY,
+              content: `${SUBJECT} ${INVOICE}`,
+            },
+            payer: { accountNumberMasked: '********1234', linkedCustomers: [] },
+            suggestions: [],
+          })),
+        ),
+      },
+    },
+  ],
+  ['/receivables', {}],
+  ['/settings?tab=users', {}],
+] as const) {
+  test(`${path} draws every card outline whole on a phone`, async ({
+    page: target,
+  }, info) => {
+    test.skip(!onPhone(info.project.name), 'phone only');
+    await openApp(target, path, `${TABLES} tbody tr`, routes);
+    await expect
+      .poll(async () => [
+        ...new Set(await outlined(target.locator('main tbody tr'))),
+      ])
+      .toEqual([true]);
+  });
+}
+
+test('the last reminder execution keeps its divider on a phone', async ({
+  page: target,
+}, info) => {
+  test.skip(!onPhone(info.project.name), 'phone only');
+  await openApp(target, '/reminders', `${TABLES} tbody tr`, {
+    'v1/reminder-policies': { body: [] },
+    'v1/reminder-executions': {
+      body: page(
+        list((id) => ({
+          id: `execution-${id}`,
+          receivableId: 'receivable-1',
+          invoiceNumber: INVOICE,
+          customerName: ORDINARY,
+          status: 'SENT',
+          sentAt: DATE,
+          createdAt: DATE,
+        })),
+      ),
+    },
+  });
+  await expect(target.locator('main tbody tr').last()).toHaveCSS(
+    'border-top-width',
+    '1px',
+  );
+});
+
+test('a focused table and the current page link ring inside their boxes', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'sidebar and table columns');
+  await openApp(target, '/dashboard', 'main h1');
+  await expect(target.locator('nav a[aria-current="page"]').first()).toHaveCSS(
+    'box-shadow',
+    /0px 0px 0px 1px inset/,
+  );
+
+  await openApp(target, '/receivables', `${TABLES} tbody tr`);
+  const scrollBox = target
+    .locator('main [data-slot="table-container"]')
+    .first();
+  await target.keyboard.press('Tab');
+  await scrollBox.focus();
+  await expect(scrollBox).toHaveCSS('box-shadow', /0px 0px 0px 2px inset/);
+});
+
+test('an unmatched payment card keeps its text off the top edge on a phone', async ({
+  page: target,
+}, info) => {
+  test.skip(!onPhone(info.project.name), 'phone only');
+  await openApp(target, '/exceptions', `${TABLES} tbody tr`, {
+    'v1/bank-transactions/unmatched': {
+      body: page(
+        list((id) => ({
+          transaction: {
+            id: `txn-${id}`,
+            amount: AMOUNT,
+            transactionDateTime: DATE,
+            counterpartyName: ORDINARY,
+            content: SUBJECT,
+          },
+          payer: { accountNumberMasked: '********1234', linkedCustomers: [] },
+          suggestions: [],
+        })),
+      ),
+    },
+  });
+  const card = target.locator('main tbody tr').first();
+  await expect
+    .poll(async () => {
+      const name = await card.getByText(ORDINARY).boundingBox();
+      const box = await card.boundingBox();
+      return (name?.y ?? 0) - (box?.y ?? 0);
+    })
+    .toBeGreaterThanOrEqual(8);
+});
+
+/** Where the text itself is drawn, which can spill past its element's box. */
+const textBox = (holder: Locator) =>
+  holder.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const { x, y, width, height } = range.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+
+// Chrome's own font size setting, which rem breakpoints follow too. "Large" on
+// a 360px phone is the tightest case a real device produces.
+test.describe('large browser text on a narrow phone', () => {
+  test.beforeEach(async ({ page: target }, info) => {
+    test.skip(info.project.name !== 'phone-sm', 'one narrow run is enough');
+    const session = await target.context().newCDPSession(target);
+    await session.send('Page.enable');
+    await session.send('Page.setFontSizes', {
+      fontSizes: { standard: 20, fixed: 16 },
+    });
+  });
+
+  test('a payment amount stays clear of its score', async ({
+    page: target,
+  }) => {
+    await openApp(target, '/exceptions', `${TABLES} tbody tr`, {
+      'v1/bank-transactions/unmatched': {
+        body: page(
+          list((id) => ({
+            transaction: {
+              id: `txn-${id}`,
+              providerTransactionId: `FT-${id}`,
+              amount: AMOUNT,
+              transactionDateTime: DATE,
+              counterpartyName: ORDINARY,
+              transferContent: SUBJECT,
+              status: 'UNMATCHED',
+            },
+            topCandidate: { totalScore: 87 },
+            payer: { accountNumberMasked: '********1234', linkedCustomers: [] },
+          })),
+        ),
+      },
+    });
+    const card = target.locator('main tbody tr').first();
+    const amount = await textBox(
+      card.locator('td').filter({ hasText: AMOUNT_TEXT }),
+    );
+    const score = await card.getByText('87/100').boundingBox();
+    if (!score) throw new Error('the score is missing');
+    const apart =
+      amount.x >= score.x + score.width ||
+      score.x >= amount.x + amount.width ||
+      amount.y >= score.y + score.height ||
+      score.y >= amount.y + amount.height;
+    expect(apart, JSON.stringify({ amount, score })).toBe(true);
+  });
+
+  test('a receivable card keeps its invoice number and badges', async ({
+    page: target,
+  }) => {
+    await openApp(target, '/receivables', `${TABLES} tbody tr`);
+    const card = target.locator('main tbody tr').first();
+    const box = await card.boundingBox();
+    if (!box) throw new Error('the card is missing');
+    await expect
+      .poll(async () => (await card.getByRole('link').boundingBox())?.width)
+      .toBeGreaterThan(120);
+    for (const label of ['Tranh chấp', 'Quá hạn']) {
+      const badge = await card.getByText(label).boundingBox();
+      if (!badge) throw new Error(`${label} is missing`);
+      expect(badge.x + badge.width, label).toBeLessThanOrEqual(
+        box.x + box.width - 4,
+      );
+    }
+  });
+
+  test('a customer card never breaks a tax code', async ({ page: target }) => {
+    await openApp(target, '/customers', `${TABLES} tbody tr`, {
+      'v1/customers': {
+        body: page(
+          list((id) => ({
+            id: `customer-${id}`,
+            name: COMPANY,
+            taxCode: '0312345678-001',
+            defaultPaymentTermDays: 30,
+            createdAt: DATE,
+          })),
+        ),
+      },
+    });
+    const cell = target
+      .locator('main tbody td')
+      .filter({ hasText: '0312345678-001' })
+      .first();
+    const lines = await cell.evaluate((element) => {
+      const text = [...element.childNodes].find((node) =>
+        node.textContent?.includes('0312345678-001'),
+      ) as Node;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
+        .size;
+    });
+    expect(lines).toBe(1);
+    const card = await target.locator('main tbody tr').first().boundingBox();
+    const term = await target
+      .locator('main tbody tr')
+      .first()
+      .getByText('30 ngày')
+      .boundingBox();
+    if (!card || !term) throw new Error('the card is missing its term');
+    expect(term.x + term.width).toBeLessThanOrEqual(card.x + card.width - 4);
+  });
+
+  test('the two login links keep apart', async ({ page: target }) => {
+    await stubApi(target, {
+      routes: {
+        'v1/auth/refresh': { status: 401, body: {} },
+      },
+    });
+    await openRoute(target, '/login', 'form');
+    const signup = await target
+      .getByRole('link', { name: 'Tạo tài khoản' })
+      .boundingBox();
+    const forgot = await target
+      .getByRole('link', { name: 'Quên mật khẩu?' })
+      .boundingBox();
+    if (!signup || !forgot) throw new Error('a link is missing');
+    // Each link is a 44px box, so stacked ones may touch; side by side they
+    // need a real gap or they read as one word.
+    const stacked = forgot.y >= signup.y + signup.height - 1;
+    const apart = forgot.x - (signup.x + signup.width) >= 8;
+    expect(stacked || apart).toBe(true);
+  });
+
+  test('the operator member search stays inside its card', async ({
+    page: target,
+  }) => {
+    await openAdmin(target, '/admin/organizations/org-1/members', 'tbody tr');
+    const input = target.getByLabel('Tìm tên hoặc email');
+    const card = input.locator(
+      'xpath=ancestor::div[contains(@class,"rounded-xl")][1]',
+    );
+    const [field, box] = [await input.boundingBox(), await card.boundingBox()];
+    if (!field || !box) throw new Error('the search box is missing');
+    expect(field.x + field.width).toBeLessThanOrEqual(box.x + box.width - 8);
+  });
+
+  test('receivable actions keep their labels off the button edge', async ({
+    page: target,
+  }) => {
+    await openApp(target, '/receivables/receivable-1', 'main h1');
+    for (const name of ['Đóng tranh chấp', 'Hủy khoản phải thu']) {
+      const button = target.getByRole('button', { name });
+      const box = await button.boundingBox();
+      if (!box) throw new Error(`${name} is missing`);
+      const text = await textBox(button);
+      expect(text.x - box.x, name).toBeGreaterThanOrEqual(6);
+      expect(
+        box.x + box.width - text.x - text.width,
+        name,
+      ).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  test('the member role picker shows the whole role', async ({
+    page: target,
+  }) => {
+    await openApp(target, '/settings?tab=users', `${TABLES} tbody tr`);
+    const value = target
+      .locator('[data-slot="select-value"]')
+      .filter({ hasText: 'Nhân viên kinh doanh' })
+      .first();
+    await expect.poll(() => isWhole(value)).toBe(true);
+  });
+});
+
+test('a button reached by keyboard at the bottom keeps room for its ring', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'phone', 'one narrow run is enough');
+  await openApp(target, '/settings?tab=templates', `${TABLES} tbody tr`);
+  const room = await target.evaluate(() => {
+    const main = document.querySelector('main') as HTMLElement;
+    const edge = main.getBoundingClientRect().bottom;
+    const button = [...main.querySelectorAll<HTMLElement>('tbody button')].at(
+      -1,
+    ) as HTMLElement;
+    // Sit it flush with the fold: fully visible, so nothing scrolls it.
+    main.scrollTop += button.getBoundingClientRect().bottom - edge;
+    button.focus();
+    return edge - button.getBoundingClientRect().bottom;
+  });
+  expect(room).toBeGreaterThanOrEqual(3);
+});
+
+test('the first menu link keeps room for its focus ring', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'the sidebar');
+  await openApp(target, '/receivables', `${TABLES} tbody tr`);
+  const nav = await target.locator('aside nav').boundingBox();
+  const link = await target.locator('aside nav a').first().boundingBox();
+  if (!nav || !link) throw new Error('the menu is missing');
+  expect(link.y - nav.y).toBeGreaterThanOrEqual(3);
+});
+
+test('a block switch takes a thumb-sized tap', async ({
+  page: target,
+}, info) => {
+  test.skip(!onPhone(info.project.name), 'phone only');
+  await openAdmin(target, '/admin/organizations/org-1/members', 'tbody tr');
+  const toggle = target.getByRole('switch').first();
+  await toggle.scrollIntoViewIfNeeded();
+  // 5px above and below the 32px track still belong to the switch.
+  const owns = await toggle.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    return [box.top - 5, box.bottom + 5].every((y) =>
+      element.contains(document.elementFromPoint(x, y)),
+    );
+  });
+  expect(owns).toBe(true);
 });

@@ -7,7 +7,11 @@ import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
 import { InviteResendButton } from '@/components/shared/invite-resend-button';
 import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import {
+  TruncatedName,
+  TruncatedText,
+  TWO_LINES_BELOW_DESKTOP,
+} from '@/components/shared/truncated-text';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +47,7 @@ import {
 import { formatDateTime } from '@/lib/format';
 import { buildInvitationCooldownKey } from '@/lib/use-resend-cooldown';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
+import { cn } from '@/lib/utils';
 import type {
   AdminMemberItem,
   AdminMemberStatusFilter,
@@ -242,7 +247,7 @@ export function AdminOrganizationMembersPage() {
       />
 
       <div className="flex w-fit max-w-full flex-wrap items-end gap-4 rounded-xl border bg-card p-3 sm:p-4">
-        <div className="space-y-2">
+        <div className="max-w-full space-y-2">
           <Label htmlFor="member-search">Tìm tên hoặc email</Label>
           <Input
             id="member-search"
@@ -250,7 +255,7 @@ export function AdminOrganizationMembersPage() {
             value={searchInput}
             autoComplete="off"
             placeholder="VD: tên hoặc email…"
-            className="w-64"
+            className="w-64 max-w-full"
             onChange={(event) => handleSearchChange(event.target.value)}
           />
         </div>
@@ -313,14 +318,12 @@ export function AdminOrganizationMembersPage() {
                       className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto]"
                     >
                       <TableCell className="max-lg:col-start-1 max-lg:row-start-1 max-lg:min-w-0 lg:w-2/5 lg:max-w-0 xl:w-1/4">
+                        <TruncatedName name={member.name} />
                         <TruncatedText
-                          className="block truncate"
-                          value={member.name}
-                        >
-                          {member.name}
-                        </TruncatedText>
-                        <TruncatedText
-                          className="mt-0.5 block truncate text-xs text-muted-foreground xl:hidden"
+                          className={cn(
+                            'mt-0.5 block truncate text-xs text-muted-foreground xl:hidden',
+                            TWO_LINES_BELOW_DESKTOP,
+                          )}
                           value={member.email}
                           translate="no"
                         >
@@ -437,7 +440,10 @@ export function AdminOrganizationMembersPage() {
                     >
                       <TableCell className="max-lg:col-span-2 max-lg:row-start-1 max-lg:min-w-0 lg:w-2/5 lg:max-w-0">
                         <TruncatedText
-                          className="block truncate"
+                          className={cn(
+                            'block truncate',
+                            TWO_LINES_BELOW_DESKTOP,
+                          )}
                           value={invite.email}
                           translate="no"
                         >

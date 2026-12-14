@@ -333,6 +333,40 @@ test.describe('account dialog', () => {
     await expect(page.getByText('Không có thông báo mới.')).toBeVisible();
   });
 
+  test('a landscape phone shows most of the sidebar menu at once', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) !== 1024, 'sets its own size');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openDashboard(page, 0);
+    const links = page.locator('aside nav a');
+    const wholeLinks = () =>
+      links.evaluateAll(
+        (elements) =>
+          elements.filter((element) => {
+            // Whole means inside both the screen and the menu's own box.
+            const nav = element.closest('nav') as HTMLElement;
+            const edge = Math.min(
+              nav.getBoundingClientRect().bottom,
+              window.innerHeight,
+            );
+            return element.getBoundingClientRect().bottom <= edge + 1;
+          }).length,
+      );
+
+    await expect.poll(wholeLinks).toBeGreaterThanOrEqual(6);
+    const logout = page.getByRole('button', { name: 'Đăng xuất' });
+    await logout.scrollIntoViewIfNeeded();
+    await expect(logout).toBeInViewport();
+
+    await page.getByRole('button', { name: 'Thu gọn sidebar' }).click();
+    await page.locator('aside').evaluate((aside) => aside.scrollTo(0, 0));
+    await expect.poll(wholeLinks).toBeGreaterThanOrEqual(5);
+    await logout.scrollIntoViewIfNeeded();
+    await expect(logout).toBeInViewport();
+  });
+
   test('sidebar links show the brand focus ring', async ({
     page,
     viewport,
@@ -1470,12 +1504,33 @@ test.describe('Copilot viewport layout', () => {
   test('composer stays in viewport at a short landscape height', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 360 });
     await openCopilot(page, 0, 'light');
+    // Resized after opening: this short, the page title is for screen readers
+    // only, and the helper waits for a visible one.
+    await page.setViewportSize({ width: 390, height: 360 });
     await expect(page.getByTestId('copilot-composer')).toBeInViewport({
       ratio: 1,
     });
     await assertNoHorizontalScroll(page);
+  });
+
+  test('a landscape phone shows a whole suggestion above the composer', async ({
+    page,
+  }) => {
+    await openCopilot(page, 0, 'light');
+    await page.setViewportSize({ width: 844, height: 390 });
+    const suggestion = page.getByRole('button', {
+      name: /công nợ cao nhất/,
+    });
+    await expect
+      .poll(async () => {
+        const card = await suggestion.boundingBox();
+        const composer = await page
+          .getByTestId('copilot-composer')
+          .boundingBox();
+        return (composer?.y ?? 0) - ((card?.y ?? 0) + (card?.height ?? 0));
+      })
+      .toBeGreaterThanOrEqual(0);
   });
 
   test('full quota disables the composer before sending', async ({ page }) => {

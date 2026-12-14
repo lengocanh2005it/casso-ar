@@ -91,6 +91,10 @@ describe('HeroSection', () => {
     expect(
       within(stack).getByRole('img', { name: /giao diện công nợ/i }),
     ).toHaveAttribute('src', '/hero-receivables.jpg');
+    // The captures are of the light theme; on the dark page they are inverted.
+    for (const shot of shots) {
+      expect(shot.getAttribute('class')).toContain('dark:[filter:invert(');
+    }
   });
 
   it('adds a subtle hover lift to each product screen without affecting touch', () => {

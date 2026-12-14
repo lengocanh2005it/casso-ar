@@ -139,7 +139,9 @@ describe('AdminAiUsagePage', () => {
 
     // Same icon-and-box treatment as the other admin lists, not a bare line
     // under an empty table header.
-    expect(screen.getByTestId('empty-state')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('empty-state').closest('[data-slot="card"]'),
+    ).not.toBeNull();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 

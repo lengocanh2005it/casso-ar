@@ -7,6 +7,7 @@ import { InitialsAvatar } from '@/components/shared/initials-avatar';
 import {
   TruncatedName,
   TruncatedText,
+  TWO_LINES_BELOW_DESKTOP,
 } from '@/components/shared/truncated-text';
 import {
   AlertDialog,
@@ -43,6 +44,7 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import { hasPermission } from '@/lib/rbac';
 import { ROLE_LABELS } from '@/lib/role-labels';
+import { cn } from '@/lib/utils';
 import {
   useBlockMember,
   useChangeMemberRole,
@@ -112,7 +114,7 @@ const MembersTable = memo(function MembersTable({
       </TableHeader>
       <TableBody className="max-lg:flex max-lg:flex-col max-lg:gap-3">
         {members.length === 0 && (
-          <TableRow className="max-lg:grid max-lg:grid-cols-1 max-lg:rounded-lg max-lg:border">
+          <TableRow className="max-lg:grid max-lg:grid-cols-1 max-lg:rounded-lg max-lg:border-0 max-lg:ring-1 max-lg:ring-inset max-lg:ring-border">
             <TableCell
               colSpan={colSpan}
               className="text-center text-muted-foreground max-lg:p-3"
@@ -127,7 +129,7 @@ const MembersTable = memo(function MembersTable({
           return (
             <TableRow
               key={member.id}
-              className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-start max-lg:gap-x-3 max-lg:gap-y-3 max-lg:rounded-lg max-lg:border max-lg:bg-background max-lg:p-3"
+              className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-start max-lg:gap-x-3 max-lg:gap-y-3 max-lg:rounded-lg max-lg:border-0 max-lg:ring-1 max-lg:ring-inset max-lg:ring-border max-lg:bg-background max-lg:p-3"
             >
               {/* Name over address: a column each pushed role, status and
                   actions off screen as soon as either value was long. */}
@@ -137,7 +139,10 @@ const MembersTable = memo(function MembersTable({
                   <div className="min-w-0">
                     <TruncatedName name={member.name} className="font-medium" />
                     <TruncatedText
-                      className="block truncate text-xs text-muted-foreground"
+                      className={cn(
+                        'block truncate text-xs text-muted-foreground',
+                        TWO_LINES_BELOW_DESKTOP,
+                      )}
                       value={member.email}
                     >
                       {member.email}
@@ -159,7 +164,7 @@ const MembersTable = memo(function MembersTable({
                   >
                     <SelectTrigger
                       aria-label={`Vai trò của ${member.name}`}
-                      className="max-lg:w-full"
+                      className="max-lg:w-full max-sm:whitespace-normal max-sm:text-left max-sm:data-[size=default]:h-auto max-sm:*:data-[slot=select-value]:line-clamp-2"
                     >
                       <SelectValue />
                     </SelectTrigger>

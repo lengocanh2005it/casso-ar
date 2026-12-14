@@ -61,7 +61,7 @@ function deferred() {
   return { promise, release: () => release() };
 }
 
-async function openCopilotHistory(page: Page) {
+async function openCopilotHistory(page: Page, drafts: unknown[] = []) {
   await page.addInitScript((conversationId) => {
     localStorage.setItem('casso:has-session', '1');
     crypto.randomUUID = () =>
@@ -103,7 +103,9 @@ async function openCopilotHistory(page: Page) {
           ),
         },
       },
-      'v1/copilot/drafts': { body: { items: [], total: 0 } },
+      'v1/copilot/drafts': {
+        body: { items: drafts, total: drafts.length },
+      },
     },
   });
   await openRoute(page, '/copilot', 'h1');
@@ -246,4 +248,64 @@ test.describe('copilot scroll', () => {
       .toBeLessThan(80);
     await expect(page.getByText('Đã ghi nhận câu hỏi mới.')).toBeInViewport();
   });
+});
+
+test('keeps the composer field flat in dark mode, level with its button', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('casso-ar:theme', 'dark'),
+  );
+  await openCopilotHistory(page);
+  await openRoute(page, '/copilot', 'input[name="question"]');
+
+  const field = page.getByRole('textbox', { name: 'Nhập câu hỏi' });
+  const send = page.getByRole('button', { name: 'Gửi' });
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await expect(field).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const center = async (target: typeof field) => {
+    const box = await target.boundingBox();
+    return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+  };
+  await expect
+    .poll(async () => Math.abs((await center(field)) - (await center(send))))
+    .toBeLessThan(1);
+});
+
+test('rings the focused draft preview without cutting it off', async ({
+  page,
+}) => {
+  await openCopilotHistory(page, [
+    {
+      id: 'draft-1',
+      receivableId: 'receivable-1',
+      recipientEmail: 'ketoan@example.test',
+      subject: 'Nhắc thanh toán',
+      bodyHtml: '<p>Nhắc thanh toán</p>',
+      status: 'DRAFTED',
+      pendingActionId: null,
+      createdAt: '2026-10-06T10:00:00.000Z',
+    },
+  ]);
+  await page.getByRole('button', { name: 'Mở bản nháp email' }).click();
+
+  // The tab panel takes keyboard focus; its 2px ring needs that much room
+  // before the nearest box that clips.
+  await expect
+    .poll(() =>
+      page
+        .getByRole('dialog')
+        .getByRole('tabpanel')
+        .evaluate((panel) => {
+          let box = panel.parentElement;
+          while (box && getComputedStyle(box).overflowX === 'visible') {
+            box = box.parentElement;
+          }
+          return (
+            panel.getBoundingClientRect().left -
+            (box?.getBoundingClientRect().left ?? 0)
+          );
+        }),
+    )
+    .toBeGreaterThanOrEqual(2);
 });

@@ -45,7 +45,7 @@ export function CopilotWelcomeState({
       </div>
 
       <div className="mb-auto w-full">
-        <p className="mb-3 text-center text-xs font-medium text-muted-foreground">
+        <p className="mb-3 text-center text-xs font-medium text-muted-foreground [@media(max-height:430px)]:sr-only">
           Gợi ý câu hỏi
         </p>
         <div className="grid w-full gap-3 @3xl:grid-cols-3 @sm:@max-3xl:grid-cols-2 @sm:@max-3xl:[&>*]:col-span-1 @sm:@max-3xl:[&>*:last-child:nth-child(odd)]:col-span-2">

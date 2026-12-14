@@ -334,9 +334,9 @@ export function DashboardPage() {
                     {summaryQuery.data.topOverdueCustomers.map((customer) => (
                       <div
                         key={customer.customerId}
-                        className="flex items-center justify-between gap-4 px-3 py-3 text-sm"
+                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-3 text-sm"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex min-w-44 flex-1 items-center gap-3">
                           <InitialsAvatar
                             name={customer.customerName}
                             size="sm"
@@ -346,7 +346,7 @@ export function DashboardPage() {
                             className="font-medium"
                           />
                         </div>
-                        <span className="max-w-[60%] shrink-0 rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive">
+                        <span className="ml-auto max-w-full shrink-0 rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive">
                           {breakableAmount(formatVND(customer.totalOverdue))}
                         </span>
                       </div>

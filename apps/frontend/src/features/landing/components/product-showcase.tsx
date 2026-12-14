@@ -2,7 +2,8 @@ import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LANDING_SHOWCASE_SCREENS } from '../landing-data';
+import { cn } from '@/lib/utils';
+import { LANDING_SHOWCASE_SCREENS, SCREENSHOT_IN_DARK } from '../landing-data';
 
 const AUTO_ADVANCE_INTERVAL_MS = 2500;
 
@@ -41,7 +42,7 @@ function ShowcasePanel({
           alt={screen.alt}
           width={screen.imageWidth}
           height={screen.imageHeight}
-          className="w-full"
+          className={cn('w-full', SCREENSHOT_IN_DARK)}
           loading="lazy"
         />
       </div>

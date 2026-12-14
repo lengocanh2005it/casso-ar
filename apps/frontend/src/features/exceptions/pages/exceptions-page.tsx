@@ -246,13 +246,13 @@ export function ExceptionsPage() {
                   <TableRow
                     key={row.transaction.id}
                     className={cn(
-                      'motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-0 max-lg:pl-2 max-lg:pr-3 max-lg:py-1',
-                      !canAllocate && 'max-lg:pr-3 max-lg:pl-0 max-lg:py-2',
+                      'motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:border-0 max-lg:ring-1 max-lg:ring-inset max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-0 max-lg:pl-2 max-lg:pr-3 max-lg:py-[5px] max-sm:py-2 max-sm:@container/payment',
+                      !canAllocate && 'max-lg:pr-3 max-lg:pl-0',
                     )}
                   >
                     {canAllocate && (
                       <TableCell
-                        className="max-lg:col-start-1 max-lg:row-span-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0"
+                        className="max-lg:col-start-1 max-lg:row-span-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0 max-sm:row-span-4"
                         onClick={(event) => event.stopPropagation()}
                         onKeyDown={(event) => event.stopPropagation()}
                       >
@@ -273,22 +273,22 @@ export function ExceptionsPage() {
                         </label>
                       </TableCell>
                     )}
-                    <TableCell className="whitespace-nowrap tabular-nums max-lg:col-start-2 max-lg:row-start-3 max-lg:p-0 max-lg:text-xs max-lg:text-muted-foreground max-lg:whitespace-normal">
+                    <TableCell className="whitespace-nowrap tabular-nums max-lg:col-start-2 max-lg:row-start-3 max-lg:p-0 max-lg:text-xs max-lg:text-muted-foreground max-lg:whitespace-normal max-sm:row-start-4">
                       {formatDateTime(row.transaction.transactionDateTime)}
                     </TableCell>
-                    <TableCell className="min-w-0 max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0">
+                    <TableCell className="min-w-0 max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0 max-sm:col-end-4 lg:py-0.5">
                       <div className="flex min-w-0 items-start gap-2 2xl:min-w-72">
-                        <div className="hidden lg:block">
+                        <div className="hidden 2xl:block">
                           <InitialsAvatar
                             name={row.transaction.counterpartyName ?? '—'}
                             size="sm"
                           />
                         </div>
-                        <div className="min-w-0 space-y-1">
+                        <div className="min-w-0">
                           <p className="min-w-0 font-medium">
                             <TruncatedName
                               name={row.transaction.counterpartyName ?? '—'}
-                              className="lg:line-clamp-2 lg:min-w-40 lg:whitespace-normal"
+                              className="lg:line-clamp-2 lg:whitespace-normal"
                             />
                           </p>
                           {row.payer?.accountNumberMasked && (
@@ -314,7 +314,7 @@ export function ExceptionsPage() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="min-w-0 lg:max-xl:hidden max-lg:col-span-2 max-lg:row-start-2 max-lg:col-start-2 max-lg:p-0 max-lg:text-sm">
+                    <TableCell className="min-w-0 lg:max-xl:hidden max-lg:col-span-2 max-lg:row-start-2 max-lg:col-start-2 max-lg:p-0 max-lg:text-sm max-sm:row-start-3">
                       {row.transaction.transferContent?.trim() ? (
                         <TruncatedText
                           className="line-clamp-2 wrap-anywhere"
@@ -328,10 +328,10 @@ export function ExceptionsPage() {
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-lg:col-start-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0">
+                    <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-lg:col-start-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0 max-sm:col-start-2 max-sm:row-start-2 max-sm:text-left @max-[15rem]/payment:col-end-4">
                       {formatVND(row.transaction.amount)}
                     </TableCell>
-                    <TableCell className="lg:max-xl:hidden max-lg:col-start-3 max-lg:row-start-1 max-lg:self-start max-lg:justify-self-end max-lg:p-0 max-lg:pt-6">
+                    <TableCell className="lg:max-xl:hidden max-lg:col-start-3 max-lg:row-start-1 max-lg:self-start max-lg:justify-self-end max-lg:p-0 max-lg:pt-6 max-sm:row-start-2 max-sm:pt-0 @max-[15rem]/payment:col-start-2 @max-[15rem]/payment:row-start-5 @max-[15rem]/payment:justify-self-start">
                       <div className="flex flex-col items-start gap-1 max-lg:items-end">
                         {row.topCandidate ? (
                           <Badge variant="outline">
@@ -350,7 +350,7 @@ export function ExceptionsPage() {
                       </div>
                     </TableCell>
                     {canAllocate && (
-                      <TableCell className="text-right max-lg:col-start-3 max-lg:row-start-3 max-lg:p-0">
+                      <TableCell className="text-right max-lg:col-start-3 max-lg:row-start-3 max-lg:p-0 max-sm:row-start-4">
                         <Button
                           variant="link"
                           size="sm"

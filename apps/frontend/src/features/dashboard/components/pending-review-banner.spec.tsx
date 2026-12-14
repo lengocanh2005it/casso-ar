@@ -26,6 +26,15 @@ describe('PendingReviewBanner', () => {
     );
   });
 
+  it('groups a large count the way every other number is written', () => {
+    render(
+      <MemoryRouter>
+        <PendingReviewBanner pendingCount={12345} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('12.345')).toBeInTheDocument();
+  });
+
   it('moves the action below the message on narrow screens', () => {
     render(
       <MemoryRouter>

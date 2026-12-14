@@ -173,10 +173,17 @@ export async function assertRowCellsDoNotOverlap(
           range.selectNodeContents(node);
           const clip = node.parentElement?.getBoundingClientRect();
           for (const rect of range.getClientRects()) {
-            // Truncated text keeps its full width in the range; clip it.
+            // Truncated or clamped text keeps its full size in the range; clip
+            // it to the box that hides the rest.
             const right = Math.min(rect.right, clip?.right ?? rect.right);
+            const bottom = Math.min(rect.bottom, clip?.bottom ?? rect.bottom);
             rects.push(
-              new DOMRect(rect.left, rect.top, right - rect.left, rect.height),
+              new DOMRect(
+                rect.left,
+                rect.top,
+                right - rect.left,
+                bottom - rect.top,
+              ),
             );
           }
         }

@@ -159,8 +159,10 @@ layout. Exception rows preserve their `lg` card layout through 900px; their
 header stays hidden there too. Reminder executions keep a regular table and its
 own horizontal scroll area at narrow widths. All four tables must keep rows at
 or below 120px below 1024px and 64px at 1024px, keep cell content inside its
-cell, and avoid document-level horizontal scroll. The customer name must remain
-truncated while its full value is available through the app tooltip.
+cell, and avoid document-level horizontal scroll. Cards below 1024px are the
+one exception: touch screens have no hover, so names get a second line and cards
+may reach 168px. A name longer than that stays truncated while its full value is
+available through the app tooltip.
 
 Run only this coverage with:
 

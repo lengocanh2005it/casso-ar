@@ -62,6 +62,27 @@ test.describe('landing page', () => {
     );
   });
 
+  test('scales the hero up to fill a large screen', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) < 1024, 'the columns sit side by side');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect
+      .poll(() =>
+        heading.evaluate((el) =>
+          Number.parseFloat(getComputedStyle(el).fontSize),
+        ),
+      )
+      .toBeGreaterThanOrEqual(64);
+    const figure = page.getByRole('figure', { name: 'Màn hình Casso AR' });
+    await expect
+      .poll(async () => (await figure.boundingBox())?.width)
+      .toBeGreaterThanOrEqual(640);
+    await assertNoHorizontalScroll(page);
+  });
+
   test('never scrolls horizontally at 320px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await openRoute(page, '/', LANDING_READY);

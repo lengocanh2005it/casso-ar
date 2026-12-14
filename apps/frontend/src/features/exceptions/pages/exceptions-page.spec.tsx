@@ -213,7 +213,8 @@ describe('ExceptionsPage', () => {
       'w-[10rem]',
     );
     const avatar = screen.getByText('CT').closest('.rounded-full');
-    expect(avatar?.parentElement).toHaveClass('hidden', 'lg:block');
+    // Narrower tables have no room for both the avatar and the whole name.
+    expect(avatar?.parentElement).toHaveClass('hidden', '2xl:block');
     expect(avatar).toHaveClass('flex', 'items-center', 'justify-center');
     // Pagination used to float below the card on this page only.
     expect(

@@ -80,7 +80,7 @@ export function AppLayout() {
             ref={mainRef}
             id="main-content"
             tabIndex={-1}
-            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 outline-none print:overflow-visible print:bg-white md:p-6 xl:p-8"
+            className="min-h-0 flex-1 scroll-py-2 overflow-auto bg-app-canvas p-4 outline-none print:overflow-visible print:bg-white md:p-6 xl:p-8"
           >
             <div
               className={cn(

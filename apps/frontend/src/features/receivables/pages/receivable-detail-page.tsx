@@ -141,7 +141,7 @@ export function ReceivableDetailPage() {
             </div>
           </div>
           {!terminal && (
-            <div className="flex shrink-0 flex-wrap gap-2 max-lg:shrink max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+            <div className="flex shrink-0 flex-wrap gap-2 max-lg:shrink max-sm:grid max-sm:w-full max-sm:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] max-sm:[&>*:last-child:nth-child(odd)]:col-span-full">
               <DisputeDialog
                 receivableId={receivable.id}
                 isDisputed={receivable.isDisputed}
