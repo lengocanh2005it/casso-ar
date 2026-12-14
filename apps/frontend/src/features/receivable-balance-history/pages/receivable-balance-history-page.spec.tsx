@@ -352,4 +352,16 @@ describe('ReceivableBalanceHistoryPage', () => {
     ).not.toBeInTheDocument();
     expect(useListMock).toHaveBeenCalled();
   });
+
+  it('puts the filters above the figures they control', () => {
+    mockLoadedData();
+
+    renderPage();
+
+    const filter = screen.getByLabelText('Từ ngày');
+    const figure = screen.getByText('Tổng số thay đổi');
+    expect(
+      filter.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });

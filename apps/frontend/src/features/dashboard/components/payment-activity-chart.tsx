@@ -53,7 +53,7 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
         icon={CreditCard}
         title="Chưa có khoản thu nào"
         description="Tiền về tài khoản được khớp vào công nợ sẽ hiển thị theo tháng tại đây."
-        className="h-56 sm:h-72"
+        className="h-48 sm:h-56"
       />
     );
   }
@@ -106,7 +106,7 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
               name="Đã thu"
               fill="var(--chart-2)"
               radius={[4, 4, 0, 0]}
-              maxBarSize={32}
+              maxBarSize={56}
             />
           </BarChart>
         </ResponsiveContainer>
@@ -114,25 +114,30 @@ export function PaymentActivityChart({ trend }: { trend: ReportsTrend }) {
       <p className="text-xs text-muted-foreground">
         Trục dọc: 100% là tháng thu nhiều nhất.
       </p>
-      <table className="sr-only">
-        <caption>Chi tiết khoản thu theo tháng</caption>
-        <thead>
-          <tr>
-            <th scope="col">Tháng</th>
-            <th scope="col">Đã thu</th>
-          </tr>
-        </thead>
-        <tbody>
-          {trend.items.map((item) => (
-            <tr key={item.month}>
-              <th scope="row">
-                {formatTrendMonthLabel(item.month, item.month === currentMonth)}
-              </th>
-              <td>{formatVND(item.collected)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Chi tiết khoản thu theo tháng</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tháng</th>
+              <th scope="col">Đã thu</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {trend.items.map((item) => (
+              <tr key={item.month}>
+                <th scope="row">
+                  {formatTrendMonthLabel(
+                    item.month,
+                    item.month === currentMonth,
+                  )}
+                </th>
+                <td>{formatVND(item.collected)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {currentMonth && (
         <p className="text-sm text-muted-foreground">
           {`Tháng ${formatTrendMonthLabel(currentMonth)} là tháng hiện tại nên số liệu là tạm tính.`}

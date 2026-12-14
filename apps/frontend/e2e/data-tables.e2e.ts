@@ -10,6 +10,7 @@ import {
   assertHitTestable,
   assertMinTapTarget,
   assertNoHorizontalScroll,
+  assertRowCellsDoNotOverlap,
   assertRowHeightAtMost,
   assertTextInsideContainer,
   openRoute,
@@ -26,12 +27,16 @@ async function openDataTable(page: Page, path: string): Promise<void> {
 async function assertTableGeometry(
   page: Page,
   viewportWidth: number,
+  compactRowsFrom = 1024,
 ): Promise<void> {
   await assertNoHorizontalScroll(page);
+  // Below a desktop a card gives the name a second line: there is no hover to
+  // read the rest with. See the README.
+  const cardLimit = viewportWidth < 1024 ? 168 : 120;
   await assertRowHeightAtMost(
     page,
     TABLE_ROWS,
-    viewportWidth >= 1024 ? 64 : 120,
+    viewportWidth >= compactRowsFrom ? 64 : cardLimit,
   );
   await assertCellContentWithinCell(page, TABLE);
 }
@@ -43,9 +48,20 @@ async function assertLongNameTooltip(page: Page): Promise<void> {
     .first();
 
   await expect(label).toBeVisible();
+  // Below a desktop table the name gets a second line: touch has no hover.
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await expect
+      .poll(async () => (await label.boundingBox())?.height)
+      .toBeGreaterThan(30);
+  }
+  // Cut sideways on one line, or below the second line on a phone.
   await expect
     .poll(() =>
-      label.evaluate((element) => element.scrollWidth > element.clientWidth),
+      label.evaluate(
+        (element) =>
+          element.scrollWidth > element.clientWidth ||
+          element.scrollHeight > element.clientHeight + 1,
+      ),
     )
     .toBe(true);
   await label.hover();
@@ -111,7 +127,11 @@ test.describe('data tables', () => {
         .first()
         .click({ position: { x: 2, y: 2 } });
       await expect(checkbox).toHaveAttribute('aria-checked', 'true');
-      await assertTableGeometry(page, viewport?.width ?? 0);
+      await assertTableGeometry(
+        page,
+        viewport?.width ?? 0,
+        path === '/receivables' ? 1280 : 1024,
+      );
     });
   }
 
@@ -179,6 +199,75 @@ test.describe('data tables', () => {
     });
   }
 
+  for (const path of ['/receivables', '/exceptions']) {
+    test(`${path} rows never draw one cell over another`, async ({ page }) => {
+      await openDataTable(page, path);
+      await assertRowCellsDoNotOverlap(page, TABLE_ROWS);
+    });
+  }
+
+  for (const path of ['/receivables', '/reminders']) {
+    test(`${path} never hides columns behind a sideways scroll`, async ({
+      page,
+      viewport,
+    }) => {
+      const width = viewport?.width ?? 0;
+      // 1280 is the common laptop width and no project covers it.
+      // 768 is the tightest content width: the sidebar is already open.
+      for (const next of width === 1024 ? [768, 1024, 1280] : [width]) {
+        await page.setViewportSize({
+          width: next,
+          height: viewport?.height ?? 900,
+        });
+        await openDataTable(page, path);
+        await expect
+          .poll(() =>
+            page
+              .locator('[data-slot="table-container"]')
+              .first()
+              .evaluate((box) => box.scrollWidth - box.clientWidth),
+          )
+          .toBeLessThanOrEqual(1);
+      }
+    });
+  }
+
+  test('receivable detail tabs keep every label whole', async ({ page }) => {
+    await installDataTableApiFixture(page);
+    await page.route('**/api/v1/receivables/viewport-receivable-1', (route) =>
+      route.fulfill({
+        json: {
+          id: 'viewport-receivable-1',
+          customerId: 'viewport-customer-1',
+          customerName: LONG_CUSTOMER_NAMES[0],
+          invoiceId: null,
+          invoiceNumber: 'HD-2026-0051',
+          originalAmount: 1_000_000,
+          paidAmount: 0,
+          remainingAmount: 1_000_000,
+          dueDate: '2026-10-20',
+          status: 'OPEN',
+          isDisputed: false,
+          disputeId: null,
+          isOverdue: false,
+          salesRepresentativeId: null,
+          createdAt: '2026-10-01T00:00:00.000Z',
+          closedAt: null,
+          allocations: [],
+        },
+      }),
+    );
+    await openRoute(page, '/receivables/viewport-receivable-1', '[role="tab"]');
+    const clipped = await page
+      .getByRole('tab')
+      .evaluateAll((tabs) =>
+        tabs
+          .filter((tab) => tab.scrollWidth > tab.clientWidth + 1)
+          .map((tab) => tab.textContent),
+      );
+    expect(clipped).toEqual([]);
+  });
+
   test('customers table clips and reveals the full long name', async ({
     page,
     viewport,
@@ -188,7 +277,7 @@ test.describe('data tables', () => {
     expect(LONG_CUSTOMER_NAMES.every((name) => name.length >= 200)).toBe(true);
     await expect(page.locator(TABLE_ROWS)).toHaveCount(3);
     await assertTableGeometry(page, viewport?.width ?? 0);
-    await assertResponsiveGrid(page, viewport?.width ?? 0);
+    await assertResponsiveGrid(page, viewport?.width ?? 0, 1024);
     await assertLongNameTooltip(page);
     const { violations } = await new AxeBuilder({ page })
       .include(TABLE)
@@ -197,13 +286,24 @@ test.describe('data tables', () => {
     expect(violations).toEqual([]);
   });
 
+  test('keeps a receivable card to two lines on a small laptop', async ({
+    page,
+    viewport,
+  }) => {
+    const width = viewport?.width ?? 0;
+    test.skip(width < 1024 || width >= 1280, 'narrow stacks, wide tables');
+    await openDataTable(page, '/receivables');
+    const row = await page.locator(TABLE_ROWS).first().boundingBox();
+    expect(row?.height ?? Number.NaN).toBeLessThanOrEqual(96);
+  });
+
   test('receivables table clips and reveals the full long name', async ({
     page,
     viewport,
   }) => {
     await openDataTable(page, '/receivables');
-    await assertTableGeometry(page, viewport?.width ?? 0);
-    await assertResponsiveGrid(page, viewport?.width ?? 0);
+    await assertTableGeometry(page, viewport?.width ?? 0, 1280);
+    await assertResponsiveGrid(page, viewport?.width ?? 0, 1280);
     await assertLongNameTooltip(page);
   });
 
@@ -224,9 +324,9 @@ test.describe('data tables', () => {
     const viewportWidth = viewport?.width ?? 0;
     await openDataTable(page, '/reminders');
     await assertTableGeometry(page, viewportWidth);
-    // Below md each execution is a card (header hidden, row is a grid);
-    // from md up it is a plain table again.
-    await assertResponsiveGrid(page, viewportWidth);
+    // Below lg each execution is a card (header hidden, row is a grid):
+    // at 768 the open sidebar leaves too little width for four columns.
+    await assertResponsiveGrid(page, viewportWidth, 1024);
     await assertLongNameTooltip(page);
   });
 
@@ -286,8 +386,65 @@ test.describe('data tables', () => {
         return box ? box.x + box.width : Number.MAX_SAFE_INTEGER;
       })
       .toBeLessThanOrEqual(viewport?.width ?? 0);
-    await assertMinTapTarget(page, 'a:text-is("VIEW-1")', 24);
+    await assertMinTapTarget(page, 'a:text-is("HD-2026-0051")', 24);
     await assertMinTapTarget(page, 'a:text-is("Hoạt động khác")', 24);
     await assertNoHorizontalScroll(page);
+  });
+
+  test('customer detail cards share the column width below the desktop split', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) >= 1280, 'three columns from xl');
+    await installDataTableApiFixture(page);
+    await openRoute(page, '/customers/viewport-customer-1', 'h1');
+    await expect(
+      page.getByRole('button', { name: /Vô hiệu hóa/u }),
+    ).toBeVisible();
+    const cardWidth = async (title: string) => {
+      const box = await page
+        .locator('[data-slot="card"]')
+        .filter({ has: page.getByText(title, { exact: true }) })
+        .boundingBox();
+      return box?.width ?? 0;
+    };
+    const main = await cardWidth('Khoản phải thu');
+    for (const title of ['Số dư tín dụng', 'Tài khoản ngân hàng của khách']) {
+      expect(await cardWidth(title), title).toBeCloseTo(main, 0);
+    }
+  });
+
+  test('customer columns never run into each other', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) !== 1024, 'one project is enough');
+    for (const width of [768, 900, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await openDataTable(page, '/customers');
+      const spilling = await page
+        .locator(`${TABLE} thead th`)
+        .evaluateAll((cells) =>
+          cells
+            .filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+            .map((cell) => cell.textContent),
+        );
+      expect(spilling, `at ${width}px`).toEqual([]);
+      await assertCellContentWithinCell(page, TABLE);
+    }
+  });
+
+  test('a customer card gives the name the whole card width', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) !== 900, 'tablet cards are the wide ones');
+    await openDataTable(page, '/customers');
+    const row = await page.locator(TABLE_ROWS).first().boundingBox();
+    const name = await page
+      .locator(`${TABLE_ROWS} span.truncate`)
+      .first()
+      .boundingBox();
+    expect((name?.width ?? 0) / (row?.width ?? 1)).toBeGreaterThan(0.7);
   });
 });

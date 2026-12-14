@@ -33,7 +33,7 @@ export default function NotFoundPage() {
         <ThemeToggle />
       </div>
 
-      <div className="flex min-h-svh flex-col items-center px-4 pt-10 sm:px-6 sm:pt-14">
+      <main className="flex min-h-svh flex-col items-center px-4 pt-10 sm:px-6 sm:pt-14">
         <Link
           to={homeTo}
           className="mb-5 transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mb-6"
@@ -92,7 +92,7 @@ export default function NotFoundPage() {
             </CardContent>
           </Card>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

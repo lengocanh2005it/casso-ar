@@ -38,4 +38,25 @@ describe('BulkConfirmDialog', () => {
     expect(pendingButton).toBeInTheDocument();
     expect(pendingButton).toHaveClass('min-w-48');
   });
+
+  it('closes without confirming from the dismiss button', () => {
+    const onConfirm = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <BulkConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        title="Hủy 2 khoản phải thu"
+        description="Chỉ áp dụng cho các khoản chưa có thanh toán nào."
+        confirmLabel="Xác nhận hủy"
+        isPending={false}
+        onConfirm={onConfirm}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
 });

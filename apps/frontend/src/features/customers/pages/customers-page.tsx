@@ -63,7 +63,7 @@ export function CustomersPage() {
             autoComplete="off"
             aria-label="Tìm kiếm khách hàng"
             type="search"
-            placeholder="Tìm tên, mã số thuế, số điện thoại…"
+            placeholder="Tìm tên, mã số thuế, SĐT…"
             value={search}
             onChange={(event) =>
               setParam('search', event.target.value, {

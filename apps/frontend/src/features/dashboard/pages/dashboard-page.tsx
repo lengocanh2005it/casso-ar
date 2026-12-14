@@ -34,9 +34,10 @@ import {
 } from '@/features/reports/api/use-reports';
 import { parseTrendMonths } from '@/features/reports/trend-months';
 import type { TrendMonths } from '@/features/reports/types';
-import { formatVND } from '@/lib/format';
+import { breakableAmount, formatVND } from '@/lib/format';
 import { hasPermission } from '@/lib/rbac';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
+import { cn } from '@/lib/utils';
 import { useOrganizationActivity } from '../api/use-organization-activity';
 import { GettingStartedCard } from '../components/getting-started-card';
 import { OverdueDonutChart } from '../components/overdue-donut-chart';
@@ -92,6 +93,10 @@ export function DashboardPage() {
   }
 
   const pendingCount = reviewCountQuery.data ?? 0;
+  const canReconcile = hasPermission(
+    user?.role ?? null,
+    Permission.PAYMENT_ALLOCATE,
+  );
   // Nothing owed, no overdue customers and no activity yet: the org has not
   // imported anything, so point at the first steps instead of empty charts.
   // Only for roles that can act on the steps (FE rule: hide, never disable).
@@ -128,11 +133,13 @@ export function DashboardPage() {
             user?.role ?? null,
             Permission.BANK_CONNECTION_MANAGE,
           )}
+          canReconcile={canReconcile}
         />
       )}
 
       {reviewCountQuery.isError ? (
         <QueryError
+          framed
           message="Không thể tải số lượng cần đối soát."
           onRetry={() => void reviewCountQuery.refetch()}
           isRetrying={reviewCountQuery.isFetching}
@@ -144,16 +151,23 @@ export function DashboardPage() {
       {summaryQuery.isPending ? (
         <SummarySkeleton />
       ) : summaryQuery.isError || !summaryQuery.data ? (
-        <div className="flex items-center gap-3">
-          <QueryError
-            message="Không thể tải dữ liệu tổng quan."
-            onRetry={() => void summaryQuery.refetch()}
-            isRetrying={summaryQuery.isFetching}
-          />
-        </div>
+        <QueryError
+          framed
+          message="Không thể tải dữ liệu tổng quan."
+          onRetry={() => void summaryQuery.refetch()}
+          isRetrying={summaryQuery.isFetching}
+        />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div
+            className={cn(
+              'grid gap-3 sm:grid-cols-2',
+              canReconcile
+                ? 'xl:grid-cols-4'
+                : // Three cards: the odd one fills its row until there is room.
+                  'sm:max-xl:[&>*:last-child]:col-span-2 xl:grid-cols-3',
+            )}
+          >
             <MetricCard
               label="Tổng công nợ còn lại"
               description="Tất cả công nợ chưa thanh toán"
@@ -181,14 +195,16 @@ export function DashboardPage() {
               empty={summaryQuery.data.totalOutstanding === '0'}
               className="animate-fade-up motion-reduce:animate-none [animation-delay:80ms]"
             />
-            <MetricCard
-              label="Cần đối soát"
-              description="Giao dịch ngân hàng chờ đối chiếu"
-              value={String(pendingCount)}
-              icon={FileSearch}
-              variant="success"
-              className="animate-fade-up motion-reduce:animate-none [animation-delay:120ms]"
-            />
+            {canReconcile && (
+              <MetricCard
+                label="Cần đối soát"
+                description="Giao dịch ngân hàng chờ đối chiếu"
+                value={String(pendingCount)}
+                icon={FileSearch}
+                variant="success"
+                className="animate-fade-up motion-reduce:animate-none [animation-delay:120ms]"
+              />
+            )}
           </div>
 
           <div className="grid gap-3 xl:grid-cols-[1.25fr_0.75fr]">
@@ -318,9 +334,9 @@ export function DashboardPage() {
                     {summaryQuery.data.topOverdueCustomers.map((customer) => (
                       <div
                         key={customer.customerId}
-                        className="flex items-center justify-between gap-4 px-3 py-3 text-sm"
+                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-3 text-sm"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex min-w-44 flex-1 items-center gap-3">
                           <InitialsAvatar
                             name={customer.customerName}
                             size="sm"
@@ -330,8 +346,8 @@ export function DashboardPage() {
                             className="font-medium"
                           />
                         </div>
-                        <span className="min-w-0 max-w-[50%] break-all rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive">
-                          {formatVND(customer.totalOverdue)}
+                        <span className="ml-auto max-w-full shrink-0 rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive">
+                          {breakableAmount(formatVND(customer.totalOverdue))}
                         </span>
                       </div>
                     ))}

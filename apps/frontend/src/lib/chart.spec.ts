@@ -61,4 +61,10 @@ describe('STICKY_EDGE', () => {
     expect(STICKY_EDGE).not.toMatch(/rgb\(0_0_0/);
     expect(STICKY_EDGE).not.toMatch(/black/i);
   });
+
+  // The edge is painted even when nothing scrolls under the column, so at full
+  // foreground strength it reads as a heavy grey smear beside every total.
+  it('tints the edge faintly instead of using the full text colour', () => {
+    expect(STICKY_EDGE).toMatch(/color-mix\(.*var\(--foreground\)_1\d%/);
+  });
 });

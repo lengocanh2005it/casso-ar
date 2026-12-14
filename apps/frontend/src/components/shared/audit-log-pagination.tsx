@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { formatCount } from '@/lib/format';
 
 interface AuditLogPaginationProps {
   page: number;
@@ -18,7 +19,7 @@ export function AuditLogPagination({
   return (
     <div className="flex items-center justify-between">
       <p className="tabular-nums text-sm text-muted-foreground">
-        Trang {page} / {totalPages} • {total} nhật ký
+        Trang {page} / {totalPages} • {formatCount(total)} nhật ký
       </p>
       <div className="flex gap-2">
         <Button

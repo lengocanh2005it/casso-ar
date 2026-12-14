@@ -68,7 +68,7 @@ describe('CustomerTable', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getAllByRole('row')[1]).toHaveClass('max-md:grid');
+    expect(screen.getAllByRole('row')[1]).toHaveClass('max-lg:grid');
     const customerRow = screen.getAllByRole('row')[1];
     expect(within(customerRow).getByText('Mã số thuế')).toBeInTheDocument();
     expect(

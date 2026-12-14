@@ -25,11 +25,11 @@ export function PageHeading({
   return (
     <div
       className={cn(
-        'flex min-w-0 animate-fade-up flex-col items-start justify-between gap-4 motion-reduce:animate-none sm:flex-row sm:flex-wrap',
+        'flex min-w-0 animate-fade-up flex-col items-start justify-between gap-4 motion-reduce:animate-none sm:flex-row sm:flex-wrap sm:items-center',
         className,
       )}
     >
-      <div className="flex min-w-0 max-w-full items-start gap-3">
+      <div className="flex min-w-0 max-w-full items-center gap-3">
         {Icon && <HeaderIcon icon={Icon} tone={tone} />}
         <div className="min-w-0 break-words">
           <p className="text-xs font-semibold tracking-[0.06em] text-primary uppercase">
@@ -45,7 +45,7 @@ export function PageHeading({
           ) : null}
         </div>
       </div>
-      {actions && <div className="max-w-full">{actions}</div>}
+      {actions && <div className="max-w-full max-sm:w-full">{actions}</div>}
     </div>
   );
 }

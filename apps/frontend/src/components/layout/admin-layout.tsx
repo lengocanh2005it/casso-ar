@@ -59,8 +59,9 @@ export function AdminLayout() {
           <main
             ref={mainRef}
             id="admin-main-content"
-            tabIndex={-1}
-            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 outline-none print:overflow-visible print:bg-white md:p-6 xl:p-8"
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: an empty page has nothing else to focus, so this is how a keyboard scrolls it
+            tabIndex={0}
+            className="min-h-0 flex-1 scroll-py-2 overflow-auto bg-app-canvas p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring print:overflow-visible print:bg-white md:p-6 xl:p-8"
           >
             <div className="mx-auto w-full min-h-full max-w-[1600px]">
               <Outlet />

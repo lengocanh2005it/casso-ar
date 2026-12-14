@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { TruncatedText } from '@/components/shared/truncated-text';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatVND, formatVNDCompact } from '@/lib/format';
+import { breakableAmount, formatVND, formatVNDCompact } from '@/lib/format';
 
 const ICON_COLORS = {
   default: 'text-primary',
@@ -74,9 +74,11 @@ export function MetricCard({
           <p className="text-sm text-muted-foreground">Chưa có dữ liệu</p>
         ) : (
           <p
-            className={`text-xl font-semibold tabular-nums text-foreground @xs:text-2xl ${typeof amount === 'string' ? 'break-all' : ''}`}
+            className={`font-semibold tabular-nums text-foreground @xs:text-2xl ${typeof amount === 'string' ? 'text-lg wrap-anywhere @[15rem]:text-xl' : 'text-xl'}`}
           >
-            {amount === undefined || typeof amount === 'string' ? (
+            {typeof amount === 'string' ? (
+              breakableAmount(value)
+            ) : amount === undefined ? (
               value
             ) : (
               // A VND figure runs long, and these grids put 2 cards per row

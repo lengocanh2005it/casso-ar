@@ -37,13 +37,13 @@ describe('SettingsPage mobile navigation', () => {
     ).toMatch(/(^|\s)min-h-11(\s|$)/);
     expect(
       screen.getByRole('tab', { name: 'Giao dịch nhận vào' }),
-    ).not.toHaveClass('max-lg:hidden');
+    ).not.toHaveClass('max-xl:hidden');
     expect(screen.getByRole('tab', { name: 'Thanh toán' })).toHaveClass(
-      'max-lg:hidden',
+      'max-xl:hidden',
     );
     expect(
       screen.getByRole('button', { name: 'Xem thêm 6 mục' }).parentElement,
-    ).toHaveClass('lg:hidden');
+    ).toHaveClass('xl:hidden');
     expect(screen.getByRole('tablist')).toHaveClass('tabs-scrollable');
   });
 
@@ -56,7 +56,7 @@ describe('SettingsPage mobile navigation', () => {
       'true',
     );
     expect(screen.getByRole('tab', { name: 'Thanh toán' })).not.toHaveClass(
-      'max-lg:hidden',
+      'max-xl:hidden',
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }));

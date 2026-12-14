@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { BackLink } from '@/components/layout/back-link';
 import { EmptyState } from '@/components/layout/empty-state';
 import { HeaderIcon } from '@/components/layout/header-icon';
+import { PageHeading } from '@/components/layout/page-heading';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -43,28 +44,39 @@ export function ReceivableDetailPage() {
 
   if (isPending)
     return (
-      <div
-        role="status"
-        aria-label="Đang tải khoản phải thu"
-        className="space-y-5"
-      >
-        <Skeleton className="h-5 w-24" />
-        <div className="flex flex-wrap items-center gap-2">
-          <Skeleton className="h-9 w-56 max-w-full" />
-          <Skeleton className="h-6 w-24" />
-          <Skeleton className="h-6 w-24" />
+      <div className="space-y-5">
+        <BackLink to="/receivables">Công nợ</BackLink>
+        <PageHeading
+          eyebrow="QUẢN LÝ CÔNG NỢ"
+          title="Khoản phải thu"
+          icon={Receipt}
+        />
+        <div
+          role="status"
+          aria-label="Đang tải khoản phải thu"
+          className="space-y-5"
+        >
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-56 w-full" />
         </div>
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-56 w-full" />
       </div>
     );
   if (isError || !receivable) {
     return (
-      <QueryError
-        message="Không thể tải khoản phải thu."
-        onRetry={() => void receivableQuery.refetch()}
-        isRetrying={receivableQuery.isFetching}
-      />
+      <div className="space-y-3">
+        <BackLink to="/receivables">Công nợ</BackLink>
+        <PageHeading
+          eyebrow="QUẢN LÝ CÔNG NỢ"
+          title="Khoản phải thu"
+          icon={Receipt}
+        />
+        <QueryError
+          framed
+          message="Không thể tải khoản phải thu."
+          onRetry={() => void receivableQuery.refetch()}
+          isRetrying={receivableQuery.isFetching}
+        />
+      </div>
     );
   }
 
@@ -84,8 +96,8 @@ export function ReceivableDetailPage() {
     <div className="space-y-5">
       <div className="space-y-3">
         <BackLink to="/receivables">Công nợ</BackLink>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-auto items-start gap-3">
             <HeaderIcon icon={Receipt} />
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -112,7 +124,8 @@ export function ReceivableDetailPage() {
                 >
                   {customerName}
                 </Link>
-                <span aria-hidden="true">·</span>
+              </p>
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                 <span
                   className={
                     receivable.isOverdue
@@ -128,7 +141,7 @@ export function ReceivableDetailPage() {
             </div>
           </div>
           {!terminal && (
-            <div className="flex flex-wrap gap-2 lg:shrink-0">
+            <div className="flex shrink-0 flex-wrap gap-2 max-lg:shrink max-sm:grid max-sm:w-full max-sm:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] max-sm:[&>*:last-child:nth-child(odd)]:col-span-full">
               <DisputeDialog
                 receivableId={receivable.id}
                 isDisputed={receivable.isDisputed}
@@ -145,7 +158,7 @@ export function ReceivableDetailPage() {
           "Tiến độ thu hồi" card repeated every amount and sat half empty. */}
       <Card className="gap-4 py-5">
         <CardContent className="@container space-y-5 px-5">
-          <dl className="grid gap-4 wrap-anywhere @sm:grid-cols-2 @2xl:grid-cols-3">
+          <dl className="grid gap-4 wrap-anywhere @sm:grid-cols-2 @3xl:grid-cols-3">
             <div>
               <dt className="text-sm text-muted-foreground">Nguyên giá</dt>
               <dd className="mt-1 text-lg font-semibold tabular-nums md:text-xl">
@@ -158,7 +171,7 @@ export function ReceivableDetailPage() {
                 {formatVND(receivable.paidAmount)}
               </dd>
             </div>
-            <div className="@sm:col-span-2 @2xl:col-span-1">
+            <div className="@sm:col-span-2 @3xl:col-span-1">
               <dt className="text-sm font-medium text-primary">Còn lại</dt>
               <dd className="mt-1 text-2xl font-semibold text-primary tabular-nums">
                 {formatVND(receivable.remainingAmount)}
@@ -190,7 +203,7 @@ export function ReceivableDetailPage() {
         value={activeTab}
         onValueChange={(value) => setParam('tab', value)}
       >
-        <TabsList className="flex-wrap !h-auto gap-0.5">
+        <TabsList className="flex-wrap !h-auto gap-0.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
           <TabsTrigger value="payments">Thanh toán</TabsTrigger>
           <TabsTrigger value="activity">Hoạt động</TabsTrigger>
           <TabsTrigger value="tasks">Công việc</TabsTrigger>
@@ -215,20 +228,20 @@ export function ReceivableDetailPage() {
         </TabsContent>
         <TabsContent
           value="activity"
-          className="min-h-32 rounded-xl border bg-card p-5"
+          className="rounded-xl border bg-card p-4 sm:p-5"
         >
           <ReceivableTimeline receivableId={receivable.id} />
         </TabsContent>
         <TabsContent
           value="tasks"
-          className="min-h-32 rounded-xl border bg-card p-5"
+          className="rounded-xl border bg-card p-4 sm:p-5"
         >
           <ReceivableTasks receivableId={receivable.id} />
         </TabsContent>
         {canReadAudit && (
           <TabsContent
             value="audit"
-            className="min-h-32 rounded-xl border bg-card p-5"
+            className="rounded-xl border bg-card p-4 sm:p-5"
           >
             <ReceivableAuditTrail receivableId={receivable.id} />
           </TabsContent>

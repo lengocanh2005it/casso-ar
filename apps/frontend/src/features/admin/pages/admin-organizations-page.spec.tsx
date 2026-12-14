@@ -54,11 +54,11 @@ describe('AdminOrganizationsPage', () => {
       HTMLTableRowElement,
       HTMLTableRowElement,
     ];
-    expect(headerRow.parentElement).toHaveClass('max-md:hidden');
-    expect(dataRow).toHaveClass('max-md:grid');
+    expect(headerRow.parentElement).toHaveClass('max-lg:hidden');
+    expect(dataRow).toHaveClass('max-lg:grid');
     // The name cell spans the full width; status and actions share the row
     // below it, so a phone shows one organization without extra scrolling.
-    expect(dataRow.cells[0]).toHaveClass('max-md:col-span-3');
+    expect(dataRow.cells[0]).toHaveClass('max-lg:col-span-3');
     // Tax code and created date stay reachable via the folded line.
     expect(dataRow.cells[0].textContent).toContain('Tạo');
   });
@@ -210,7 +210,7 @@ describe('AdminOrganizationsPage', () => {
       await screen.findAllByRole('row')
     )[1] as HTMLTableRowElement;
 
-    // These cells used `max-md:hidden`, which collapsed them to zero height on
+    // These cells used `max-lg:hidden`, which collapsed them to zero height on
     // a phone: the tax code and its match flag were simply gone. The name cell
     // now carries them as a labelled line, like the created date already did.
     expect(dataRow.cells[0].textContent).toContain('MST 0101234567');
@@ -229,6 +229,10 @@ describe('AdminOrganizationsPage', () => {
 
     expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
     expect(await screen.findByText(/chưa có tổ chức nào/i)).toBeInTheDocument();
+    // Framed like every other empty list, not loose on the page background.
+    expect(
+      screen.getByTestId('empty-state').closest('[data-slot="card"]'),
+    ).not.toBeNull();
   });
 
   it('announces a failed organization load with retry', async () => {
@@ -424,5 +428,21 @@ describe('AdminOrganizationsPage', () => {
         'MST không khớp',
       ),
     );
+  });
+
+  it('keeps the page heading while loading and after a failure', async () => {
+    vi.mocked(adminApi.listOrganizations).mockRejectedValue(
+      new Error('network'),
+    );
+
+    renderPage();
+
+    expect(
+      screen.getByRole('heading', { name: 'Tổ chức' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Tổ chức' }),
+    ).toBeInTheDocument();
   });
 });

@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 
 const CONNECT_BANK_STEP = {
   to: '/bank-connections',
@@ -32,14 +33,19 @@ const IMPORT_AND_RECONCILE_STEPS = [
 export function GettingStartedCard({
   bankingLinked,
   canConnectBank,
+  canReconcile,
 }: {
   bankingLinked: boolean;
   canConnectBank: boolean;
+  canReconcile: boolean;
 }) {
+  const workSteps = canReconcile
+    ? IMPORT_AND_RECONCILE_STEPS
+    : IMPORT_AND_RECONCILE_STEPS.filter((step) => step.to !== '/exceptions');
   const steps =
     !bankingLinked && canConnectBank
-      ? [CONNECT_BANK_STEP, ...IMPORT_AND_RECONCILE_STEPS]
-      : IMPORT_AND_RECONCILE_STEPS;
+      ? [CONNECT_BANK_STEP, ...workSteps]
+      : workSteps;
 
   return (
     <Card className="gap-3 border-primary/20 bg-primary/5 py-4">
@@ -50,17 +56,17 @@ export function GettingStartedCard({
         </div>
         <CardDescription>
           {bankingLinked
-            ? 'Tài khoản ngân hàng đã kết nối. Còn hai bước để Casso AR tự thu hồi công nợ cho bạn.'
+            ? `Tài khoản ngân hàng đã kết nối. Còn ${steps.length === 1 ? 'một' : 'hai'} bước để Casso AR tự thu hồi công nợ cho bạn.`
             : 'Hoàn thành các bước sau để Casso AR tự thu hồi công nợ cho bạn.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="px-5">
         <ol
-          className={
-            steps.length === 3
-              ? 'grid gap-3 md:grid-cols-3'
-              : 'grid gap-3 md:grid-cols-2'
-          }
+          className={cn(
+            'grid gap-3',
+            steps.length === 3 && 'md:grid-cols-3',
+            steps.length === 2 && 'md:grid-cols-2',
+          )}
         >
           {steps.map((step, index) => (
             <li key={step.to}>

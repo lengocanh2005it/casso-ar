@@ -88,6 +88,8 @@ export function AppearanceTab() {
                 className={cn(
                   'relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 text-center transition-colors motion-reduce:transition-none',
                   'sm:flex-row sm:justify-start sm:gap-3 sm:px-3 sm:py-2.5 sm:text-left',
+                  // Beside the sidebar each option is too narrow for icon-and-text.
+                  'md:max-lg:flex-col md:max-lg:justify-center md:max-lg:gap-1 md:max-lg:text-center',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                   selected
                     ? 'border-primary bg-primary/5'
@@ -104,7 +106,7 @@ export function AppearanceTab() {
                 >
                   <Icon className="size-4 sm:size-5" aria-hidden="true" />
                 </span>
-                <span className="flex min-w-0 flex-col items-center sm:flex-1 sm:items-start">
+                <span className="flex min-w-0 flex-col items-center sm:flex-1 sm:items-start md:max-lg:flex-none md:max-lg:items-center">
                   <span className="block text-xs font-medium sm:text-sm">
                     {label}
                   </span>
@@ -113,7 +115,7 @@ export function AppearanceTab() {
                   </span>
                 </span>
                 {selected && (
-                  <span className="absolute right-1.5 top-1.5 flex shrink-0 items-center text-primary sm:static">
+                  <span className="absolute right-1.5 top-1.5 flex shrink-0 items-center text-primary sm:static md:max-lg:absolute">
                     <span className="sr-only">Đang dùng</span>
                     <Check className="size-3.5" aria-hidden="true" />
                   </span>

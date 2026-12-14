@@ -5,7 +5,10 @@ import { BackLink } from '@/components/layout/back-link';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageHeading } from '@/components/layout/page-heading';
 import { ReceivableStatusBadge } from '@/components/receivable-status-badge';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import {
+  TruncatedText,
+  TWO_LINES_BELOW_DESKTOP,
+} from '@/components/shared/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,7 +22,13 @@ import { QueryError } from '@/components/ui/query-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useReceivables } from '@/features/receivables/api/use-receivables';
 import { getReceivableDisplayName } from '@/features/receivables/receivable-label';
-import { formatDate, formatDateTime, formatVND } from '@/lib/format';
+import {
+  formatCount,
+  formatDate,
+  formatDateTime,
+  formatVND,
+} from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { CustomerCredits } from '../api/customers-api';
 import {
   useCustomer,
@@ -42,20 +51,27 @@ export function CustomerDetailPage() {
 
   if (customerQuery.isPending) {
     return (
-      <div
-        role="status"
-        aria-label="Đang tải thông tin khách hàng"
-        className="space-y-5"
-      >
-        <Skeleton className="h-5 w-24" />
-        <Skeleton className="h-10 w-72 max-w-full" />
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-40 w-full" />
-        </div>
-        <div className="grid gap-4 xl:grid-cols-3">
-          <Skeleton className="h-56 w-full xl:col-span-2" />
-          <Skeleton className="h-56 w-full" />
+      <div className="space-y-5">
+        <BackLink to="/customers">Khách hàng</BackLink>
+        <PageHeading
+          eyebrow="HỒ SƠ KHÁCH HÀNG"
+          title="Khách hàng"
+          icon={Users}
+          tone="info"
+        />
+        <div
+          role="status"
+          aria-label="Đang tải thông tin khách hàng"
+          className="space-y-5"
+        >
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-40 w-full" />
+          </div>
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Skeleton className="h-56 w-full xl:col-span-2" />
+            <Skeleton className="h-56 w-full" />
+          </div>
         </div>
       </div>
     );
@@ -65,7 +81,14 @@ export function CustomerDetailPage() {
     return (
       <div className="space-y-3">
         <BackLink to="/customers">Khách hàng</BackLink>
+        <PageHeading
+          eyebrow="HỒ SƠ KHÁCH HÀNG"
+          title="Khách hàng"
+          icon={Users}
+          tone="info"
+        />
         <QueryError
+          framed
           message="Không thể tải thông tin khách hàng."
           onRetry={() => void customerQuery.refetch()}
           isRetrying={customerQuery.isFetching}
@@ -109,11 +132,14 @@ export function CustomerDetailPage() {
                 {creditsQuery.data.items.map((payment) => (
                   <li
                     key={payment.paymentId}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-2"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
                   >
                     <div className="min-w-0">
                       <TruncatedText
-                        className="block min-w-0 truncate font-medium"
+                        className={cn(
+                          'block min-w-0 truncate font-medium',
+                          TWO_LINES_BELOW_DESKTOP,
+                        )}
                         value={payment.payerName || 'Khoản thanh toán'}
                       >
                         {payment.payerName || 'Khoản thanh toán'}
@@ -157,7 +183,7 @@ export function CustomerDetailPage() {
         </div>
         {receivablesQuery.data && receivablesQuery.data.total > 0 && (
           <CardDescription>
-            {receivablesQuery.data.total} khoản phải thu
+            {formatCount(receivablesQuery.data.total)} khoản phải thu
           </CardDescription>
         )}
       </CardHeader>
@@ -224,7 +250,7 @@ export function CustomerDetailPage() {
             to={`/receivables?customerId=${encodeURIComponent(id)}`}
             className="inline-flex min-h-6 items-center rounded-sm font-medium text-primary pointer-hover:hover:underline max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Xem tất cả {receivablesQuery.data.total} khoản →
+            Xem tất cả {formatCount(receivablesQuery.data.total)} khoản →
           </Link>
         )}
       </CardContent>
@@ -260,7 +286,7 @@ export function CustomerDetailPage() {
                 <p className="text-xs text-muted-foreground">Email</p>
                 <TruncatedText
                   value={customer.email}
-                  className="mt-1 block truncate"
+                  className={cn('mt-1 block truncate', TWO_LINES_BELOW_DESKTOP)}
                 >
                   {customer.email ?? '—'}
                 </TruncatedText>
@@ -269,7 +295,7 @@ export function CustomerDetailPage() {
                 <p className="text-xs text-muted-foreground">Số điện thoại</p>
                 <TruncatedText
                   value={customer.phone}
-                  className="mt-1 block truncate"
+                  className={cn('mt-1 block truncate', TWO_LINES_BELOW_DESKTOP)}
                 >
                   {customer.phone ?? '—'}
                 </TruncatedText>
@@ -278,7 +304,7 @@ export function CustomerDetailPage() {
                 <p className="text-xs text-muted-foreground">Mã số thuế</p>
                 <TruncatedText
                   value={customer.taxCode}
-                  className="mt-1 block truncate"
+                  className={cn('mt-1 block truncate', TWO_LINES_BELOW_DESKTOP)}
                 >
                   {customer.taxCode ?? '—'}
                 </TruncatedText>
@@ -327,7 +353,7 @@ export function CustomerDetailPage() {
       {/* Split into 3 columns only from xl: below that the 256px sidebar
           leaves ~700px, i.e. 224px per column — too narrow to read. */}
       <div className="grid items-start gap-4 xl:grid-cols-3">
-        <div className="grid gap-4 lg:col-span-2">
+        <div className="grid gap-4 xl:col-span-2">
           {receivablesCard}
           <Card>
             <CardHeader>

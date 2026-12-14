@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { formatCount } from '@/lib/format';
 
 interface SettingsListPaginationProps {
   page: number;
@@ -25,7 +26,7 @@ export function SettingsListPagination({
   return (
     <div className="-mx-6 mt-4 flex flex-col gap-3 border-t bg-muted/20 px-6 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
       <p aria-live="polite" className="tabular-nums text-muted-foreground">
-        Hiển thị {start}–{end} / {total} {label}
+        Hiển thị {start}–{end} / {formatCount(total)} {label}
       </p>
       {totalPages > 1 && (
         <nav

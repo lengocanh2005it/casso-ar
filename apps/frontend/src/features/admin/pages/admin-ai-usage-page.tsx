@@ -1,8 +1,13 @@
 import { BarChart3 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
+import { EmptyState } from '@/components/layout/empty-state';
 import { PageHeading } from '@/components/layout/page-heading';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import {
+  TruncatedName,
+  TruncatedText,
+} from '@/components/shared/truncated-text';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { QueryError } from '@/components/ui/query-error';
@@ -55,7 +60,7 @@ export function AdminAiUsagePage() {
       <form
         aria-label="Lọc mức sử dụng"
         onSubmit={handleSubmit}
-        className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3 sm:p-4"
+        className="flex w-fit max-w-full flex-wrap items-end gap-3 rounded-xl border bg-card p-3 sm:p-4"
       >
         <div className="space-y-2">
           <Label htmlFor="from">Từ ngày</Label>
@@ -109,54 +114,53 @@ export function AdminAiUsagePage() {
           isRetrying={usageQuery.isFetching}
         />
       )}
-      <div
-        data-testid="admin-ai-usage-table"
-        className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-card motion-reduce:animate-none"
-      >
-        {usageQuery.isPending ? (
-          <TableSkeleton rows={5} />
-        ) : (
-          <Table>
-            <TableHeader className="max-md:hidden">
-              <TableRow>
-                <TableHead>Tổ chức</TableHead>
-                <TableHead>Mô hình</TableHead>
-                <TableHead className="font-mono">Lượt gọi</TableHead>
-                <TableHead className="font-mono">Token</TableHead>
-                <TableHead className="font-mono">Lỗi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.length === 0 ? (
+      {usageQuery.data && items.length === 0 && (
+        <Card>
+          <CardContent>
+            <EmptyState
+              density="compact"
+              icon={BarChart3}
+              title="Chưa có dữ liệu sử dụng trong khoảng thời gian đã chọn."
+            />
+          </CardContent>
+        </Card>
+      )}
+      {(usageQuery.isPending || items.length > 0) && (
+        <div
+          data-testid="admin-ai-usage-table"
+          className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-card motion-reduce:animate-none"
+        >
+          {usageQuery.isPending ? (
+            <TableSkeleton rows={5} />
+          ) : (
+            <Table className="lg:table-gutter">
+              <TableHeader className="max-lg:hidden">
                 <TableRow>
-                  <TableCell
-                    colSpan={5}
-                    className="py-8 text-center text-muted-foreground"
-                  >
-                    Chưa có dữ liệu sử dụng trong khoảng thời gian đã chọn.
-                  </TableCell>
+                  <TableHead>Tổ chức</TableHead>
+                  <TableHead className="max-xl:hidden">Mô hình</TableHead>
+                  <TableHead className="font-mono">Lượt gọi</TableHead>
+                  <TableHead className="font-mono">Token</TableHead>
+                  <TableHead className="font-mono">Lỗi</TableHead>
                 </TableRow>
-              ) : (
-                items.map((item) => (
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => (
                   <TableRow
                     key={`${item.organizationId}-${item.model}`}
-                    className="max-md:grid"
+                    className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)] max-lg:px-2"
                   >
-                    <TableCell className="max-md:col-span-2 max-md:row-start-1">
+                    <TableCell className="max-lg:min-w-0 lg:w-2/5 lg:max-w-0">
+                      <TruncatedName
+                        name={item.organizationName || 'Không có tên tổ chức'}
+                      />
                       <TruncatedText
-                        className="block max-w-[18rem] truncate"
-                        value={item.organizationName}
-                      >
-                        {item.organizationName || 'Không có tên tổ chức'}
-                      </TruncatedText>
-                      <TruncatedText
-                        className="mt-0.5 block max-w-[14rem] truncate text-xs text-muted-foreground md:hidden"
+                        className="mt-0.5 block truncate text-xs text-muted-foreground xl:hidden"
                         value={item.model}
                         translate="no"
                       >
                         {item.model || 'Không xác định'}
                       </TruncatedText>
-                      <span className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground md:hidden">
+                      <span className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground lg:hidden">
                         <span>
                           Lượt gọi: {numberFormatter.format(item.requestCount)}
                         </span>
@@ -168,31 +172,31 @@ export function AdminAiUsagePage() {
                         </span>
                       </span>
                     </TableCell>
-                    <TableCell className="max-md:hidden">
+                    <TableCell className="w-1/3 max-w-0 max-xl:hidden">
                       <TruncatedText
-                        className="block max-w-[14rem] truncate"
+                        className="block truncate"
                         value={item.model}
                         translate="no"
                       >
                         {item.model || 'Không xác định'}
                       </TruncatedText>
                     </TableCell>
-                    <TableCell className="font-mono tabular-nums max-md:hidden">
+                    <TableCell className="font-mono tabular-nums max-lg:hidden">
                       {numberFormatter.format(item.requestCount)}
                     </TableCell>
-                    <TableCell className="font-mono tabular-nums max-md:hidden">
+                    <TableCell className="font-mono tabular-nums max-lg:hidden">
                       {numberFormatter.format(item.totalTokens)}
                     </TableCell>
-                    <TableCell className="font-mono tabular-nums max-md:hidden">
+                    <TableCell className="font-mono tabular-nums max-lg:hidden">
                       {numberFormatter.format(item.errorCount)}
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+      )}
     </div>
   );
 }

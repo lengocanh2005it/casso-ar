@@ -1,6 +1,9 @@
 import { History } from 'lucide-react';
 import { EmptyState } from '@/components/layout/empty-state';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import {
+  TruncatedText,
+  TWO_LINES_BELOW_DESKTOP,
+} from '@/components/shared/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -12,6 +15,7 @@ import {
 } from '@/components/ui/table';
 import { getReceivableDisplayName } from '@/features/receivables/receivable-label';
 import { formatDateTime } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { ReminderExecution } from '../types';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -43,7 +47,7 @@ export function ExecutionsTable({
 
   return (
     <Table>
-      <TableHeader className="max-md:hidden">
+      <TableHeader className="max-lg:hidden">
         <TableRow>
           <TableHead>Khoản phải thu</TableHead>
           <TableHead>Kênh</TableHead>
@@ -58,27 +62,30 @@ export function ExecutionsTable({
             : getReceivableDisplayName(execution.invoiceNumber);
 
           return (
-            // Below md: receivable as the title line with the status badge
+            // Below lg: receivable as the title line with the status badge
             // opposite, channel + sent time as labelled secondary fields —
             // the same card pattern as the other list tables, instead of a
             // squeezed table the user must swipe sideways to read.
             <TableRow
               key={execution.id}
-              className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1.5 max-md:border-b-0 max-md:border-t max-md:px-1 max-md:py-3"
+              className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1.5 max-lg:border-b-0 max-lg:border-t max-lg:px-1 max-lg:py-3"
             >
-              <TableCell className="max-w-64 font-medium max-md:col-start-1 max-md:row-start-1 max-md:max-w-none max-md:p-0">
+              <TableCell className="max-w-64 font-medium max-lg:col-start-1 max-lg:row-start-1 max-lg:max-w-none max-lg:p-0 max-sm:col-end-3">
                 <TruncatedText
-                  className="block min-w-0 truncate"
+                  className={cn(
+                    'block min-w-0 truncate',
+                    TWO_LINES_BELOW_DESKTOP,
+                  )}
                   value={receivableLabel}
                 >
                   {receivableLabel}
                 </TruncatedText>
               </TableCell>
-              <TableCell className="max-md:col-start-1 max-md:row-start-2 max-md:p-0 max-md:text-sm max-md:text-muted-foreground">
-                <span className="mb-1 block text-xs md:hidden">Kênh</span>
+              <TableCell className="max-lg:col-start-1 max-lg:row-start-2 max-lg:p-0 max-lg:text-sm max-lg:text-muted-foreground max-sm:hidden">
+                <span className="mb-1 block text-xs lg:hidden">Kênh</span>
                 Email
               </TableCell>
-              <TableCell className="max-md:col-start-2 max-md:row-start-1 max-md:p-0 max-md:justify-self-end">
+              <TableCell className="max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0 max-lg:justify-self-end max-sm:col-start-1 max-sm:row-start-2 max-sm:justify-self-start">
                 <Badge
                   variant={
                     execution.status === 'SENT'
@@ -98,8 +105,8 @@ export function ExecutionsTable({
                   {statusLabel(execution.status)}
                 </Badge>
               </TableCell>
-              <TableCell className="max-md:col-start-2 max-md:row-start-2 max-md:p-0 max-md:text-sm max-md:text-muted-foreground max-md:text-right">
-                <span className="mb-1 block text-xs md:hidden text-right">
+              <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:p-0 max-lg:text-sm max-lg:text-muted-foreground max-lg:text-right max-sm:row-start-2 max-sm:self-center">
+                <span className="mb-1 block text-xs lg:hidden text-right max-sm:hidden">
                   Thời điểm gửi
                 </span>
                 {execution.sentAt ? formatDateTime(execution.sentAt) : '—'}

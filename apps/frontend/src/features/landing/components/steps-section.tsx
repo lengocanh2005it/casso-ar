@@ -36,10 +36,10 @@ export function StepsSection() {
           {LANDING_STEPS.map((step) => (
             <motion.div
               key={step.step}
-              className="relative text-center md:text-left"
+              className="relative text-center"
               variants={FADE_UP_ITEM_VARIANTS}
             >
-              <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl border-2 border-primary/30 bg-background text-lg font-bold text-primary md:mx-0">
+              <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl border-2 border-primary/30 bg-background text-lg font-bold text-primary">
                 {step.step}
               </div>
               <h3 className="text-xl font-semibold">{step.title}</h3>

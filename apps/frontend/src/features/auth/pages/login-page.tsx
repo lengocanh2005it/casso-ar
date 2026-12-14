@@ -120,7 +120,7 @@ export function LoginPage() {
           {submitting ? 'Đang xử lý…' : 'Đăng nhập'}
         </Button>
 
-        <div className="flex justify-between text-sm">
+        <div className="flex flex-wrap justify-between gap-x-4 text-sm">
           <Link
             to="/signup"
             className="inline-flex min-h-11 items-center text-primary pointer-hover:hover:underline"

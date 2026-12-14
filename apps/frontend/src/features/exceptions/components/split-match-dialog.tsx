@@ -1,7 +1,10 @@
 import { Permission, ReceivableStatus } from '@casso-ar/shared-types';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import {
+  TruncatedText,
+  TWO_LINES_BELOW_DESKTOP,
+} from '@/components/shared/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -29,6 +32,7 @@ import { getReceivableDisplayName } from '@/features/receivables/receivable-labe
 import { getApiErrorCode, getApiErrorDetails } from '@/lib/api-client';
 import { formatDate, formatVND, parseVndInput } from '@/lib/format';
 import { hasPermission } from '@/lib/rbac';
+import { cn } from '@/lib/utils';
 import {
   useCandidates,
   useCombinationSuggestions,
@@ -334,7 +338,7 @@ export function SplitMatchDialog({
           <DialogTitle className="min-w-0 pr-6 leading-snug">
             Xử lý giao dịch{' '}
             <TruncatedText
-              className="inline-block max-w-full truncate align-bottom"
+              className="inline-block max-w-full truncate align-bottom max-lg:whitespace-normal max-lg:wrap-anywhere"
               value={transactionLabel}
             >
               {transactionLabel}
@@ -529,7 +533,7 @@ export function SplitMatchDialog({
                 )}
                 <div className="min-w-0 flex-1">
                   <TruncatedText
-                    className="truncate text-sm"
+                    className={cn('truncate text-sm', TWO_LINES_BELOW_DESKTOP)}
                     value={candidateLabel}
                   >
                     {candidateLabel}

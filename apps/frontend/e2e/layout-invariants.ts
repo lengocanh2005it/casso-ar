@@ -153,6 +153,69 @@ export async function assertCellContentWithinCell(
   ).toEqual([]);
 }
 
+/**
+ * No two cells of a row may draw over each other. A card-style row places cells
+ * on a grid by hand, so two of them can land in the same track while each one's
+ * content still sits inside its own box.
+ */
+export async function assertRowCellsDoNotOverlap(
+  page: Page,
+  rowSelector: string,
+): Promise<void> {
+  const overlaps = await page.locator(rowSelector).evaluateAll((rows) =>
+    rows.flatMap((row, rowIndex) => {
+      const cells = Array.from(row.children).map((cell) => {
+        const rects: DOMRect[] = [];
+        const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const clip = node.parentElement?.getBoundingClientRect();
+          for (const rect of range.getClientRects()) {
+            // Truncated or clamped text keeps its full size in the range; clip
+            // it to the box that hides the rest.
+            const right = Math.min(rect.right, clip?.right ?? rect.right);
+            const bottom = Math.min(rect.bottom, clip?.bottom ?? rect.bottom);
+            rects.push(
+              new DOMRect(
+                rect.left,
+                rect.top,
+                right - rect.left,
+                bottom - rect.top,
+              ),
+            );
+          }
+        }
+        for (const badge of cell.querySelectorAll('[data-slot="badge"]')) {
+          rects.push(badge.getBoundingClientRect());
+        }
+        return rects.filter((rect) => rect.width > 1 && rect.height > 1);
+      });
+
+      return cells.flatMap((first, a) =>
+        cells
+          .slice(a + 1)
+          .flatMap((second, offset) =>
+            first.some((x) =>
+              second.some(
+                (y) =>
+                  x.left < y.right - 1 &&
+                  y.left < x.right - 1 &&
+                  x.top < y.bottom - 1 &&
+                  y.top < x.bottom - 1,
+              ),
+            )
+              ? [`row ${rowIndex + 1}: cell ${a + 1} and ${a + offset + 2}`]
+              : [],
+          ),
+      );
+    }),
+  );
+
+  expect(overlaps, `cells of ${rowSelector} must not overlap`).toEqual([]);
+}
+
 export async function assertMinTapTarget(
   page: Page,
   selector: string,

@@ -43,8 +43,10 @@ export function EmailDraftPreview({
   return (
     <Card
       className={cn(
-        'overflow-hidden rounded-xl border-border/70 bg-background shadow-none',
-        compact ? 'border-0 bg-transparent p-0' : 'border-border/70',
+        'rounded-xl border-border/70 bg-background shadow-none',
+        // Compact has no edge of its own to clip to, and clipping would slice
+        // the focus ring off the tab panel inside.
+        compact ? 'border-0 bg-transparent p-0' : 'overflow-hidden',
       )}
     >
       {!compact && (

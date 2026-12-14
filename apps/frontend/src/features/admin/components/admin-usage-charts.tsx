@@ -1,4 +1,5 @@
 import { BarChart3 } from 'lucide-react';
+import { useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -93,6 +94,9 @@ export function AdminUsageCharts({
   trend,
 }: AdminUsageChartsProps) {
   const organizationUsage = rollUpByOrganization(topOrganizations);
+  // A fixed 200px of names left a phone only a third of the card for bars.
+  const [chartWidth, setChartWidth] = useState(0);
+  const axisWidth = chartWidth ? Math.min(200, chartWidth * 0.4) : 200;
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
@@ -121,7 +125,11 @@ export function AdminUsageCharts({
                 aria-label="Biểu đồ tổ chức dùng AI nhiều nhất trong 7 ngày"
                 className="h-full"
               >
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer
+                  width="100%"
+                  height="100%"
+                  onResize={(width) => setChartWidth(width)}
+                >
                   {/* Horizontal bars: Vietnamese legal names need the vertical
                   axis, and as columns they collided until Recharts dropped
                   most of the ticks. */}
@@ -149,7 +157,7 @@ export function AdminUsageCharts({
                       tickLine={false}
                       axisLine={false}
                       tick={CHART_TICK}
-                      width={200}
+                      width={axisWidth}
                     />
                     <Tooltip
                       {...CHART_TOOLTIP_STYLE}
@@ -164,28 +172,31 @@ export function AdminUsageCharts({
                     <Bar
                       dataKey="requestCount"
                       name="Lượt gọi"
+                      maxBarSize={32}
                       fill="var(--chart-1)"
                     />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <table className="sr-only">
-                <caption>Tổ chức dùng AI nhiều nhất trong 7 ngày</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Tổ chức</th>
-                    <th scope="col">Lượt gọi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {organizationUsage.map((entry) => (
-                    <tr key={entry.organizationId}>
-                      <th scope="row">{entry.organizationName}</th>
-                      <td>{formatNumber(entry.requestCount)}</td>
+              <div className="sr-only">
+                <table>
+                  <caption>Tổ chức dùng AI nhiều nhất trong 7 ngày</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Tổ chức</th>
+                      <th scope="col">Lượt gọi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {organizationUsage.map((entry) => (
+                      <tr key={entry.organizationId}>
+                        <th scope="row">{entry.organizationName}</th>
+                        <td>{formatNumber(entry.requestCount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
           )}
         </CardContent>
@@ -257,23 +268,25 @@ export function AdminUsageCharts({
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-              <table className="sr-only">
-                <caption>Xu hướng dùng AI theo ngày trong 7 ngày</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Ngày</th>
-                    <th scope="col">Lượt gọi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {trend.map((point) => (
-                    <tr key={point.date}>
-                      <th scope="row">{formatTrendDate(point.date)}</th>
-                      <td>{formatNumber(point.requestCount)}</td>
+              <div className="sr-only">
+                <table>
+                  <caption>Xu hướng dùng AI theo ngày trong 7 ngày</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Ngày</th>
+                      <th scope="col">Lượt gọi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {trend.map((point) => (
+                      <tr key={point.date}>
+                        <th scope="row">{formatTrendDate(point.date)}</th>
+                        <td>{formatNumber(point.requestCount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
           )}
         </CardContent>

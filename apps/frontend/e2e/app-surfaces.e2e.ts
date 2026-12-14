@@ -333,6 +333,40 @@ test.describe('account dialog', () => {
     await expect(page.getByText('Không có thông báo mới.')).toBeVisible();
   });
 
+  test('a landscape phone shows most of the sidebar menu at once', async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) !== 1024, 'sets its own size');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openDashboard(page, 0);
+    const links = page.locator('aside nav a');
+    const wholeLinks = () =>
+      links.evaluateAll(
+        (elements) =>
+          elements.filter((element) => {
+            // Whole means inside both the screen and the menu's own box.
+            const nav = element.closest('nav') as HTMLElement;
+            const edge = Math.min(
+              nav.getBoundingClientRect().bottom,
+              window.innerHeight,
+            );
+            return element.getBoundingClientRect().bottom <= edge + 1;
+          }).length,
+      );
+
+    await expect.poll(wholeLinks).toBeGreaterThanOrEqual(6);
+    const logout = page.getByRole('button', { name: 'Đăng xuất' });
+    await logout.scrollIntoViewIfNeeded();
+    await expect(logout).toBeInViewport();
+
+    await page.getByRole('button', { name: 'Thu gọn sidebar' }).click();
+    await page.locator('aside').evaluate((aside) => aside.scrollTo(0, 0));
+    await expect.poll(wholeLinks).toBeGreaterThanOrEqual(5);
+    await logout.scrollIntoViewIfNeeded();
+    await expect(logout).toBeInViewport();
+  });
+
   test('sidebar links show the brand focus ring', async ({
     page,
     viewport,
@@ -492,6 +526,49 @@ test.describe('dashboard viewport layout', () => {
 });
 
 test.describe('reports viewport layout', () => {
+  test('keeps ageing axis labels below the bars', async ({ page }) => {
+    await openAppSurface(
+      page,
+      '/reports',
+      async (readyPage) => {
+        await expect(
+          readyPage.getByText('Trục dọc: 100% là nhóm tuổi nợ'),
+        ).toBeVisible();
+      },
+      {
+        'v1/reports/dashboard-summary': { body: SUMMARY },
+        'v1/reports/aging': { body: AGING_REPORT },
+        'v1/reports/aging/customers': {
+          body: { items: [], total: 0, page: 1, limit: 20 },
+        },
+        'v1/reports/trend': { body: { ...TREND, months: 12 } },
+      },
+    );
+
+    const chart = page.getByRole('img', {
+      name: 'Biểu đồ tỷ lệ so với nhóm tuổi nợ cao nhất',
+    });
+    await expect(
+      chart.locator('.recharts-bar-rectangle').first(),
+    ).toBeVisible();
+    const baseline = await chart
+      .locator('.recharts-cartesian-grid-horizontal line')
+      .evaluateAll((lines) =>
+        Math.max(...lines.map((line) => line.getBoundingClientRect().y)),
+      );
+    const labelTop = await chart.locator('text').evaluateAll((texts) =>
+      Math.min(
+        ...texts
+          .filter((text) => /ngày|hạn/u.test(text.textContent ?? ''))
+          .map((text) => {
+            const firstLine = text.firstElementChild as Element;
+            return firstLine.getBoundingClientRect().top;
+          }),
+      ),
+    );
+    expect(labelTop).toBeGreaterThanOrEqual(baseline);
+  });
+
   for (const [label, count] of [
     ['empty', 0],
     ['one item', 1],
@@ -718,12 +795,14 @@ test.describe('reports viewport layout', () => {
     );
     await assertTextInsideContainer(
       page
-        .locator('.divide-y > div.flex')
+        .locator('[data-slot="card"]')
+        .filter({ hasText: 'Khách hàng quá hạn nhiều nhất' })
         .getByText(/123\.456\.789\.012\.345\.678\.901\.234\.567\.889/u),
       'div.flex',
     );
     await assertTextInsideContainer(
       page
+        .locator('tfoot')
         .getByRole('row', { name: /Tổng/u })
         .getByText(/123\.456\.789\.012\.345\.678\.901\.234\.567\.890/u),
       'td',
@@ -740,6 +819,163 @@ test.describe('reports viewport layout', () => {
     );
     await assertNoHorizontalScroll(page);
   });
+});
+
+test('keeps an everyday balance on one line in the history KPI card', async ({
+  page,
+}) => {
+  await openAppSurface(
+    page,
+    '/receivable-balance-history',
+    async (readyPage) => {
+      await expect(readyPage.getByText('Số dư còn lại mới nhất')).toBeVisible();
+    },
+    {
+      'v1/receivable-balance-history': {
+        body: { items: [], total: 0, page: 1, limit: 20 },
+      },
+      'v1/receivable-balance-history/summary': {
+        body: {
+          totalTransitions: 112,
+          affectedReceivables: 67,
+          latestRemainingAmount: '616000000',
+          dailySeries: [],
+          sourceDistribution: [],
+        },
+      },
+    },
+  );
+
+  const lines = await page
+    .locator('[data-slot="card"]')
+    .filter({ hasText: 'Số dư còn lại mới nhất' })
+    .getByText(/616\.000\.000/u)
+    .evaluate((value) =>
+      Math.round(
+        value.getBoundingClientRect().height /
+          Number.parseFloat(getComputedStyle(value).lineHeight),
+      ),
+    );
+  expect(lines).toBe(1);
+});
+
+test('keeps a balance-history card compact between phone and desktop', async ({
+  page,
+  viewport,
+}) => {
+  const width = viewport?.width ?? 0;
+  test.skip(width < 768 || width >= 1280, 'phones stack, wide screens table');
+  await openAppSurface(
+    page,
+    '/receivable-balance-history',
+    async (readyPage) => {
+      await expect(readyPage.getByText('Boundary Customer')).toBeVisible();
+    },
+    {
+      'v1/receivable-balance-history': {
+        body: {
+          items: [
+            {
+              id: 'history-1',
+              sequence: 1,
+              receivableId: 'receivable-1',
+              invoiceNumber: 'HD-2026-0046',
+              customerId: 'customer-1',
+              customerName: 'Boundary Customer',
+              status: 'OPEN',
+              remainingAmount: '16500000',
+              effectiveAt: '2026-10-09T10:00:00.000Z',
+              changeSource: 'CREATE',
+              reasonCode: 'RECEIVABLE_CREATED',
+              actorType: 'SYSTEM',
+              actorUserId: null,
+              actorDisplayName: null,
+              transitionReferenceId: null,
+              note: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      },
+      'v1/receivable-balance-history/summary': {
+        body: {
+          totalTransitions: 1,
+          affectedReceivables: 1,
+          latestRemainingAmount: '16500000',
+          dailySeries: [],
+          sourceDistribution: [],
+        },
+      },
+    },
+  );
+
+  const row = await page.getByRole('row').nth(0).boundingBox();
+  expect(row?.height ?? Number.NaN).toBeLessThanOrEqual(200);
+});
+
+test('fits the balance-history table on a 1536px screen', async ({
+  page,
+  viewport,
+}) => {
+  test.skip((viewport?.width ?? 0) !== 1024, 'one project is enough');
+  await page.setViewportSize({ width: 1536, height: 800 });
+  const name = 'Công ty TNHH Thương mại Dịch vụ Xuất nhập khẩu Hoàng Gia';
+  await openAppSurface(
+    page,
+    '/receivable-balance-history',
+    async (readyPage) => {
+      await expect(readyPage.getByText(name)).toBeVisible();
+    },
+    {
+      'v1/receivable-balance-history': {
+        body: {
+          items: [
+            {
+              id: 'history-1',
+              sequence: 1,
+              receivableId: 'receivable-1',
+              invoiceNumber: 'HD-2026-0046',
+              customerId: 'customer-1',
+              customerName: name,
+              status: 'PARTIALLY_PAID',
+              remainingAmount: '616000000',
+              effectiveAt: '2026-10-09T10:00:00.000Z',
+              changeSource: 'ROLLOUT_BASELINE',
+              reasonCode: 'RECEIVABLE_CREATED',
+              actorType: 'USER',
+              actorUserId: 'user-1',
+              actorDisplayName: 'Nguyễn Hoàng Minh Anh Thư',
+              transitionReferenceId: null,
+              note: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      },
+      'v1/receivable-balance-history/summary': {
+        body: {
+          totalTransitions: 1,
+          affectedReceivables: 1,
+          latestRemainingAmount: '616000000',
+          dailySeries: [],
+          sourceDistribution: [],
+        },
+      },
+    },
+  );
+
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-slot="table-container"]')
+        .first()
+        .evaluate((box) => box.scrollWidth - box.clientWidth),
+    )
+    .toBeLessThanOrEqual(1);
 });
 
 test('keeps exact large VND values inside balance-history cards and rows', async ({
@@ -1015,6 +1251,42 @@ async function openCopilot(
 }
 
 test.describe('Copilot viewport layout', () => {
+  test('keeps the usage count on one line', async ({ page, viewport }) => {
+    test.skip((viewport?.width ?? 0) < 640, 'the pill is hidden on phones');
+    await openCopilot(page, 0, 'light', true, 10);
+
+    const lines = await page
+      .getByText('Đã dùng 10/50 lượt Copilot trong tháng này')
+      .evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set(
+          [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+        ).size;
+      });
+    expect(lines).toBe(1);
+  });
+
+  test('keeps the welcome heading and suggestions together on a tall screen', async ({
+    page,
+    viewport,
+  }) => {
+    await page.setViewportSize({
+      width: viewport?.width ?? 1024,
+      height: 1200,
+    });
+    await openCopilot(page, 0, 'light');
+
+    const heading = await page
+      .getByRole('heading', { name: 'Bạn muốn xử lý công nợ nào?' })
+      .boundingBox();
+    const suggestions = await page.getByText('Việc cần xử lý').boundingBox();
+    // The description sits between them; anything more is dead space.
+    expect(
+      (suggestions?.y ?? 0) - ((heading?.y ?? 0) + (heading?.height ?? 0)),
+    ).toBeLessThanOrEqual(96);
+  });
+
   for (const theme of ['light', 'dark'] as const) {
     test(`keeps the composer fully visible below the bank connection warning in ${theme} mode`, async ({
       page,
@@ -1277,12 +1549,32 @@ test.describe('Copilot viewport layout', () => {
   test('composer stays in viewport at a short landscape height', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 360 });
     await openCopilot(page, 0, 'light');
+    // Resized after opening: this short, the page title is for screen readers
+    // only, and the helper waits for a visible one.
+    await page.setViewportSize({ width: 390, height: 360 });
     await expect(page.getByTestId('copilot-composer')).toBeInViewport({
       ratio: 1,
     });
     await assertNoHorizontalScroll(page);
+  });
+
+  test('a landscape phone shows a whole suggestion above the composer', async ({
+    page,
+  }) => {
+    await openCopilot(page, 0, 'light');
+    await page.setViewportSize({ width: 844, height: 390 });
+    // The cards carry live data now, so only the first one is predictable.
+    const suggestion = page.locator('button.min-h-20').first();
+    await expect
+      .poll(async () => {
+        const card = await suggestion.boundingBox();
+        const composer = await page
+          .getByTestId('copilot-composer')
+          .boundingBox();
+        return (composer?.y ?? 0) - ((card?.y ?? 0) + (card?.height ?? 0));
+      })
+      .toBeGreaterThanOrEqual(0);
   });
 
   test('full quota disables the composer before sending', async ({ page }) => {
@@ -1453,6 +1745,24 @@ test.describe('notification panel interactions', () => {
       if (theme === 'dark') await assertDarkModeContrast(page);
     });
   }
+
+  test('unread tint covers the whole notification row, delete button included', async ({
+    page,
+  }) => {
+    await openNotifications(page, 'light');
+    await page.getByRole('button', { name: 'Thông báo, 20 chưa đọc' }).click();
+    const remove = page
+      .locator('[data-slot="popover-content"]')
+      .getByRole('button', { name: /^Xoá thông báo:/ })
+      .first();
+    await expect(remove).toBeVisible();
+    expect(
+      await remove.evaluate(
+        (button) =>
+          getComputedStyle(button.parentElement as HTMLElement).backgroundColor,
+      ),
+    ).not.toBe('rgba(0, 0, 0, 0)');
+  });
 });
 
 const organizationMember = (id: number) => ({
@@ -2017,6 +2327,29 @@ test.describe('operator viewport layout', () => {
     });
   }
 
+  test('keeps screen-reader chart tables from widening the page', async ({
+    page,
+  }) => {
+    const organizationName =
+      'Công ty TNHH Giải pháp Công nghệ Thương mại Dịch vụ Xuất nhập khẩu Toàn Cầu';
+    await openAppSurface(
+      page,
+      '/admin/dashboard',
+      async (readyPage) => {
+        await expect(readyPage.locator('table caption').first()).toBeAttached();
+      },
+      {
+        ...adminRoutes(1),
+        'v1/admin/ai-usage': {
+          body: { items: [{ ...adminUsage(1), organizationName }] },
+        },
+      },
+      'light',
+      operatorToken,
+    );
+    await assertNoHorizontalScroll(page);
+  });
+
   test('all operator routes meet dark-mode contrast', async ({ page }) => {
     const routes = adminRoutes(1);
     await openAppSurface(
@@ -2168,4 +2501,93 @@ test.describe('long-content settings and 120% desktop reflow', () => {
       await assertNoHorizontalScroll(page);
     });
   }
+});
+
+test('ownership transfer fields share one width', async ({ page }) => {
+  await openAppSurface(
+    page,
+    '/settings?tab=users',
+    async (readyPage) => {
+      await expect(
+        readyPage.getByText('member1@example.test').first(),
+      ).toBeVisible();
+    },
+    settingsRoutes(2),
+  );
+  await page.getByRole('button', { name: 'Chuyển quyền sở hữu' }).click();
+  const dialog = page.getByRole('dialog');
+  // Layout widths: the bounding box changes while the dialog zooms in.
+  const layoutWidth = (element: Element) =>
+    (element as HTMLElement).offsetWidth;
+  const recipient = await dialog
+    .getByRole('combobox', { name: 'Người nhận' })
+    .evaluate(layoutWidth);
+  const password = await dialog
+    .locator('input[type="password"]')
+    .evaluate(layoutWidth);
+  expect(recipient).toBe(password);
+});
+
+test('keeps the change-source label on one line in a phone history card', async ({
+  page,
+  viewport,
+}) => {
+  test.skip((viewport?.width ?? 0) >= 768, 'wider cards have three columns');
+  await openAppSurface(
+    page,
+    '/receivable-balance-history',
+    async (readyPage) => {
+      await expect(readyPage.getByText('Boundary Customer')).toBeVisible();
+    },
+    {
+      'v1/receivable-balance-history': {
+        body: {
+          items: [
+            {
+              id: 'history-1',
+              sequence: 1,
+              receivableId: 'receivable-1',
+              invoiceNumber: 'HD-2026-0046',
+              customerId: 'customer-1',
+              customerName: 'Boundary Customer',
+              status: 'OPEN',
+              remainingAmount: '16500000',
+              effectiveAt: '2026-10-09T10:00:00.000Z',
+              changeSource: 'CREATE',
+              reasonCode: 'RECEIVABLE_CREATED',
+              actorType: 'USER',
+              actorUserId: 'user-1',
+              actorDisplayName: 'Nguyễn Hoàng Minh Anh',
+              transitionReferenceId: null,
+              note: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      },
+      'v1/receivable-balance-history/summary': {
+        body: {
+          totalTransitions: 1,
+          affectedReceivables: 1,
+          latestRemainingAmount: '16500000',
+          dailySeries: [],
+          sourceDistribution: [],
+        },
+      },
+    },
+  );
+
+  const lines = await page
+    .getByRole('row')
+    .filter({ hasText: 'Boundary Customer' })
+    .getByText('Nguồn thay đổi', { exact: true })
+    .evaluate((label) =>
+      Math.round(
+        label.getBoundingClientRect().height /
+          Number.parseFloat(getComputedStyle(label).lineHeight),
+      ),
+    );
+  expect(lines).toBe(1);
 });

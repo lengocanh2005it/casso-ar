@@ -123,15 +123,15 @@ describe('CustomerAgingTable', () => {
     // the pin stops helping and starts covering the bucket amounts.
     expect(
       screen.getByRole('columnheader', { name: 'Tổng còn lại' }),
-    ).toHaveClass('max-md:static');
-    expect(screen.getByText('106.000.000 ₫').closest('td')).toHaveClass(
-      'max-md:col-start-2',
+    ).toHaveClass('@max-[54rem]:static');
+    expect(screen.getByText('106.000.000 ₫').closest('td')).not.toHaveClass(
+      'static',
     );
 
     // The shadow is only meaningful while the column is actually pinned.
     expect(
       screen.getByRole('columnheader', { name: 'Tổng còn lại' }),
-    ).toHaveClass('max-md:shadow-none');
+    ).toHaveClass('@max-[54rem]:shadow-none');
   });
 
   it('turns each row into a card on a phone instead of a 7-column scroll', () => {
@@ -141,26 +141,19 @@ describe('CustomerAgingTable', () => {
     // Below md the buckets fold into a stacked list under the customer, so
     // the row is readable without a sideways swipe.
     const row = screen.getAllByRole('row')[1];
-    expect(row).toHaveClass('max-md:grid');
+    expect(row).toHaveClass('@max-[54rem]:grid');
 
     // The header only makes sense while the row is a real table, so the
     // whole <thead> goes — same rule as the customers table.
     expect(screen.getAllByRole('row')[0].closest('thead')).toHaveClass(
-      'max-md:hidden',
+      '@max-[54rem]:hidden',
     );
 
-    // The customer cell is the card's title row and must be allowed to wrap.
-    const customerCell = screen
-      .getByText('Công ty TNHH Dược phẩm ABC')
-      .closest('td');
-    //
-    // It used to span both grid columns, which freed it from column 1's
-    // width. A two-line name then grew underneath the total — measured at
-    // 390px the tax code and the amount overlapped by 16px, which is the
-    // "chữ bị đè" the report screenshot shows. The total sits in
-    // col-start-2 / row-start-1, so the name has to stay inside col-start-1.
-    expect(customerCell?.className).toContain('max-md:col-start-1');
-    expect(customerCell?.className).not.toContain('max-md:col-span-2');
+    // Sharing the title line with the total squeezed a long name into a 77px
+    // column at 390px, so on a phone the total ends the list instead.
+    const total = screen.getByText('106.000.000 ₫').closest('td');
+    expect(total).toHaveTextContent('Tổng còn lại');
+    expect(total?.className).not.toContain('@max-xl:col-start-2');
   });
 
   it('lets a long customer name wrap on the card instead of being clipped', () => {
@@ -185,8 +178,8 @@ describe('CustomerAgingTable', () => {
     // spilling into its neighbour, but the card gives the name the full
     // width, so below md it wraps instead.
     const name = screen.getByText('Công ty TNHH Dược phẩm Tâm An');
-    expect(name.className).toContain('max-md:whitespace-normal');
-    expect(name.className).toContain('max-md:break-words');
+    expect(name.className).toContain('@max-[54rem]:whitespace-normal');
+    expect(name.className).toContain('@max-[54rem]:break-words');
   });
 
   it('spaces the bucket rows the same way as the other mobile cards', () => {
@@ -195,8 +188,8 @@ describe('CustomerAgingTable', () => {
     // Five bucket rows at 8px spacing read as one dense block next to the
     // 12px padding used by /bank-connections and /receivable-balance-history.
     const row = screen.getAllByRole('row')[1];
-    expect(row.className).toContain('max-md:gap-y-3');
-    expect(row.className).toContain('max-md:py-4');
+    expect(row.className).toContain('@max-[54rem]:gap-y-3');
+    expect(row.className).toContain('@max-[54rem]:py-4');
   });
 
   it('drops the sticky-edge shadow from the total cell on a card', () => {
@@ -208,7 +201,7 @@ describe('CustomerAgingTable', () => {
     // left of the total. The header cell already dropped it; the body cell
     // — the one the reader actually sees the amount in — had kept it.
     expect(screen.getByText('106.000.000 ₫').closest('td')).toHaveClass(
-      'max-md:shadow-none',
+      '@max-[54rem]:shadow-none',
     );
   });
 });

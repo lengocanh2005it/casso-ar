@@ -39,7 +39,13 @@ describe('ReceivableDetailPage', () => {
     expect(screen.getByRole('status')).toHaveAccessibleName(
       'Đang tải khoản phải thu',
     );
-    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBe(6);
+    // A page that is still loading says what it is and offers the way back.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Khoản phải thu' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Công nợ' })).toBeInTheDocument();
+    // The title is real now, so only the content below it is a placeholder.
+    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBe(2);
   });
 
   it('shows remaining amount and allocations', async () => {
@@ -226,5 +232,23 @@ describe('ReceivableDetailPage', () => {
     expect(
       screen.queryByRole('tab', { name: 'Nhật ký kiểm toán' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('keeps the way back to the list when the receivable fails to load', async () => {
+    useAuthMock.mockReturnValue({ user: { role: 'OWNER' } } as never);
+    apiRequest.mockRejectedValue(new Error('boom'));
+    renderDetailPage();
+
+    expect(
+      await screen.findByText('Không thể tải khoản phải thu.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Công nợ' })).toHaveAttribute(
+      'href',
+      '/receivables',
+    );
+    // Without a title the failed page is a lone box under a back link.
+    expect(
+      screen.getByRole('heading', { name: 'Khoản phải thu' }),
+    ).toBeInTheDocument();
   });
 });

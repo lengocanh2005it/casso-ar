@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -40,15 +42,20 @@ export function WriteOffDialog({ receivableId }: { receivableId: string }) {
             Không thể xóa nợ khoản phải thu.
           </p>
         )}
-        <Button
-          variant="destructive"
-          disabled={mutation.isPending}
-          onClick={() =>
-            mutation.mutate(receivableId, { onSuccess: () => setOpen(false) })
-          }
-        >
-          {mutation.isPending ? 'Đang xử lý…' : 'Xác nhận xóa nợ'}
-        </Button>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Đóng</Button>
+          </DialogClose>
+          <Button
+            variant="destructive"
+            disabled={mutation.isPending}
+            onClick={() =>
+              mutation.mutate(receivableId, { onSuccess: () => setOpen(false) })
+            }
+          >
+            {mutation.isPending ? 'Đang xử lý…' : 'Xác nhận xóa nợ'}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

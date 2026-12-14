@@ -40,9 +40,16 @@ describe('CustomerDetailPage', () => {
     expect(screen.getByRole('status')).toHaveAccessibleName(
       'Đang tải thông tin khách hàng',
     );
+    // A page that is still loading says what it is and offers the way back.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Khách hàng' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Khách hàng' }),
+    ).toBeInTheDocument();
     expect(
       document.querySelectorAll('[data-slot="skeleton"]').length,
-    ).toBeGreaterThanOrEqual(6);
+    ).toBeGreaterThanOrEqual(4);
   });
 
   it('loads the customer profile on a direct detail route', async () => {
@@ -218,5 +225,28 @@ describe('CustomerDetailPage', () => {
         screen.getByRole('button', { name: 'Phân bổ payment-1' }),
       ).toBeInTheDocument(),
     );
+  });
+
+  it('keeps a title and the way back when the customer fails to load', async () => {
+    apiRequest.mockRejectedValue(new Error('boom'));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/customers/customer-1']}>
+          <Routes>
+            <Route path="/customers/:id" element={<CustomerDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText('Không thể tải thông tin khách hàng.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Khách hàng' }),
+    ).toBeInTheDocument();
   });
 });

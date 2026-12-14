@@ -21,7 +21,7 @@ export function StatsBand() {
             </p>
           </div>
 
-          <div className="mx-auto mt-12 grid grid-cols-2 gap-y-10 lg:grid-cols-4 lg:divide-x lg:divide-primary-foreground/20">
+          <div className="mx-auto mt-8 grid grid-cols-2 gap-y-10 lg:grid-cols-4 lg:divide-x lg:divide-primary-foreground/20">
             {LANDING_STAT_HIGHLIGHTS.map((highlight, index) => {
               const Icon = HIGHLIGHT_ICONS[index];
 

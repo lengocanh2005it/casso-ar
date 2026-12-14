@@ -82,7 +82,7 @@ export function AppLayout() {
             ref={mainRef}
             id="main-content"
             tabIndex={-1}
-            className="min-h-0 flex-1 overflow-auto bg-app-canvas p-4 outline-none print:overflow-visible print:bg-white md:p-6 xl:p-8"
+            className="min-h-0 flex-1 scroll-py-2 overflow-auto bg-app-canvas p-4 outline-none print:overflow-visible print:bg-white md:p-6 xl:p-8"
           >
             <div
               className={cn(
@@ -90,40 +90,42 @@ export function AppLayout() {
                 fillsExactHeight ? 'flex h-full flex-col' : 'min-h-full',
               )}
             >
-              {user && !user.bankingLinked && (
-                <StatusSurface
-                  tone="warning"
-                  role="status"
-                  className="mb-4 flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4 sm:py-3"
-                >
-                  {/* On phones this banner used to take ~a quarter of the
+              {user &&
+                !user.bankingLinked &&
+                pathname !== '/bank-connections' && (
+                  <StatusSurface
+                    tone="warning"
+                    role="status"
+                    className="mb-4 flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4 sm:py-3"
+                  >
+                    {/* On phones this banner used to take ~a quarter of the
                       screen on every page; keep only the headline + action. */}
-                  <div>
-                    <p className="font-medium">
-                      Tổ chức chưa có kết nối ngân hàng đang hoạt động.
-                    </p>
-                    <p className="max-sm:hidden">
-                      Tự động đồng bộ giao dịch hiện không khả dụng.
-                    </p>
-                  </div>
-                  {hasPermission(
-                    user.role,
-                    Permission.BANK_CONNECTION_MANAGE,
-                  ) ? (
-                    <Link
-                      to="/bank-connections"
-                      className="inline-flex min-h-10 items-center font-medium underline underline-offset-4 transition-colors pointer-hover:hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      Quản lý kết nối ngân hàng
-                    </Link>
-                  ) : (
-                    <p>
-                      Liên hệ chủ sở hữu hoặc quản lý tài chính để kết nối ngân
-                      hàng.
-                    </p>
-                  )}
-                </StatusSurface>
-              )}
+                    <div>
+                      <p className="font-medium">
+                        Tổ chức chưa có kết nối ngân hàng đang hoạt động.
+                      </p>
+                      <p className="max-sm:hidden">
+                        Tự động đồng bộ giao dịch hiện không khả dụng.
+                      </p>
+                    </div>
+                    {hasPermission(
+                      user.role,
+                      Permission.BANK_CONNECTION_MANAGE,
+                    ) ? (
+                      <Link
+                        to="/bank-connections"
+                        className="inline-flex min-h-10 items-center font-medium underline underline-offset-4 transition-colors pointer-hover:hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        Quản lý kết nối ngân hàng
+                      </Link>
+                    ) : (
+                      <p>
+                        Liên hệ chủ sở hữu hoặc quản lý tài chính để kết nối
+                        ngân hàng.
+                      </p>
+                    )}
+                  </StatusSurface>
+                )}
               <Outlet />
             </div>
           </main>

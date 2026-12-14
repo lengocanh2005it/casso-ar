@@ -138,29 +138,34 @@ export function ReceivableTrendChart({ trend }: { trend: ReportsTrend }) {
       <p className="text-xs text-muted-foreground">
         Trục dọc: 100% là tháng có công nợ cao nhất.
       </p>
-      <table className="sr-only">
-        <caption>Chi tiết công nợ theo tháng</caption>
-        <thead>
-          <tr>
-            <th scope="col">Tháng</th>
-            <th scope="col">Công nợ còn lại</th>
-          </tr>
-        </thead>
-        <tbody>
-          {trend.items.map((item) => (
-            <tr key={item.month}>
-              <th scope="row">
-                {formatTrendMonthLabel(item.month, item.month === currentMonth)}
-              </th>
-              <td>
-                {item.outstanding === null
-                  ? 'Chưa có dữ liệu'
-                  : formatVND(item.outstanding)}
-              </td>
+      <div className="sr-only">
+        <table>
+          <caption>Chi tiết công nợ theo tháng</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tháng</th>
+              <th scope="col">Công nợ còn lại</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {trend.items.map((item) => (
+              <tr key={item.month}>
+                <th scope="row">
+                  {formatTrendMonthLabel(
+                    item.month,
+                    item.month === currentMonth,
+                  )}
+                </th>
+                <td>
+                  {item.outstanding === null
+                    ? 'Chưa có dữ liệu'
+                    : formatVND(item.outstanding)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

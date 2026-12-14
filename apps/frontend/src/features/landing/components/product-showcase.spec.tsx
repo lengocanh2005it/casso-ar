@@ -33,6 +33,7 @@ describe('ProductShowcase', () => {
     expect(image).toHaveAttribute('src', '/showcase-reminders.png');
     expect(image).toHaveAttribute('width', '1890');
     expect(image).toHaveAttribute('height', '892');
+    expect(image.getAttribute('class')).toContain('dark:[filter:invert(');
     expect(screen.getByRole('tab', { name: /lịch nhắc/i })).toHaveAttribute(
       'aria-selected',
       'true',

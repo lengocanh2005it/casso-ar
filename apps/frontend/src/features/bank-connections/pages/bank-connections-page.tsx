@@ -2,15 +2,20 @@ import { Landmark } from 'lucide-react';
 import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
 import { Button } from '@/components/ui/button';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { usePollConnections } from '../api/use-bank-connections';
 import { ConnectDialog } from '../components/connect-dialog';
 import {
   ConnectionActions,
   ConnectionTable,
+  hasSeveralAuthorizations,
 } from '../components/connection-table';
 
 export function BankConnectionsPage() {
   const connectionsQuery = usePollConnections();
+  const items = connectionsQuery.data?.items ?? [];
+  const actions = <ConnectionActions connections={items} />;
+  const inBody = hasSeveralAuthorizations(items);
 
   return (
     <div className="space-y-6">
@@ -35,17 +40,9 @@ export function BankConnectionsPage() {
         icon={Landmark}
         title="Trạng thái kết nối"
         description="Theo dõi quyền truy cập và lần đồng bộ gần nhất."
-        action={
-          connectionsQuery.data ? (
-            <ConnectionActions connections={connectionsQuery.data.items} />
-          ) : null
-        }
+        action={inBody ? null : actions}
       >
-        {connectionsQuery.isPending && (
-          <p role="status" aria-live="polite">
-            Đang tải kết nối ngân hàng…
-          </p>
-        )}
+        {connectionsQuery.isPending && <TableSkeleton rows={3} />}
         {connectionsQuery.isError && (
           <div role="alert" className="flex flex-wrap items-center gap-3">
             <p className="text-destructive">Không thể tải kết nối ngân hàng.</p>
@@ -60,9 +57,8 @@ export function BankConnectionsPage() {
             </Button>
           </div>
         )}
-        {connectionsQuery.data && (
-          <ConnectionTable connections={connectionsQuery.data.items} />
-        )}
+        {inBody && <div className="mb-4">{actions}</div>}
+        {connectionsQuery.data && <ConnectionTable connections={items} />}
       </SectionCard>
     </div>
   );

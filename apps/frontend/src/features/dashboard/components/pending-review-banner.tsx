@@ -26,7 +26,9 @@ export function PendingReviewBanner({
           <Skeleton aria-hidden="true" className="h-4 w-44 bg-primary/20" />
         ) : (
           <p className="text-sm text-accent-foreground">
-            <span className="font-semibold tabular-nums">{pendingCount}</span>{' '}
+            <span className="font-semibold tabular-nums">
+              {pendingCount.toLocaleString('vi-VN')}
+            </span>{' '}
             giao dịch đang chờ đối soát.
           </p>
         )}

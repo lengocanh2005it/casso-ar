@@ -8,7 +8,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { moneyPercent } from '@/lib/chart';
-import { formatVND } from '@/lib/format';
+import { formatCount, formatVND } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { AgingBucket, AgingReport } from '../types';
 import { AGING_BUCKET_LABELS } from './customer-aging-filters';
@@ -32,7 +32,7 @@ const percentageFormatter = new Intl.NumberFormat('vi-VN', {
 // 89px past a 293px phone scroller, so "Tỷ trọng" had to be swiped into
 // view to read the share of a bucket.
 const MOBILE_ROW =
-  'max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-3 max-md:px-1 max-md:py-4';
+  'max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-3 max-md:px-3 max-md:py-4';
 
 const MOBILE_CELL = 'max-md:col-span-2 max-md:col-start-1 max-md:p-0';
 
@@ -78,7 +78,7 @@ export function AgingTable({
             </TableCell>
             <TableCell className="max-md:col-start-1 max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:p-0">
               <span className="text-muted-foreground md:hidden">Số khoản</span>
-              <span>{row.count}</span>
+              <span>{formatCount(row.count)}</span>
             </TableCell>
             <TableCell className="max-md:col-start-1 max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:p-0">
               <span className="text-muted-foreground md:hidden">Còn lại</span>
@@ -106,7 +106,7 @@ export function AgingTable({
           </TableCell>
           <TableCell className="max-md:col-start-1 max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:p-0">
             <span className="text-muted-foreground md:hidden">Số khoản</span>
-            <span>{totalCount}</span>
+            <span>{formatCount(totalCount)}</span>
           </TableCell>
           <TableCell className="max-md:col-start-1 max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:p-0">
             <span className="text-muted-foreground md:hidden">Còn lại</span>

@@ -46,7 +46,7 @@ export function PricingSection() {
               <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {Array.from({ length: 4 }, (_, index) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: static loading cards never reorder
-                  <Card key={index} className="flex min-h-[25rem] flex-col">
+                  <Card key={index} className="flex flex-col">
                     <CardHeader className="space-y-3">
                       <Skeleton className="h-6 w-28" />
                       <Skeleton className="h-8 w-32" />
@@ -113,7 +113,7 @@ export function PricingSection() {
                         <CardTitle className="text-lg">
                           {PLAN_LABELS[plan.planId]}
                         </CardTitle>
-                        <div className="mt-2">
+                        <div className="mt-2 flex flex-wrap items-baseline">
                           <span className="text-[1.75rem] font-bold leading-none tracking-tight tabular-nums lg:text-2xl xl:text-[1.75rem]">
                             {plan.priceVnd > 0
                               ? formatPlanPrice(plan.priceVnd)

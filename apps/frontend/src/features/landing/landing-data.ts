@@ -98,6 +98,11 @@ export const LANDING_FEATURES = [
   },
 ] as const;
 
+// ponytail: the product captures are light-theme only, so dark mode inverts
+// them (hue rotated back). Swap in real dark captures if exact colours matter.
+export const SCREENSHOT_IN_DARK =
+  'dark:[filter:invert(0.9)_hue-rotate(180deg)]';
+
 // Each screen's title mirrors one LANDING_HEADLINE_PHRASES entry, so the
 // showcase reads as proof of the hero's rotating claim.
 export const LANDING_SHOWCASE_SCREENS = [

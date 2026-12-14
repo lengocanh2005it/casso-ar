@@ -145,6 +145,24 @@ describe('AdminOrganizationMembersPage', () => {
     sessionStorage.clear();
   });
 
+  it('keeps a heading and a way back when the organization cannot be loaded', async () => {
+    mockReads();
+    vi.mocked(adminApi.getAdminOrganization).mockRejectedValue(
+      new Error('network'),
+    );
+
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Thành viên' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← Tổ chức' })).toHaveAttribute(
+      'href',
+      '/admin/organizations',
+    );
+  });
+
   describe('organization header', () => {
     it('shows the organization context with a back link to the organizations list', async () => {
       mockReads();
@@ -160,6 +178,8 @@ describe('AdminOrganizationMembersPage', () => {
         '/admin/organizations',
       );
       expect(screen.getByText('org-1…')).toBeInTheDocument();
+      // No leading separator: on a phone this line wraps and started with "·".
+      expect(screen.getByText(/Tạo ngày/)).toHaveTextContent(/^Tạo ngày /);
       expect(screen.getByText('Đang hoạt động')).toBeInTheDocument();
     });
   });
@@ -194,11 +214,11 @@ describe('AdminOrganizationMembersPage', () => {
       // the remaining cells reflow instead of being clipped away.
       for (const table of screen.getAllByRole('table')) {
         const headerRow = within(table).getAllByRole('row')[0];
-        expect(headerRow.parentElement).toHaveClass('max-md:hidden');
+        expect(headerRow.parentElement).toHaveClass('max-lg:hidden');
       }
 
       const memberRow = screen.getByText('Nguyễn Văn A').closest('tr');
-      expect(memberRow).toHaveClass('max-md:grid');
+      expect(memberRow).toHaveClass('max-lg:grid');
       // Email, role and status fold into the row rather than scrolling off.
       expect((memberRow as HTMLElement).textContent).toContain('a@casso.vn');
       expect((memberRow as HTMLElement).textContent).toContain('Chủ sở hữu');

@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Logo } from '@/components/logo';
 import { TooltipLabel } from '@/components/shared/tooltip-label';
 import { cn } from '@/lib/utils';
@@ -44,11 +44,16 @@ export function SidebarShell({
   widthClassName,
   className,
 }: SidebarShellProps) {
+  const { pathname } = useLocation();
+
   return (
     <aside
       className={cn(
         'flex h-full max-w-full flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-in-out motion-reduce:transition-none',
-        collapsed ? 'w-16' : (widthClassName ?? 'w-64'),
+        // A landscape phone: header and footer would leave the menu four rows,
+        // so the whole sidebar scrolls as one.
+        '[@media(max-height:500px)]:overflow-y-auto',
+        collapsed ? 'w-16 [scrollbar-width:none]' : (widthClassName ?? 'w-64'),
         className,
       )}
     >
@@ -84,15 +89,22 @@ export function SidebarShell({
 
       <nav
         aria-label={navLabel}
-        className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2"
+        className={cn(
+          'min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-1',
+          '[@media(max-height:500px)]:flex-none [@media(max-height:500px)]:overflow-visible',
+          // A classic scrollbar takes 15px of the 64px rail and pushes every
+          // icon off-center. It still scrolls by wheel and keyboard.
+          collapsed && '[scrollbar-width:none]',
+        )}
       >
         {items.map((item) => {
           const Icon = item.icon;
           const previewActive = activePath === item.to;
-          const baseLinkClassName =
-            'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 transition-[background-color,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none pointer-hover:hover:bg-primary/5 pointer-hover:hover:text-primary';
+          const baseLinkClassName = collapsed
+            ? 'flex min-h-11 items-center justify-center rounded-md px-2 py-2 text-sm text-sidebar-foreground/80 transition-[background-color,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none pointer-hover:hover:bg-primary/5 pointer-hover:hover:text-primary'
+            : 'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 transition-[background-color,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none pointer-hover:hover:bg-primary/5 pointer-hover:hover:text-primary';
           const activeLinkClassName =
-            'bg-primary/10 font-medium text-primary ring-1 ring-primary/15';
+            'bg-primary/10 font-medium text-primary ring-1 ring-inset ring-primary/15';
           const linkContent = (
             <>
               <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -131,12 +143,20 @@ export function SidebarShell({
                   {linkContent}
                 </Link>
               ) : (
+                // A function className breaks under TooltipTrigger's asChild:
+                // Slot merges props by calling it with its own state, which has
+                // no isActive, so the link lost every class and collapsed to
+                // inline. Resolve it to a string here, matching NavLink's own
+                // active rule (exact path or a descendant route).
                 <NavLink
                   to={item.to}
                   aria-label={collapsed ? item.label : undefined}
-                  className={({ isActive }) =>
-                    cn(baseLinkClassName, isActive && activeLinkClassName)
-                  }
+                  className={cn(
+                    baseLinkClassName,
+                    (pathname === item.to ||
+                      pathname.startsWith(`${item.to}/`)) &&
+                      activeLinkClassName,
+                  )}
                 >
                   {linkContent}
                 </NavLink>

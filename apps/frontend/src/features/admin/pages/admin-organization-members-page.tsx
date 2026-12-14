@@ -7,7 +7,11 @@ import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
 import { InviteResendButton } from '@/components/shared/invite-resend-button';
 import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import {
+  TruncatedName,
+  TruncatedText,
+  TWO_LINES_BELOW_DESKTOP,
+} from '@/components/shared/truncated-text';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +47,7 @@ import {
 import { formatDateTime } from '@/lib/format';
 import { buildInvitationCooldownKey } from '@/lib/use-resend-cooldown';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
+import { cn } from '@/lib/utils';
 import type {
   AdminMemberItem,
   AdminMemberStatusFilter,
@@ -168,21 +173,42 @@ export function AdminOrganizationMembersPage() {
     }
   }
 
-  if (organizationQuery.isPending) {
-    return (
-      <p role="status" aria-live="polite">
-        Đang tải tổ chức…
-      </p>
-    );
-  }
+  const backLink = (
+    <Link
+      to="/admin/organizations"
+      className="inline-flex min-h-6 items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:text-foreground max-lg:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      ← Tổ chức
+    </Link>
+  );
 
-  if (organizationQuery.isError) {
+  if (organizationQuery.isPending || organizationQuery.isError) {
     return (
-      <QueryError
-        message="Không thể tải tổ chức. Vui lòng thử lại."
-        onRetry={() => void organizationQuery.refetch()}
-        isRetrying={organizationQuery.isFetching}
-      />
+      <div className="space-y-6">
+        <PageHeading
+          eyebrow="QUẢN LÝ TỔ CHỨC"
+          title="Thành viên"
+          icon={Users}
+          tone="info"
+          description={backLink}
+        />
+        {organizationQuery.isPending ? (
+          <p
+            role="status"
+            aria-live="polite"
+            className="rounded-xl border bg-card p-4"
+          >
+            Đang tải tổ chức…
+          </p>
+        ) : (
+          <QueryError
+            framed
+            message="Không thể tải tổ chức. Vui lòng thử lại."
+            onRetry={() => void organizationQuery.refetch()}
+            isRetrying={organizationQuery.isFetching}
+          />
+        )}
+      </div>
     );
   }
 
@@ -206,14 +232,9 @@ export function AdminOrganizationMembersPage() {
         tone="info"
         description={
           <span className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/admin/organizations"
-              className="inline-flex min-h-6 items-center rounded-md text-muted-foreground transition-colors duration-150 ease-out motion-reduce:transition-none pointer-hover:hover:text-foreground max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              ← Tổ chức
-            </Link>
+            {backLink}
             <TruncatedCopyId id={organization.id} />
-            <span>· Tạo ngày {formatDateTime(organization.createdAt)}</span>
+            <span>Tạo ngày {formatDateTime(organization.createdAt)}</span>
             <Badge
               variant={
                 organization.status === 'LOCKED' ? 'destructive' : 'default'
@@ -225,8 +246,8 @@ export function AdminOrganizationMembersPage() {
         }
       />
 
-      <div className="flex flex-wrap items-end gap-4 rounded-xl border bg-card p-3 sm:p-4">
-        <div className="space-y-2">
+      <div className="flex w-fit max-w-full flex-wrap items-end gap-4 rounded-xl border bg-card p-3 sm:p-4">
+        <div className="max-w-full space-y-2">
           <Label htmlFor="member-search">Tìm tên hoặc email</Label>
           <Input
             id="member-search"
@@ -234,7 +255,7 @@ export function AdminOrganizationMembersPage() {
             value={searchInput}
             autoComplete="off"
             placeholder="VD: tên hoặc email…"
-            className="w-64"
+            className="w-64 max-w-full"
             onChange={(event) => handleSearchChange(event.target.value)}
           />
         </div>
@@ -279,10 +300,10 @@ export function AdminOrganizationMembersPage() {
         ) : (
           <div>
             <Table>
-              <TableHeader className="max-md:hidden">
+              <TableHeader className="max-lg:hidden">
                 <TableRow>
                   <TableHead>Tên</TableHead>
-                  <TableHead>Email</TableHead>
+                  <TableHead className="max-xl:hidden">Email</TableHead>
                   <TableHead>Vai trò</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Hành động</TableHead>
@@ -292,40 +313,41 @@ export function AdminOrganizationMembersPage() {
                 {members?.items.map((member) => {
                   const isBlocked = member.status === 'BLOCKED';
                   return (
-                    <TableRow key={member.id} className="max-md:grid">
-                      <TableCell className="max-md:col-span-2 max-md:row-start-1">
+                    <TableRow
+                      key={member.id}
+                      className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto]"
+                    >
+                      <TableCell className="max-lg:col-start-1 max-lg:row-start-1 max-lg:min-w-0 lg:w-2/5 lg:max-w-0 xl:w-1/4">
+                        <TruncatedName name={member.name} />
                         <TruncatedText
-                          className="block max-w-[18rem] truncate"
-                          value={member.name}
-                        >
-                          {member.name}
-                        </TruncatedText>
-                        <TruncatedText
-                          className="mt-0.5 block max-w-[18rem] truncate text-xs text-muted-foreground md:hidden"
+                          className={cn(
+                            'mt-0.5 block truncate text-xs text-muted-foreground xl:hidden',
+                            TWO_LINES_BELOW_DESKTOP,
+                          )}
                           value={member.email}
                           translate="no"
                         >
                           {member.email}
                         </TruncatedText>
                       </TableCell>
-                      <TableCell className="max-md:hidden">
+                      <TableCell className="w-1/3 max-w-0 max-xl:hidden">
                         <TruncatedText
-                          className="block max-w-[18rem] truncate"
+                          className="block truncate"
                           value={member.email}
                           translate="no"
                         >
                           {member.email}
                         </TruncatedText>
                       </TableCell>
-                      <TableCell className="max-md:col-start-1 max-md:row-start-2">
+                      <TableCell className="max-lg:col-start-1 max-lg:row-start-2">
                         {ROLE_LABELS[member.role]}
                       </TableCell>
-                      <TableCell className="max-md:col-start-2 max-md:row-start-2 max-md:justify-self-end">
+                      <TableCell className="max-lg:col-start-2 max-lg:row-start-1 max-lg:justify-self-end">
                         <Badge variant={isBlocked ? 'destructive' : 'default'}>
                           {isBlocked ? 'Bị chặn' : 'Hoạt động'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="max-md:col-span-2 max-md:row-start-3">
+                      <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:justify-self-end">
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <BreakerSwitch
@@ -397,10 +419,10 @@ export function AdminOrganizationMembersPage() {
         ) : (
           <div>
             <Table>
-              <TableHeader className="max-md:hidden">
+              <TableHeader className="max-lg:hidden">
                 <TableRow>
                   <TableHead>Email</TableHead>
-                  <TableHead>Vai trò</TableHead>
+                  <TableHead className="max-xl:hidden">Vai trò</TableHead>
                   <TableHead>Ngày mời</TableHead>
                   <TableHead>Ngày hết hạn</TableHead>
                   <TableHead>Hành động</TableHead>
@@ -412,34 +434,40 @@ export function AdminOrganizationMembersPage() {
                     new Date(invite.expiresAt).getTime() < Date.now();
                   const isRevoking = revokingInviteId === invite.id;
                   return (
-                    <TableRow key={invite.id} className="max-md:grid">
-                      <TableCell className="max-md:col-span-2 max-md:row-start-1">
+                    <TableRow
+                      key={invite.id}
+                      className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto]"
+                    >
+                      <TableCell className="max-lg:col-span-2 max-lg:row-start-1 max-lg:min-w-0 lg:w-2/5 lg:max-w-0">
                         <TruncatedText
-                          className="block max-w-[18rem] truncate"
+                          className={cn(
+                            'block truncate',
+                            TWO_LINES_BELOW_DESKTOP,
+                          )}
                           value={invite.email}
                           translate="no"
                         >
                           {invite.email}
                         </TruncatedText>
-                        <span className="mt-0.5 block text-xs text-muted-foreground md:hidden">
+                        <span className="mt-0.5 block text-xs text-muted-foreground xl:hidden">
                           {ROLE_LABELS[invite.role]}
                         </span>
                       </TableCell>
-                      <TableCell className="max-md:hidden">
+                      <TableCell className="max-xl:hidden">
                         {ROLE_LABELS[invite.role]}
                       </TableCell>
-                      <TableCell className="max-md:col-start-1 max-md:row-start-2">
+                      <TableCell className="max-lg:col-start-1 max-lg:row-start-2">
                         {formatDateTime(invite.invitedAt)}
                       </TableCell>
-                      <TableCell className="max-md:col-start-2 max-md:row-start-2">
-                        <span className="flex items-center gap-2">
+                      <TableCell className="max-lg:col-start-2 max-lg:row-start-2">
+                        <span className="flex flex-wrap items-center gap-2">
                           {formatDateTime(invite.expiresAt)}
                           {isExpired && (
                             <Badge variant="destructive">Đã hết hạn</Badge>
                           )}
                         </span>
                       </TableCell>
-                      <TableCell className="max-md:col-span-2 max-md:row-start-3">
+                      <TableCell className="max-lg:col-span-2 max-lg:row-start-3">
                         <div className="flex flex-wrap gap-2">
                           <InviteResendButton
                             cooldownKey={buildInvitationCooldownKey(

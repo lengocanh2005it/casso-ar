@@ -482,6 +482,9 @@ export function CopilotPage() {
           }
           icon={Bot}
           tone="ai"
+          // A landscape phone has no room for a title above a chat; it stays
+          // for screen readers.
+          className="[@media(max-height:430px)]:sr-only"
           actions={
             <span className="max-sm:hidden [@media(max-height:430px)]:hidden">
               <UsageIndicator />
@@ -518,7 +521,7 @@ export function CopilotPage() {
             <div
               role="toolbar"
               aria-label="Lịch sử và bản nháp"
-              className="flex min-h-12 items-center justify-between gap-2 px-3 py-2"
+              className="flex min-h-12 flex-wrap items-center gap-2 px-3 py-2"
             >
               <TooltipLabel label="Mở lịch sử trò chuyện">
                 <Button
@@ -530,7 +533,6 @@ export function CopilotPage() {
                   className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-0"
                 >
                   <PanelLeftOpen aria-hidden="true" className="size-4" />
-                  <span className="hidden sm:inline">Lịch sử</span>
                 </Button>
               </TooltipLabel>
               <TooltipLabel label="Mở bản nháp email">
@@ -543,7 +545,6 @@ export function CopilotPage() {
                   className="min-h-11 min-w-11 sm:min-h-9 sm:min-w-0"
                 >
                   <Mail aria-hidden="true" className="size-4" />
-                  <span className="hidden sm:inline">Bản nháp</span>
                 </Button>
               </TooltipLabel>
               {canSendManual && (
@@ -552,20 +553,23 @@ export function CopilotPage() {
                   variant="outline"
                   onClick={() => setGuidedFlowOpen(true)}
                 >
+                  <Sparkles aria-hidden="true" className="size-4 shrink-0" />
                   Soạn nhắc thanh toán
                 </Button>
               )}
             </div>
 
-            {/* The welcome card carries its own border and padding, so the
-                scroll container skips its own padding to leave room for it. */}
+            {/* The welcome state carries its own padding, so the scroll
+                container skips its own to leave room for it. */}
             <div
               ref={scrollRef}
               data-testid="copilot-scroll"
               className={
+                /* The chat column is capped on wide screens: a full 1600px
+                   answer is an unreadable one-line-per-sentence paragraph. */
                 isEmptyConversation
-                  ? 'mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto'
-                  : 'mx-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5'
+                  ? 'mx-auto flex w-full min-h-0 max-w-3xl flex-1 flex-col scroll-py-2 overflow-y-auto'
+                  : 'mx-auto flex w-full min-h-0 max-w-3xl flex-1 flex-col gap-3 scroll-py-2 overflow-y-auto p-5'
               }
             >
               {isLoadingHistory ? (
@@ -669,25 +673,26 @@ export function CopilotPage() {
             <form
               onSubmit={onSubmit}
               data-testid="copilot-composer"
-              className="mx-3 mb-3 mt-3 flex gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+              className="mx-auto mb-3 mt-3 flex w-[calc(100%-1.5rem)] max-w-3xl items-center gap-2 rounded-2xl border border-border bg-card p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
             >
               {canSendManual && (
                 <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label="Tùy chọn nháp"
-                      className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-0"
-                    >
-                      <SlidersHorizontal
-                        aria-hidden="true"
-                        className="size-4"
-                      />
-                      <span className="hidden sm:inline">Tùy chọn nháp</span>
-                    </Button>
-                  </PopoverTrigger>
+                  <TooltipLabel label="Tùy chọn nháp">
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Tùy chọn nháp"
+                        className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-0"
+                      >
+                        <SlidersHorizontal
+                          aria-hidden="true"
+                          className="size-4"
+                        />
+                      </Button>
+                    </PopoverTrigger>
+                  </TooltipLabel>
                   <PopoverContent align="start" className="w-56 space-y-3 p-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="composer-tone-select">
@@ -776,10 +781,10 @@ export function CopilotPage() {
                 }
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                className="min-w-0 flex-1 border-0 bg-transparent shadow-none"
+                className="min-w-0 flex-1 border-0 bg-transparent shadow-none dark:bg-transparent"
                 disabled={blockedByPendingAction || quotaBlocked}
               />
-              <div className="relative min-h-9 min-w-20 shrink-0">
+              <div className="relative min-h-9 min-w-20 shrink-0 max-md:min-h-11">
                 <Button
                   type="submit"
                   disabled={

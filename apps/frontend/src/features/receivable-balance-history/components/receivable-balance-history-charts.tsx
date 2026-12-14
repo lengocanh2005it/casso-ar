@@ -132,27 +132,31 @@ export function ReceivableBalanceHistoryCharts({
                       dataKey="transitions"
                       fill="var(--primary)"
                       radius={4}
+                      // A one-day range would otherwise draw a single slab.
+                      maxBarSize={56}
                     />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <table className="sr-only">
-                <caption>Số lần thay đổi công nợ theo ngày</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Ngày</th>
-                    <th scope="col">Số lần thay đổi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dailySeries.map((point) => (
-                    <tr key={point.date}>
-                      <th scope="row">{formatChartDate(point.date)}</th>
-                      <td>{point.transitions}</td>
+              <div className="sr-only">
+                <table>
+                  <caption>Số lần thay đổi công nợ theo ngày</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Ngày</th>
+                      <th scope="col">Số lần thay đổi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {dailySeries.map((point) => (
+                      <tr key={point.date}>
+                        <th scope="row">{formatChartDate(point.date)}</th>
+                        <td>{point.transitions}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
           )}
         </CardContent>
@@ -210,7 +214,7 @@ export function ReceivableBalanceHistoryCharts({
           {chartData.length > 0 && (
             <ul
               aria-label="Chú giải nguồn thay đổi"
-              className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground"
+              className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground"
             >
               {chartData.map((point) => (
                 <li key={point.name} className="flex items-center gap-1.5">

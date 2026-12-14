@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -165,37 +166,48 @@ export function AdminOrganizationsPage() {
     }
   }
 
+  const heading = (
+    <PageHeading
+      eyebrow="QUẢN LÝ TỔ CHỨC"
+      title="Tổ chức"
+      description="Quản lý danh sách tổ chức và trạng thái tài khoản."
+      icon={Building2}
+      tone="info"
+    />
+  );
+
   if (organizationsQuery.isPending) {
     return (
-      <p
-        role="status"
-        aria-live="polite"
-        className="rounded-xl border bg-card p-4"
-      >
-        Đang tải tổ chức…
-      </p>
+      <div className="space-y-6">
+        {heading}
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border bg-card p-4"
+        >
+          Đang tải tổ chức…
+        </p>
+      </div>
     );
   }
 
   if (organizationsQuery.isError) {
     return (
-      <QueryError
-        message="Không thể tải danh sách tổ chức. Vui lòng thử lại."
-        onRetry={() => void organizationsQuery.refetch()}
-        isRetrying={organizationsQuery.isFetching}
-      />
+      <div className="space-y-6">
+        {heading}
+        <QueryError
+          framed
+          message="Không thể tải danh sách tổ chức. Vui lòng thử lại."
+          onRetry={() => void organizationsQuery.refetch()}
+          isRetrying={organizationsQuery.isFetching}
+        />
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <PageHeading
-        eyebrow="QUẢN LÝ TỔ CHỨC"
-        title="Tổ chức"
-        description="Quản lý danh sách tổ chức và trạng thái tài khoản."
-        icon={Building2}
-        tone="info"
-      />
+      {heading}
 
       <div
         data-testid="admin-organization-filter"
@@ -222,24 +234,30 @@ export function AdminOrganizationsPage() {
       </div>
 
       {items.length === 0 ? (
-        <EmptyState
-          density="compact"
-          icon={Building2}
-          title="Chưa có tổ chức nào."
-        />
+        <Card>
+          <CardContent>
+            <EmptyState
+              density="compact"
+              icon={Building2}
+              title="Chưa có tổ chức nào."
+            />
+          </CardContent>
+        </Card>
       ) : (
         <div
           data-testid="admin-organization-table"
           className="animate-fade-up overflow-hidden rounded-xl border bg-card shadow-card motion-reduce:animate-none"
         >
-          <Table>
-            <TableHeader className="max-md:hidden">
+          <Table className="lg:table-gutter">
+            <TableHeader className="max-lg:hidden">
               <TableRow>
                 <TableHead>Tên tổ chức</TableHead>
-                <TableHead className="font-mono">ID</TableHead>
+                <TableHead className="font-mono lg:max-xl:hidden">ID</TableHead>
                 <TableHead>Mã số thuế</TableHead>
-                <TableHead>Ngày tạo</TableHead>
-                <TableHead>Trạng thái tài khoản</TableHead>
+                <TableHead className="lg:max-xl:hidden">Ngày tạo</TableHead>
+                <TableHead className="whitespace-normal">
+                  Trạng thái tài khoản
+                </TableHead>
                 <TableHead>Thao tác</TableHead>
               </TableRow>
             </TableHeader>
@@ -250,28 +268,30 @@ export function AdminOrganizationsPage() {
                 const isPendingReview = org.status === 'PENDING_REVIEW';
 
                 return (
-                  <TableRow key={org.id} className="max-md:grid">
-                    <TableCell className="max-md:col-span-3 max-md:row-start-1">
+                  <TableRow key={org.id} className="max-lg:grid max-lg:px-2">
+                    <TableCell className="max-lg:col-span-3 max-lg:row-start-1 max-lg:min-w-0 lg:w-1/3 lg:max-w-0">
                       <TruncatedText
-                        className="block max-w-[18rem] truncate"
+                        className="block truncate max-sm:line-clamp-2 max-sm:whitespace-normal"
                         value={org.name}
                       >
                         {org.name || 'Không có tên tổ chức'}
                       </TruncatedText>
                       <Link
                         to={`/admin/organizations/${org.id}/members`}
-                        className="inline-flex min-h-6 items-center rounded-md text-sm font-medium text-primary pointer-hover:hover:underline max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex min-h-6 items-center rounded-md text-sm font-medium text-primary pointer-hover:hover:underline max-lg:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         Thành viên
                       </Link>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground md:hidden">
-                        {org.taxCode && <span>MST {org.taxCode}</span>}
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground xl:hidden">
+                        {org.taxCode && (
+                          <span className="lg:hidden">MST {org.taxCode}</span>
+                        )}
                         {/* The tax-code column is hidden below md, so the match
                             flag has to ride along here or an operator on a
                             phone cannot tell a verified tax code from a
                             mismatched one. */}
                         {org.taxCode && (
-                          <span>
+                          <span className="lg:hidden">
                             {org.taxCodeMatched ? 'Khớp' : 'Không khớp'}
                           </span>
                         )}
@@ -279,13 +299,13 @@ export function AdminOrganizationsPage() {
                         <span>Tạo {formatDateTime(org.createdAt)}</span>
                       </p>
                     </TableCell>
-                    <TableCell className="text-muted-foreground max-md:hidden">
+                    <TableCell className="text-muted-foreground max-lg:hidden lg:max-xl:hidden">
                       <TruncatedCopyId id={org.id} />
                     </TableCell>
-                    <TableCell className="text-sm max-md:hidden">
+                    <TableCell className="text-sm max-lg:hidden">
                       <span>{org.taxCode || '—'}</span>
                       {org.taxCode && (
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <div className="flex max-w-56 items-center gap-1 text-xs text-muted-foreground 2xl:max-w-[18rem] lg:max-xl:max-w-40">
                           <Badge
                             variant={
                               org.taxCodeMatched ? 'default' : 'destructive'
@@ -304,10 +324,10 @@ export function AdminOrganizationsPage() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="max-md:hidden">
+                    <TableCell className="max-lg:hidden lg:max-xl:hidden">
                       {formatDateTime(org.createdAt)}
                     </TableCell>
-                    <TableCell className="max-md:col-start-1 max-md:row-start-2">
+                    <TableCell className="max-lg:col-start-1 max-lg:row-start-2">
                       <span className="flex items-center gap-2">
                         <Badge
                           variant={
@@ -324,7 +344,7 @@ export function AdminOrganizationsPage() {
                         </Badge>
                       </span>
                     </TableCell>
-                    <TableCell className="max-md:col-start-2 max-md:row-start-2 max-md:justify-self-end">
+                    <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:justify-self-end">
                       {org.status === 'ACTIVE' || org.status === 'LOCKED' ? (
                         <AlertDialog>
                           <AlertDialogTrigger asChild>

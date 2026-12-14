@@ -73,20 +73,20 @@ describe('ReceivableBalanceHistoryTable', () => {
     // Below md the row is a card so the timestamp, invoice, customer,
     // status, balance and actor all stay readable without a sideways swipe.
     const rows = screen.getAllByRole('row');
-    expect(rows[0].closest('thead')).toHaveClass('max-md:hidden');
-    expect(rows[1]).toHaveClass('max-md:grid');
+    expect(rows[0].closest('thead')).toHaveClass('max-xl:hidden');
+    expect(rows[1]).toHaveClass('max-xl:grid');
 
     // Customer is the card's title and spans the full width.
     const customerCell = screen
       .getByText('Công ty TNHH Thương mại Dịch vụ Hoàng Gia')
       .closest('td');
-    expect(customerCell?.className).toContain('max-md:col-span-2');
+    expect(customerCell?.className).toContain('max-xl:col-span-2');
 
     // The balance is the number a reviewer scans for, so it keeps the
     // right edge on the card's title row instead of dropping to a second row.
     const balanceCell = screen.getByText(/16\.500\.000/).closest('td');
-    expect(balanceCell?.className).toContain('max-md:col-start-2');
-    expect(balanceCell?.className).toContain('max-md:text-right');
+    expect(balanceCell?.className).toContain('max-xl:col-start-2');
+    expect(balanceCell?.className).toContain('max-xl:text-right');
   });
 
   it('separates change source and actor into their own columns', () => {
@@ -131,11 +131,11 @@ describe('ReceivableBalanceHistoryTable', () => {
     expect(sourceCell).not.toBe(actorCell);
     expect(sourceCell).not.toHaveTextContent('Nguyễn Minh Anh');
     // Eight columns no longer fit an lg card: the actor column yields in
-    // the md–xl range (mobile card and xl+ keep it), like the other lists.
+    // the xl–2xl range (card and 2xl+ keep it), like the other lists.
     expect(screen.getByRole('columnheader', { name: 'Tác nhân' })).toHaveClass(
-      'md:max-xl:hidden',
+      'xl:max-2xl:hidden',
     );
-    expect(actorCell).toHaveClass('md:max-xl:hidden');
+    expect(actorCell).toHaveClass('xl:max-2xl:hidden');
   });
 
   it('lets long customer and source names wrap on a card instead of truncating', () => {
@@ -176,16 +176,16 @@ describe('ReceivableBalanceHistoryTable', () => {
     // The clipping classes now sit on the cell's own span while the name
     // lives inside TruncatedText's span, so read them off the wrapper.
     const nameWrapper = customerName.closest('span');
-    expect(nameWrapper?.className).toContain('max-md:whitespace-normal');
+    expect(nameWrapper?.className).toContain('max-xl:whitespace-normal');
     // `truncate` stays for desktop (the cell really does sit next to other
-    // columns there) and is overridden by the max-md:* classes above md.
-    expect(nameWrapper?.className).toContain('max-md:max-w-none');
+    // columns there) and is overridden by the max-xl:* classes above xl.
+    expect(nameWrapper?.className).toContain('max-xl:max-w-none');
 
     // Same for the actor name, which was clipped mid-name when source and
     // actor shared one truncated line.
     const actor = screen.getByText(/Nguyễn Minh Anh/);
     expect(actor.closest('span')?.className).toContain(
-      'max-md:whitespace-normal',
+      'max-xl:whitespace-normal',
     );
   });
 
@@ -219,7 +219,7 @@ describe('ReceivableBalanceHistoryTable', () => {
 
     // The button already says "Chi tiết". Adding a "Chi tiết" field label
     // above it rendered the word twice on its own row. The <thead> still
-    // holds one, but it is `sr-only` and hidden below md, so only the button
+    // holds one, but it is `sr-only` and hidden below xl, so only the button
     // is a visible match.
     const visible = screen
       .getAllByText('Chi tiết')
@@ -268,12 +268,12 @@ describe('ReceivableBalanceHistoryTable', () => {
     // promotes the timestamp + balance to an unlabelled title line, the way
     // /exceptions and /customers do.
     const row = screen.getAllByRole('row')[1];
-    expect(row.className).toContain('max-md:gap-y-3');
-    expect(row.className).toContain('max-md:py-4');
+    expect(row.className).toContain('max-xl:gap-y-3');
+    expect(row.className).toContain('max-xl:py-4');
 
     // Only the genuinely secondary fields carry a mobile label now. The
-    // <th> text is scoped out — the labels live in `md:hidden` spans.
-    const mobileLabels = [...document.querySelectorAll('.md\\:hidden')].map(
+    // <th> text is scoped out — the labels live in `xl:hidden` spans.
+    const mobileLabels = [...document.querySelectorAll('.xl\\:hidden')].map(
       (el) => (el.textContent || '').trim(),
     );
     expect(mobileLabels).toEqual([

@@ -6,13 +6,14 @@ import { hoverTooltip } from '@/test/tooltip';
 import { ExceptionsPage } from './exceptions-page';
 
 const apiRequest = vi.fn();
+const auth = vi.hoisted(() => ({ role: 'ACCOUNTANT' }));
 
 vi.mock('@/lib/api-client', () => ({
   apiRequest: (...args: unknown[]) => apiRequest(...args),
   postWithIdempotency: vi.fn(),
 }));
 vi.mock('@/contexts/auth-context', () => ({
-  useAuth: () => ({ user: { role: 'ACCOUNTANT' } }),
+  useAuth: () => ({ user: { role: auth.role } }),
 }));
 
 describe('ExceptionsPage', () => {
@@ -31,7 +32,7 @@ describe('ExceptionsPage', () => {
     );
 
     fireEvent.change(
-      await screen.findByPlaceholderText('Tìm tên, số tài khoản, nội dung…'),
+      await screen.findByPlaceholderText('Tên, tài khoản, nội dung…'),
       { target: { value: 'nguyen van a' } },
     );
 
@@ -212,7 +213,8 @@ describe('ExceptionsPage', () => {
       'w-[10rem]',
     );
     const avatar = screen.getByText('CT').closest('.rounded-full');
-    expect(avatar?.parentElement).toHaveClass('hidden', 'lg:block');
+    // Narrower tables have no room for both the avatar and the whole name.
+    expect(avatar?.parentElement).toHaveClass('hidden', '2xl:block');
     expect(avatar).toHaveClass('flex', 'items-center', 'justify-center');
     // Pagination used to float below the card on this page only.
     expect(
@@ -338,10 +340,9 @@ describe('ExceptionsPage', () => {
       await screen.findByText('Không tìm thấy giao dịch phù hợp.'),
     ).toBeInTheDocument();
 
-    fireEvent.change(
-      screen.getByPlaceholderText('Tìm tên, số tài khoản, nội dung…'),
-      { target: { value: '' } },
-    );
+    fireEvent.change(screen.getByPlaceholderText('Tên, tài khoản, nội dung…'), {
+      target: { value: '' },
+    });
 
     await waitFor(() => expect(apiRequest).toHaveBeenCalledTimes(2));
     expect(
@@ -889,5 +890,48 @@ describe('ExceptionsPage', () => {
     expect(action.className).not.toContain('max-lg:h-auto');
     expect(action.className).toContain('max-lg:min-h-9');
     expect(action.className).toContain('max-lg:px-2');
+  });
+
+  it('offers no selection or review action to a role that cannot allocate', async () => {
+    auth.role = 'VIEWER';
+    apiRequest.mockResolvedValue({
+      items: [
+        {
+          transaction: {
+            id: 'tx-1',
+            providerTransactionId: 'TX-1',
+            amount: 10_000,
+            transactionDateTime: '2026-08-01',
+            counterpartyAccountNumber: '001',
+            counterpartyName: 'Payer',
+            transferContent: 'chuyen tien',
+            status: 'UNMATCHED',
+            version: 1,
+          },
+          topCandidate: null,
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 20,
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <ExceptionsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('chuyen tien')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Xử lý' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Hành động')).not.toBeInTheDocument();
+    auth.role = 'ACCOUNTANT';
   });
 });

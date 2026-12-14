@@ -104,6 +104,8 @@ export function CustomerBankAccountsCard({
     }
   }
 
+  const isEmpty = query.data?.items.length === 0;
+
   return (
     <>
       <Card>
@@ -121,7 +123,7 @@ export function CustomerBankAccountsCard({
                 Tài khoản ngân hàng của khách
               </CardTitle>
             </div>
-            {canManage && (
+            {canManage && !isEmpty && (
               <Button
                 variant="outline"
                 size="sm"
@@ -132,10 +134,12 @@ export function CustomerBankAccountsCard({
               </Button>
             )}
           </div>
-          <CardDescription>
-            Không bắt buộc — dùng để tự động khớp giao dịch chuyển khoản với
-            khách hàng. Không có vẫn khớp thủ công được.
-          </CardDescription>
+          {!isEmpty && (
+            <CardDescription>
+              Không bắt buộc — dùng để tự động khớp giao dịch chuyển khoản với
+              khách hàng. Không có vẫn khớp thủ công được.
+            </CardDescription>
+          )}
         </CardHeader>
         <CardContent>
           {query.isPending && (
@@ -163,12 +167,16 @@ export function CustomerBankAccountsCard({
             </div>
           )}
 
-          {query.data && query.data.items.length === 0 && (
+          {isEmpty && (
             <EmptyState
               density="compact"
               icon={Landmark}
               title="Chưa có tài khoản ngân hàng"
-              description="Không bắt buộc — việc khớp giao dịch vẫn hoạt động mà không cần thông tin này. Thêm tài khoản nếu bạn đã biết số khách dùng để chuyển khoản."
+              description={`Không bắt buộc — việc khớp giao dịch vẫn hoạt động mà không cần thông tin này.${
+                canManage
+                  ? ' Thêm tài khoản nếu bạn đã biết số khách dùng để chuyển khoản.'
+                  : ''
+              }`}
               action={
                 canManage ? (
                   <Button

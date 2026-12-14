@@ -83,8 +83,8 @@ describe('AdminAiUsagePage', () => {
     expect(await screen.findByText('Acme')).toBeInTheDocument();
 
     const [headerRow, dataRow] = screen.getAllByRole('row');
-    expect(headerRow.parentElement).toHaveClass('max-md:hidden');
-    expect(dataRow).toHaveClass('max-md:grid');
+    expect(headerRow.parentElement).toHaveClass('max-lg:hidden');
+    expect(dataRow).toHaveClass('max-lg:grid');
     // Model and the three counters fold into the row instead of scrolling off.
     expect(dataRow.textContent).toContain('gpt-5.5');
     expect(dataRow.textContent).toContain('42');
@@ -136,6 +136,13 @@ describe('AdminAiUsagePage', () => {
     expect(
       await screen.findByText(/chưa có dữ liệu sử dụng/i),
     ).toBeInTheDocument();
+
+    // Same icon-and-box treatment as the other admin lists, not a bare line
+    // under an empty table header.
+    expect(
+      screen.getByTestId('empty-state').closest('[data-slot="card"]'),
+    ).not.toBeNull();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
   it('gives the filter bar the same lifted card treatment as the enterprise app', () => {
@@ -176,5 +183,16 @@ describe('AdminAiUsagePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /không thể tải dữ liệu sử dụng/i,
     );
+  });
+
+  it('does not claim there is no usage when the request failed', async () => {
+    vi.mocked(adminApi.getAiUsage).mockRejectedValue(new Error('network'));
+
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('admin-ai-usage-table'),
+    ).not.toBeInTheDocument();
   });
 });

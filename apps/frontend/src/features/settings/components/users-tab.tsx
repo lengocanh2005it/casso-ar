@@ -7,6 +7,7 @@ import { InitialsAvatar } from '@/components/shared/initials-avatar';
 import {
   TruncatedName,
   TruncatedText,
+  TWO_LINES_BELOW_DESKTOP,
 } from '@/components/shared/truncated-text';
 import {
   AlertDialog,
@@ -43,6 +44,7 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import { hasPermission } from '@/lib/rbac';
 import { ROLE_LABELS } from '@/lib/role-labels';
+import { cn } from '@/lib/utils';
 import {
   useBlockMember,
   useChangeMemberRole,
@@ -98,14 +100,13 @@ const MembersTable = memo(function MembersTable({
   onUnblock,
 }: MembersTableProps) {
   const showActions = canManage || canBlock;
-  const colSpan = showActions ? 5 : 4;
+  const colSpan = showActions ? 4 : 3;
 
   return (
     <Table>
       <TableHeader className="max-lg:hidden">
         <TableRow>
           <TableHead>Tên</TableHead>
-          <TableHead>Email</TableHead>
           <TableHead>Vai trò</TableHead>
           <TableHead>Trạng thái</TableHead>
           {showActions && <TableHead>Thao tác</TableHead>}
@@ -113,7 +114,7 @@ const MembersTable = memo(function MembersTable({
       </TableHeader>
       <TableBody className="max-lg:flex max-lg:flex-col max-lg:gap-3">
         {members.length === 0 && (
-          <TableRow className="max-lg:grid max-lg:grid-cols-1 max-lg:rounded-lg max-lg:border">
+          <TableRow className="max-lg:grid max-lg:grid-cols-1 max-lg:rounded-lg max-lg:border-0 max-lg:ring-1 max-lg:ring-inset max-lg:ring-border">
             <TableCell
               colSpan={colSpan}
               className="text-center text-muted-foreground max-lg:p-3"
@@ -128,23 +129,28 @@ const MembersTable = memo(function MembersTable({
           return (
             <TableRow
               key={member.id}
-              className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-lg:items-start max-lg:gap-x-3 max-lg:gap-y-3 max-lg:rounded-lg max-lg:border max-lg:bg-background max-lg:p-3"
+              className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-start max-lg:gap-x-3 max-lg:gap-y-3 max-lg:rounded-lg max-lg:border-0 max-lg:ring-1 max-lg:ring-inset max-lg:ring-border max-lg:bg-background max-lg:p-3"
             >
-              <TableCell className="max-lg:col-span-2 max-lg:min-w-0 max-lg:p-0">
+              {/* Name over address: a column each pushed role, status and
+                  actions off screen as soon as either value was long. */}
+              <TableCell className="max-lg:col-span-2 max-lg:min-w-0 max-lg:p-0 lg:w-full lg:max-w-0">
                 <div className="flex min-w-0 items-center gap-2">
                   <InitialsAvatar name={member.name} size="sm" />
-                  <TruncatedName name={member.name} className="font-medium" />
+                  <div className="min-w-0">
+                    <TruncatedName name={member.name} className="font-medium" />
+                    <TruncatedText
+                      className={cn(
+                        'block truncate text-xs text-muted-foreground',
+                        TWO_LINES_BELOW_DESKTOP,
+                      )}
+                      value={member.email}
+                    >
+                      {member.email}
+                    </TruncatedText>
+                  </div>
                 </div>
               </TableCell>
-              <TableCell className="min-w-0 break-words max-lg:col-span-2 max-lg:p-0">
-                <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
-                  Email
-                </span>
-                <TruncatedText value={member.email}>
-                  {member.email}
-                </TruncatedText>
-              </TableCell>
-              <TableCell className="min-w-0 max-lg:col-start-1 max-lg:row-start-3 max-lg:p-0">
+              <TableCell className="min-w-0 max-lg:col-start-1 max-lg:row-start-2 max-lg:p-0 max-sm:col-span-2 lg:whitespace-nowrap">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
                   Vai trò
                 </span>
@@ -158,7 +164,7 @@ const MembersTable = memo(function MembersTable({
                   >
                     <SelectTrigger
                       aria-label={`Vai trò của ${member.name}`}
-                      className="max-lg:w-full"
+                      className="max-lg:w-full max-sm:whitespace-normal max-sm:text-left max-sm:data-[size=default]:h-auto max-sm:*:data-[slot=select-value]:line-clamp-2"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -168,8 +174,8 @@ const MembersTable = memo(function MembersTable({
                   ROLE_LABELS[member.role]
                 )}
               </TableCell>
-              <TableCell className="max-lg:col-start-2 max-lg:row-start-3 max-lg:p-0 max-lg:text-right">
-                <span className="mb-1 block text-xs text-muted-foreground lg:hidden">
+              <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:p-0 max-lg:text-right max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-3 max-sm:flex max-sm:items-center max-sm:justify-between">
+                <span className="mb-1 block text-xs text-muted-foreground max-sm:mb-0 lg:hidden">
                   Trạng thái
                 </span>
                 <StatusBadge
@@ -183,13 +189,13 @@ const MembersTable = memo(function MembersTable({
                 />
               </TableCell>
               {showActions && (
-                <TableCell className="min-w-0 max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-4 max-lg:p-0">
+                <TableCell className="min-w-0 max-lg:col-span-2 max-lg:col-start-1 max-lg:row-start-3 max-lg:p-0 max-sm:row-start-4">
                   {!isSelf && (
                     <span className="mb-2 block text-xs text-muted-foreground lg:hidden">
                       Thao tác
                     </span>
                   )}
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 lg:flex-nowrap">
                     {canManage && !isSelf && (
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
@@ -199,10 +205,7 @@ const MembersTable = memo(function MembersTable({
                             aria-label={`Xoá ${member.name}`}
                             className="max-lg:flex-1"
                           >
-                            <span className="lg:hidden">Xoá</span>
-                            <span className="hidden lg:inline">
-                              Xoá {member.name}
-                            </span>
+                            Xoá
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
@@ -235,12 +238,7 @@ const MembersTable = memo(function MembersTable({
                             aria-label={`${isBlocked ? 'Bỏ chặn' : 'Chặn'} ${member.name}`}
                             className="max-lg:flex-1"
                           >
-                            <span className="lg:hidden">
-                              {isBlocked ? 'Bỏ chặn' : 'Chặn'}
-                            </span>
-                            <span className="hidden lg:inline">
-                              {isBlocked ? 'Bỏ chặn' : 'Chặn'} {member.name}
-                            </span>
+                            {isBlocked ? 'Bỏ chặn' : 'Chặn'}
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
@@ -399,7 +397,10 @@ export function UsersTab() {
       <div className="space-y-6">
         {canInvite && (
           <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
-            <label className="space-y-2 text-sm" htmlFor="invite-email">
+            <label
+              className="w-full max-w-sm space-y-2 text-sm"
+              htmlFor="invite-email"
+            >
               <span className="block">Email</span>
               <Input
                 id="invite-email"
@@ -454,7 +455,7 @@ export function UsersTab() {
           icon={Users}
           title="Thành viên"
           action={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {isOwner && (
                 <Button
                   variant="outline"

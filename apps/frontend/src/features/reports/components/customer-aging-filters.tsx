@@ -49,12 +49,12 @@ export function CustomerAgingFilters({
   onBucketChange,
 }: CustomerAgingFiltersProps) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-muted/20 p-3 sm:flex-row sm:items-end">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
       <Input
         name="search"
         autoComplete="off"
         aria-label="Tìm khách hàng"
-        placeholder="Tìm theo tên, mã số thuế hoặc số điện thoại…"
+        placeholder="Tìm tên, mã số thuế, SĐT…"
         value={search}
         onChange={(event) => onSearchChange(event.target.value)}
         className="w-full sm:max-w-lg"

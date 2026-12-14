@@ -1,8 +1,10 @@
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -33,7 +35,10 @@ export function BulkConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <DialogDescription>{description}</DialogDescription>
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Đóng</Button>
+          </DialogClose>
           <Button
             variant={confirmVariant}
             className="min-w-48"
@@ -42,7 +47,7 @@ export function BulkConfirmDialog({
           >
             {isPending ? 'Đang xử lý…' : confirmLabel}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

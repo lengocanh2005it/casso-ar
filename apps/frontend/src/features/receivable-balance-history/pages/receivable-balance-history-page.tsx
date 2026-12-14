@@ -4,9 +4,11 @@ import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
 import { CardPagination } from '@/components/shared/card-pagination';
 import { Button } from '@/components/ui/button';
+import { QueryError } from '@/components/ui/query-error';
 import { Skeleton, TableSkeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import type { ReceivableStatus } from '@/features/receivables/types';
+import { formatCount } from '@/lib/format';
 import { useCsvExport } from '@/lib/use-csv-export';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
 import { exportReceivableBalanceHistoryCsv } from '../api/receivable-balance-history-api';
@@ -190,14 +192,18 @@ export function ReceivableBalanceHistoryPage() {
 
   if (listQuery.isLoading || summaryQuery.isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeading
           eyebrow="BÁO CÁO"
           title="Lịch sử công nợ"
           description="Lịch sử biến động số dư công nợ theo thời gian."
           icon={History}
           tone="info"
-          actions={<Button disabled>Xuất CSV</Button>}
+          actions={
+            <Button variant="outline" disabled>
+              Xuất CSV
+            </Button>
+          }
         />
         <ReceivableBalanceHistoryKpis summary={undefined} isLoading />
         <TableSkeleton rows={5} />
@@ -207,7 +213,7 @@ export function ReceivableBalanceHistoryPage() {
 
   if (listQuery.isError || summaryQuery.isError) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeading
           eyebrow="BÁO CÁO"
           title="Lịch sử công nợ"
@@ -215,25 +221,15 @@ export function ReceivableBalanceHistoryPage() {
           icon={History}
           tone="info"
         />
-        <div
-          className="flex flex-col items-center gap-3 rounded-xl border bg-card py-16 text-center text-muted-foreground"
-          role="alert"
-        >
-          Không thể tải dữ liệu lịch sử công nợ. Vui lòng thử lại sau.
-          <Button
-            type="button"
-            variant="outline"
-            disabled={listQuery.isFetching || summaryQuery.isFetching}
-            onClick={() => {
-              void listQuery.refetch();
-              void summaryQuery.refetch();
-            }}
-          >
-            {listQuery.isFetching || summaryQuery.isFetching
-              ? 'Đang thử lại…'
-              : 'Thử lại'}
-          </Button>
-        </div>
+        <QueryError
+          framed
+          message="Không thể tải dữ liệu lịch sử công nợ. Vui lòng thử lại sau."
+          onRetry={() => {
+            void listQuery.refetch();
+            void summaryQuery.refetch();
+          }}
+          isRetrying={listQuery.isFetching || summaryQuery.isFetching}
+        />
       </div>
     );
   }
@@ -241,7 +237,7 @@ export function ReceivableBalanceHistoryPage() {
   const items = listQuery.data?.items ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeading
         eyebrow="BÁO CÁO"
         title="Lịch sử công nợ"
@@ -250,6 +246,7 @@ export function ReceivableBalanceHistoryPage() {
         tone="info"
         actions={
           <Button
+            variant="outline"
             onClick={handleExport}
             disabled={isExporting}
             aria-busy={isExporting}
@@ -261,16 +258,6 @@ export function ReceivableBalanceHistoryPage() {
           </Button>
         }
       />
-      <ReceivableBalanceHistoryKpis
-        summary={summaryQuery.data}
-        isLoading={false}
-      />
-      <Suspense fallback={<ChartLoadingFallback />}>
-        <ReceivableBalanceHistoryCharts
-          dailySeries={summaryQuery.data?.dailySeries ?? []}
-          sourceDistribution={summaryQuery.data?.sourceDistribution ?? []}
-        />
-      </Suspense>
       <ReceivableBalanceHistoryFilters
         values={{
           from,
@@ -282,6 +269,16 @@ export function ReceivableBalanceHistoryPage() {
         }}
         onChange={updateFilterValues}
       />
+      <ReceivableBalanceHistoryKpis
+        summary={summaryQuery.data}
+        isLoading={false}
+      />
+      <Suspense fallback={<ChartLoadingFallback />}>
+        <ReceivableBalanceHistoryCharts
+          dailySeries={summaryQuery.data?.dailySeries ?? []}
+          sourceDistribution={summaryQuery.data?.sourceDistribution ?? []}
+        />
+      </Suspense>
       <SectionCard
         icon={History}
         title="Biến động số dư"
@@ -295,10 +292,10 @@ export function ReceivableBalanceHistoryPage() {
         <CardPagination
           page={page}
           totalPages={totalPages}
-          summary={`${listQuery.data?.total ?? 0} thay đổi`}
+          summary={`${formatCount(listQuery.data?.total ?? 0)} thay đổi`}
           onPageChange={setPage}
         />
-      </SectionCard>{' '}
+      </SectionCard>
     </div>
   );
 }

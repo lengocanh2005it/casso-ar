@@ -68,7 +68,7 @@ export function ReceivablesPage() {
         icon={Receipt}
         tone="brand"
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             {canExport && (
               <Button
                 variant="outline"
@@ -113,7 +113,7 @@ export function ReceivablesPage() {
             type="search"
             autoComplete="off"
             aria-label="Tìm kiếm công nợ"
-            placeholder="Tìm số hóa đơn, khách hàng…"
+            placeholder="Số hóa đơn, khách hàng…"
             value={search}
             onChange={(event) => {
               setParam('search', event.target.value, {
@@ -155,6 +155,10 @@ export function ReceivablesPage() {
               onToggle={bulkSelection.toggle}
               onToggleAll={bulkSelection.toggleAll}
               allSelected={bulkSelection.allSelected}
+              selectable={hasPermission(
+                user?.role ?? null,
+                Permission.RECEIVABLE_WRITE_OFF,
+              )}
               isFiltered={Boolean(status || customerId || debouncedSearch)}
               canCreate={
                 hasPermission(

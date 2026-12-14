@@ -3,17 +3,23 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
+  const labelledBy = props['aria-labelledby'];
   return (
-    <div
+    <section
       data-slot="table-container"
-      className="relative w-full overscroll-x-contain overflow-x-auto"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable table must be reachable by keyboard (axe scrollable-region-focusable)
+      tabIndex={0}
+      // ARIA ignores a label on a region-shaped section, so it is only a landmark
+      // when the table is named by its own heading; otherwise it is just a scroll box.
+      {...(labelledBy ? { 'aria-labelledby': labelledBy } : {})}
+      className="relative w-full overscroll-x-contain overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
       <table
         data-slot="table"
         className={cn('w-full caption-bottom text-sm', className)}
         {...props}
       />
-    </div>
+    </section>
   );
 }
 
@@ -31,7 +37,7 @@ function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn('[&_tr:last-child]:border-0', className)}
+      className={cn('[&_tr:last-child]:border-b-0', className)}
       {...props}
     />
   );

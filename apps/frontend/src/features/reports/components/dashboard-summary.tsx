@@ -11,7 +11,7 @@ import {
 import { EmptyState } from '@/components/layout/empty-state';
 import { MetricCard } from '@/components/metric-card';
 import { InitialsAvatar } from '@/components/shared/initials-avatar';
-import { TruncatedText } from '@/components/shared/truncated-text';
+import { TruncatedName } from '@/components/shared/truncated-text';
 import {
   Card,
   CardContent,
@@ -19,7 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { formatVND } from '@/lib/format';
+import { breakableAmount, formatVND } from '@/lib/format';
 import type { DashboardSummary as DashboardSummaryData } from '../types';
 
 function formatRate(value: number | null): string {
@@ -40,7 +40,7 @@ export function DashboardSummary({
         >
           Công nợ hiện tại
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
           <MetricCard
             label="Tổng công nợ còn lại"
             description="Tất cả công nợ chưa thanh toán"
@@ -75,7 +75,7 @@ export function DashboardSummary({
         >
           Hiệu quả thu hồi
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
           <MetricCard
             label="Khớp tự động"
             description="Tỷ lệ giao dịch khớp tự động"
@@ -110,7 +110,7 @@ export function DashboardSummary({
         >
           Dự báo dòng tiền
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:grid-cols-4 sm:max-lg:[&>*]:col-span-2 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-start-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
           <MetricCard
             label="Dự báo thu 7 ngày"
             description="Dự kiến thu trong 7 ngày tới"
@@ -157,23 +157,21 @@ export function DashboardSummary({
               description="Danh sách sẽ xuất hiện khi có khoản quá hạn cần theo dõi."
             />
           ) : (
-            <div className="divide-y overflow-hidden rounded-lg border border-border/70">
+            <div className="grid grid-cols-1 overflow-hidden rounded-lg border border-border/70 lg:grid-cols-2 lg:[&>*:nth-child(odd)]:border-r">
               {summary.topOverdueCustomers.map((customer) => (
                 <div
                   key={customer.customerId}
-                  className="flex items-center justify-between gap-4 px-3 py-3 text-sm"
+                  className="-mb-px flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-border/70 px-3 py-3 text-sm"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-44 flex-1 items-center gap-3">
                     <InitialsAvatar name={customer.customerName} size="sm" />
-                    <TruncatedText
-                      className="min-w-0 truncate font-medium"
-                      value={customer.customerName}
-                    >
-                      {customer.customerName}
-                    </TruncatedText>
+                    <TruncatedName
+                      name={customer.customerName}
+                      className="font-medium"
+                    />
                   </div>
-                  <span className="min-w-0 max-w-[50%] break-all rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive">
-                    {formatVND(customer.totalOverdue)}
+                  <span className="ml-auto max-w-full shrink-0 rounded-lg bg-destructive/10 px-2.5 py-1 text-right font-semibold tabular-nums text-destructive-strong">
+                    {breakableAmount(formatVND(customer.totalOverdue))}
                   </span>
                 </div>
               ))}

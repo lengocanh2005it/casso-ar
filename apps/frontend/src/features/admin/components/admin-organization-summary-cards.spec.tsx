@@ -118,19 +118,16 @@ describe('AdminOrganizationSummaryCards', () => {
     expect(screen.getByText('250')).toBeInTheDocument();
   });
 
-  it('announces a loading failure with a next step', async () => {
+  it('announces a loading failure with a retry', async () => {
     vi.mocked(adminApi.getOrganizationSummary).mockRejectedValue(
       new Error('network'),
     );
 
     renderCards();
 
-    expect(await screen.findByRole('status')).toHaveAttribute(
-      'aria-live',
-      'polite',
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /không thể tải trạng thái tổ chức/i,
     );
-    expect(
-      await screen.findByText(/không thể tải trạng thái tổ chức/i),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
   });
 });

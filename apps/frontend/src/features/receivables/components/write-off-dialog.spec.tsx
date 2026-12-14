@@ -61,4 +61,21 @@ describe('WriteOffDialog', () => {
       'a1b2c3d4-e5f6-47a8-9abc-1234567890ab',
     );
   });
+
+  it('offers a plain way out that writes nothing off', async () => {
+    apiRequest.mockClear();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <WriteOffDialog receivableId="r1" />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByText('Xóa nợ'));
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
 });

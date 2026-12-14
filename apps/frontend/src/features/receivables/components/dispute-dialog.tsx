@@ -90,7 +90,7 @@ export function DisputeDialog({
           </p>
         )}
         {isDisputed ? (
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={() => setOpen(false)}>
               Hủy
             </Button>
@@ -114,7 +114,7 @@ export function DisputeDialog({
                 onChange={(event) => setReason(event.target.value)}
               />
             </Label>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button variant="outline" onClick={() => setOpen(false)}>
                 Hủy
               </Button>

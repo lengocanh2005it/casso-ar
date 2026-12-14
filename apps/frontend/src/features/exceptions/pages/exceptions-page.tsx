@@ -1,3 +1,4 @@
+import { Permission } from '@casso-ar/shared-types';
 import { CheckCheck, FileSearch, Search, SearchX } from 'lucide-react';
 import { useId, useState } from 'react';
 import { EmptyState } from '@/components/layout/empty-state';
@@ -30,7 +31,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useAuth } from '@/contexts/auth-context';
 import { formatDateTime, formatVND } from '@/lib/format';
+import { hasPermission } from '@/lib/rbac';
 import { useBulkSelection } from '@/lib/use-bulk-selection';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
@@ -58,6 +61,13 @@ function AiRecommendationBadge({
 
 export function ExceptionsPage() {
   const selectionId = useId();
+  const { user } = useAuth();
+  // Selection and review both end in an allocation: without the permission
+  // they are controls that do nothing.
+  const canAllocate = hasPermission(
+    user?.role ?? null,
+    Permission.PAYMENT_ALLOCATE,
+  );
   const { searchParams, setParam, setPage } = useUrlQueryParams();
   const page = Number(searchParams.get('page') ?? '1');
   const search = searchParams.get('search') ?? '';
@@ -96,7 +106,11 @@ export function ExceptionsPage() {
       <SectionCard
         icon={FileSearch}
         title="Giao dịch cần rà soát"
-        description="Tìm kiếm, chọn và xử lý các giao dịch chưa khớp."
+        description={
+          canAllocate
+            ? 'Tìm kiếm, chọn và xử lý các giao dịch chưa khớp.'
+            : 'Tìm kiếm và theo dõi các giao dịch chưa khớp.'
+        }
       >
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="relative w-full sm:max-w-md">
@@ -109,7 +123,7 @@ export function ExceptionsPage() {
               type="search"
               autoComplete="off"
               aria-label="Tìm kiếm giao dịch"
-              placeholder="Tìm tên, số tài khoản, nội dung…"
+              placeholder="Tên, tài khoản, nội dung…"
               value={search}
               onChange={(event) =>
                 setParam('search', event.target.value, {
@@ -130,7 +144,7 @@ export function ExceptionsPage() {
           >
             <SelectTrigger
               aria-label="Lọc theo trạng thái"
-              className="w-full sm:w-52"
+              className="w-full sm:w-44 sm:shrink-0 lg:w-52"
             >
               <SelectValue placeholder="Tất cả trạng thái" />
             </SelectTrigger>
@@ -154,6 +168,7 @@ export function ExceptionsPage() {
         {data && data.items.length === 0 && !showsEmptyPlaceholder && (
           <div role="status" aria-live="polite">
             <EmptyState
+              density="compact"
               icon={debouncedSearch ? SearchX : CheckCheck}
               title={
                 debouncedSearch
@@ -183,19 +198,21 @@ export function ExceptionsPage() {
                   columns until xl; both are also available in the review dialog. */}
               <TableHeader className="max-lg:hidden">
                 <TableRow>
-                  <TableHead className="w-10">
-                    <label
-                      htmlFor={`${selectionId}-all`}
-                      className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
-                    >
-                      <Checkbox
-                        id={`${selectionId}-all`}
-                        aria-label="Chọn tất cả"
-                        checked={bulkSelection.allSelected}
-                        onCheckedChange={bulkSelection.toggleAll}
-                      />
-                    </label>
-                  </TableHead>
+                  {canAllocate && (
+                    <TableHead className="w-10">
+                      <label
+                        htmlFor={`${selectionId}-all`}
+                        className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+                      >
+                        <Checkbox
+                          id={`${selectionId}-all`}
+                          aria-label="Chọn tất cả"
+                          checked={bulkSelection.allSelected}
+                          onCheckedChange={bulkSelection.toggleAll}
+                        />
+                      </label>
+                    </TableHead>
+                  )}
                   <TableHead className="w-[10rem] whitespace-nowrap">
                     Ngày giờ
                   </TableHead>
@@ -216,9 +233,11 @@ export function ExceptionsPage() {
                       only makes sense once the row is a table again, so it
                       stays hidden on the phone card layout where the action
                       sits next to the amount instead. */}
-                  <TableHead className="w-[6.5rem] text-right whitespace-nowrap max-lg:hidden">
-                    Hành động
-                  </TableHead>
+                  {canAllocate && (
+                    <TableHead className="w-[6.5rem] text-right whitespace-nowrap max-lg:hidden">
+                      Hành động
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -226,42 +245,50 @@ export function ExceptionsPage() {
                   // Below lg: [☐] payer ........ amount / content / date · score · Xử lý
                   <TableRow
                     key={row.transaction.id}
-                    className="motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:ring-1 max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-0.5 max-lg:px-2 max-lg:py-1"
+                    className={cn(
+                      'motion-safe:animate-fade-up motion-reduce:animate-none max-lg:my-1 max-lg:rounded-lg max-lg:bg-background max-lg:shadow-card max-lg:border-0 max-lg:ring-1 max-lg:ring-inset max-lg:ring-border max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-0 max-lg:pl-2 max-lg:pr-3 max-lg:py-[5px] max-sm:py-2 max-sm:@container/payment',
+                      !canAllocate && 'max-lg:pr-3 max-lg:pl-0',
+                    )}
                   >
-                    <TableCell
-                      className="max-lg:col-start-1 max-lg:row-span-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0"
-                      onClick={(event) => event.stopPropagation()}
-                      onKeyDown={(event) => event.stopPropagation()}
-                    >
-                      <label
-                        htmlFor={`${selectionId}-${row.transaction.id}`}
-                        className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+                    {canAllocate && (
+                      <TableCell
+                        className="max-lg:col-start-1 max-lg:row-span-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0 max-sm:row-span-4"
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
                       >
-                        <Checkbox
-                          id={`${selectionId}-${row.transaction.id}`}
-                          aria-label={`Chọn giao dịch ${row.transaction.providerTransactionId}`}
-                          checked={bulkSelection.isSelected(row.transaction.id)}
-                          onCheckedChange={() =>
-                            bulkSelection.toggle(row.transaction.id)
-                          }
-                        />
-                      </label>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap tabular-nums max-lg:col-start-2 max-lg:row-start-3 max-lg:p-0 max-lg:text-xs max-lg:text-muted-foreground max-lg:whitespace-normal">
+                        <label
+                          htmlFor={`${selectionId}-${row.transaction.id}`}
+                          className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center max-md:min-h-11 max-md:min-w-11"
+                        >
+                          <Checkbox
+                            id={`${selectionId}-${row.transaction.id}`}
+                            aria-label={`Chọn giao dịch ${row.transaction.providerTransactionId}`}
+                            checked={bulkSelection.isSelected(
+                              row.transaction.id,
+                            )}
+                            onCheckedChange={() =>
+                              bulkSelection.toggle(row.transaction.id)
+                            }
+                          />
+                        </label>
+                      </TableCell>
+                    )}
+                    <TableCell className="whitespace-nowrap tabular-nums max-lg:col-start-2 max-lg:row-start-3 max-lg:p-0 max-lg:text-xs max-lg:text-muted-foreground max-lg:whitespace-normal max-sm:row-start-4">
                       {formatDateTime(row.transaction.transactionDateTime)}
                     </TableCell>
-                    <TableCell className="min-w-0 max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <div className="hidden lg:block">
+                    <TableCell className="min-w-0 max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0 max-sm:col-end-4 lg:py-0.5">
+                      <div className="flex min-w-0 items-start gap-2 2xl:min-w-72">
+                        <div className="hidden 2xl:block">
                           <InitialsAvatar
                             name={row.transaction.counterpartyName ?? '—'}
                             size="sm"
                           />
                         </div>
-                        <div className="min-w-0 space-y-1">
+                        <div className="min-w-0">
                           <p className="min-w-0 font-medium">
                             <TruncatedName
                               name={row.transaction.counterpartyName ?? '—'}
+                              className="lg:line-clamp-2 lg:whitespace-normal"
                             />
                           </p>
                           {row.payer?.accountNumberMasked && (
@@ -287,10 +314,10 @@ export function ExceptionsPage() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="min-w-0 lg:max-xl:hidden max-lg:col-span-2 max-lg:row-start-2 max-lg:col-start-2 max-lg:p-0 max-lg:text-sm">
+                    <TableCell className="min-w-0 lg:max-xl:hidden max-lg:col-span-2 max-lg:row-start-2 max-lg:col-start-2 max-lg:p-0 max-lg:text-sm max-sm:row-start-3">
                       {row.transaction.transferContent?.trim() ? (
                         <TruncatedText
-                          className="line-clamp-2"
+                          className="line-clamp-2 wrap-anywhere"
                           value={row.transaction.transferContent}
                         >
                           {row.transaction.transferContent}
@@ -301,11 +328,11 @@ export function ExceptionsPage() {
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-lg:col-start-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0">
+                    <TableCell className="text-right font-semibold whitespace-nowrap tabular-nums max-lg:col-start-3 max-lg:row-start-1 max-lg:self-start max-lg:p-0 max-sm:col-start-2 max-sm:row-start-2 max-sm:text-left @max-[15rem]/payment:col-end-4">
                       {formatVND(row.transaction.amount)}
                     </TableCell>
-                    <TableCell className="lg:max-xl:hidden max-lg:col-start-2 max-lg:row-start-3 max-lg:justify-self-end max-lg:p-0">
-                      <div className="flex flex-col items-start gap-1 max-lg:flex-row max-lg:items-center">
+                    <TableCell className="lg:max-xl:hidden max-lg:col-start-3 max-lg:row-start-1 max-lg:self-start max-lg:justify-self-end max-lg:p-0 max-lg:pt-6 max-sm:row-start-2 max-sm:pt-0 @max-[15rem]/payment:col-start-2 @max-[15rem]/payment:row-start-5 @max-[15rem]/payment:justify-self-start">
+                      <div className="flex flex-col items-start gap-1 max-lg:items-end">
                         {row.topCandidate ? (
                           <Badge variant="outline">
                             {row.topCandidate.totalScore}/100
@@ -322,22 +349,24 @@ export function ExceptionsPage() {
                         />
                       </div>
                     </TableCell>
-                    <TableCell className="text-right max-lg:col-start-3 max-lg:row-start-3 max-lg:p-0">
-                      <Button
-                        variant="link"
-                        size="sm"
-                        // The card layout gives the row no vertical padding
-                        // of its own, so the button's own padding IS the hit
-                        // area. Stripping it (`max-lg:h-auto max-lg:px-0`)
-                        // measured at 29x16px on a 390px screen — below even
-                        // the 24px floor. The link tone stays; the target is
-                        // padded back out.
-                        className="max-lg:min-h-9 max-lg:px-2"
-                        onClick={() => setSelected(row)}
-                      >
-                        Xử lý
-                      </Button>
-                    </TableCell>
+                    {canAllocate && (
+                      <TableCell className="text-right max-lg:col-start-3 max-lg:row-start-3 max-lg:p-0 max-sm:row-start-4">
+                        <Button
+                          variant="link"
+                          size="sm"
+                          // The card layout gives the row no vertical padding
+                          // of its own, so the button's own padding IS the hit
+                          // area. Stripping it (`max-lg:h-auto max-lg:px-0`)
+                          // measured at 29x16px on a 390px screen — below even
+                          // the 24px floor. The link tone stays; the target is
+                          // padded back out.
+                          className="max-lg:min-h-9 max-lg:px-2"
+                          onClick={() => setSelected(row)}
+                        >
+                          Xử lý
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

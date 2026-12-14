@@ -20,7 +20,11 @@ vi.mock('@/features/exceptions/api/use-review-count', () => ({
   useReviewCount: () => ({ data: 0 }),
 }));
 
-function renderAppLayoutFor(role: string, bankingLinked: boolean) {
+function renderAppLayoutFor(
+  role: string,
+  bankingLinked: boolean,
+  path = '/dashboard',
+) {
   useAuth.mockReturnValue({
     user: {
       name: 'Member',
@@ -38,11 +42,12 @@ function renderAppLayoutFor(role: string, bankingLinked: boolean) {
 
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={['/dashboard']}>
+      <MemoryRouter initialEntries={[path]}>
         <QueryClientProvider client={queryClient}>
           <Routes>
             <Route element={<AppLayout />}>
               <Route path="dashboard" element={<div>Dashboard</div>} />
+              <Route path="bank-connections" element={<div>Banks</div>} />
             </Route>
           </Routes>
         </QueryClientProvider>
@@ -55,6 +60,15 @@ describe('AppLayout', () => {
   beforeEach(() => {
     apiRequest.mockReset();
     useAuth.mockReset();
+  });
+
+  it('drops the bank warning on the page that already fixes it', () => {
+    renderAppLayoutFor('OWNER', false, '/bank-connections');
+
+    expect(screen.getByText('Banks')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/chưa có kết nối ngân hàng đang hoạt động/),
+    ).not.toBeInTheDocument();
   });
 
   it('renders AlertBell in the mobile header for an OWNER', async () => {

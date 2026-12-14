@@ -18,6 +18,22 @@ describe('ReceivableBalanceHistoryKpis', () => {
     );
     expect(screen.getByText('9.007.199.254.740.993 ₫')).toBeInTheDocument();
   });
+  it('groups large counts the way every other number is written', () => {
+    render(
+      <ReceivableBalanceHistoryKpis
+        isLoading={false}
+        summary={{
+          totalTransitions: 12345,
+          affectedReceivables: 6789,
+          latestRemainingAmount: '0',
+          dailySeries: [],
+          sourceDistribution: [],
+        }}
+      />,
+    );
+    expect(screen.getByText('12.345')).toBeInTheDocument();
+    expect(screen.getByText('6.789')).toBeInTheDocument();
+  });
   it('uses the same metric card as the dashboard and reports', async () => {
     render(
       <ReceivableBalanceHistoryKpis
