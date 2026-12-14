@@ -107,11 +107,6 @@ describe('PlanPaymentHistory', () => {
     expect(
       screen.getByRole('columnheader', { name: 'Mã đơn PayOS' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Nếu bảng rộng hơn màn hình, vuốt ngang để xem các cột còn lại',
-      ),
-    ).toBeInTheDocument();
     expect(screen.getByText('Chuyên nghiệp')).toBeInTheDocument();
     expect(screen.getByText('Nâng cấp gói')).toBeInTheDocument();
     expect(screen.getByText('Đã xác nhận')).toBeInTheDocument();

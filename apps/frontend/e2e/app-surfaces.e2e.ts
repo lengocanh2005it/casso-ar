@@ -768,6 +768,7 @@ test.describe('reports viewport layout', () => {
     );
     await assertTextInsideContainer(
       page
+        .locator('tfoot')
         .getByRole('row', { name: /Tổng/u })
         .getByText(/123\.456\.789\.012\.345\.678\.901\.234\.567\.890/u),
       'td',

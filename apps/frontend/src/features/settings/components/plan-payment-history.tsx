@@ -2,7 +2,7 @@ import {
   PlanPaymentHistorySourceType,
   PlanPaymentReceiptOutcome,
 } from '@casso-ar/shared-types';
-import { ArrowLeftRight, History, RefreshCw } from 'lucide-react';
+import { History, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { SectionCard } from '@/components/layout/section-card';
 import { CardPagination } from '@/components/shared/card-pagination';
@@ -209,59 +209,78 @@ export function PlanPaymentHistory({
 
       {!historyQuery.isLoading && !historyQuery.isError && items.length > 0 && (
         <>
-          <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground xl:hidden">
-            <ArrowLeftRight aria-hidden="true" className="size-3.5 shrink-0" />
-            Nếu bảng rộng hơn màn hình, vuốt ngang để xem các cột còn lại
-          </p>
-          <Table className="[&_td]:px-1 [&_th]:px-1 [&_tr>:first-child]:pl-3 [&_tr>:last-child]:pr-3 xl:[&_td]:px-2 xl:[&_th]:px-2">
-            <TableCaption className="sr-only">
-              Lịch sử thanh toán gói của tổ chức
-            </TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Thời gian xác nhận</TableHead>
-                <TableHead>Gói</TableHead>
-                <TableHead className="text-right">Số tiền</TableHead>
-                <TableHead>Loại</TableHead>
-                <TableHead>Kết quả xác nhận ban đầu</TableHead>
-                <TableHead>Mã đơn PayOS</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <TableRow
-                  key={`${item.orderCode}-${item.confirmedAt}-${item.paymentKind}-${item.initialOutcome}-${item.receivedAmount ?? 'unknown'}-${item.planId}`}
-                >
-                  <TableCell className="whitespace-nowrap">
-                    {formatDateTime(item.confirmedAt)}
-                  </TableCell>
-                  <TableCell>{PLAN_LABELS[item.planId]}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {item.receivedAmount === null
-                      ? 'Không có dữ liệu'
-                      : formatVND(item.receivedAmount)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {PAYMENT_KIND_LABELS[item.paymentKind]}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge
-                      tone={
-                        item.initialOutcome ===
-                        PlanPaymentReceiptOutcome.REVIEW_REQUIRED
-                          ? 'warning'
-                          : 'success'
-                      }
-                      label={PAYMENT_OUTCOME_LABELS[item.initialOutcome]}
-                    />
-                  </TableCell>
-                  <TableCell className="font-mono tabular-nums">
-                    {item.orderCode}
-                  </TableCell>
+          <div className="@container">
+            <Table className="[&_td]:px-1 [&_th]:px-1 [&_tr>:first-child]:pl-3 [&_tr>:last-child]:pr-3 @max-3xl:block @max-3xl:[&_tr>td]:px-3! xl:[&_td]:px-2 xl:[&_th]:px-2">
+              <TableCaption className="sr-only">
+                Lịch sử thanh toán gói của tổ chức
+              </TableCaption>
+              <TableHeader className="@max-3xl:hidden">
+                <TableRow>
+                  <TableHead>Thời gian xác nhận</TableHead>
+                  <TableHead>Gói</TableHead>
+                  <TableHead className="text-right">Số tiền</TableHead>
+                  <TableHead>Loại</TableHead>
+                  <TableHead>Kết quả xác nhận ban đầu</TableHead>
+                  <TableHead>Mã đơn PayOS</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody className="@max-3xl:block">
+                {items.map((item) => (
+                  <TableRow
+                    key={`${item.orderCode}-${item.confirmedAt}-${item.paymentKind}-${item.initialOutcome}-${item.receivedAmount ?? 'unknown'}-${item.planId}`}
+                    className="@max-3xl:grid @max-3xl:grid-cols-2 @max-3xl:gap-x-3 @max-3xl:gap-y-2 @max-3xl:py-3"
+                  >
+                    <TableCell className="whitespace-nowrap">
+                      <span className="block text-xs text-muted-foreground @3xl:hidden">
+                        Thời gian xác nhận
+                      </span>
+                      {formatDateTime(item.confirmedAt)}
+                    </TableCell>
+                    <TableCell>
+                      <span className="block text-xs text-muted-foreground @3xl:hidden">
+                        Gói
+                      </span>
+                      {PLAN_LABELS[item.planId]}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums @max-3xl:text-left">
+                      <span className="block text-xs text-muted-foreground @3xl:hidden">
+                        Số tiền
+                      </span>
+                      {item.receivedAmount === null
+                        ? 'Không có dữ liệu'
+                        : formatVND(item.receivedAmount)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap @max-3xl:whitespace-normal">
+                      <span className="block text-xs text-muted-foreground @3xl:hidden">
+                        Loại
+                      </span>
+                      <span>{PAYMENT_KIND_LABELS[item.paymentKind]}</span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="block text-xs text-muted-foreground @3xl:hidden">
+                        Kết quả xác nhận ban đầu
+                      </span>
+                      <StatusBadge
+                        tone={
+                          item.initialOutcome ===
+                          PlanPaymentReceiptOutcome.REVIEW_REQUIRED
+                            ? 'warning'
+                            : 'success'
+                        }
+                        label={PAYMENT_OUTCOME_LABELS[item.initialOutcome]}
+                      />
+                    </TableCell>
+                    <TableCell className="font-mono tabular-nums @max-3xl:break-all">
+                      <span className="block text-xs text-muted-foreground @3xl:hidden">
+                        Mã đơn PayOS
+                      </span>
+                      {item.orderCode}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
           <CardPagination
             page={page}
             totalPages={totalPages}

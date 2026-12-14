@@ -754,16 +754,17 @@ test('table header and footer bands pad their text', async ({
   await openApp(target, '/reports', 'main tfoot', {});
   await expectInset(target.locator('main tfoot'), 8, 'the aging total band');
 
+  // Payment history turns into cards in a narrow box, so its rows are checked.
   await openApp(
     target,
     '/settings?tab=billing',
-    'main thead th',
+    'main tbody tr',
     settingsExtras,
   );
   await expectInset(
-    target.locator('main thead'),
+    target.locator('main tbody tr'),
     8,
-    'the payment history header band',
+    'a payment history row',
   );
 });
 
@@ -1282,7 +1283,7 @@ test('phone header actions fill their rows', async ({ page: target }, info) => {
 test('plan cards sit two to a row on a tablet', async ({
   page: target,
 }, info) => {
-  await openApp(target, '/settings?tab=billing', 'main thead th', {
+  await openApp(target, '/settings?tab=billing', 'main tbody tr', {
     ...settingsExtras,
     'v1/plans': { body: plans },
   });
@@ -1313,7 +1314,7 @@ test('plan cards sit two to a row on a tablet', async ({
     (width) => expectInset(cards, 12, `a plan card at ${width}px`),
   );
   await expectOneLine(
-    target.getByRole('cell', { name: 'Gia hạn gói' }),
+    target.getByText('Gia hạn gói', { exact: true }),
     target.viewportSize()?.width ?? 0,
   );
 });
@@ -1540,3 +1541,55 @@ test('the debt split keeps its amounts off the box edge', async ({
     },
   );
 });
+
+for (const [name, path, ready, routes] of [
+  [
+    'customer aging',
+    '/reports',
+    'Tổng còn lại',
+    {
+      'v1/reports/aging/customers': {
+        body: page(
+          list((id) => ({
+            customerId: `customer-${id}`,
+            customerName: COMPANY,
+            taxCode: '0312345678-001',
+            buckets: [
+              'NOT_DUE',
+              'OVERDUE_1_7',
+              'OVERDUE_8_30',
+              'OVERDUE_31_60',
+              'OVERDUE_60_PLUS',
+            ].map((bucket) => ({ bucket, totalRemaining: String(AMOUNT) })),
+            totalRemaining: String(AMOUNT),
+          })),
+        ),
+      },
+    },
+  ],
+  [
+    'plan payment history',
+    '/settings?tab=billing',
+    'Mã đơn PayOS',
+    settingsExtras,
+  ],
+  ['audit log', '/settings?tab=audit-log', 'Người thực hiện', auditExtras],
+] as const) {
+  test(`${name} shows every column without a sideways scroll`, async ({
+    page: target,
+  }, info) => {
+    await openApp(target, path, 'main h1', routes);
+    const table = target.locator(TABLES).filter({ hasText: ready });
+    await atEachWidth(
+      target,
+      info.project.name,
+      [768, 900, 1024, 1279, 1280],
+      (width) => expectNoSidewaysScroll(table, width),
+    );
+    if (name === 'customer aging' && info.project.name.startsWith('phone')) {
+      const box = await table.locator('tbody tr').first().boundingBox();
+      const named = await table.getByText(COMPANY).first().boundingBox();
+      expect(named?.width ?? 0).toBeGreaterThan((box?.width ?? 0) * 0.6);
+    }
+  });
+}
