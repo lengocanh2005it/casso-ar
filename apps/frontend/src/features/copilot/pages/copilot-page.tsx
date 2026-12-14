@@ -516,8 +516,8 @@ export function CopilotPage() {
               )}
             </div>
 
-            {/* The welcome card carries its own border and padding, so the
-                scroll container skips its own padding to leave room for it. */}
+            {/* The welcome state carries its own padding, so the scroll
+                container skips its own to leave room for it. */}
             <div
               ref={scrollRef}
               data-testid="copilot-scroll"

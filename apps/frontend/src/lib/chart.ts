@@ -21,7 +21,9 @@ export const CHART_TOOLTIP_STYLE = {
 
 // A black shadow vanishes on the dark canvas, so a sticky column loses its
 // edge. Layer a token-coloured shadow that reads in both themes.
-export const STICKY_EDGE = 'shadow-[-8px_0_8px_-8px_var(--foreground)]';
+// Kept faint: it is painted even when nothing is scrolled under the column.
+export const STICKY_EDGE =
+  'shadow-[-8px_0_8px_-8px_color-mix(in_srgb,var(--foreground)_15%,transparent)]';
 
 // A series of zeros/nulls has nothing to plot: callers show an empty state
 // instead of bare axes with a meaningless 0–4 scale.

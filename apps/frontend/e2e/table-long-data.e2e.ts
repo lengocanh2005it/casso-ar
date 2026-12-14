@@ -1614,3 +1614,97 @@ test('customer aging stays a comparable table on a laptop', async ({
     },
   );
 });
+
+// Three rows of an ordinary company name: nothing here is long enough to need
+// an ellipsis, so one showing up means a column is hoarding the width.
+const ORDINARY = 'Công ty TNHH Thương mại An Phát';
+const isWhole = (name: Locator) =>
+  name.evaluate(
+    (el) =>
+      el.scrollWidth <= el.clientWidth &&
+      el.scrollHeight <= el.clientHeight + 1,
+  );
+
+test('a shortened organization ID stays on one line', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'the ID column starts at xl');
+  await openAdmin(target, '/admin/organizations', `${TABLES} tbody tr`);
+  const ids = target.getByRole('button', { name: /^Sao chép mã/ });
+  await atEachWidth(target, info.project.name, [1280, 1440], async (width) => {
+    const box = await ids.first().boundingBox();
+    expect(box?.height, `at ${width}px`).toBeLessThanOrEqual(30);
+  });
+});
+
+test('a receivable shows an ordinary customer name whole', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'table columns only');
+  await openApp(target, '/receivables', `${TABLES} tbody tr`, {
+    'v1/receivables': {
+      body: page(list((id) => ({ ...receivable(id), customerName: ORDINARY }))),
+    },
+  });
+  await atEachWidth(target, info.project.name, [1280, 1440], async (width) => {
+    await expectNoSidewaysScroll(target.locator(TABLES), width);
+    await expect
+      .poll(() => isWhole(target.getByText(ORDINARY).first()), {
+        message: `at ${width}px`,
+      })
+      .toBe(true);
+  });
+});
+
+test('an unmatched payment shows an ordinary payer name whole', async ({
+  page: target,
+}, info) => {
+  test.skip(info.project.name !== 'desktop', 'table columns only');
+  await openApp(target, '/exceptions', `${TABLES} tbody tr`, {
+    'v1/bank-transactions/unmatched': {
+      body: page(
+        list((id) => ({
+          transaction: {
+            id: `txn-${id}`,
+            amount: AMOUNT,
+            transactionDateTime: DATE,
+            counterpartyName: ORDINARY,
+            content: `${SUBJECT} ${INVOICE}`,
+          },
+          payer: { accountNumberMasked: '********1234', linkedCustomers: [] },
+          suggestions: [],
+        })),
+      ),
+    },
+  });
+  await atEachWidth(
+    target,
+    info.project.name,
+    [1024, 1280, 1440],
+    async (width) => {
+      await expectNoSidewaysScroll(target.locator(TABLES), width);
+      await expect
+        .poll(() => isWhole(target.getByText(ORDINARY).first()), {
+          message: `at ${width}px`,
+        })
+        .toBe(true);
+    },
+  );
+});
+
+test('a single day of history does not fill the chart with one slab', async ({
+  page: target,
+}) => {
+  await openApp(
+    target,
+    '/receivable-balance-history',
+    '.recharts-bar-rectangle',
+  );
+  await expect
+    .poll(
+      async () =>
+        (await target.locator('.recharts-bar-rectangle').first().boundingBox())
+          ?.width,
+    )
+    .toBeLessThanOrEqual(64);
+});

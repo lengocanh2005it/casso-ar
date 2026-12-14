@@ -39,4 +39,14 @@ describe('CopilotWelcomeState', () => {
     );
     expect(container.firstChild).not.toHaveClass('max-h-full');
   });
+
+  // The workspace already draws one card; a second border inside it reads as
+  // an empty box floating between two blank margins on a wide screen.
+  it('sits on the workspace without a box of its own', () => {
+    const { container } = render(
+      <CopilotWelcomeState onSuggestionClick={vi.fn()} />,
+    );
+
+    expect(container.firstChild).not.toHaveClass('border');
+  });
 });

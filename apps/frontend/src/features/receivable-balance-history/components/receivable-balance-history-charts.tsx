@@ -132,6 +132,8 @@ export function ReceivableBalanceHistoryCharts({
                       dataKey="transitions"
                       fill="var(--primary)"
                       radius={4}
+                      // A one-day range would otherwise draw a single slab.
+                      maxBarSize={56}
                     />
                   </BarChart>
                 </ResponsiveContainer>

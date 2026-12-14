@@ -171,7 +171,7 @@ export function ReceivableTable({
                   />
                   <TruncatedName
                     name={customerName}
-                    className="block max-xl:font-medium"
+                    className="block max-xl:font-medium xl:line-clamp-2 xl:min-w-40 xl:whitespace-normal"
                   />
                 </div>
               </TableCell>

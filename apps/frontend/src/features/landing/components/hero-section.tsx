@@ -44,7 +44,7 @@ export function HeroSection() {
     <section className="relative isolate flex min-h-svh items-center overflow-hidden pt-20 pb-8 sm:pt-28 sm:pb-12">
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 top-12 -z-10 mx-auto h-80 max-w-5xl rounded-full bg-primary/10 blur-3xl"
+        className="absolute inset-x-0 top-0 -z-10 h-[36rem] bg-[radial-gradient(50%_60%_at_50%_35%,color-mix(in_srgb,var(--primary)_10%,transparent),transparent)]"
       />
       {/* `grid-cols-1` uses a `minmax(auto, 1fr)` track that refuses to shrink
           below its content, so the rotating headline (which cannot break at

@@ -288,6 +288,7 @@ export function ExceptionsPage() {
                           <p className="min-w-0 font-medium">
                             <TruncatedName
                               name={row.transaction.counterpartyName ?? '—'}
+                              className="lg:line-clamp-2 lg:min-w-40 lg:whitespace-normal"
                             />
                           </p>
                           {row.payer?.accountNumberMasked && (
