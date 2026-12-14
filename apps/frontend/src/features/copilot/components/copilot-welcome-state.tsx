@@ -110,14 +110,14 @@ export function CopilotWelcomeState({
         <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
           Bạn muốn xử lý công nợ nào?
         </h2>
-        <p className="mt-1.5 max-w-lg text-sm leading-6 text-muted-foreground max-sm:max-w-sm [@media(max-height:820px)]:hidden">
+        <p className="mt-1.5 max-w-lg text-sm leading-6 text-muted-foreground max-sm:max-w-sm [@media(max-height:700px)]:hidden">
           Tra cứu khoản cần ưu tiên, xem tình trạng khách hàng hoặc soạn nháp
           nhắc thanh toán.
         </p>
       </div>
 
       <div className="w-full">
-        <p className="mb-3 text-center text-xs font-medium text-muted-foreground [@media(max-height:430px)]:sr-only">
+        <p className="mb-3 text-center text-xs font-medium text-muted-foreground [@media(max-height:600px)]:sr-only">
           Việc cần xử lý
         </p>
         <div className="grid w-full gap-3 @3xl:grid-cols-3 @sm:max-3xl:grid-cols-2 @sm:max-3xl:[&>*]:col-span-1 @sm:max-3xl:[&>*:last-child:nth-child(odd)]:col-span-2">

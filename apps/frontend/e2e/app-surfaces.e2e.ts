@@ -1280,7 +1280,7 @@ test.describe('Copilot viewport layout', () => {
     const heading = await page
       .getByRole('heading', { name: 'Bạn muốn xử lý công nợ nào?' })
       .boundingBox();
-    const suggestions = await page.getByText('Gợi ý câu hỏi').boundingBox();
+    const suggestions = await page.getByText('Việc cần xử lý').boundingBox();
     // The description sits between them; anything more is dead space.
     expect(
       (suggestions?.y ?? 0) - ((heading?.y ?? 0) + (heading?.height ?? 0)),
@@ -1564,9 +1564,8 @@ test.describe('Copilot viewport layout', () => {
   }) => {
     await openCopilot(page, 0, 'light');
     await page.setViewportSize({ width: 844, height: 390 });
-    const suggestion = page.getByRole('button', {
-      name: /công nợ cao nhất/,
-    });
+    // The cards carry live data now, so only the first one is predictable.
+    const suggestion = page.locator('button.min-h-20').first();
     await expect
       .poll(async () => {
         const card = await suggestion.boundingBox();
