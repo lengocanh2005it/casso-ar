@@ -23,8 +23,9 @@ describe('buildSeedEmailTemplatePlans', () => {
   });
 
   it('keeps the allowed variable list in sync', () => {
-    // 7 receivables fields plus the organization's bank account.
-    expect(ALLOWED_EMAIL_TEMPLATE_VARIABLES).toHaveLength(8);
+    // 7 receivables fields plus the organization's bank account and holder.
+    expect(ALLOWED_EMAIL_TEMPLATE_VARIABLES).toHaveLength(9);
     expect(ALLOWED_EMAIL_TEMPLATE_VARIABLES).toContain('bankAccount');
+    expect(ALLOWED_EMAIL_TEMPLATE_VARIABLES).toContain('bankAccountHolder');
   });
 });

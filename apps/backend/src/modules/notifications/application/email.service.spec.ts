@@ -98,6 +98,7 @@ describe('EmailService', () => {
         findPrimaryActiveByOrganization: jest.fn().mockResolvedValue({
           accountNumber: '007100001234567',
           bankName: 'Vietcombank',
+          accountHolderName: 'CONG TY AN TAM',
         }),
       },
       queue,
@@ -141,6 +142,9 @@ describe('EmailService', () => {
       template,
       expect.objectContaining({
         bankAccount: 'Vietcombank · 007100001234567',
+        // The holder on the bank account wins over the organization's
+        // display name: the payer verifies the beneficiary before sending.
+        bankAccountHolder: 'CONG TY AN TAM',
       }),
     );
 

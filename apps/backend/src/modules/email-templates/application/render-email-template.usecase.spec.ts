@@ -37,6 +37,7 @@ describe('RenderEmailTemplateUseCase', () => {
       daysOverdue: 5,
       organizationName: 'Casso AR',
       bankAccount: 'Vietcombank · 0071 0000 1234 567',
+      bankAccountHolder: 'CONG TY AN TAM',
     });
 
     expect(result.subject).toBe('Invoice INV-001 — Casso AR');
@@ -60,6 +61,7 @@ describe('RenderEmailTemplateUseCase', () => {
       daysOverdue: 0,
       organizationName: 'Casso',
       bankAccount: 'Vietcombank · 0071 0000 1234 567',
+      bankAccountHolder: 'CONG TY AN TAM',
     });
 
     expect(result.bodyHtml).toBe('<p>Còn lại 20.000.000 ₫ / 50.000.000 ₫</p>');
@@ -68,7 +70,7 @@ describe('RenderEmailTemplateUseCase', () => {
   it('renders the bank account so the payer knows where to transfer', () => {
     const template = buildTemplate(
       'Hóa đơn {{invoiceNumber}}',
-      '<p>Chuyển khoản: {{bankAccount}}</p>',
+      '<p>Chuyển khoản: {{bankAccount}} — {{bankAccountHolder}}</p>',
     );
 
     const result = useCase.render(template, {
@@ -80,10 +82,11 @@ describe('RenderEmailTemplateUseCase', () => {
       daysOverdue: 0,
       organizationName: 'Casso',
       bankAccount: 'Vietcombank · 0071 0000 1234 567',
+      bankAccountHolder: 'CONG TY AN TAM',
     });
 
     expect(result.bodyHtml).toBe(
-      '<p>Chuyển khoản: Vietcombank · 0071 0000 1234 567</p>',
+      '<p>Chuyển khoản: Vietcombank · 0071 0000 1234 567 — CONG TY AN TAM</p>',
     );
   });
 
@@ -102,6 +105,7 @@ describe('RenderEmailTemplateUseCase', () => {
       daysOverdue: 5,
       organizationName: 'Casso AR',
       bankAccount: 'Vietcombank · 0071 0000 1234 567',
+      bankAccountHolder: 'CONG TY AN TAM',
     });
 
     expect(result.subject).toBe('Hello &lt;script&gt;alert(1)&lt;/script&gt;');

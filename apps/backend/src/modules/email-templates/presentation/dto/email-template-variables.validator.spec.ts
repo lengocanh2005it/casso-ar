@@ -12,7 +12,9 @@ describe('hasDisallowedHandlebarsVariable', () => {
 
   it('allows the bank account variable so reminders can name where to pay', () => {
     expect(
-      hasDisallowedHandlebarsVariable('Chuyển khoản tới {{bankAccount}}'),
+      hasDisallowedHandlebarsVariable(
+        'Chuyển khoản tới {{bankAccount}} ({{bankAccountHolder}})',
+      ),
     ).toBe(false);
   });
 

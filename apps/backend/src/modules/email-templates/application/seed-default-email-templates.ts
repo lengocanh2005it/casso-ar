@@ -90,7 +90,7 @@ export function paymentBlock(): string {
     `<p style="margin:0 0 10px;color:${ACCENT};font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Chuyển khoản thanh toán</p>` +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' +
     detailRow('Ngân hàng', '{{bankAccount}}') +
-    detailRow('Chủ tài khoản', '{{organizationName}}') +
+    detailRow('Chủ tài khoản', '{{bankAccountHolder}}') +
     detailRow('Nội dung', '{{invoiceNumber}}') +
     '</table>' +
     `<p style="margin:12px 0 0;color:${MUTED};font-size:12px;line-height:1.6;">Vui lòng ghi đúng nội dung chuyển khoản để hệ thống đối soát tự động.</p>` +

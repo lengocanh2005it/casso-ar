@@ -15,6 +15,8 @@ export interface EmailTemplateRenderData {
   organizationName: string;
   /** Bank name and account number of the organization's primary active connection. */
   bankAccount: string;
+  /** The holder registered on that bank account, which the payer verifies. */
+  bankAccountHolder: string;
 }
 
 export interface RenderedEmail {

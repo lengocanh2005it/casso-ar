@@ -128,6 +128,9 @@ export class EmailService {
       bankAccount: bankConnection
         ? `${bankConnection.bankName} · ${bankConnection.accountNumber}`
         : '',
+      // The holder on the bank account, not the organization's display name:
+      // they can differ, and the payer verifies the beneficiary.
+      bankAccountHolder: bankConnection?.accountHolderName ?? '',
     });
 
     const attachments = await this.attachmentRepo.findAllByTemplateId(

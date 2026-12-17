@@ -35,7 +35,7 @@ describe('buildDefaultEmailTemplates', () => {
     expect(preDue.bodyHtml).toContain('align="right"');
   });
 
-  it('only uses the eight allowed Handlebars variables', () => {
+  it('only uses the nine allowed Handlebars variables', () => {
     const allowed = new Set([
       'customerName',
       'invoiceNumber',
@@ -45,6 +45,7 @@ describe('buildDefaultEmailTemplates', () => {
       'daysOverdue',
       'organizationName',
       'bankAccount',
+      'bankAccountHolder',
     ]);
 
     for (const template of templates) {
@@ -62,6 +63,8 @@ describe('buildDefaultEmailTemplates', () => {
       // to send the money and nothing to click.
       expect(template.bodyHtml).toContain('Chuyển khoản thanh toán');
       expect(template.bodyHtml).toContain('{{bankAccount}}');
+      // The beneficiary must be the account's holder, not the display name.
+      expect(template.bodyHtml).toContain('{{bankAccountHolder}}');
       expect(template.bodyHtml).toContain('data-testid="email-cta"');
       expect(template.bodyHtml).toContain('Thanh toán ngay');
       // The CTA ships in every client, including ones that strip buttons.

@@ -18,6 +18,7 @@ export const ALLOWED_EMAIL_TEMPLATE_VARIABLES = [
   'daysOverdue',
   'organizationName',
   'bankAccount',
+  'bankAccountHolder',
 ] as const;
 
 const HANDLEBARS_TOKEN_PATTERN = /\{\{\{?\s*([^{}]*?)\s*\}?\}\}/g;
