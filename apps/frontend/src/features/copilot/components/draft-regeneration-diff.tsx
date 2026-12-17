@@ -41,9 +41,9 @@ function renderParts(parts: DiffPart[], side: 'before' | 'after') {
           key={`${part.value}-${occurrence}`}
           className={
             part.removed
-              ? 'bg-red-500/10'
+              ? 'bg-destructive/10'
               : part.added
-                ? 'bg-emerald-500/10'
+                ? 'bg-success/10'
                 : undefined
           }
         >
