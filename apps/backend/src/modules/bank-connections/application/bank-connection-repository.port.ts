@@ -33,6 +33,13 @@ export interface IBankConnectionRepository {
   ): Promise<BankConnection[]>;
   count(organizationId: string): Promise<number>;
   hasActiveByOrganization(organizationId: string): Promise<boolean>;
+  /**
+   * The connection a reminder should name as the place to pay: the oldest
+   * ACTIVE one, so the number does not change between reminders.
+   */
+  findPrimaryActiveByOrganization(
+    organizationId: string,
+  ): Promise<BankConnection | null>;
   countActiveByOrganization(
     organizationId: string,
     manager: EntityManager,

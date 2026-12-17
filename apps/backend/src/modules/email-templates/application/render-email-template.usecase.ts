@@ -13,6 +13,8 @@ export interface EmailTemplateRenderData {
   dueDate: string;
   daysOverdue: number;
   organizationName: string;
+  /** Bank name and account number of the organization's primary active connection. */
+  bankAccount: string;
 }
 
 export interface RenderedEmail {

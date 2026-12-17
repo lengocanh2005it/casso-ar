@@ -10,6 +10,12 @@ describe('hasDisallowedHandlebarsVariable', () => {
     expect(hasDisallowedHandlebarsVariable(value)).toBe(false);
   });
 
+  it('allows the bank account variable so reminders can name where to pay', () => {
+    expect(
+      hasDisallowedHandlebarsVariable('Chuyển khoản tới {{bankAccount}}'),
+    ).toBe(false);
+  });
+
   it('rejects an unknown variable name', () => {
     expect(hasDisallowedHandlebarsVariable('Hi {{someRandomVariable}}')).toBe(
       true,

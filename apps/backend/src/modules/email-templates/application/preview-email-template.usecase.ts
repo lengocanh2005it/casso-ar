@@ -19,6 +19,7 @@ const SAMPLE_RENDER_DATA: EmailTemplateRenderData = {
   dueDate: '2026-08-10',
   daysOverdue: 5,
   organizationName: 'Casso AR Demo',
+  bankAccount: 'Vietcombank · 0071 0000 1234 567',
 };
 
 @Injectable()

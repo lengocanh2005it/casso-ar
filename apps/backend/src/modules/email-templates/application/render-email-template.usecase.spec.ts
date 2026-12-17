@@ -36,6 +36,7 @@ describe('RenderEmailTemplateUseCase', () => {
       dueDate: '2026-08-10',
       daysOverdue: 5,
       organizationName: 'Casso AR',
+      bankAccount: 'Vietcombank · 0071 0000 1234 567',
     });
 
     expect(result.subject).toBe('Invoice INV-001 — Casso AR');
@@ -58,9 +59,32 @@ describe('RenderEmailTemplateUseCase', () => {
       dueDate: '2026-08-10',
       daysOverdue: 0,
       organizationName: 'Casso',
+      bankAccount: 'Vietcombank · 0071 0000 1234 567',
     });
 
     expect(result.bodyHtml).toBe('<p>Còn lại 20.000.000 ₫ / 50.000.000 ₫</p>');
+  });
+
+  it('renders the bank account so the payer knows where to transfer', () => {
+    const template = buildTemplate(
+      'Hóa đơn {{invoiceNumber}}',
+      '<p>Chuyển khoản: {{bankAccount}}</p>',
+    );
+
+    const result = useCase.render(template, {
+      customerName: 'ABC',
+      invoiceNumber: 'INV-2026-0088',
+      originalAmount: 50_000_000,
+      remainingAmount: 20_000_000,
+      dueDate: '2026-08-10',
+      daysOverdue: 0,
+      organizationName: 'Casso',
+      bankAccount: 'Vietcombank · 0071 0000 1234 567',
+    });
+
+    expect(result.bodyHtml).toBe(
+      '<p>Chuyển khoản: Vietcombank · 0071 0000 1234 567</p>',
+    );
   });
 
   it('HTML-escapes variable values to prevent XSS (e.g. a customerName imported from Excel)', () => {
@@ -77,6 +101,7 @@ describe('RenderEmailTemplateUseCase', () => {
       dueDate: '2026-08-10',
       daysOverdue: 5,
       organizationName: 'Casso AR',
+      bankAccount: 'Vietcombank · 0071 0000 1234 567',
     });
 
     expect(result.subject).toBe('Hello &lt;script&gt;alert(1)&lt;/script&gt;');

@@ -5,7 +5,6 @@ import {
   AdminUsageCharts,
   MAX_ORGANIZATION_BARS,
   rollUpByOrganization,
-  toAxisLabel,
 } from './admin-usage-charts';
 
 function usage(
@@ -45,13 +44,13 @@ describe('AdminUsageCharts', () => {
       {
         organizationId: 'org-a',
         organizationName: 'Alpha',
-        axisLabel: 'Alpha',
+        columnLabel: 'Alpha',
         requestCount: 7,
       },
       {
         organizationId: 'org-b',
         organizationName: 'Beta',
-        axisLabel: 'Beta',
+        columnLabel: 'Beta',
         requestCount: 2,
       },
     ]);
@@ -118,7 +117,7 @@ describe('AdminUsageCharts', () => {
     expect(trendTable.textContent).toContain('5');
   });
 
-  it('keeps the full organization name for the horizontal axis', () => {
+  it('keeps the full organization name in the data, not a pre-cut label', () => {
     const legalName =
       'Công ty Cổ phần Thương mại Dịch vụ Xuất Nhập Khẩu Tổng hợp Perf Test Rất Dài';
     const rolled = rollUpByOrganization([
@@ -126,54 +125,21 @@ describe('AdminUsageCharts', () => {
       usage('org-b', 'Cold Start Test', 'm', 2),
     ]);
 
-    // Bars run horizontally so the name sits on the vertical axis, which has
-    // room for it. Abbreviating would drop the tail that distinguishes two
-    // similarly-named companies.
+    // Vertical columns put the name under the bar, where it wraps over a few
+    // lines instead of being trimmed to fit an axis width.
     expect(rolled[0].organizationName).toBe(legalName);
     expect(rolled[1].organizationName).toBe('Cold Start Test');
   });
 
-  it('trims a very long legal name so it fits the axis without losing the tail', () => {
-    const legalName =
-      'Công ty Cổ phần Thương mại Dịch vụ Xuất Nhập Khẩu Tổng hợp Perf Test Rất Dài';
-
-    const label = toAxisLabel(legalName);
-
-    expect(label.length).toBeLessThanOrEqual(26);
-    expect(label).toContain('…');
-    // The distinguishing tail survives, so two similar names stay tellable apart.
-    expect(label.endsWith('Test Rất Dài')).toBe(true);
-    expect(toAxisLabel('Cold Start Test')).toBe('Cold Start Test');
-  });
-
-  it('cuts long names at a word boundary instead of mid-word', () => {
-    // The old fixed-character cut produced "Công ty TNHH …ng ạn An Tâm",
-    // which reads as garbage rather than as a shortened company name.
+  it('labels the columns with a compact name while keeping the full one', () => {
     const legalName = 'Công ty TNHH Giải pháp Công nợ An Tâm Chi nhánh Hà Nội';
-    const label = toAxisLabel(legalName);
-    const [head, tail] = label.split('…');
+    const rolled = rollUpByOrganization([usage('org-a', legalName, 'm', 3)]);
 
-    expect(label.length).toBeLessThanOrEqual(26);
-    // Both halves are whole words of the original, not mid-word slices.
-    expect(legalName.startsWith(head)).toBe(true);
-    expect(legalName[head.length]).toBe(' ');
-    expect(legalName.endsWith(tail)).toBe(true);
-    expect(legalName[legalName.length - tail.length - 1]).toBe(' ');
-  });
-
-  it('keeps both ends of the demo organization name on word boundaries', () => {
-    // The previous cut produced "Công ty TNHH…ng ạn An Tâm" for the seeded
-    // organization: the tail was sliced mid-word because the last words did
-    // not fit the fixed tail budget.
-    const legalName = 'Công ty TNHH Giải pháp Công nợ An Tâm';
-    const label = toAxisLabel(legalName);
-    const [head, tail] = label.split('…');
-
-    expect(label.length).toBeLessThanOrEqual(26);
-    expect(legalName.startsWith(head)).toBe(true);
-    expect(legalName[head.length]).toBe(' ');
-    expect(legalName.endsWith(tail)).toBe(true);
-    expect(legalName[legalName.length - tail.length - 1]).toBe(' ');
+    // The column stub is short enough for six names side by side…
+    expect(rolled[0].columnLabel.length).toBeLessThanOrEqual(19);
+    expect(rolled[0].columnLabel).toMatch(/…$/);
+    // …while the tooltip and sr-only table still get the whole legal name.
+    expect(rolled[0].organizationName).toBe(legalName);
   });
 
   it('plots trend points as dots so a one-day range is still visible', () => {

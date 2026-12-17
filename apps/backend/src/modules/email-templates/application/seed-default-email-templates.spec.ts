@@ -35,7 +35,7 @@ describe('buildDefaultEmailTemplates', () => {
     expect(preDue.bodyHtml).toContain('align="right"');
   });
 
-  it('only uses the seven allowed Handlebars variables', () => {
+  it('only uses the eight allowed Handlebars variables', () => {
     const allowed = new Set([
       'customerName',
       'invoiceNumber',
@@ -44,6 +44,7 @@ describe('buildDefaultEmailTemplates', () => {
       'dueDate',
       'daysOverdue',
       'organizationName',
+      'bankAccount',
     ]);
 
     for (const template of templates) {
@@ -53,6 +54,28 @@ describe('buildDefaultEmailTemplates', () => {
         expect(allowed.has(name)).toBe(true);
       }
     }
+  });
+
+  it('gives every reminder a payment block and a call to action', () => {
+    for (const template of templates) {
+      // A reminder that only lists the amount leaves the payer with nowhere
+      // to send the money and nothing to click.
+      expect(template.bodyHtml).toContain('Chuyển khoản thanh toán');
+      expect(template.bodyHtml).toContain('{{bankAccount}}');
+      expect(template.bodyHtml).toContain('data-testid="email-cta"');
+      expect(template.bodyHtml).toContain('Thanh toán ngay');
+      // The CTA ships in every client, including ones that strip buttons.
+      expect(template.bodyHtml).toMatch(/<a [^>]*href="#chuyen-khoan"/);
+      // A default template must never carry a real account number.
+      expect(template.bodyHtml).not.toMatch(/\[Số tài khoản\]/);
+    }
+  });
+
+  it('warns how close the invoice is to its due date', () => {
+    const [preDue, overdue] = templates;
+
+    expect(preDue.bodyHtml).toContain('Sắp đến hạn thanh toán');
+    expect(overdue.bodyHtml).toContain('Đã quá hạn thanh toán');
   });
 
   it('never emits a triple-brace unescaped token', () => {

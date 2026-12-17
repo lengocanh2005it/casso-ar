@@ -114,6 +114,16 @@ export class TypeOrmBankConnectionRepository
     );
   }
 
+  async findPrimaryActiveByOrganization(
+    organizationId: string,
+  ): Promise<BankConnection | null> {
+    const row = await this.ormRepo.findOne({
+      where: { organizationId, status: 'ACTIVE' },
+      order: { createdAt: 'ASC' },
+    });
+    return row ? new BankConnection(row) : null;
+  }
+
   async countActiveByOrganization(
     organizationId: string,
     manager: EntityManager,

@@ -20,6 +20,7 @@ describe('EmailService', () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
       queue as any,
       {} as any,
       {} as any,
@@ -93,6 +94,12 @@ describe('EmailService', () => {
       userRepo: {
         findById: jest.fn().mockResolvedValue({ email: 'owner@congtyb.vn' }),
       },
+      bankConnectionRepo: {
+        findPrimaryActiveByOrganization: jest.fn().mockResolvedValue({
+          accountNumber: '007100001234567',
+          bankName: 'Vietcombank',
+        }),
+      },
       queue,
       tenantContext: { getOrganizationId: jest.fn().mockReturnValue('org-1') },
       renderUseCase: {
@@ -112,6 +119,7 @@ describe('EmailService', () => {
       deps.invoiceRepo as any,
       deps.membershipRepo as any,
       deps.userRepo as any,
+      deps.bankConnectionRepo as any,
       queue as any,
       deps.tenantContext as any,
       deps.renderUseCase as any,
@@ -123,6 +131,18 @@ describe('EmailService', () => {
       reminderExecutionId: 'exec-1',
       minIntervalDays: 7,
     });
+
+    // The payer needs somewhere to send the money; the primary active
+    // connection supplies it.
+    expect(
+      deps.bankConnectionRepo.findPrimaryActiveByOrganization,
+    ).toHaveBeenCalledWith('org-1');
+    expect(deps.renderUseCase.render).toHaveBeenCalledWith(
+      template,
+      expect.objectContaining({
+        bankAccount: 'Vietcombank · 007100001234567',
+      }),
+    );
 
     expect(queue.add).toHaveBeenCalledWith(
       'send-reminder-email',

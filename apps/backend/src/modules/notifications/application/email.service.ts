@@ -3,6 +3,10 @@ import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import {
+  BANK_CONNECTION_REPOSITORY,
+  type IBankConnectionRepository,
+} from '../../bank-connections/application/bank-connection-repository.port';
+import {
   CUSTOMER_REPOSITORY,
   type ICustomerRepository,
 } from '../../customers/application/customer-repository.port';
@@ -66,6 +70,8 @@ export class EmailService {
     @Inject(MEMBERSHIP_REPOSITORY)
     private readonly membershipRepo: IMembershipRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
+    @Inject(BANK_CONNECTION_REPOSITORY)
+    private readonly bankConnectionRepo: IBankConnectionRepository,
     @Inject(EMAIL_QUEUE_PORT) private readonly emailQueue: IEmailQueue,
     private readonly tenantContext: TenantContextService,
     private readonly renderUseCase: RenderEmailTemplateUseCase,
@@ -94,13 +100,15 @@ export class EmailService {
       throw new AppError(ErrorCode.NOT_FOUND, 'Khách hàng không tồn tại.');
     }
 
-    const [organization, invoice, ownerMembership] = await Promise.all([
-      this.organizationRepo.findById(organizationId),
-      receivable.invoiceId
-        ? this.invoiceRepo.findById(receivable.invoiceId)
-        : Promise.resolve(null),
-      this.membershipRepo.findOwnerByOrganization(organizationId),
-    ]);
+    const [organization, invoice, ownerMembership, bankConnection] =
+      await Promise.all([
+        this.organizationRepo.findById(organizationId),
+        receivable.invoiceId
+          ? this.invoiceRepo.findById(receivable.invoiceId)
+          : Promise.resolve(null),
+        this.membershipRepo.findOwnerByOrganization(organizationId),
+        this.bankConnectionRepo.findPrimaryActiveByOrganization(organizationId),
+      ]);
     const owner = ownerMembership
       ? await this.userRepo.findById(ownerMembership.userId)
       : null;
@@ -115,6 +123,11 @@ export class EmailService {
         Math.floor((Date.now() - receivable.dueDate.getTime()) / MS_PER_DAY),
       ),
       organizationName: organization?.name ?? '',
+      // Empty rather than a made-up number when the org has no active
+      // connection: the template line simply reads blank.
+      bankAccount: bankConnection
+        ? `${bankConnection.bankName} · ${bankConnection.accountNumber}`
+        : '',
     });
 
     const attachments = await this.attachmentRepo.findAllByTemplateId(
