@@ -491,7 +491,9 @@ describe('AdminOrganizationsPage', () => {
 
     // Under the name it read as a caption, not a control; the action column
     // is where an operator looks for "do something with this row".
-    const dataRow = (await screen.findAllByRole('row'))[1];
+    const dataRow = (
+      await screen.findAllByRole('row')
+    )[1] as HTMLTableRowElement;
     const actionCell = dataRow.cells[dataRow.cells.length - 1];
     expect(
       within(actionCell).getByRole('link', { name: 'Thành viên' }),
