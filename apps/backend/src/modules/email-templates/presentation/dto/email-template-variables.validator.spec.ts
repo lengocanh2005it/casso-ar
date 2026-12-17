@@ -18,6 +18,20 @@ describe('hasDisallowedHandlebarsVariable', () => {
     ).toBe(false);
   });
 
+  it('allows an if-block around an allowed variable', () => {
+    expect(
+      hasDisallowedHandlebarsVariable(
+        '{{#if bankAccount}}CK: {{bankAccount}}{{else}}Liên hệ công nợ.{{/if}}',
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects an if-block around an unknown variable', () => {
+    expect(hasDisallowedHandlebarsVariable('{{#if hacker}}x{{/if}}')).toBe(
+      true,
+    );
+  });
+
   it('rejects an unknown variable name', () => {
     expect(hasDisallowedHandlebarsVariable('Hi {{someRandomVariable}}')).toBe(
       true,

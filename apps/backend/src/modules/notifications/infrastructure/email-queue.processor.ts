@@ -189,6 +189,7 @@ export class EmailQueueProcessor extends WorkerHost {
       replyTo,
       subject,
       html,
+      text,
       forceProvider,
       fromName,
       attachmentRefs,
@@ -307,6 +308,7 @@ export class EmailQueueProcessor extends WorkerHost {
               fromName,
               {
                 ...(attachments ? { attachments } : {}),
+                ...(text !== undefined ? { text } : {}),
                 signal,
                 idempotencyKey,
               },

@@ -21,6 +21,7 @@ const SAMPLE_RENDER_DATA: EmailTemplateRenderData = {
   organizationName: 'Casso AR Demo',
   bankAccount: 'Vietcombank · 0071 0000 1234 567',
   bankAccountHolder: 'CONG TY AN TAM',
+  contactEmail: 'congno@casso-ar.vn',
 };
 
 @Injectable()

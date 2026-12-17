@@ -107,6 +107,7 @@ describe('EmailService', () => {
         render: jest.fn().mockReturnValue({
           subject: 'Invoice INV-1 — Casso AR',
           bodyHtml: '<p>Company B, outstanding 20000000</p>',
+          text: 'Company B, outstanding 20000000',
         }),
       },
     };
@@ -145,6 +146,10 @@ describe('EmailService', () => {
         // The holder on the bank account wins over the organization's
         // display name: the payer verifies the beneficiary before sending.
         bankAccountHolder: 'CONG TY AN TAM',
+        // The owner can be reached at the address already used as reply-to.
+        contactEmail: 'owner@congtyb.vn',
+        // Raw ISO: the renderer formats it for the reader.
+        dueDate: '2026-08-01',
       }),
     );
 
@@ -157,6 +162,8 @@ describe('EmailService', () => {
         to: 'ap@congtyb.vn',
         replyTo: 'owner@congtyb.vn',
         subject: 'Invoice INV-1 — Casso AR',
+        // The queue carries the text part too, not only the HTML.
+        text: expect.any(String),
       }),
       {
         jobId: 'exec-1',

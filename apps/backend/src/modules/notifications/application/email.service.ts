@@ -131,6 +131,8 @@ export class EmailService {
       // The holder on the bank account, not the organization's display name:
       // they can differ, and the payer verifies the beneficiary.
       bankAccountHolder: bankConnection?.accountHolderName ?? '',
+      // The owner already receives replies, so name them as the contact.
+      contactEmail: owner?.email ?? '',
     });
 
     const attachments = await this.attachmentRepo.findAllByTemplateId(
@@ -151,6 +153,7 @@ export class EmailService {
           ...(owner?.email ? { replyTo: owner.email } : {}),
           subject: rendered.subject,
           html: rendered.bodyHtml,
+          text: rendered.text,
           // Display-name-only sender customization (issue #96): the actual
           // domain stays Casso's, the org's name is the From display identity.
           fromName: organization?.name
