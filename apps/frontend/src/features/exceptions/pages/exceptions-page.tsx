@@ -217,7 +217,7 @@ export function ExceptionsPage() {
                     Ngày giờ
                   </TableHead>
                   <TableHead className="min-w-0">Người chuyển khoản</TableHead>
-                  <TableHead className="min-w-0 lg:max-xl:hidden">
+                  <TableHead className="min-w-0 whitespace-normal lg:max-xl:hidden">
                     Nội dung chuyển khoản
                   </TableHead>
                   <TableHead className="w-44 text-right whitespace-nowrap">
