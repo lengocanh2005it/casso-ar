@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as adminApi from '../api/admin-api';
 import { AdminAiUsagePage } from './admin-ai-usage-page';
@@ -54,7 +60,10 @@ describe('AdminAiUsagePage', () => {
       ),
     );
     expect(await screen.findByText('Acme')).toBeInTheDocument();
-    expect(await screen.findByText('1.000')).toBeInTheDocument();
+    // Scoped to the table: the summary card above also shows the token total.
+    expect(
+      within(screen.getByTestId('admin-ai-usage-table')).getByText('1.000'),
+    ).toBeInTheDocument();
   });
 
   it('collapses the header on small screens so all five metrics stay reachable', async () => {
@@ -82,7 +91,9 @@ describe('AdminAiUsagePage', () => {
 
     expect(await screen.findByText('Acme')).toBeInTheDocument();
 
-    const [headerRow, dataRow] = screen.getAllByRole('row');
+    const [headerRow, dataRow] = within(
+      screen.getByTestId('admin-ai-usage-table'),
+    ).getAllByRole('row');
     expect(headerRow.parentElement).toHaveClass('max-lg:hidden');
     expect(dataRow).toHaveClass('max-lg:grid');
     // Model and the three counters fold into the row instead of scrolling off.
@@ -183,6 +194,138 @@ describe('AdminAiUsagePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /không thể tải dữ liệu sử dụng/i,
     );
+  });
+
+  it('summarizes calls, tokens and errors above the breakdown table', async () => {
+    vi.mocked(adminApi.getAiUsage).mockResolvedValue({
+      items: [
+        {
+          organizationId: 'org-1',
+          organizationName: 'Acme',
+          model: 'gpt-5.5',
+          requestCount: 42,
+          totalTokens: 1000,
+          errorCount: 3,
+        },
+        {
+          organizationId: 'org-2',
+          organizationName: 'Beta',
+          model: 'gpt-5.5',
+          requestCount: 8,
+          totalTokens: 500,
+          errorCount: 1,
+        },
+      ],
+    });
+    vi.mocked(adminApi.getAiUsageTrend).mockResolvedValue({ items: [] });
+
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /xem/i }));
+
+    const summary = await screen.findByTestId('admin-ai-usage-summary');
+    // Totals across every row, not the first one: 42+8 calls, 1000+500 tokens.
+    expect(within(summary).getByText('50')).toBeInTheDocument();
+    expect(within(summary).getByText('1.500')).toBeInTheDocument();
+    expect(within(summary).getByText('4')).toBeInTheDocument();
+  });
+
+  it('charts the trend for the selected range so the page is not table-only', async () => {
+    vi.mocked(adminApi.getAiUsage).mockResolvedValue({ items: [] });
+    vi.mocked(adminApi.getAiUsageTrend).mockResolvedValue({
+      items: [{ date: '2026-08-01', requestCount: 3, totalTokens: 120 }],
+    });
+
+    renderPage();
+
+    await waitFor(() =>
+      expect(adminApi.getAiUsageTrend).toHaveBeenCalledTimes(1),
+    );
+    const [from, to] = vi.mocked(adminApi.getAiUsageTrend).mock.calls[0];
+    expect(adminApi.getAiUsage).toHaveBeenCalledWith(from, to);
+    expect(
+      await screen.findByRole('img', {
+        name: /xu hướng dùng ai theo ngày/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('prints an organization name once across its model rows', async () => {
+    vi.mocked(adminApi.getAiUsage).mockResolvedValue({
+      items: [
+        {
+          organizationId: 'org-1',
+          organizationName: 'Acme',
+          model: 'gpt-5.5',
+          requestCount: 4,
+          totalTokens: 100,
+          errorCount: 0,
+        },
+        {
+          organizationId: 'org-1',
+          organizationName: 'Acme',
+          model: 'gemini-flash',
+          requestCount: 5,
+          totalTokens: 200,
+          errorCount: 0,
+        },
+      ],
+    });
+    vi.mocked(adminApi.getAiUsageTrend).mockResolvedValue({ items: [] });
+
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /xem/i }));
+
+    // Four rows of the same legal name pushed the model column out of
+    // reading range; the name belongs to the group, not to every row.
+    const table = await screen.findByTestId('admin-ai-usage-table');
+    expect(within(table).getAllByText('Acme')).toHaveLength(1);
+    // Each model renders twice (folded mobile line + desktop column).
+    expect(within(table).getAllByText('gpt-5.5').length).toBeGreaterThan(0);
+    expect(within(table).getAllByText('gemini-flash').length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it('breaks the range down by model so heavy models are visible', async () => {
+    vi.mocked(adminApi.getAiUsage).mockResolvedValue({
+      items: [
+        {
+          organizationId: 'org-1',
+          organizationName: 'Acme',
+          model: 'gpt-5.5',
+          requestCount: 4,
+          totalTokens: 100,
+          errorCount: 0,
+        },
+        {
+          organizationId: 'org-2',
+          organizationName: 'Beta',
+          model: 'gpt-5.5',
+          requestCount: 6,
+          totalTokens: 300,
+          errorCount: 1,
+        },
+        {
+          organizationId: 'org-1',
+          organizationName: 'Acme',
+          model: 'gemini-flash',
+          requestCount: 2,
+          totalTokens: 50,
+          errorCount: 0,
+        },
+      ],
+    });
+    vi.mocked(adminApi.getAiUsageTrend).mockResolvedValue({ items: [] });
+
+    renderPage();
+
+    const byModel = await screen.findByTestId('admin-ai-usage-by-model');
+    // Rows are model aggregates, heaviest first: gpt-5.5 has 10 calls.
+    const rows = within(byModel).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('gpt-5.5');
+    expect(rows[1]).toHaveTextContent('10');
+    expect(rows[1]).toHaveTextContent('400');
+    expect(rows[2]).toHaveTextContent('gemini-flash');
   });
 
   it('does not claim there is no usage when the request failed', async () => {

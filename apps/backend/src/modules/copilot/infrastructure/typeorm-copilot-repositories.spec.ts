@@ -353,6 +353,34 @@ describe('Copilot TypeORM repositories', () => {
     });
   });
 
+  it('orders the per-model aggregate so one organization’s rows stay adjacent', async () => {
+    const qb = {
+      select: jest.fn().mockReturnThis(),
+      addSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      groupBy: jest.fn().mockReturnThis(),
+      addGroupBy: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      addOrderBy: jest.fn().mockReturnThis(),
+      getRawMany: jest.fn().mockResolvedValue([]),
+    };
+    const ormRepo = { createQueryBuilder: jest.fn().mockReturnValue(qb) };
+    const repository = new TypeOrmAIUsageLogRepository(
+      ormRepo as any,
+      new TenantContextService(),
+    );
+
+    await repository.aggregateByOrgAndModel(
+      new Date('2026-08-01'),
+      new Date('2026-08-07'),
+    );
+
+    // The admin table groups model rows by organization; without a stable
+    // order the same organization could be split into several groups.
+    expect(qb.orderBy).toHaveBeenCalledWith('log.organizationId', 'ASC');
+    expect(qb.addOrderBy).toHaveBeenCalledWith('log.model', 'ASC');
+  });
+
   it('records usage logs with the current organization', async () => {
     const ormRepo = { save: jest.fn().mockResolvedValue(undefined) };
     const tenantContext = new TenantContextService();

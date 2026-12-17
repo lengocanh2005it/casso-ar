@@ -57,6 +57,7 @@ import {
   useRejectOrganization,
   useToggleOrganization,
 } from '../api/use-admin';
+import { AdminOrganizationSummaryCards } from '../components/admin-organization-summary-cards';
 import { BreakerSwitch } from '../components/breaker-switch';
 import { ORGANIZATION_STATUS_LABELS } from '../lib/organization-status-labels';
 
@@ -208,6 +209,7 @@ export function AdminOrganizationsPage() {
   return (
     <div className="space-y-6">
       {heading}
+      <AdminOrganizationSummaryCards />
 
       <div
         data-testid="admin-organization-filter"
@@ -276,12 +278,6 @@ export function AdminOrganizationsPage() {
                       >
                         {org.name || 'Không có tên tổ chức'}
                       </TruncatedText>
-                      <Link
-                        to={`/admin/organizations/${org.id}/members`}
-                        className="inline-flex min-h-6 items-center rounded-md text-sm font-medium text-primary pointer-hover:hover:underline max-lg:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        Thành viên
-                      </Link>
                       <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground xl:hidden">
                         {org.taxCode && (
                           <span className="lg:hidden">MST {org.taxCode}</span>
@@ -345,78 +341,86 @@ export function AdminOrganizationsPage() {
                       </span>
                     </TableCell>
                     <TableCell className="max-lg:col-start-2 max-lg:row-start-2 max-lg:justify-self-end">
-                      {org.status === 'ACTIVE' || org.status === 'LOCKED' ? (
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <BreakerSwitch
-                              checked={!isLocking}
-                              disabled={pendingId === org.id}
-                              onCheckedChange={() => undefined}
-                              label={
-                                isLocking
-                                  ? `Khóa ${displayName}`
-                                  : `Mở khóa ${displayName}`
-                              }
-                            />
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>
-                                {isLocking
-                                  ? `Khóa ${displayName}?`
-                                  : `Mở khóa ${displayName}?`}
-                              </AlertDialogTitle>
-                              <AlertDialogDescription>
-                                {isLocking
-                                  ? 'Tổ chức sẽ không thể truy cập hệ thống cho đến khi được mở khóa.'
-                                  : 'Tổ chức sẽ có thể truy cập hệ thống trở lại.'}
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Hủy</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => void handleToggle(org)}
-                              >
-                                {isLocking
-                                  ? 'Xác nhận khóa'
-                                  : 'Xác nhận mở khóa'}
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      ) : isPendingReview ? (
-                        <div className="flex gap-2">
+                      <div className="flex items-center gap-3">
+                        <Link
+                          to={`/admin/organizations/${org.id}/members`}
+                          className="inline-flex min-h-6 items-center rounded-md text-sm font-medium text-primary pointer-hover:hover:underline max-lg:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          Thành viên
+                        </Link>
+                        {org.status === 'ACTIVE' || org.status === 'LOCKED' ? (
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
-                              <Button size="sm">Duyệt</Button>
+                              <BreakerSwitch
+                                checked={!isLocking}
+                                disabled={pendingId === org.id}
+                                onCheckedChange={() => undefined}
+                                label={
+                                  isLocking
+                                    ? `Khóa ${displayName}`
+                                    : `Mở khóa ${displayName}`
+                                }
+                              />
                             </AlertDialogTrigger>
                             <AlertDialogContent>
                               <AlertDialogHeader>
                                 <AlertDialogTitle>
-                                  Duyệt {displayName}?
+                                  {isLocking
+                                    ? `Khóa ${displayName}?`
+                                    : `Mở khóa ${displayName}?`}
                                 </AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  Tổ chức sẽ có thể truy cập hệ thống ngay sau
-                                  khi duyệt.
+                                  {isLocking
+                                    ? 'Tổ chức sẽ không thể truy cập hệ thống cho đến khi được mở khóa.'
+                                    : 'Tổ chức sẽ có thể truy cập hệ thống trở lại.'}
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Hủy</AlertDialogCancel>
                                 <AlertDialogAction
-                                  onClick={() =>
-                                    approveOrganization.mutate(org.id)
-                                  }
+                                  onClick={() => void handleToggle(org)}
                                 >
-                                  Xác nhận duyệt
+                                  {isLocking
+                                    ? 'Xác nhận khóa'
+                                    : 'Xác nhận mở khóa'}
                                 </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>
-                          <RejectDialog organizationId={org.id} />
-                        </div>
-                      ) : (
-                        <Badge variant="destructive">Đã từ chối</Badge>
-                      )}
+                        ) : isPendingReview ? (
+                          <div className="flex gap-2">
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button size="sm">Duyệt</Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>
+                                    Duyệt {displayName}?
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Tổ chức sẽ có thể truy cập hệ thống ngay sau
+                                    khi duyệt.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Hủy</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() =>
+                                      approveOrganization.mutate(org.id)
+                                    }
+                                  >
+                                    Xác nhận duyệt
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                            <RejectDialog organizationId={org.id} />
+                          </div>
+                        ) : (
+                          <Badge variant="destructive">Đã từ chối</Badge>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );

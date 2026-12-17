@@ -430,6 +430,74 @@ describe('AdminOrganizationsPage', () => {
     );
   });
 
+  it('summarizes organization statuses above the list', async () => {
+    vi.mocked(adminApi.listOrganizations).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 50,
+    });
+    vi.mocked(adminApi.getOrganizationSummary).mockResolvedValue({
+      total: 4,
+      statusCounts: { ACTIVE: 2, LOCKED: 1, PENDING_REVIEW: 1, REJECTED: 0 },
+    });
+
+    renderPage();
+
+    // Same aggregate tiles as the overview page: an operator landing here
+    // should see the whole installation's state, not just one page of rows.
+    expect(await screen.findByTestId('admin-summary-grid')).toBeInTheDocument();
+    expect(screen.getByText('Tổng số tổ chức')).toBeInTheDocument();
+  });
+
+  it('keeps the table header reachable for screen readers on desktop', async () => {
+    vi.mocked(adminApi.listOrganizations).mockResolvedValue({
+      items: [
+        {
+          id: 'org-1',
+          name: 'Acme',
+          status: 'ACTIVE',
+          createdAt: '2026-08-01T00:00:00.000Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 50,
+    });
+
+    renderPage();
+
+    // The header is hidden visually below lg, never removed from the a11y tree.
+    const headerRow = (await screen.findAllByRole('row'))[0];
+    expect(headerRow.parentElement?.tagName).toBe('THEAD');
+  });
+
+  it('offers the members link as a row action next to the lock switch', async () => {
+    vi.mocked(adminApi.listOrganizations).mockResolvedValue({
+      items: [
+        {
+          id: 'org-1',
+          name: 'Acme',
+          status: 'ACTIVE',
+          createdAt: '2026-08-01T00:00:00.000Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 50,
+    });
+
+    renderPage();
+
+    // Under the name it read as a caption, not a control; the action column
+    // is where an operator looks for "do something with this row".
+    const dataRow = (await screen.findAllByRole('row'))[1];
+    const actionCell = dataRow.cells[dataRow.cells.length - 1];
+    expect(
+      within(actionCell).getByRole('link', { name: 'Thành viên' }),
+    ).toHaveAttribute('href', '/admin/organizations/org-1/members');
+  });
+
   it('keeps the page heading while loading and after a failure', async () => {
     vi.mocked(adminApi.listOrganizations).mockRejectedValue(
       new Error('network'),

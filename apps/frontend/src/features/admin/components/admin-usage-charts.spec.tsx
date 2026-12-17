@@ -145,4 +145,49 @@ describe('AdminUsageCharts', () => {
     expect(label.endsWith('Test Rất Dài')).toBe(true);
     expect(toAxisLabel('Cold Start Test')).toBe('Cold Start Test');
   });
+
+  it('cuts long names at a word boundary instead of mid-word', () => {
+    // The old fixed-character cut produced "Công ty TNHH …ng ạn An Tâm",
+    // which reads as garbage rather than as a shortened company name.
+    const legalName = 'Công ty TNHH Giải pháp Công nợ An Tâm Chi nhánh Hà Nội';
+    const label = toAxisLabel(legalName);
+    const [head, tail] = label.split('…');
+
+    expect(label.length).toBeLessThanOrEqual(26);
+    // Both halves are whole words of the original, not mid-word slices.
+    expect(legalName.startsWith(head)).toBe(true);
+    expect(legalName[head.length]).toBe(' ');
+    expect(legalName.endsWith(tail)).toBe(true);
+    expect(legalName[legalName.length - tail.length - 1]).toBe(' ');
+  });
+
+  it('keeps both ends of the demo organization name on word boundaries', () => {
+    // The previous cut produced "Công ty TNHH…ng ạn An Tâm" for the seeded
+    // organization: the tail was sliced mid-word because the last words did
+    // not fit the fixed tail budget.
+    const legalName = 'Công ty TNHH Giải pháp Công nợ An Tâm';
+    const label = toAxisLabel(legalName);
+    const [head, tail] = label.split('…');
+
+    expect(label.length).toBeLessThanOrEqual(26);
+    expect(legalName.startsWith(head)).toBe(true);
+    expect(legalName[head.length]).toBe(' ');
+    expect(legalName.endsWith(tail)).toBe(true);
+    expect(legalName[legalName.length - tail.length - 1]).toBe(' ');
+  });
+
+  it('plots trend points as dots so a one-day range is still visible', () => {
+    render(
+      <AdminUsageCharts
+        topOrganizations={[]}
+        trend={[{ date: '2026-12-01', requestCount: 3, totalTokens: 300 }]}
+      />,
+    );
+
+    // A single point on a dot-less line chart draws one horizontal rule and
+    // looks like a rendering bug; the marker makes the single day legible.
+    expect(
+      screen.getByTestId('admin-trend-single-point-marker'),
+    ).toBeInTheDocument();
+  });
 });
