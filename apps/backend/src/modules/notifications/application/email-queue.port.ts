@@ -15,6 +15,7 @@ export interface ReminderEmailJob {
   replyTo?: string;
   subject: string;
   html: string;
+  text?: string;
   forceProvider?: 'RESEND';
   fromName?: string;
   attachmentRefs?: EmailAttachmentRef[];

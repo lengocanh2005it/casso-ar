@@ -19,9 +19,14 @@ export const ALLOWED_EMAIL_TEMPLATE_VARIABLES = [
   'organizationName',
   'bankAccount',
   'bankAccountHolder',
+  'contactEmail',
 ] as const;
 
 const HANDLEBARS_TOKEN_PATTERN = /\{\{\{?\s*([^{}]*?)\s*\}?\}\}/g;
+// Section tags carry no variable: `#if x`, `else`, `/if`. They are allowed so a
+// template can hide a line when its variable is empty, but the variable inside
+// is still checked by the loop below.
+const HANDLEBARS_SECTION_PATTERN = /^[#/]?(if|else)\b\s*([\w.]*)$/;
 
 export function hasDisallowedHandlebarsVariable(value: string): boolean {
   if (value.includes('{{{')) {
@@ -31,6 +36,14 @@ export function hasDisallowedHandlebarsVariable(value: string): boolean {
   const allowed = new Set<string>(ALLOWED_EMAIL_TEMPLATE_VARIABLES);
   for (const match of value.matchAll(HANDLEBARS_TOKEN_PATTERN)) {
     const name = match[1].trim();
+    const section = HANDLEBARS_SECTION_PATTERN.exec(name);
+    if (section) {
+      const inner = section[2];
+      if (!inner || allowed.has(inner)) {
+        continue;
+      }
+      return true;
+    }
     if (!allowed.has(name)) {
       return true;
     }

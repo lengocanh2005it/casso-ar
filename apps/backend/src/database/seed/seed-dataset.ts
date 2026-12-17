@@ -1123,11 +1123,11 @@ export function buildSeedEmailTemplatePlans(): SeedEmailTemplatePlan[] {
             'Hóa đơn <strong>{{invoiceNumber}}</strong> sẽ đến hạn vào {{dueDate}}. ' +
               'Vui lòng thanh toán đúng hạn.',
           ) +
-          detailCard(
-            detailRow('Số hóa đơn', '{{invoiceNumber}}') +
-              detailRow('Ngày đến hạn', '{{dueDate}}') +
-              detailRow('Còn phải thu', '{{remainingAmount}}', true),
-          ) +
+          detailCard([
+            detailRow('Số hóa đơn', '{{invoiceNumber}}'),
+            detailRow('Ngày đến hạn', '{{dueDate}}'),
+            detailRow('Còn phải thu', '{{remainingAmount}}', true),
+          ]) +
           closing(),
       ),
       reminderStage: 'pre-due',
@@ -1142,10 +1142,10 @@ export function buildSeedEmailTemplatePlans(): SeedEmailTemplatePlan[] {
             'Chúng tôi đã ghi nhận thanh toán cho hóa đơn <strong>{{invoiceNumber}}</strong>. ' +
               'Xin Quý khách kiểm tra lại thông tin bên dưới.',
           ) +
-          detailCard(
-            detailRow('Số hóa đơn', '{{invoiceNumber}}') +
-              detailRow('Còn phải thu', '{{remainingAmount}}', true),
-          ) +
+          detailCard([
+            detailRow('Số hóa đơn', '{{invoiceNumber}}'),
+            detailRow('Còn phải thu', '{{remainingAmount}}', true),
+          ]) +
           closing(),
       ),
       reminderStage: null,
@@ -1160,11 +1160,11 @@ export function buildSeedEmailTemplatePlans(): SeedEmailTemplatePlan[] {
             'Hóa đơn <strong>{{invoiceNumber}}</strong> đã quá hạn {{daysOverdue}} ngày. ' +
               'Vui lòng thanh toán ngay.',
           ) +
-          detailCard(
-            detailRow('Số hóa đơn', '{{invoiceNumber}}') +
-              detailRow('Ngày quá hạn', '{{daysOverdue}} ngày') +
-              detailRow('Còn phải thu', '{{remainingAmount}}', true),
-          ) +
+          detailCard([
+            detailRow('Số hóa đơn', '{{invoiceNumber}}'),
+            detailRow('Ngày quá hạn', '{{daysOverdue}} ngày'),
+            detailRow('Còn phải thu', '{{remainingAmount}}', true),
+          ]) +
           closing(),
       ),
       reminderStage: 'overdue-1',
@@ -1192,11 +1192,11 @@ export function buildSeedEmailTemplatePlans(): SeedEmailTemplatePlan[] {
           paragraph(
             'Dưới đây là tổng hợp công nợ của Quý khách tính đến {{dueDate}}.',
           ) +
-          detailCard(
-            detailRow('Số hóa đơn', '{{invoiceNumber}}') +
-              detailRow('Tổng phát sinh', '{{originalAmount}}') +
-              detailRow('Còn phải thu', '{{remainingAmount}}', true),
-          ) +
+          detailCard([
+            detailRow('Số hóa đơn', '{{invoiceNumber}}'),
+            detailRow('Tổng phát sinh', '{{originalAmount}}'),
+            detailRow('Còn phải thu', '{{remainingAmount}}', true),
+          ]) +
           closing(),
       ),
       reminderStage: null,
@@ -1210,11 +1210,11 @@ export function buildSeedEmailTemplatePlans(): SeedEmailTemplatePlan[] {
           paragraph(
             'Biên lai thanh toán cho hóa đơn <strong>{{invoiceNumber}}</strong> đã được xác nhận.',
           ) +
-          detailCard(
-            detailRow('Số hóa đơn', '{{invoiceNumber}}') +
-              detailRow('Ngày thanh toán', '{{dueDate}}') +
-              detailRow('Số tiền còn lại', '{{remainingAmount}}', true),
-          ) +
+          detailCard([
+            detailRow('Số hóa đơn', '{{invoiceNumber}}'),
+            detailRow('Ngày thanh toán', '{{dueDate}}'),
+            detailRow('Số tiền còn lại', '{{remainingAmount}}', true),
+          ]) +
           closing(),
       ),
       reminderStage: null,
