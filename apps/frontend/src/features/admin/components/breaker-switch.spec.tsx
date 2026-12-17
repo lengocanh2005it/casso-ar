@@ -42,6 +42,22 @@ describe('BreakerSwitch', () => {
     );
   });
 
+  it('uses the danger-glow shadow token instead of an arbitrary value', () => {
+    render(
+      <BreakerSwitch
+        checked={true}
+        onCheckedChange={() => {}}
+        label="Unlock Acme"
+      />,
+    );
+
+    // The glow was written inline as `shadow-[0_0_10px] shadow-destructive/60`,
+    // which bypassed the elevation scale in index.css.
+    const element = screen.getByRole('switch', { name: 'Unlock Acme' });
+    expect(element).toHaveClass('shadow-danger-glow');
+    expect(element.className).not.toContain('shadow-[');
+  });
+
   it('provides touch and hover feedback and supports a pending state', () => {
     render(
       <BreakerSwitch

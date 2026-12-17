@@ -46,7 +46,7 @@ export function BreakerSwitch({
         'relative h-8 w-14 touch-manipulation rounded-full after:absolute after:inset-x-0 after:-inset-y-2 border-2 transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none active:scale-[0.97] pointer-hover:hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60',
         'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         checked
-          ? 'border-destructive bg-destructive/20 shadow-[0_0_10px] shadow-destructive/60'
+          ? 'border-destructive bg-destructive/20 shadow-danger-glow'
           : 'border-border bg-muted',
       )}
     >
