@@ -57,6 +57,10 @@ export class TypeOrmAIUsageLogRepository implements IAIUsageLogRepository {
       .where('log.createdAt BETWEEN :from AND :to', { from, to })
       .groupBy('log.organizationId')
       .addGroupBy('log.model')
+      // The admin table renders one group per organization; an unordered
+      // result can interleave an organization's model rows with another's.
+      .orderBy('log.organizationId', 'ASC')
+      .addOrderBy('log.model', 'ASC')
       .getRawMany<{
         organizationId: string;
         model: string;

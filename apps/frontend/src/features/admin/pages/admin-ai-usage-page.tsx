@@ -1,7 +1,8 @@
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, Coins, TriangleAlert, Waypoints } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageHeading } from '@/components/layout/page-heading';
+import { MetricCard } from '@/components/metric-card';
 import {
   TruncatedName,
   TruncatedText,
@@ -21,10 +22,41 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useAdminAiUsage } from '../api/use-admin';
+import type { AiUsageAggregateItem } from '../api/admin-api';
+import { useAdminAiUsage, useAdminAiUsageTrend } from '../api/use-admin';
+import { AdminUsageCharts } from '../components/admin-usage-charts';
 import { last7DayRange } from '../lib/admin-date-range';
 
 const numberFormatter = new Intl.NumberFormat('vi-VN');
+
+function summarizeByModel(items: AiUsageAggregateItem[]) {
+  const totals = new Map<
+    string,
+    {
+      model: string;
+      requestCount: number;
+      totalTokens: number;
+      errorCount: number;
+    }
+  >();
+  for (const item of items) {
+    const model = item.model || 'Không xác định';
+    const existing = totals.get(model);
+    if (existing) {
+      existing.requestCount += item.requestCount;
+      existing.totalTokens += item.totalTokens;
+      existing.errorCount += item.errorCount;
+      continue;
+    }
+    totals.set(model, {
+      model,
+      requestCount: item.requestCount,
+      totalTokens: item.totalTokens,
+      errorCount: item.errorCount,
+    });
+  }
+  return [...totals.values()].sort((a, b) => b.requestCount - a.requestCount);
+}
 
 export function AdminAiUsagePage() {
   // Land on a real window instead of an empty date form: the operator sees
@@ -35,7 +67,20 @@ export function AdminAiUsagePage() {
   // only shows its busy state for a refresh they actually triggered.
   const [awaitingRefresh, setAwaitingRefresh] = useState(false);
   const usageQuery = useAdminAiUsage(submittedRange.from, submittedRange.to);
+  const trendQuery = useAdminAiUsageTrend(
+    submittedRange.from,
+    submittedRange.to,
+  );
   const items = usageQuery.data?.items ?? [];
+  const trend = trendQuery.data?.items ?? [];
+  const totals = items.reduce(
+    (acc, item) => ({
+      requests: acc.requests + item.requestCount,
+      tokens: acc.tokens + item.totalTokens,
+      errors: acc.errors + item.errorCount,
+    }),
+    { requests: 0, tokens: 0, errors: 0 },
+  );
   const isRefreshing = awaitingRefresh && usageQuery.isFetching;
 
   useEffect(() => {
@@ -114,6 +159,72 @@ export function AdminAiUsagePage() {
           isRetrying={usageQuery.isFetching}
         />
       )}
+      {usageQuery.data && (
+        <div
+          data-testid="admin-ai-usage-summary"
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          <MetricCard
+            label="Lượt gọi AI"
+            description="Tổng số lượt gọi trong khoảng đã chọn"
+            value={numberFormatter.format(totals.requests)}
+            icon={Waypoints}
+          />
+          <MetricCard
+            label="Token đã dùng"
+            description="Tổng token đầu vào và đầu ra"
+            value={numberFormatter.format(totals.tokens)}
+            icon={Coins}
+          />
+          <MetricCard
+            label="Lượt gọi lỗi"
+            description="Số lượt gọi trả về lỗi"
+            value={numberFormatter.format(totals.errors)}
+            icon={TriangleAlert}
+            variant={totals.errors > 0 ? 'danger' : 'default'}
+          />
+        </div>
+      )}
+      {trend.length > 0 && (
+        <AdminUsageCharts topOrganizations={items} trend={trend} />
+      )}
+      {items.length > 0 && (
+        <div
+          data-testid="admin-ai-usage-by-model"
+          // Desktop-only: the breakdown table below already shows each model
+          // on a phone, and this four-column table has no stacked layout.
+          className="hidden overflow-hidden rounded-xl border bg-card shadow-card lg:block"
+        >
+          <Table className="lg:table-gutter">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Mô hình</TableHead>
+                <TableHead className="font-mono">Lượt gọi</TableHead>
+                <TableHead className="font-mono">Token</TableHead>
+                <TableHead className="font-mono">Lỗi</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {summarizeByModel(items).map((row) => (
+                <TableRow key={row.model}>
+                  <TableCell className="max-w-0 truncate" translate="no">
+                    {row.model}
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums">
+                    {numberFormatter.format(row.requestCount)}
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums">
+                    {numberFormatter.format(row.totalTokens)}
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums">
+                    {numberFormatter.format(row.errorCount)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
       {usageQuery.data && items.length === 0 && (
         <Card>
           <CardContent>
@@ -144,54 +255,67 @@ export function AdminAiUsagePage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((item) => (
-                  <TableRow
-                    key={`${item.organizationId}-${item.model}`}
-                    className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)] max-lg:px-2"
-                  >
-                    <TableCell className="max-lg:min-w-0 lg:w-2/5 lg:max-w-0">
-                      <TruncatedName
-                        name={item.organizationName || 'Không có tên tổ chức'}
-                      />
-                      <TruncatedText
-                        className="mt-0.5 block truncate text-xs text-muted-foreground xl:hidden"
-                        value={item.model}
-                        translate="no"
-                      >
-                        {item.model || 'Không xác định'}
-                      </TruncatedText>
-                      <span className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground lg:hidden">
-                        <span>
-                          Lượt gọi: {numberFormatter.format(item.requestCount)}
+                {items.map((item, index) => {
+                  // The endpoint splits by model, so one organization owns
+                  // several rows. Repeating its legal name on every row buried
+                  // the model column; print it once at the top of the group.
+                  const startsOrganization =
+                    index === 0 ||
+                    items[index - 1].organizationId !== item.organizationId;
+                  return (
+                    <TableRow
+                      key={`${item.organizationId}-${item.model}`}
+                      className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)] max-lg:px-2"
+                    >
+                      <TableCell className="max-lg:min-w-0 lg:w-2/5 lg:max-w-0">
+                        {startsOrganization && (
+                          <TruncatedName
+                            name={
+                              item.organizationName || 'Không có tên tổ chức'
+                            }
+                          />
+                        )}
+                        <TruncatedText
+                          className={`mt-0.5 block truncate text-xs text-muted-foreground xl:hidden ${startsOrganization ? '' : 'lg:hidden'}`}
+                          value={item.model}
+                          translate="no"
+                        >
+                          {item.model || 'Không xác định'}
+                        </TruncatedText>
+                        <span className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground lg:hidden">
+                          <span>
+                            Lượt gọi:{' '}
+                            {numberFormatter.format(item.requestCount)}
+                          </span>
+                          <span>
+                            Token: {numberFormatter.format(item.totalTokens)}
+                          </span>
+                          <span>
+                            Lỗi: {numberFormatter.format(item.errorCount)}
+                          </span>
                         </span>
-                        <span>
-                          Token: {numberFormatter.format(item.totalTokens)}
-                        </span>
-                        <span>
-                          Lỗi: {numberFormatter.format(item.errorCount)}
-                        </span>
-                      </span>
-                    </TableCell>
-                    <TableCell className="w-1/3 max-w-0 max-xl:hidden">
-                      <TruncatedText
-                        className="block truncate"
-                        value={item.model}
-                        translate="no"
-                      >
-                        {item.model || 'Không xác định'}
-                      </TruncatedText>
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums max-lg:hidden">
-                      {numberFormatter.format(item.requestCount)}
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums max-lg:hidden">
-                      {numberFormatter.format(item.totalTokens)}
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums max-lg:hidden">
-                      {numberFormatter.format(item.errorCount)}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                      <TableCell className="w-1/3 max-w-0 max-xl:hidden">
+                        <TruncatedText
+                          className="block truncate"
+                          value={item.model}
+                          translate="no"
+                        >
+                          {item.model || 'Không xác định'}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell className="font-mono tabular-nums max-lg:hidden">
+                        {numberFormatter.format(item.requestCount)}
+                      </TableCell>
+                      <TableCell className="font-mono tabular-nums max-lg:hidden">
+                        {numberFormatter.format(item.totalTokens)}
+                      </TableCell>
+                      <TableCell className="font-mono tabular-nums max-lg:hidden">
+                        {numberFormatter.format(item.errorCount)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}

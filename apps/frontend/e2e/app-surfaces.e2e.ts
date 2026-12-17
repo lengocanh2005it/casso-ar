@@ -2319,8 +2319,12 @@ test.describe('operator viewport layout', () => {
           ),
         ).toBeVisible();
       } else {
+        // Scoped to the breakdown table: the same organization name also
+        // appears on the chart axis and in the per-model table.
         await expect(
-          page.getByText(`Tổ chức ${count}`, { exact: true }),
+          page
+            .getByTestId('admin-ai-usage-table')
+            .getByText(`Tổ chức ${count}`, { exact: true }),
         ).toBeVisible();
       }
       await assertNoHorizontalScroll(page);
@@ -2391,7 +2395,11 @@ test.describe('operator viewport layout', () => {
     await assertDarkModeContrast(page);
 
     await openRoute(page, '/admin/ai-usage', 'h1');
-    await expect(page.getByText('Tổ chức 1', { exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByTestId('admin-ai-usage-table')
+        .getByText('Tổ chức 1', { exact: true }),
+    ).toBeVisible();
     await assertNoHorizontalScroll(page);
     await assertDarkModeContrast(page);
   });

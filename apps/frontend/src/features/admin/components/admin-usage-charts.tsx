@@ -51,14 +51,37 @@ interface OrganizationUsage {
 // Vietnamese legal names reach 60+ characters, which no axis width can hold
 // without squeezing the bars out of the card. Trim the middle — the tail is
 // the part that tells two similar company names apart — and let the tooltip
-// carry the full name.
+// carry the full name. The cut lands on a word boundary: a fixed character
+// count sliced names mid-word ("…ng ạn An Tâm"), which read as garbage.
 const AXIS_LABEL_MAX = 26;
 
 export function toAxisLabel(organizationName: string): string {
   if (organizationName.length <= AXIS_LABEL_MAX) return organizationName;
-  const head = Math.ceil((AXIS_LABEL_MAX - 1) / 2);
-  const tail = AXIS_LABEL_MAX - 1 - head;
-  return `${organizationName.slice(0, head)}…${organizationName.slice(-tail)}`;
+  const headBudget = Math.ceil((AXIS_LABEL_MAX - 1) / 2);
+  const tailBudget = AXIS_LABEL_MAX - 1 - headBudget;
+  const headWords = organizationName.slice(0, headBudget).split(/\s+/);
+  // Drop the last word unless the cut already landed right after a space.
+  if (organizationName[headBudget] !== ' ' && headWords.length > 1) {
+    headWords.pop();
+  }
+  const head = headWords.join(' ');
+  // Walk back from the end by whole words while they still fit the budget, so
+  // the tail is never sliced mid-word.
+  const tailWords = organizationName.split(/\s+/);
+  const tailParts: string[] = [];
+  let tailLength = 0;
+  for (let index = tailWords.length - 1; index > 0; index--) {
+    const word = tailWords[index];
+    const nextLength = tailLength + (tailParts.length ? 1 : 0) + word.length;
+    if (nextLength > tailBudget) break;
+    tailParts.unshift(word);
+    tailLength = nextLength;
+  }
+  const tail =
+    tailParts.length > 0
+      ? tailParts.join(' ')
+      : organizationName.slice(-tailBudget);
+  return `${head}…${tail}`;
 }
 
 export function rollUpByOrganization(
@@ -109,7 +132,7 @@ export function AdminUsageCharts({
             Các tổ chức gọi AI nhiều nhất trong 7 ngày qua
           </CardDescription>
         </CardHeader>
-        <CardContent className="h-64">
+        <CardContent className="h-72 xl:h-80">
           {organizationUsage.length === 0 ? (
             <div className="flex h-full items-center justify-center">
               <EmptyState
@@ -211,7 +234,7 @@ export function AdminUsageCharts({
             Số lượt gọi AI theo từng ngày trong 7 ngày qua
           </CardDescription>
         </CardHeader>
-        <CardContent className="h-64">
+        <CardContent className="h-72 xl:h-80">
           {trend.length === 0 ? (
             <div className="flex h-full items-center justify-center">
               <EmptyState
@@ -263,11 +286,24 @@ export function AdminUsageCharts({
                       name="Lượt gọi"
                       stroke="var(--chart-2)"
                       strokeWidth={2}
-                      dot={false}
+                      // A one-day range has a single point: with dots off it
+                      // drew one meaningless horizontal rule.
+                      dot={trend.length === 1}
+                      activeDot={{ r: 4 }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
+              {trend.length === 1 && (
+                <p
+                  data-testid="admin-trend-single-point-marker"
+                  className="sr-only"
+                >
+                  Khoảng đã chọn chỉ có một ngày dữ liệu:{' '}
+                  {formatTrendDate(trend[0].date)} với{' '}
+                  {formatNumber(trend[0].requestCount)} lượt gọi.
+                </p>
+              )}
               <div className="sr-only">
                 <table>
                   <caption>Xu hướng dùng AI theo ngày trong 7 ngày</caption>
