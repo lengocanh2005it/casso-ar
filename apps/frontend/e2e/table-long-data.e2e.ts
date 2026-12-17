@@ -175,6 +175,12 @@ const appRoutes: NonNullable<StubApiOptions['routes']> = {
 };
 
 const adminRoutes: NonNullable<StubApiOptions['routes']> = {
+  'v1/admin/organizations/summary': {
+    body: {
+      total: 10,
+      statusCounts: { ACTIVE: 6, LOCKED: 2, PENDING_REVIEW: 1, REJECTED: 1 },
+    },
+  },
   'v1/admin/organizations': {
     body: page(
       list((id) => ({
@@ -203,6 +209,15 @@ const adminRoutes: NonNullable<StubApiOptions['routes']> = {
         requestCount: 987_654,
         totalTokens: 987_654_321,
         errorCount: 1234,
+      })),
+    },
+  },
+  'v1/admin/ai-usage/trend': {
+    body: {
+      items: list((id) => ({
+        date: `2026-12-${String(id).padStart(2, '0')}`,
+        requestCount: 987_654,
+        totalTokens: 987_654_321,
       })),
     },
   },
@@ -267,11 +282,14 @@ async function atEachWidth(
 }
 
 async function expectNoSidewaysScroll(tables: Locator, width: number) {
-  await expect(tables.first()).toBeVisible();
+  // Desktop-only tables are hidden at narrow widths but still in the DOM;
+  // measuring them would assert on a box nobody can see.
+  const visibleTables = tables.filter({ visible: true });
+  await expect(visibleTables.first()).toBeVisible();
   await expect
     .poll(
       () =>
-        tables.evaluateAll((boxes) =>
+        visibleTables.evaluateAll((boxes) =>
           Math.max(...boxes.map((box) => box.scrollWidth - box.clientWidth)),
         ),
       { message: `a table scrolls sideways at ${width}px` },
@@ -402,15 +420,25 @@ test('the aging distribution table fits its card', async ({
   );
 });
 
-for (const [name, path] of [
-  ['organizations', '/admin/organizations'],
-  ['organization members', '/admin/organizations/org-1/members'],
-  ['AI usage', '/admin/ai-usage'],
+for (const [name, path, ready] of [
+  ['organizations', '/admin/organizations', `${TABLES} tbody tr`],
+  [
+    'organization members',
+    '/admin/organizations/org-1/members',
+    `${TABLES} tbody tr`,
+  ],
+  // The per-model summary is desktop-only, so the generic table selector can
+  // resolve to its hidden rows first; anchor on the breakdown table instead.
+  [
+    'AI usage',
+    '/admin/ai-usage',
+    '[data-testid="admin-ai-usage-table"] tbody tr',
+  ],
 ] as const) {
   test(`operator ${name} keep every column in view`, async ({
     page: target,
   }, info) => {
-    await openAdmin(target, path, `${TABLES} tbody tr`);
+    await openAdmin(target, path, ready);
     await atEachWidth(
       target,
       info.project.name,
@@ -737,8 +765,10 @@ test('table text keeps off the edge of the card around it', async ({
       info.project.name,
       [1024, 1280],
       async (width) => {
+        // Below lg the per-model table is hidden (and the charts ship sr-only
+        // tables), so only the cards actually on screen are measured.
         await expectInset(
-          target.locator(TABLE_CARD),
+          target.locator(TABLE_CARD).filter({ visible: true }).first(),
           12,
           `the ${name} card at ${width}px`,
         );
@@ -1714,12 +1744,27 @@ test('a single day of history does not fill the chart with one slab', async ({
 const onPhone = (projectName: string) => projectName.startsWith('phone');
 const shown = (target: Page, text: string) =>
   target.locator('main').getByText(text).filter({ visible: true }).first();
+/** Visible text inside the main breakdown table of an operator page. */
+const shownInBreakdown = (target: Page, text: string) =>
+  target
+    .getByTestId('admin-ai-usage-table')
+    .getByText(text)
+    .filter({ visible: true })
+    .first();
 
-for (const [name, path, text, operator] of [
-  ['member', '/settings?tab=users', PERSON, false],
-  ['template', '/settings?tab=templates', COMPANY, false],
-  ['operator member', '/admin/organizations/org-1/members', PERSON, true],
-  ['AI usage organization', '/admin/ai-usage', COMPANY, true],
+for (const [name, path, text, operator, scope] of [
+  ['member', '/settings?tab=users', PERSON, false, shown],
+  ['template', '/settings?tab=templates', COMPANY, false, shown],
+  [
+    'operator member',
+    '/admin/organizations/org-1/members',
+    PERSON,
+    true,
+    shown,
+  ],
+  // The charts' screen-reader tables and the desktop-only per-model table
+  // also carry this name, so the breakdown table is the one to measure.
+  ['AI usage organization', '/admin/ai-usage', COMPANY, true, shownInBreakdown],
 ] as const) {
   test(`a long ${name} name takes a second line on a phone`, async ({
     page: target,
@@ -1728,7 +1773,7 @@ for (const [name, path, text, operator] of [
     await (operator ? openAdmin : openApp)(target, path, 'main h1');
     // One line of this text is 20-24px.
     await expect
-      .poll(async () => (await shown(target, text).boundingBox())?.height)
+      .poll(async () => (await scope(target, text).boundingBox())?.height)
       .toBeGreaterThan(30);
   });
 }

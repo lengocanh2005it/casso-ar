@@ -191,7 +191,9 @@ export function AdminAiUsagePage() {
       {items.length > 0 && (
         <div
           data-testid="admin-ai-usage-by-model"
-          className="overflow-hidden rounded-xl border bg-card shadow-card"
+          // Desktop-only: the breakdown table below already shows each model
+          // on a phone, and this four-column table has no stacked layout.
+          className="hidden overflow-hidden rounded-xl border bg-card shadow-card lg:block"
         >
           <Table className="lg:table-gutter">
             <TableHeader>
