@@ -570,11 +570,14 @@ test('the busiest-organizations bars keep room on a narrow card', async ({
   await expect
     .poll(async () => {
       const whole = await chart.boundingBox();
-      const bar = await chart
-        .locator('.recharts-bar-rectangle')
-        .first()
-        .boundingBox();
-      return (bar?.width ?? 0) / (whole?.width ?? 1);
+      // Columns are vertical, so the readable dimension is height: the tallest
+      // bar should fill most of the plot, not a sliver of it.
+      const bars = await chart.locator('.recharts-bar-rectangle').all();
+      let tallest = 0;
+      for (const bar of bars) {
+        tallest = Math.max(tallest, (await bar.boundingBox())?.height ?? 0);
+      }
+      return tallest / (whole?.height ?? 1);
     })
     .toBeGreaterThan(0.4);
 });
@@ -832,6 +835,53 @@ test('buttons keep their label off their own border on a 320px phone', async ({
     },
     'v1/copilot/conversations': { body: { items: [], total: 0 } },
     'v1/copilot/drafts': { body: { items: [], total: 0 } },
+    // The welcome screen fetches one card per source; unstubbed, the test
+    // failed only when those requests happened to fire before the assertion.
+    'v1/copilot/attention-cards/exception-queue': {
+      body: {
+        kind: 'EXCEPTION_QUEUE',
+        status: 'ready',
+        prompt: 'Exception Queue?',
+        count: 2,
+        customerName: null,
+        invoiceNumber: null,
+        remainingAmount: null,
+        dueDate: null,
+        riskScore: null,
+        riskBand: null,
+        reasons: [],
+      },
+    },
+    'v1/copilot/attention-cards/largest-overdue': {
+      body: {
+        kind: 'LARGEST_OVERDUE',
+        status: 'ready',
+        prompt: 'Quá hạn lớn nhất?',
+        count: null,
+        customerName: 'An Phát',
+        invoiceNumber: 'HD-001',
+        remainingAmount: 5000000,
+        dueDate: '2026-12-01T00:00:00.000Z',
+        riskScore: null,
+        riskBand: null,
+        reasons: [],
+      },
+    },
+    'v1/copilot/attention-cards/top-risk': {
+      body: {
+        kind: 'TOP_RISK',
+        status: 'ready',
+        prompt: 'Rủi ro cao nhất?',
+        count: null,
+        customerName: 'Bình Minh',
+        invoiceNumber: 'HD-002',
+        remainingAmount: 3000000,
+        dueDate: '2026-12-05T00:00:00.000Z',
+        riskScore: 75,
+        riskBand: 'HIGH',
+        reasons: ['Quá hạn 10 ngày'],
+      },
+    },
   });
   await expectInset(
     target.getByRole('button', { name: 'Soạn nhắc thanh toán' }),

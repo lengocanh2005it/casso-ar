@@ -1,5 +1,4 @@
 import { BarChart3 } from 'lucide-react';
-import { useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -41,47 +40,23 @@ function formatNumber(value: number): string {
 // different question, so roll the rows up and keep the heaviest callers.
 export const MAX_ORGANIZATION_BARS = 6;
 
+// Names sit under the columns and wrap over a few lines, so a short stub keeps
+// six of them side by side readable; the tooltip and sr-only table carry the
+// full legal name.
+const COLUMN_LABEL_MAX = 18;
+
+export function toColumnLabel(organizationName: string): string {
+  if (organizationName.length <= COLUMN_LABEL_MAX) return organizationName;
+  const head = organizationName.slice(0, COLUMN_LABEL_MAX);
+  const lastSpace = head.lastIndexOf(' ');
+  return `${lastSpace > 0 ? head.slice(0, lastSpace) : head}…`;
+}
+
 interface OrganizationUsage {
   organizationId: string;
   organizationName: string;
-  axisLabel: string;
+  columnLabel: string;
   requestCount: number;
-}
-
-// Vietnamese legal names reach 60+ characters, which no axis width can hold
-// without squeezing the bars out of the card. Trim the middle — the tail is
-// the part that tells two similar company names apart — and let the tooltip
-// carry the full name. The cut lands on a word boundary: a fixed character
-// count sliced names mid-word ("…ng ạn An Tâm"), which read as garbage.
-const AXIS_LABEL_MAX = 26;
-
-export function toAxisLabel(organizationName: string): string {
-  if (organizationName.length <= AXIS_LABEL_MAX) return organizationName;
-  const headBudget = Math.ceil((AXIS_LABEL_MAX - 1) / 2);
-  const tailBudget = AXIS_LABEL_MAX - 1 - headBudget;
-  const headWords = organizationName.slice(0, headBudget).split(/\s+/);
-  // Drop the last word unless the cut already landed right after a space.
-  if (organizationName[headBudget] !== ' ' && headWords.length > 1) {
-    headWords.pop();
-  }
-  const head = headWords.join(' ');
-  // Walk back from the end by whole words while they still fit the budget, so
-  // the tail is never sliced mid-word.
-  const tailWords = organizationName.split(/\s+/);
-  const tailParts: string[] = [];
-  let tailLength = 0;
-  for (let index = tailWords.length - 1; index > 0; index--) {
-    const word = tailWords[index];
-    const nextLength = tailLength + (tailParts.length ? 1 : 0) + word.length;
-    if (nextLength > tailBudget) break;
-    tailParts.unshift(word);
-    tailLength = nextLength;
-  }
-  const tail =
-    tailParts.length > 0
-      ? tailParts.join(' ')
-      : organizationName.slice(-tailBudget);
-  return `${head}…${tail}`;
 }
 
 export function rollUpByOrganization(
@@ -97,7 +72,7 @@ export function rollUpByOrganization(
     totals.set(row.organizationId, {
       organizationId: row.organizationId,
       organizationName: row.organizationName,
-      axisLabel: toAxisLabel(row.organizationName),
+      columnLabel: toColumnLabel(row.organizationName),
       requestCount: row.requestCount,
     });
   }
@@ -117,9 +92,6 @@ export function AdminUsageCharts({
   trend,
 }: AdminUsageChartsProps) {
   const organizationUsage = rollUpByOrganization(topOrganizations);
-  // A fixed 200px of names left a phone only a third of the card for bars.
-  const [chartWidth, setChartWidth] = useState(0);
-  const axisWidth = chartWidth ? Math.min(200, chartWidth * 0.4) : 200;
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
@@ -148,39 +120,35 @@ export function AdminUsageCharts({
                 aria-label="Biểu đồ tổ chức dùng AI nhiều nhất trong 7 ngày"
                 className="h-full"
               >
-                <ResponsiveContainer
-                  width="100%"
-                  height="100%"
-                  onResize={(width) => setChartWidth(width)}
-                >
-                  {/* Horizontal bars: Vietnamese legal names need the vertical
-                  axis, and as columns they collided until Recharts dropped
-                  most of the ticks. */}
+                <ResponsiveContainer width="100%" height="100%">
+                  {/* Vertical columns: the name sits under the bar and wraps,
+                  instead of a horizontal layout that reserved a wide empty
+                  axis before a single short bar. */}
                   <BarChart
                     data={organizationUsage}
-                    layout="vertical"
-                    margin={{ left: 8, right: 16 }}
+                    margin={{ left: 8, right: 16, top: 8 }}
                   >
                     <CartesianGrid
                       stroke="var(--border)"
                       strokeDasharray="3 3"
-                      horizontal={false}
+                      vertical={false}
                     />
                     <XAxis
+                      type="category"
+                      dataKey="columnLabel"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={CHART_TICK}
+                      interval={0}
+                      height={44}
+                    />
+                    <YAxis
                       type="number"
                       tickLine={false}
                       axisLine={false}
                       tick={CHART_TICK}
-                      minTickGap={12}
+                      width={44}
                       tickFormatter={formatNumber}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="axisLabel"
-                      tickLine={false}
-                      axisLine={false}
-                      tick={CHART_TICK}
-                      width={axisWidth}
                     />
                     <Tooltip
                       {...CHART_TOOLTIP_STYLE}
@@ -195,8 +163,9 @@ export function AdminUsageCharts({
                     <Bar
                       dataKey="requestCount"
                       name="Lượt gọi"
-                      maxBarSize={32}
+                      maxBarSize={48}
                       fill="var(--chart-1)"
+                      radius={[4, 4, 0, 0]}
                     />
                   </BarChart>
                 </ResponsiveContainer>

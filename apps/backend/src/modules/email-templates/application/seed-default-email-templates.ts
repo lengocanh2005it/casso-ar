@@ -79,6 +79,46 @@ export function closing(): string {
   return paragraph('Trân trọng,<br/>{{organizationName}}');
 }
 
+// A reminder has to say where the money goes and give one obvious next step.
+// The bank line comes from the organization's primary active bank connection
+// (`{{bankAccount}}`), so no default template carries a real account number.
+export function paymentBlock(): string {
+  return (
+    '<table id="chuyen-khoan" role="presentation" width="100%" cellpadding="0" cellspacing="0" ' +
+    `style="margin:0 0 26px;background:#eef7f1;border:1px solid #cfe7d9;border-radius:10px;">` +
+    '<tr><td style="padding:16px 20px;">' +
+    `<p style="margin:0 0 10px;color:${ACCENT};font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Chuyển khoản thanh toán</p>` +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' +
+    detailRow('Ngân hàng', '{{bankAccount}}') +
+    detailRow('Chủ tài khoản', '{{bankAccountHolder}}') +
+    detailRow('Nội dung', '{{invoiceNumber}}') +
+    '</table>' +
+    `<p style="margin:12px 0 0;color:${MUTED};font-size:12px;line-height:1.6;">Vui lòng ghi đúng nội dung chuyển khoản để hệ thống đối soát tự động.</p>` +
+    '</td></tr>' +
+    '</table>'
+  );
+}
+
+export function callToAction(): string {
+  return (
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" ' +
+    'style="margin:0 0 26px;">' +
+    '<tr><td align="center">' +
+    `<a data-testid="email-cta" href="#chuyen-khoan" style="display:inline-block;padding:13px 30px;background:${ACCENT};color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">Thanh toán ngay</a>` +
+    '</td></tr>' +
+    '</table>'
+  );
+}
+
+export function urgencyNote(
+  message: string,
+  tone: 'warning' | 'danger',
+): string {
+  const color = tone === 'danger' ? '#b91c1c' : '#b45309';
+  const background = tone === 'danger' ? '#fef2f2' : '#fffbeb';
+  return `<p style="margin:0 0 18px;padding:10px 14px;background:${background};border-radius:8px;color:${color};font-size:14px;font-weight:600;line-height:1.5;">${message}</p>`;
+}
+
 const DEFAULT_TEMPLATE_DEFINITIONS: DefaultTemplateDefinition[] = [
   {
     name: 'Nhắc trước hạn 3 ngày',
@@ -86,6 +126,7 @@ const DEFAULT_TEMPLATE_DEFINITIONS: DefaultTemplateDefinition[] = [
     subject: 'Nhắc thanh toán hóa đơn {{invoiceNumber}}',
     bodyHtml: emailShell(
       greeting() +
+        urgencyNote('Sắp đến hạn thanh toán', 'warning') +
         paragraph(
           'Hóa đơn <strong>{{invoiceNumber}}</strong> của Quý khách sắp đến hạn thanh toán. ' +
             'Kính mong Quý khách sắp xếp thanh toán đúng hạn.',
@@ -95,6 +136,8 @@ const DEFAULT_TEMPLATE_DEFINITIONS: DefaultTemplateDefinition[] = [
             detailRow('Ngày đến hạn', '{{dueDate}}') +
             detailRow('Còn phải thu', '{{remainingAmount}}', true),
         ) +
+        paymentBlock() +
+        callToAction() +
         closing(),
     ),
   },
@@ -104,6 +147,7 @@ const DEFAULT_TEMPLATE_DEFINITIONS: DefaultTemplateDefinition[] = [
     subject: 'Hóa đơn {{invoiceNumber}} đã quá hạn thanh toán',
     bodyHtml: emailShell(
       greeting() +
+        urgencyNote('Đã quá hạn thanh toán', 'danger') +
         paragraph(
           'Hóa đơn <strong>{{invoiceNumber}}</strong> đã quá hạn thanh toán. ' +
             'Kính mong Quý khách sắp xếp thanh toán sớm nhất có thể.',
@@ -114,6 +158,8 @@ const DEFAULT_TEMPLATE_DEFINITIONS: DefaultTemplateDefinition[] = [
             detailRow('Ngày quá hạn', '{{daysOverdue}} ngày') +
             detailRow('Còn phải thu', '{{remainingAmount}}', true),
         ) +
+        paymentBlock() +
+        callToAction() +
         closing(),
     ),
   },
@@ -124,6 +170,7 @@ const DEFAULT_TEMPLATE_DEFINITIONS: DefaultTemplateDefinition[] = [
       'Nhắc lần 2: Hóa đơn {{invoiceNumber}} đã quá hạn {{daysOverdue}} ngày',
     bodyHtml: emailShell(
       greeting() +
+        urgencyNote('Đã quá hạn thanh toán', 'danger') +
         paragraph(
           'Đây là lần nhắc thứ hai về hóa đơn <strong>{{invoiceNumber}}</strong>. ' +
             'Kính mong Quý khách hoàn tất thanh toán sớm.',
@@ -134,6 +181,8 @@ const DEFAULT_TEMPLATE_DEFINITIONS: DefaultTemplateDefinition[] = [
             detailRow('Ngày quá hạn', '{{daysOverdue}} ngày') +
             detailRow('Còn phải thu', '{{remainingAmount}}', true),
         ) +
+        paymentBlock() +
+        callToAction() +
         closing(),
     ),
   },
@@ -143,6 +192,7 @@ const DEFAULT_TEMPLATE_DEFINITIONS: DefaultTemplateDefinition[] = [
     subject: 'Khẩn: Hóa đơn {{invoiceNumber}} đã quá hạn {{daysOverdue}} ngày',
     bodyHtml: emailShell(
       greeting() +
+        urgencyNote('Đã quá hạn thanh toán', 'danger') +
         paragraph(
           'Hóa đơn <strong>{{invoiceNumber}}</strong> đã quá hạn thanh toán lâu ngày. ' +
             'Kính mong Quý khách liên hệ bộ phận công nợ của {{organizationName}} ' +
@@ -154,6 +204,8 @@ const DEFAULT_TEMPLATE_DEFINITIONS: DefaultTemplateDefinition[] = [
             detailRow('Ngày quá hạn', '{{daysOverdue}} ngày') +
             detailRow('Tổng còn phải thu', '{{remainingAmount}}', true),
         ) +
+        paymentBlock() +
+        callToAction() +
         closing(),
     ),
   },
