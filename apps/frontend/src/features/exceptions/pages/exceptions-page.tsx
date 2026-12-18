@@ -304,7 +304,9 @@ export function ExceptionsPage() {
                                 <Badge
                                   key={c.customerId}
                                   variant="secondary"
-                                  className="text-[10px]"
+                                  // The Badge primitive is already text-xs; the
+                                  // 10px override made a phone unreadable.
+                                  className="max-w-full whitespace-normal"
                                 >
                                   {c.customerName}
                                 </Badge>

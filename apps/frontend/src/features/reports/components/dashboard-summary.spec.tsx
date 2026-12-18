@@ -43,8 +43,36 @@ describe('DashboardSummary', () => {
     );
 
     // A dash alone reads as a broken tile; the reason is that this month has
-    // no transactions or reminders yet.
-    expect(screen.getByText('Chưa có giao dịch tháng này')).toBeInTheDocument();
+    // no transactions or reminders yet. With all three empty the grid folds
+    // into one message instead of three dead cards.
+    expect(screen.getByTestId('reports-recovery-empty')).toHaveTextContent(
+      'Chưa có giao dịch hay nhắc nợ trong tháng này',
+    );
+    expect(screen.queryByText('Khớp tự động')).not.toBeInTheDocument();
+  });
+
+  it('keeps the recovery cards as soon as one rate exists', () => {
+    render(
+      <DashboardSummary
+        summary={{
+          totalOutstanding: '1000',
+          totalOverdue: '0',
+          overdueRate: 0,
+          cashForecast: { forecast7d: '0', forecast14d: '0', forecast30d: '0' },
+          topOverdueCustomers: [],
+          autoMatchRate: 0.75,
+          manualHandlingRate: 0.25,
+          reminderEffectiveness: null,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Khớp tự động')).toBeInTheDocument();
+    expect(screen.getByText('75%')).toBeInTheDocument();
+    // The one still-empty rate keeps its own explanation.
     expect(screen.getByText('Chưa có nhắc nợ tháng này')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('reports-recovery-empty'),
+    ).not.toBeInTheDocument();
   });
 });

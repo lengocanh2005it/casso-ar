@@ -79,43 +79,52 @@ export function DashboardSummary({
             six supporting figures share one denser grid instead of three
             equally-weighted rows. */}
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-          <MetricCard
-            label="Khớp tự động"
-            description="Tỷ lệ giao dịch khớp tự động"
-            value={formatRate(summary.autoMatchRate)}
-            icon={CheckCircle2}
-            variant="success"
-            empty={summary.autoMatchRate === null}
-            className="[&_p]:text-base @xs:text-lg"
-          />
-          {summary.autoMatchRate === null && (
-            // A dash alone reads as a broken tile; say why it is empty.
-            <p className="text-xs text-muted-foreground">
-              Chưa có giao dịch tháng này
+          {summary.autoMatchRate === null &&
+          summary.manualHandlingRate === null &&
+          summary.reminderEffectiveness === null ? (
+            // Three dead tiles say less than one sentence: nothing was
+            // matched, handled or reminded this month.
+            <p
+              data-testid="reports-recovery-empty"
+              className="rounded-xl border border-dashed bg-muted/20 px-4 py-3 text-sm text-muted-foreground sm:col-span-2 lg:col-span-3 2xl:col-span-6"
+            >
+              Chưa có giao dịch hay nhắc nợ trong tháng này
             </p>
-          )}
-          <MetricCard
-            label="Xử lý thủ công"
-            description="Tỷ lệ giao dịch cần xử lý thủ công"
-            value={formatRate(summary.manualHandlingRate)}
-            icon={Hand}
-            variant="warning"
-            empty={summary.manualHandlingRate === null}
-            className="[&_p]:text-base @xs:text-lg"
-          />
-          <MetricCard
-            label="Hiệu quả nhắc thanh toán"
-            description="Tỷ lệ thu được sau khi nhắc"
-            value={formatRate(summary.reminderEffectiveness)}
-            icon={Bell}
-            variant="default"
-            empty={summary.reminderEffectiveness === null}
-            className="[&_p]:text-base @xs:text-lg"
-          />
-          {summary.reminderEffectiveness === null && (
-            <p className="text-xs text-muted-foreground">
-              Chưa có nhắc nợ tháng này
-            </p>
+          ) : (
+            <>
+              <MetricCard
+                label="Khớp tự động"
+                description="Tỷ lệ giao dịch khớp tự động"
+                value={formatRate(summary.autoMatchRate)}
+                icon={CheckCircle2}
+                variant="success"
+                empty={summary.autoMatchRate === null}
+                className="[&_p]:text-base @xs:text-lg"
+              />
+              <MetricCard
+                label="Xử lý thủ công"
+                description="Tỷ lệ giao dịch cần xử lý thủ công"
+                value={formatRate(summary.manualHandlingRate)}
+                icon={Hand}
+                variant="warning"
+                empty={summary.manualHandlingRate === null}
+                className="[&_p]:text-base @xs:text-lg"
+              />
+              <MetricCard
+                label="Hiệu quả nhắc thanh toán"
+                description="Tỷ lệ thu được sau khi nhắc"
+                value={formatRate(summary.reminderEffectiveness)}
+                icon={Bell}
+                variant="default"
+                empty={summary.reminderEffectiveness === null}
+                className="[&_p]:text-base @xs:text-lg"
+              />
+              {summary.reminderEffectiveness === null && (
+                <p className="text-xs text-muted-foreground">
+                  Chưa có nhắc nợ tháng này
+                </p>
+              )}
+            </>
           )}
           <MetricCard
             label="Dự báo thu 7 ngày"
