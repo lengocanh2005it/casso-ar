@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageHeading } from '@/components/layout/page-heading';
+import { CardPagination } from '@/components/shared/card-pagination';
 import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
 import { TruncatedText } from '@/components/shared/truncated-text';
 import {
@@ -429,32 +430,12 @@ export function AdminOrganizationsPage() {
           </Table>
         </div>
       )}
-      {total > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>
-            Trang {page} /{' '}
-            {Math.max(1, Math.ceil(total / ORGANIZATION_PAGE_SIZE))}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 1}
-              onClick={() => setPage(page - 1)}
-            >
-              Trước
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= Math.ceil(total / ORGANIZATION_PAGE_SIZE)}
-              onClick={() => setPage(page + 1)}
-            >
-              Sau
-            </Button>
-          </div>
-        </div>
-      )}
+      <CardPagination
+        page={page}
+        totalPages={Math.max(1, Math.ceil(total / ORGANIZATION_PAGE_SIZE))}
+        summary={`${total.toLocaleString('vi-VN')} tổ chức`}
+        onPageChange={setPage}
+      />
       {actionError && (
         <p role="alert" className="text-sm text-destructive">
           {actionError}

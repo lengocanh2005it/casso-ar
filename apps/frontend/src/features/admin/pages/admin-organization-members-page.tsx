@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { EmptyState } from '@/components/layout/empty-state';
 import { PageHeading } from '@/components/layout/page-heading';
 import { SectionCard } from '@/components/layout/section-card';
+import { CardPagination } from '@/components/shared/card-pagination';
 import { InviteResendButton } from '@/components/shared/invite-resend-button';
 import { TruncatedCopyId } from '@/components/shared/truncated-copy-id';
 import {
@@ -534,31 +535,12 @@ export function AdminOrganizationMembersPage() {
         )}
       </SectionCard>
 
-      {overallTotal > 0 && (
-        <footer className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span className="tabular-nums">
-            Trang {page} / {totalPages}
-          </span>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 1}
-              onClick={() => setPage(page - 1)}
-            >
-              Trước
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage(page + 1)}
-            >
-              Sau
-            </Button>
-          </div>
-        </footer>
-      )}
+      <CardPagination
+        page={page}
+        totalPages={totalPages}
+        summary={`${overallTotal.toLocaleString('vi-VN')} mục`}
+        onPageChange={setPage}
+      />
 
       {actionError && (
         <p role="alert" className="text-sm text-destructive">

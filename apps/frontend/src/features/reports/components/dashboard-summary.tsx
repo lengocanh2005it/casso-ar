@@ -73,9 +73,12 @@ export function DashboardSummary({
           id="reports-collection-summary"
           className="mb-2 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground"
         >
-          Hiệu quả thu hồi
+          Hiệu quả thu hồi &amp; dự báo
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
+        {/* The three headline numbers above already own the top row, so the
+            six supporting figures share one denser grid instead of three
+            equally-weighted rows. */}
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
           <MetricCard
             label="Khớp tự động"
             description="Tỷ lệ giao dịch khớp tự động"
@@ -83,7 +86,14 @@ export function DashboardSummary({
             icon={CheckCircle2}
             variant="success"
             empty={summary.autoMatchRate === null}
+            className="[&_p]:text-base @xs:text-lg"
           />
+          {summary.autoMatchRate === null && (
+            // A dash alone reads as a broken tile; say why it is empty.
+            <p className="text-xs text-muted-foreground">
+              Chưa có giao dịch tháng này
+            </p>
+          )}
           <MetricCard
             label="Xử lý thủ công"
             description="Tỷ lệ giao dịch cần xử lý thủ công"
@@ -91,6 +101,7 @@ export function DashboardSummary({
             icon={Hand}
             variant="warning"
             empty={summary.manualHandlingRate === null}
+            className="[&_p]:text-base @xs:text-lg"
           />
           <MetricCard
             label="Hiệu quả nhắc thanh toán"
@@ -99,18 +110,13 @@ export function DashboardSummary({
             icon={Bell}
             variant="default"
             empty={summary.reminderEffectiveness === null}
+            className="[&_p]:text-base @xs:text-lg"
           />
-        </div>
-      </section>
-
-      <section aria-labelledby="reports-forecast-summary">
-        <p
-          id="reports-forecast-summary"
-          className="mb-2 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground"
-        >
-          Dự báo dòng tiền
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
+          {summary.reminderEffectiveness === null && (
+            <p className="text-xs text-muted-foreground">
+              Chưa có nhắc nợ tháng này
+            </p>
+          )}
           <MetricCard
             label="Dự báo thu 7 ngày"
             description="Dự kiến thu trong 7 ngày tới"
@@ -118,6 +124,7 @@ export function DashboardSummary({
             amount={summary.cashForecast.forecast7d}
             icon={TrendingUp}
             variant="success"
+            className="[&_p]:text-base @xs:text-lg"
           />
           <MetricCard
             label="Dự báo thu 14 ngày"
@@ -126,6 +133,7 @@ export function DashboardSummary({
             amount={summary.cashForecast.forecast14d}
             icon={TrendingUp}
             variant="success"
+            className="[&_p]:text-base @xs:text-lg"
           />
           <MetricCard
             label="Dự báo thu 30 ngày"
@@ -134,6 +142,7 @@ export function DashboardSummary({
             amount={summary.cashForecast.forecast30d}
             icon={TrendingUp}
             variant="success"
+            className="[&_p]:text-base @xs:text-lg"
           />
         </div>
       </section>

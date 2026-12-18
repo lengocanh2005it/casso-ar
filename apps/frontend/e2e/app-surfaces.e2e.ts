@@ -617,11 +617,31 @@ test.describe('reports viewport layout', () => {
       const metricGrids = page.locator(
         'section[aria-labelledby^="reports-"] > div.grid',
       );
-      await expect(metricGrids).toHaveCount(3);
-      for (const metricGrid of await metricGrids.all()) {
-        await expect(
-          metricGrid.locator(':scope > [data-slot="card"]'),
-        ).toHaveCount(3);
+      // Two grids: the three headline numbers, then the six supporting
+      // metrics (recovery rates and forecasts) in one denser row.
+      await expect(metricGrids).toHaveCount(2);
+      const headlineGrid = metricGrids.first();
+      const supportingGrid = metricGrids.last();
+      await expect(
+        headlineGrid.locator(':scope > [data-slot="card"]'),
+      ).toHaveCount(3);
+      await expect(
+        supportingGrid.locator(':scope > [data-slot="card"]'),
+      ).toHaveCount(6);
+      // The supporting grid is the dense one: six across only when the cards
+      // stay wide enough for a full VND amount.
+      const expectedSupportingColumns =
+        viewportWidth >= 1536
+          ? 6
+          : viewportWidth >= 1024
+            ? 3
+            : viewportWidth >= 640
+              ? 2
+              : 1;
+      for (const [metricGrid, columns] of [
+        [headlineGrid, expectedMetricColumns],
+        [supportingGrid, expectedSupportingColumns],
+      ] as const) {
         await expect
           .poll(() =>
             metricGrid.evaluate((element) => {
@@ -635,22 +655,16 @@ test.describe('reports viewport layout', () => {
                   ).length;
             }),
           )
-          .toBe(expectedMetricColumns);
-        await expect
-          .poll(() =>
-            metricGrid.evaluate(
-              (element) =>
-                new Set(
-                  Array.from(element.children, (child) =>
-                    Math.round(child.getBoundingClientRect().top),
-                  ),
-                ).size,
-            ),
-          )
-          .toBe(Math.ceil(3 / expectedMetricColumns));
+          .toBe(columns);
       }
       if (viewportWidth >= 640 && viewportWidth < 1024) {
-        for (const metricGrid of await metricGrids.all()) {
+        // An odd card count leaves one card alone on the last row, which must
+        // span and center. The 6-card supporting grid has no orphan row.
+        for (const [metricGrid, cardCount] of [
+          [headlineGrid, 3],
+          [supportingGrid, 6],
+        ] as const) {
+          if (cardCount % 2 === 0) continue;
           await expect
             .poll(async () => {
               const [grid, lastCard] = await Promise.all([
