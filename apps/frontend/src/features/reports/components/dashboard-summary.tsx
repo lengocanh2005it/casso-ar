@@ -78,7 +78,7 @@ export function DashboardSummary({
         {/* The three headline numbers above already own the top row, so the
             six supporting figures share one denser grid instead of three
             equally-weighted rows. */}
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
           <MetricCard
             label="Khớp tự động"
             description="Tỷ lệ giao dịch khớp tự động"
