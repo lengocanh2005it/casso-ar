@@ -617,70 +617,61 @@ test.describe('reports viewport layout', () => {
       const metricGrids = page.locator(
         'section[aria-labelledby^="reports-"] > div.grid',
       );
-      // Two grids: the three headline numbers, then the six supporting
-      // metrics (recovery rates and forecasts) in one denser row.
+      // Two grids: the three headline numbers, then the supporting grid.
       await expect(metricGrids).toHaveCount(2);
       const headlineGrid = metricGrids.first();
       const supportingGrid = metricGrids.last();
       await expect(
         headlineGrid.locator(':scope > [data-slot="card"]'),
       ).toHaveCount(3);
+      // Every recovery rate in the fixture is null, so the supporting grid
+      // folds into one explanation instead of six cards.
       await expect(
-        supportingGrid.locator(':scope > [data-slot="card"]'),
-      ).toHaveCount(6);
-      // The supporting grid is the dense one: six across only when the cards
-      // stay wide enough for a full VND amount.
-      const expectedSupportingColumns =
-        viewportWidth >= 1536
-          ? 6
-          : viewportWidth >= 1024
-            ? 3
-            : viewportWidth >= 640
-              ? 2
-              : 1;
-      for (const [metricGrid, columns] of [
-        [headlineGrid, expectedMetricColumns],
-        [supportingGrid, expectedSupportingColumns],
-      ] as const) {
-        await expect
-          .poll(() =>
-            metricGrid.evaluate((element) => {
-              const firstCardTop =
-                element.firstElementChild?.getBoundingClientRect().top;
-              return firstCardTop === undefined
-                ? 0
-                : Array.from(element.children).filter(
-                    (child) =>
-                      child.getBoundingClientRect().top === firstCardTop,
-                  ).length;
-            }),
-          )
-          .toBe(columns);
-      }
+        supportingGrid.getByTestId('reports-recovery-empty'),
+      ).toBeVisible();
+      await expect
+        .poll(() =>
+          headlineGrid.evaluate((element) => {
+            const firstCardTop =
+              element.firstElementChild?.getBoundingClientRect().top;
+            return firstCardTop === undefined
+              ? 0
+              : Array.from(element.children).filter(
+                  (child) => child.getBoundingClientRect().top === firstCardTop,
+                ).length;
+          }),
+        )
+        .toBe(expectedMetricColumns);
+      // The message spans the whole grid instead of sitting in one column.
+      await expect
+        .poll(async () => {
+          const [grid, message] = await Promise.all([
+            supportingGrid.boundingBox(),
+            supportingGrid.getByTestId('reports-recovery-empty').boundingBox(),
+          ]);
+          return grid && message
+            ? Math.abs(grid.width - message.width) < 2
+            : false;
+        })
+        .toBe(true);
       if (viewportWidth >= 640 && viewportWidth < 1024) {
-        // An odd card count leaves one card alone on the last row, which must
-        // span and center. The 6-card supporting grid has no orphan row.
-        for (const [metricGrid, cardCount] of [
-          [headlineGrid, 3],
-          [supportingGrid, 6],
-        ] as const) {
-          if (cardCount % 2 === 0) continue;
-          await expect
-            .poll(async () => {
-              const [grid, lastCard] = await Promise.all([
-                metricGrid.boundingBox(),
-                metricGrid
-                  .locator(':scope > [data-slot="card"]')
-                  .last()
-                  .boundingBox(),
-              ]);
-              return grid && lastCard
-                ? Math.round(grid.x + grid.width / 2) ===
-                    Math.round(lastCard.x + lastCard.width / 2)
-                : false;
-            })
-            .toBe(true);
-        }
+        // The odd headline count leaves one card alone on the last row, which
+        // must span and center.
+        await expect
+          .poll(async () => {
+            const [grid, lastCard] = await Promise.all([
+              headlineGrid.boundingBox(),
+              headlineGrid
+                .locator(':scope > [data-slot="card"]')
+                .last()
+                .boundingBox(),
+            ]);
+            return grid && lastCard
+              ? Math.round(grid.x + grid.width / 2) ===
+                  Math.round(lastCard.x + lastCard.width / 2)
+              : false;
+          })
+          .toBe(true);
       }
 
       if (count === 0) {
