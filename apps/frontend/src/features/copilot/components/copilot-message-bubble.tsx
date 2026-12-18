@@ -263,7 +263,7 @@ export function CopilotMessageBubble({
                 {renderAssistantContent(message.content)}
                 <span
                   aria-hidden="true"
-                  className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-foreground/70 align-middle"
+                  className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-foreground/70 align-middle motion-reduce:animate-none"
                 />
               </p>
             ) : hasStructuredOverdueCard ? (

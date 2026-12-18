@@ -493,7 +493,10 @@ export function CopilotPage() {
         />
         <section
           aria-label="Không gian làm việc Copilot"
-          className="flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-border bg-card"
+          // Same 768px column as the messages and composer inside it: on a
+          // wide screen the chat used to sit centered in a full-width frame
+          // with large empty margins on both sides.
+          className="mx-auto flex min-h-0 w-full max-w-3xl min-w-0 flex-1 overflow-hidden rounded-2xl border border-border bg-card"
         >
           {hasCopilotAccess && (
             <Sheet

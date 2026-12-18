@@ -25,4 +25,26 @@ describe('DashboardSummary', () => {
     expect(screen.getAllByText('9.007.199.254.740.993 ₫')).toHaveLength(2);
     expect(screen.getAllByText('12.345.678.901.234.567.890 ₫')).toHaveLength(2);
   });
+
+  it('explains a missing recovery rate instead of showing a dead dash', () => {
+    render(
+      <DashboardSummary
+        summary={{
+          totalOutstanding: '1000',
+          totalOverdue: '0',
+          overdueRate: 0,
+          cashForecast: { forecast7d: '0', forecast14d: '0', forecast30d: '0' },
+          topOverdueCustomers: [],
+          autoMatchRate: null,
+          manualHandlingRate: null,
+          reminderEffectiveness: null,
+        }}
+      />,
+    );
+
+    // A dash alone reads as a broken tile; the reason is that this month has
+    // no transactions or reminders yet.
+    expect(screen.getByText('Chưa có giao dịch tháng này')).toBeInTheDocument();
+    expect(screen.getByText('Chưa có nhắc nợ tháng này')).toBeInTheDocument();
+  });
 });
