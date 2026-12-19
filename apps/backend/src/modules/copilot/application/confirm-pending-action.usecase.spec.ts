@@ -127,6 +127,7 @@ describe('ConfirmPendingActionUseCase', () => {
 
     await expect(useCase.execute('action-1', 'user-1')).rejects.toMatchObject({
       errorCode: ErrorCode.CONFLICT,
+      details: { reason: 'EXPIRED' },
     });
     expect(pendingActionRepo.markExpired).toHaveBeenCalledWith('action-1');
     expect(emailService.sendReminderEmail).not.toHaveBeenCalled();

@@ -886,6 +886,47 @@ describe('CopilotPage', () => {
     );
   });
 
+  it('shows an in-chat notice instead of the card for an expired proposal from history', async () => {
+    apiRequest.mockImplementation((config) => {
+      if (
+        /\/api\/v1\/copilot\/conversations\/[^/]+\/messages$/.test(config.url)
+      ) {
+        return Promise.resolve({
+          items: [
+            {
+              id: 'old-expired',
+              role: 'ASSISTANT',
+              content: 'Đề xuất cũ.',
+              createdAt: INSIGHT_DATE,
+            },
+          ],
+          pendingAction: {
+            id: 'pa-expired',
+            actionType: 'SEND_REMINDER_EMAIL',
+            status: 'EXPIRED',
+            payload: { draftId: 'd1', receivableId: 'r1' },
+            receivableLabel: 'HD-001 — An Phát',
+            createdAt: INSIGHT_DATE,
+            resolvedAt: INSIGHT_DATE,
+          },
+          pendingActions: [],
+        });
+      }
+      return routeApiRequest(config);
+    });
+    renderPage();
+    await screen.findByText('Đề xuất cũ.');
+
+    expect(
+      await screen.findByText(
+        'Email chờ đã hết hạn. Hãy yêu cầu Copilot soạn lại.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/xác nhận gửi email nhắc thanh toán/i),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows a Stop button while streaming, which aborts the request', async () => {
     let releaseFetch: () => void = () => {};
     let requestSignal: AbortSignal | undefined;

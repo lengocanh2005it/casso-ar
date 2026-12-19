@@ -186,6 +186,7 @@ export function CopilotPage() {
   const {
     messages,
     pendingAction,
+    pendingActionNotice,
     isSending,
     isWaitingForResponse,
     streamingContent,
@@ -641,6 +642,21 @@ export function CopilotPage() {
                   onCancel={() => void cancel()}
                 />
               )}
+              {pendingActionNotice &&
+                !pendingAction &&
+                batchPendingActions.length === 0 && (
+                  <StatusSurface
+                    tone="warning"
+                    role="status"
+                    className="flex items-center gap-2 text-xs"
+                  >
+                    <CircleAlert
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                    <span>{pendingActionNotice}</span>
+                  </StatusSurface>
+                )}
               {batchPendingActions.length > 0 && canSendManual && (
                 <BatchPendingActionCard
                   items={batchPendingActions.map((action) => ({

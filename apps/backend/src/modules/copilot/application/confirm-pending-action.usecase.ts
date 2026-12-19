@@ -111,6 +111,7 @@ export class ConfirmPendingActionUseCase {
       throw new AppError(
         ErrorCode.CONFLICT,
         'Đề xuất gửi email đã hết hạn — vui lòng yêu cầu Copilot soạn lại.',
+        { reason: 'EXPIRED' },
       );
     }
 

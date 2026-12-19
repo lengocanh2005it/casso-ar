@@ -363,6 +363,46 @@ describe('Copilot chat (integration)', () => {
     expect(mockEmailProvider.send).not.toHaveBeenCalled();
   });
 
+  it('surfaces an expired proposal on poll and refuses a direct confirm', async () => {
+    const fixture = await setUpOrg();
+    const actionId = await createPendingAction(fixture);
+    await dataSource
+      .getRepository(CopilotPendingActionOrmEntity)
+      .update(
+        { id: actionId },
+        { createdAt: new Date(Date.now() - 11 * 60_000) },
+      );
+
+    const history = await request(app?.getHttpServer())
+      .get(`/api/v1/copilot/conversations/${fixture.conversationId}/messages`)
+      .set('Authorization', `Bearer ${fixture.token}`)
+      .expect(200);
+    expect(history.body.pendingAction).toMatchObject({
+      id: actionId,
+      status: 'EXPIRED',
+    });
+    expect(history.body.pendingActions).toEqual([]);
+
+    await request(app?.getHttpServer())
+      .post(`/api/v1/copilot/actions/${actionId}/confirm`)
+      .set('Authorization', `Bearer ${fixture.token}`)
+      .set('Idempotency-Key', `confirm-expired-${randomUUID()}`)
+      .expect(409);
+    expect(
+      (
+        await dataSource
+          .getRepository(CopilotPendingActionOrmEntity)
+          .findOneBy({ id: actionId })
+      )?.status,
+    ).toBe('EXPIRED');
+    expect(
+      await dataSource.getRepository(ReminderExecutionOrmEntity).count({
+        where: { organizationId: fixture.organizationId },
+      }),
+    ).toBe(0);
+    expect(mockEmailProvider.send).not.toHaveBeenCalled();
+  });
+
   it('keeps concurrent confirmation with the same idempotency key to one execution and one email', async () => {
     const fixture = await setUpOrg();
     const actionId = await createPendingAction(fixture);
