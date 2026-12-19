@@ -39,6 +39,8 @@ describe('Copilot guided event response', () => {
       isPartial: false,
       drafts: [],
       insightCards: [],
+      suggestions: [],
+      references: [],
       guidedEvent: {
         step: 'CUSTOMER_SELECTED',
         status: 'COMPLETED',

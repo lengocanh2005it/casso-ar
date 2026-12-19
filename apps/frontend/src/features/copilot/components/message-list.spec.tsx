@@ -1,6 +1,11 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
 import { MessageList } from './message-list';
+
+vi.mock('@/contexts/auth-context', () => ({
+  useAuth: () => ({ user: { role: 'OWNER' } }),
+}));
 
 describe('MessageList', () => {
   it('shows a decorative animated typing indicator while waiting for a reply', () => {
@@ -195,4 +200,65 @@ it('keeps legacy prose usable when historical card metadata is not an array', ()
   expect(
     screen.queryByRole('region', { name: 'Thông tin công nợ' }),
   ).not.toBeInTheDocument();
+});
+
+describe('MessageList turn extras', () => {
+  const messages = [
+    {
+      id: 'old',
+      role: 'ASSISTANT' as const,
+      content: 'Trả lời cũ',
+      createdAt: '2026-12-01T00:00:00Z',
+      suggestions: ['Gợi ý cũ.'],
+    },
+    {
+      id: 'new',
+      role: 'ASSISTANT' as const,
+      content: 'Trả lời mới',
+      createdAt: '2026-12-02T00:00:00Z',
+      suggestions: ['Gợi ý mới.'],
+      references: [
+        { type: 'CUSTOMER' as const, id: 'cus-1', label: 'An Phát' },
+      ],
+    },
+  ];
+
+  function renderList(isSending = false) {
+    const onSuggestionSelect = vi.fn();
+    render(
+      <MemoryRouter>
+        <MessageList
+          messages={messages}
+          isSending={isSending}
+          onSuggestionSelect={onSuggestionSelect}
+        />
+      </MemoryRouter>,
+    );
+    return onSuggestionSelect;
+  }
+
+  it('shows suggestions only under the newest answer and fills the composer on click', () => {
+    const onSuggestionSelect = renderList();
+
+    expect(screen.getByText('Gợi ý mới.')).toBeInTheDocument();
+    expect(screen.queryByText('Gợi ý cũ.')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Gợi ý mới/ }));
+    expect(onSuggestionSelect).toHaveBeenCalledWith('Gợi ý mới.');
+  });
+
+  it('drops the suggestions once a new turn starts', () => {
+    renderList(true);
+
+    expect(screen.queryByText('Gợi ý mới.')).not.toBeInTheDocument();
+  });
+
+  it('keeps the entity link on its answer with a readable label', () => {
+    renderList();
+
+    expect(screen.getByRole('link', { name: /An Phát/ })).toHaveAttribute(
+      'href',
+      '/customers/cus-1',
+    );
+  });
 });

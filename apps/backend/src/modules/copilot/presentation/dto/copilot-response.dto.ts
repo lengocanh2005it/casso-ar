@@ -1,6 +1,7 @@
 import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import {
   ApiExtraModels,
+  ApiProperty,
   ApiPropertyOptional,
   getSchemaPath,
 } from '@nestjs/swagger';
@@ -14,6 +15,11 @@ import type { CopilotPendingAction } from '../../application/pending-action-repo
 import { DraftReminderEmailTool } from '../../application/tools/draft-reminder-email.tool';
 import { PrepareBatchReminderDraftsTool } from '../../application/tools/prepare-batch-reminder-drafts.tool';
 import { toCopilotInsightCards } from '../copilot-insight-card.mapper';
+import {
+  type CopilotEntityReference,
+  toCopilotEntityReferences,
+  toCopilotSuggestions,
+} from '../copilot-turn-extras.mapper';
 import {
   type CopilotInsightCardDto,
   CopilotOverdueInsightCardDto,
@@ -50,6 +56,13 @@ function isDraftReminderEmailOutput(
   CopilotRiskInsightCardDto,
   CopilotUnusualInsightCardDto,
 )
+export class CopilotEntityReferenceDto {
+  @ApiProperty({ enum: ['RECEIVABLE', 'CUSTOMER', 'EXCEPTION_QUEUE'] })
+  type: CopilotEntityReference['type'];
+  id: string;
+  label: string;
+}
+
 export class CopilotMessageDto {
   id: string;
   role: 'USER' | 'ASSISTANT' | 'GUIDED';
@@ -57,6 +70,10 @@ export class CopilotMessageDto {
   createdAt: string;
   isPartial: boolean;
   drafts: CopilotMessageDraftDto[];
+  @ApiPropertyOptional({ type: [String] })
+  suggestions?: string[];
+  @ApiPropertyOptional({ type: [CopilotEntityReferenceDto] })
+  references?: CopilotEntityReferenceDto[];
   @ApiPropertyOptional({
     type: 'array',
     items: {
@@ -146,6 +163,7 @@ export class ReopenCopilotDraftResponseDto {
 
 export const toCopilotMessageDto = (
   message: CopilotMessageRecord,
+  canSendReminders = true,
 ): CopilotMessageDto => {
   const guidedEvent = message.guidedEvent;
   return {
@@ -154,6 +172,8 @@ export const toCopilotMessageDto = (
     content: message.content,
     createdAt: message.createdAt.toISOString(),
     isPartial: message.isPartial ?? false,
+    suggestions: toCopilotSuggestions(message, canSendReminders),
+    references: toCopilotEntityReferences(message),
     insightCards: toCopilotInsightCards(message),
     drafts: (message.toolCalls ?? [])
       .flatMap((call) => {
@@ -268,11 +288,14 @@ export const toCopilotConversationMessagesDto = (
         pendingAction: CopilotPendingAction | null;
         pendingActions?: CopilotPendingAction[];
       },
+  canSendReminders = true,
 ): CopilotConversationMessagesDto => {
   const messages = Array.isArray(result) ? result : result.messages;
   const pendingAction = Array.isArray(result) ? null : result.pendingAction;
   const response = {
-    items: messages.map(toCopilotMessageDto),
+    items: messages.map((message) =>
+      toCopilotMessageDto(message, canSendReminders),
+    ),
     pendingAction: pendingAction
       ? toCopilotPendingActionDto(pendingAction)
       : null,

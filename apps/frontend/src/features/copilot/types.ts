@@ -37,6 +37,17 @@ export interface CopilotMessageDraft {
   language: DraftLanguage | null;
 }
 
+export type CopilotEntityReferenceType =
+  | 'RECEIVABLE'
+  | 'CUSTOMER'
+  | 'EXCEPTION_QUEUE';
+
+export interface CopilotEntityReference {
+  type: CopilotEntityReferenceType;
+  id: string;
+  label: string;
+}
+
 export interface CopilotMessage {
   id: string;
   role: 'USER' | 'ASSISTANT' | 'GUIDED';
@@ -46,6 +57,8 @@ export interface CopilotMessage {
   isPartial?: boolean;
   drafts?: CopilotMessageDraft[];
   insightCards?: CopilotInsightCard[];
+  suggestions?: string[];
+  references?: CopilotEntityReference[];
 }
 
 export const COPILOT_INSIGHT_PROMPT_INTENTS = [

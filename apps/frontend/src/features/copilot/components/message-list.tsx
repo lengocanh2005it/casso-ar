@@ -1,6 +1,8 @@
 import type { CopilotInsightPrompt, CopilotMessage } from '../types';
+import { CopilotEntityLinks } from './copilot-entity-links';
 import { CopilotInsightCards } from './copilot-insight-cards';
 import { CopilotMessageBubble } from './copilot-message-bubble';
+import { CopilotSuggestionChips } from './copilot-suggestion-chips';
 import { EmailDraftPreview } from './email-draft-preview';
 import { GuidedEventTimeline } from './guided-event-timeline';
 
@@ -12,6 +14,7 @@ export function MessageList({
   onPromptSelect,
   promptsDisabled = false,
   canSendManual = false,
+  onSuggestionSelect,
 }: {
   messages: CopilotMessage[];
   streamingContent?: string;
@@ -20,7 +23,13 @@ export function MessageList({
   onPromptSelect?: (prompt: CopilotInsightPrompt) => void;
   promptsDisabled?: boolean;
   canSendManual?: boolean;
+  onSuggestionSelect?: (suggestion: string) => void;
 }) {
+  // Suggestions belong to the newest answer only: they vanish as soon as the
+  // next turn starts instead of lingering under an old bubble.
+  const lastAssistantId = isSending
+    ? undefined
+    : messages.filter((message) => message.role === 'ASSISTANT').at(-1)?.id;
   return (
     <>
       {/* The single live region for the chat: aria-busy stops partial
@@ -60,6 +69,17 @@ export function MessageList({
                 canSendManual={canSendManual}
               />
             )}
+            {message.role === 'ASSISTANT' && message.references && (
+              <CopilotEntityLinks references={message.references} />
+            )}
+            {message.id === lastAssistantId &&
+              message.suggestions &&
+              onSuggestionSelect && (
+                <CopilotSuggestionChips
+                  suggestions={message.suggestions}
+                  onSelect={onSuggestionSelect}
+                />
+              )}
             {message.drafts?.map((draft) => (
               <EmailDraftPreview
                 key={draft.draftId}

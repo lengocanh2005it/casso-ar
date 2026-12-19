@@ -609,6 +609,7 @@ export function CopilotPage() {
                   isWaitingForResponse={isWaitingForResponse}
                   isSending={isSending}
                   onPromptSelect={selectInsightPrompt}
+                  onSuggestionSelect={fillComposer}
                   promptsDisabled={
                     isSending ||
                     isLoadingHistory ||
