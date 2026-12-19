@@ -552,11 +552,19 @@ export function useCopilotChat(
   // confirmed, already cancelled, or bound to another draft; none of those can
   // be resolved from this UI anymore, so stop blocking the composer on it.
   // Only a stable `reason` detail may claim expiry: the message text is
-  // display-only and must never drive logic.
-  function dropIfResolvedElsewhere(error: unknown, actionId: string): boolean {
+  // display-only and must never drive logic. The notice is persistent, so it
+  // may only land in the conversation the request was started in.
+  function dropIfResolvedElsewhere(
+    error: unknown,
+    actionId: string,
+    requestConversationId: string,
+  ): boolean {
     if (getApiErrorCode(error) !== 'CONFLICT') return false;
     clearPendingAction(actionId);
-    if (getApiErrorDetails(error)?.reason === 'EXPIRED') {
+    if (
+      getApiErrorDetails(error)?.reason === 'EXPIRED' &&
+      activeConversationIdRef.current === requestConversationId
+    ) {
       setPendingActionNotice(PENDING_ACTION_EXPIRED_NOTICE);
     }
     toast.info(PENDING_ACTION_STALE_MESSAGE);
@@ -566,6 +574,7 @@ export function useCopilotChat(
   async function resolvePendingAction(kind: 'confirm' | 'cancel') {
     if (!pendingAction || busyAction !== null) return;
     const actionId = pendingAction.id;
+    const requestConversationId = activeConversationIdRef.current;
     const requestId = ++pendingActionRequestRef.current;
     setBusyState({ actionId, kind });
     try {
@@ -578,7 +587,7 @@ export function useCopilotChat(
         clearPendingAction(actionId);
       }
     } catch (error) {
-      if (!dropIfResolvedElsewhere(error, actionId)) {
+      if (!dropIfResolvedElsewhere(error, actionId, requestConversationId)) {
         toast.error(
           kind === 'confirm'
             ? 'Không thể gửi email nhắc thanh toán.'

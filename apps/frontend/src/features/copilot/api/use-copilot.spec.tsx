@@ -870,6 +870,49 @@ describe('useCopilotChat', () => {
       expect(result.current.busyAction).toBeNull();
     });
 
+    it('does not show the expiry notice in another conversation when a confirm resolves late', async () => {
+      sendWithPendingAction();
+      let rejectConfirm: (error: unknown) => void = () => {};
+      confirmCopilotAction.mockImplementation(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectConfirm = reject;
+          }),
+      );
+      const { result, rerender } = renderHook(
+        ({ conversationId }) => useCopilotChat(true, conversationId),
+        { initialProps: { conversationId: 'conversation-a' } },
+      );
+
+      await act(async () => {
+        await result.current.send('Soạn email nhắc');
+      });
+
+      let confirmPromise: Promise<void>;
+      act(() => {
+        confirmPromise = result.current.confirm();
+      });
+
+      getCopilotConversationMessages.mockResolvedValueOnce({ items: [] });
+      rerender({ conversationId: 'conversation-b' });
+
+      await act(async () => {
+        rejectConfirm({
+          response: {
+            status: 409,
+            data: {
+              errorCode: 'CONFLICT',
+              message: 'Đề xuất gửi email đã hết hạn.',
+              details: { reason: 'EXPIRED' },
+            },
+          },
+        });
+        await confirmPromise;
+      });
+
+      expect(result.current.pendingActionNotice).toBeNull();
+    });
+
     it('does not carry a busy action into the next conversation', async () => {
       sendWithPendingAction();
       const resolvers: Array<() => void> = [];
