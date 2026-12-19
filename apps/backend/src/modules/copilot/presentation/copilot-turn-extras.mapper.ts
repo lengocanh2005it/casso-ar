@@ -89,7 +89,15 @@ export function toCopilotSuggestions(message: CopilotMessageRecord): string[] {
         }
         break;
       case 'getCashFlowSnapshot':
-        suggestions.push('Giải thích thay đổi dòng tiền tháng này.');
+        // A sales-only snapshot (assigned receivables) has no trend data and
+        // the same tool rejects comparison requests for that role, so the
+        // comparison follow-up would always dead-end.
+        if (
+          object(call.output) &&
+          call.output.scope !== 'assigned_receivables'
+        ) {
+          suggestions.push('Giải thích thay đổi dòng tiền tháng này.');
+        }
         break;
       case 'flagUnusualPaymentPatterns':
         if (rows.length > 0) {

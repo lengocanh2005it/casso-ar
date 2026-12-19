@@ -121,6 +121,18 @@ describe('toCopilotSuggestions', () => {
     ).toEqual(['Giải thích thay đổi dòng tiền tháng này.']);
   });
 
+  it('does not suggest a cash-flow comparison for a sales-only snapshot', () => {
+    expect(
+      toCopilotSuggestions(
+        message('getCashFlowSnapshot', {
+          scope: 'assigned_receivables',
+          dashboard: { topOverdueCustomers: [] },
+          aging: [],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   it.each([
     ['unknown tool', message('unknownTool', { items: [overdueItem] })],
     [
