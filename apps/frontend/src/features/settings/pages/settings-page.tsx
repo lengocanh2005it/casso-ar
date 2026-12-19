@@ -1,6 +1,7 @@
 import { Permission } from '@casso-ar/shared-types';
 import {
   BarChart3,
+  Bot,
   ChevronDown,
   ChevronUp,
   CreditCard,
@@ -23,6 +24,7 @@ import { hasPermission } from '@/lib/rbac';
 import { useUrlQueryParams } from '@/lib/use-url-query-params';
 import { cn } from '@/lib/utils';
 import { AppearanceTab } from '../components/appearance-tab';
+import { CopilotSettingsTab } from '../components/copilot-settings-tab';
 import { SmtpTab } from '../components/smtp-tab';
 import { WeeklyCollectionReportTab } from '../components/weekly-collection-report-tab';
 
@@ -116,6 +118,13 @@ function useSettingsTabs(): SettingsTabConfig[] {
         icon: BarChart3,
         locked: !hasPermission(role, Permission.COLLECTION_REPORT_MANAGE),
         render: () => <WeeklyCollectionReportTab />,
+      },
+      {
+        value: 'copilot',
+        label: 'Copilot',
+        icon: Bot,
+        locked: !hasPermission(role, Permission.REMINDER_POLICY_WRITE),
+        render: () => <CopilotSettingsTab />,
       },
       {
         value: 'audit-log',

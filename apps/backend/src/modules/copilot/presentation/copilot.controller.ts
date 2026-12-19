@@ -43,15 +43,20 @@ import { CreateGuidedReminderDraftUseCase } from '../application/create-guided-r
 import { DeleteCopilotDraftUseCase } from '../application/delete-copilot-draft.usecase';
 import { GetCopilotAttentionCardsUseCase } from '../application/get-copilot-attention-cards.usecase';
 import { GetCopilotConversationMessagesUseCase } from '../application/get-copilot-conversation-messages.usecase';
+import { GetCopilotSettingsUseCase } from '../application/get-copilot-settings.usecase';
 import { GetCopilotUsageUseCase } from '../application/get-copilot-usage.usecase';
 import { ListCopilotConversationsUseCase } from '../application/list-copilot-conversations.usecase';
 import { ListCopilotDraftsUseCase } from '../application/list-copilot-drafts.usecase';
 import { ListGuidedCustomersUseCase } from '../application/list-guided-customers.usecase';
 import { ListGuidedReceivablesUseCase } from '../application/list-guided-receivables.usecase';
+import { ListPinnedPromptsUseCase } from '../application/list-pinned-prompts.usecase';
+import { PinCopilotPromptUseCase } from '../application/pin-copilot-prompt.usecase';
 import { RecordGuidedEventUseCase } from '../application/record-guided-event.usecase';
 import { RegenerateCopilotDraftUseCase } from '../application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from '../application/reopen-copilot-draft.usecase';
+import { UnpinCopilotPromptUseCase } from '../application/unpin-copilot-prompt.usecase';
 import { UpdateCopilotDraftUseCase } from '../application/update-copilot-draft.usecase';
+import { UpdateCopilotSettingsUseCase } from '../application/update-copilot-settings.usecase';
 import { CopilotRateLimitGuard } from './copilot-rate-limit.guard';
 import {
   BatchConfirmActionsDto,
@@ -82,11 +87,20 @@ import {
   toCopilotPendingActionDto,
 } from './dto/copilot-response.dto';
 import {
+  CopilotSettingsResponseDto,
+  UpdateCopilotSettingsDto,
+} from './dto/copilot-settings.dto';
+import {
   CreateGuidedDraftDto,
   GuidedReminderPageDto,
   RecordGuidedEventDto,
 } from './dto/guided-reminder.dto';
 import { GuidedReminderQueryDto } from './dto/guided-reminder-query.dto';
+import {
+  PinCopilotPromptDto,
+  PinnedPromptResponseDto,
+  PinnedPromptsResponseDto,
+} from './dto/pinned-prompt.dto';
 import { PostCopilotMessageDto } from './dto/post-copilot-message.dto';
 import { RegenerateCopilotDraftDto } from './dto/regenerate-copilot-draft.dto';
 import { UpdateCopilotDraftDto } from './dto/update-copilot-draft.dto';
@@ -108,6 +122,11 @@ export class CopilotController {
     private readonly getCopilotConversationMessagesUseCase: GetCopilotConversationMessagesUseCase,
     private readonly idempotency: IdempotencyService,
     private readonly regenerateCopilotDraftUseCase: RegenerateCopilotDraftUseCase,
+    private readonly getCopilotSettingsUseCase: GetCopilotSettingsUseCase,
+    private readonly updateCopilotSettingsUseCase: UpdateCopilotSettingsUseCase,
+    private readonly listPinnedPromptsUseCase: ListPinnedPromptsUseCase,
+    private readonly pinCopilotPromptUseCase: PinCopilotPromptUseCase,
+    private readonly unpinCopilotPromptUseCase: UnpinCopilotPromptUseCase,
     @Optional()
     private readonly listGuidedCustomersUseCase?: ListGuidedCustomersUseCase,
     @Optional()
@@ -328,6 +347,128 @@ export class CopilotController {
   @RequirePermission(Permission.RECEIVABLE_READ)
   async usage() {
     return this.getCopilotUsageUseCase.execute();
+  }
+
+  @Get('settings')
+  @ApiOperation({ summary: "Get the organization's Copilot draft defaults" })
+  @ApiOkResponse({ type: CopilotSettingsResponseDto })
+  @ApiErrorResponse(ErrorCode.UNAUTHORIZED, ErrorCode.FORBIDDEN)
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async getSettings(): Promise<CopilotSettingsResponseDto> {
+    const settings = await this.getCopilotSettingsUseCase.execute();
+    return {
+      defaultTone: settings.defaultTone,
+      defaultLanguage: settings.defaultLanguage,
+    };
+  }
+
+  @Patch('settings')
+  @ApiOperation({ summary: "Update the organization's Copilot draft defaults" })
+  @ApiIdempotencyKey()
+  @ApiOkResponse({ type: CopilotSettingsResponseDto })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.OPTIMISTIC_LOCK_CONFLICT,
+    ErrorCode.IDEMPOTENCY_KEY_REUSED,
+  )
+  @RequirePermission(Permission.REMINDER_POLICY_WRITE)
+  async updateSettings(
+    @Body() dto: UpdateCopilotSettingsDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ): Promise<CopilotSettingsResponseDto> {
+    return this.idempotency.execute(
+      'PATCH /copilot/settings',
+      idempotencyKey,
+      dto,
+      async () => {
+        const settings = await this.updateCopilotSettingsUseCase.execute({
+          defaultTone: dto.defaultTone,
+          defaultLanguage: dto.defaultLanguage,
+        });
+        return {
+          defaultTone: settings.defaultTone,
+          defaultLanguage: settings.defaultLanguage,
+        };
+      },
+    );
+  }
+
+  @Get('pinned-prompts')
+  @ApiOperation({ summary: "List the current user's pinned prompts" })
+  @ApiOkResponse({ type: PinnedPromptsResponseDto })
+  @ApiErrorResponse(ErrorCode.UNAUTHORIZED, ErrorCode.FORBIDDEN)
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async listPinnedPrompts(): Promise<PinnedPromptsResponseDto> {
+    const prompts = await this.listPinnedPromptsUseCase.execute();
+    return {
+      items: prompts.map((prompt) => ({
+        id: prompt.id,
+        content: prompt.content,
+        createdAt: prompt.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  @Post('pinned-prompts')
+  @ApiOperation({ summary: 'Pin a sample prompt for the current user' })
+  @ApiIdempotencyKey()
+  @ApiCreatedResponse({ type: PinnedPromptResponseDto })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.CONFLICT,
+    ErrorCode.IDEMPOTENCY_KEY_REUSED,
+  )
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async pinPrompt(
+    @Body() dto: PinCopilotPromptDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ): Promise<PinnedPromptResponseDto> {
+    return this.idempotency.execute(
+      'POST /copilot/pinned-prompts',
+      idempotencyKey,
+      dto,
+      async () => {
+        const prompt = await this.pinCopilotPromptUseCase.execute(dto);
+        return {
+          id: prompt.id,
+          content: prompt.content,
+          createdAt: prompt.createdAt.toISOString(),
+        };
+      },
+    );
+  }
+
+  @Delete('pinned-prompts/:id')
+  @ApiOperation({ summary: 'Unpin a sample prompt for the current user' })
+  @ApiIdempotencyKey()
+  @ApiOkResponse({
+    description: 'The pinned prompt was removed.',
+    schema: { ...successResponseSchema(), required: ['success'] },
+  })
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.NOT_FOUND,
+    ErrorCode.IDEMPOTENCY_KEY_REUSED,
+  )
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async unpinPrompt(
+    @Param('id') id: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ) {
+    return this.idempotency.execute(
+      'DELETE /copilot/pinned-prompts/:id',
+      idempotencyKey,
+      { id },
+      async () => {
+        await this.unpinCopilotPromptUseCase.execute(id);
+        return { success: true };
+      },
+    );
   }
 
   @Get('drafts')

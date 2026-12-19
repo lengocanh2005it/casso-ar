@@ -21,19 +21,23 @@ import { CancelPendingActionUseCase } from './application/cancel-pending-action.
 import { ConfirmPendingActionUseCase } from './application/confirm-pending-action.usecase';
 import { COPILOT_CONVERSATION_REPOSITORY } from './application/conversation-repository.port';
 import { CopilotChatUseCase } from './application/copilot-chat.usecase';
+import { COPILOT_SETTINGS_REPOSITORY } from './application/copilot-settings-repository.port';
 import { CopilotToolRegistry } from './application/copilot-tool-registry';
 import { CreateGuidedReminderDraftUseCase } from './application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from './application/delete-copilot-draft.usecase';
 import { COPILOT_DRAFT_REPOSITORY } from './application/draft-repository.port';
 import { GetCopilotAttentionCardsUseCase } from './application/get-copilot-attention-cards.usecase';
 import { GetCopilotConversationMessagesUseCase } from './application/get-copilot-conversation-messages.usecase';
+import { GetCopilotSettingsUseCase } from './application/get-copilot-settings.usecase';
 import { GetCopilotUsageUseCase } from './application/get-copilot-usage.usecase';
 import { GUIDED_REMINDER_REPOSITORY } from './application/guided-reminder-repository.port';
 import { ListCopilotConversationsUseCase } from './application/list-copilot-conversations.usecase';
 import { ListCopilotDraftsUseCase } from './application/list-copilot-drafts.usecase';
 import { ListGuidedCustomersUseCase } from './application/list-guided-customers.usecase';
 import { ListGuidedReceivablesUseCase } from './application/list-guided-receivables.usecase';
+import { ListPinnedPromptsUseCase } from './application/list-pinned-prompts.usecase';
 import { COPILOT_PENDING_ACTION_REPOSITORY } from './application/pending-action-repository.port';
+import { PinCopilotPromptUseCase } from './application/pin-copilot-prompt.usecase';
 import { RecordGuidedEventUseCase } from './application/record-guided-event.usecase';
 import { RegenerateCopilotDraftUseCase } from './application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from './application/reopen-copilot-draft.usecase';
@@ -74,16 +78,21 @@ import {
   RankReceivablesByRiskTool
 } from './application/tools/rank-receivables-by-risk.tool';
 import { SendReminderEmailTool } from './application/tools/send-reminder-email.tool';
+import { UnpinCopilotPromptUseCase } from './application/unpin-copilot-prompt.usecase';
 import { UpdateCopilotDraftUseCase } from './application/update-copilot-draft.usecase';
+import { UpdateCopilotSettingsUseCase } from './application/update-copilot-settings.usecase';
 import { AIUsageLogOrmEntity } from './infrastructure/ai-usage-log.orm-entity';
 import { CopilotConversationOrmEntity } from './infrastructure/copilot-conversation.orm-entity';
 import { CopilotDraftOrmEntity } from './infrastructure/copilot-draft.orm-entity';
 import { CopilotMessageOrmEntity } from './infrastructure/copilot-message.orm-entity';
+import { CopilotOrganizationSettingsOrmEntity } from './infrastructure/copilot-organization-settings.orm-entity';
 import { CopilotPendingActionOrmEntity } from './infrastructure/copilot-pending-action.orm-entity';
+import { CopilotPinnedPromptOrmEntity } from './infrastructure/copilot-pinned-prompt.orm-entity';
 import { TypeOrmAIUsageLogRepository } from './infrastructure/typeorm-ai-usage-log.repository';
 import { TypeOrmCopilotConversationRepository } from './infrastructure/typeorm-copilot-conversation.repository';
 import { TypeOrmCopilotDraftRepository } from './infrastructure/typeorm-copilot-draft.repository';
 import { TypeOrmCopilotPendingActionRepository } from './infrastructure/typeorm-copilot-pending-action.repository';
+import { TypeOrmCopilotSettingsRepository } from './infrastructure/typeorm-copilot-settings.repository';
 import { TypeOrmGuidedReminderRepository } from './infrastructure/typeorm-guided-reminder.repository';
 import { CopilotController } from './presentation/copilot.controller';
 
@@ -214,6 +223,8 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
       CopilotMessageOrmEntity,
       CopilotPendingActionOrmEntity,
       CopilotDraftOrmEntity,
+      CopilotOrganizationSettingsOrmEntity,
+      CopilotPinnedPromptOrmEntity,
       AIUsageLogOrmEntity
     ]),
     AIProviderModule,
@@ -250,6 +261,10 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
       provide: GUIDED_REMINDER_REPOSITORY,
       useClass: TypeOrmGuidedReminderRepository
     },
+    {
+      provide: COPILOT_SETTINGS_REPOSITORY,
+      useClass: TypeOrmCopilotSettingsRepository
+    },
     { provide: AI_USAGE_LOG_REPOSITORY, useClass: TypeOrmAIUsageLogRepository },
     { provide: CopilotToolRegistry, useFactory: copilotToolRegistryFactory },
     GetReceivableSummaryTool,
@@ -280,7 +295,12 @@ function copilotToolRegistryFactory(): CopilotToolRegistry {
     ReopenCopilotDraftUseCase,
     UpdateCopilotDraftUseCase,
     RegenerateCopilotDraftUseCase,
-    DeleteCopilotDraftUseCase
+    DeleteCopilotDraftUseCase,
+    GetCopilotSettingsUseCase,
+    UpdateCopilotSettingsUseCase,
+    ListPinnedPromptsUseCase,
+    PinCopilotPromptUseCase,
+    UnpinCopilotPromptUseCase
   ],
   exports: [AI_USAGE_LOG_REPOSITORY]
 })

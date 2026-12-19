@@ -14,7 +14,7 @@ import { CopilotPage } from './copilot-page';
 
 const { apiRequest, mockUseAuth } = vi.hoisted(() => ({
   apiRequest: vi.fn(),
-  mockUseAuth: vi.fn(() => ({
+  mockUseAuth: vi.fn((): { user: Record<string, unknown> } => ({
     user: { role: 'FINANCE_MANAGER', subscriptionPlan: 'STARTER' },
   })),
 }));
@@ -77,6 +77,12 @@ const ATTENTION_CARDS: Record<string, unknown> = {
 
 function routeApiRequest(config: { url: string; method?: string }) {
   if (config.url.endsWith('/usage')) return Promise.resolve(USAGE);
+  if (config.url === '/api/v1/copilot/settings') {
+    return Promise.resolve({ defaultTone: null, defaultLanguage: null });
+  }
+  if (config.url === '/api/v1/copilot/pinned-prompts') {
+    return Promise.resolve({ items: [] });
+  }
   if (config.url in ATTENTION_CARDS) {
     return Promise.resolve(ATTENTION_CARDS[config.url]);
   }
@@ -443,6 +449,135 @@ describe('CopilotPage', () => {
       language: 'EN',
     });
   });
+  it('starts the composer from the organization defaults and sends them (#575)', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    apiRequest.mockImplementation((config) => {
+      if (config.url === '/api/v1/copilot/settings') {
+        return Promise.resolve({ defaultTone: 'FIRM', defaultLanguage: 'EN' });
+      }
+      return routeApiRequest(config);
+    });
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([]));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+
+    // The defaults arrive asynchronously; the popover is where they surface.
+    fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn nháp' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: 'Giọng điệu nháp' }),
+      ).toHaveTextContent('Cương quyết'),
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Ngôn ngữ nháp' }),
+    ).toHaveTextContent('Tiếng Anh');
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    });
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nhập câu hỏi' }), {
+      target: { value: 'Soạn nhắc cho An Phát' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0][1] as { body: string }).body,
+    ) as Record<string, unknown>;
+    expect(body).toMatchObject({ tone: 'FIRM', language: 'EN' });
+  });
+
+  it('keeps a composer override for one turn only (#575)', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    apiRequest.mockImplementation((config) => {
+      if (config.url === '/api/v1/copilot/settings') {
+        return Promise.resolve({
+          defaultTone: 'POLITE',
+          defaultLanguage: null,
+        });
+      }
+      return routeApiRequest(config);
+    });
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([]));
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+
+    const composer = screen.getByRole('textbox', { name: 'Nhập câu hỏi' });
+    fireEvent.change(composer, { target: { value: 'Lượt một' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn nháp' }));
+    fireEvent.click(
+      await screen.findByRole('combobox', { name: 'Giọng điệu nháp' }),
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'Cương quyết' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(
+      JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body),
+    ).toMatchObject({ tone: 'FIRM' });
+
+    // The next turn starts from the organization default again.
+    fireEvent.change(composer, { target: { value: 'Lượt hai' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(
+      JSON.parse((fetchMock.mock.calls[1][1] as { body: string }).body),
+    ).toMatchObject({ tone: 'POLITE' });
+  });
+
+  it('pins the typed question and offers pins in the history sidebar (#575)', async () => {
+    const pinned: Array<{ id: string; content: string; createdAt: string }> =
+      [];
+    apiRequest.mockImplementation((config) => {
+      if (config.url === '/api/v1/copilot/pinned-prompts') {
+        if (config.method === 'POST') {
+          const created = {
+            id: 'pin-1',
+            content: (config.data as { content: string }).content,
+            createdAt: INSIGHT_DATE,
+          };
+          pinned.push(created);
+          return Promise.resolve(created);
+        }
+        return Promise.resolve({ items: [...pinned] });
+      }
+      return routeApiRequest(config);
+    });
+    renderPage();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nhập câu hỏi' }), {
+      target: { value: 'Công nợ quá hạn tháng này?' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ghim câu hỏi đang viết' }),
+    );
+    await waitFor(() =>
+      expect(apiRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: '/api/v1/copilot/pinned-prompts',
+          method: 'POST',
+          data: { content: 'Công nợ quá hạn tháng này?' },
+        }),
+      ),
+    );
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nhập câu hỏi' }), {
+      target: { value: '' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mở lịch sử trò chuyện' }),
+    );
+    const pinnedButton = await screen.findByRole('button', {
+      name: 'Công nợ quá hạn tháng này?',
+    });
+    fireEvent.click(pinnedButton);
+
+    expect(screen.getByRole('textbox', { name: 'Nhập câu hỏi' })).toHaveValue(
+      'Công nợ quá hạn tháng này?',
+    );
+  });
+
   it('keeps follow-ups in the selected history and introduces cards only on stream completion', async () => {
     const oldMessage = {
       id: 'old-card',
@@ -572,7 +707,11 @@ describe('CopilotPage', () => {
     apiRequest.mockReset();
     apiRequest.mockImplementation(routeApiRequest);
     mockUseAuth.mockReturnValue({
-      user: { role: 'FINANCE_MANAGER', subscriptionPlan: 'STARTER' },
+      user: {
+        role: 'FINANCE_MANAGER',
+        subscriptionPlan: 'STARTER',
+        organizationId: 'org-1',
+      },
     });
   });
 

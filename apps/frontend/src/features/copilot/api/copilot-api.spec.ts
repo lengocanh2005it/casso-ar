@@ -1,3 +1,4 @@
+import { DraftTone } from '@casso-ar/shared-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
@@ -12,9 +13,14 @@ vi.mock('@/lib/api-client', () => ({
 
 import {
   CopilotStreamRequestError,
+  deletePinnedPrompt,
+  fetchCopilotSettings,
+  fetchPinnedPrompts,
   getCopilotConversationMessages,
   listCopilotConversations,
+  pinPrompt,
   streamCopilotMessage,
+  updateCopilotSettings,
 } from './copilot-api';
 
 function sseResponse(events: Array<{ event: string; data: unknown }>) {
@@ -272,5 +278,84 @@ describe('copilot-api', () => {
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(onEvent).toHaveBeenCalledWith({ type: 'delta', text: 'Xin chào' });
     vi.unstubAllGlobals();
+  });
+
+  it('reads the organization Copilot settings', async () => {
+    apiRequest.mockResolvedValue({
+      defaultTone: 'FIRM',
+      defaultLanguage: 'EN',
+    });
+
+    await fetchCopilotSettings();
+
+    expect(apiRequest).toHaveBeenCalledWith({
+      url: '/api/v1/copilot/settings',
+      method: 'GET',
+    });
+  });
+
+  it('writes the organization Copilot settings with an idempotency key', async () => {
+    apiRequest.mockResolvedValue({
+      defaultTone: 'POLITE',
+      defaultLanguage: null,
+    });
+
+    await updateCopilotSettings({
+      defaultTone: DraftTone.POLITE,
+      defaultLanguage: null,
+    });
+
+    expect(apiRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/copilot/settings',
+        method: 'PATCH',
+        data: { defaultTone: 'POLITE', defaultLanguage: null },
+        headers: { 'Idempotency-Key': expect.any(String) },
+      }),
+    );
+  });
+
+  it("lists the current user's pinned prompts", async () => {
+    apiRequest.mockResolvedValue({ items: [] });
+
+    await fetchPinnedPrompts();
+
+    expect(apiRequest).toHaveBeenCalledWith({
+      url: '/api/v1/copilot/pinned-prompts',
+      method: 'GET',
+    });
+  });
+
+  it('pins a prompt with an idempotency key', async () => {
+    apiRequest.mockResolvedValue({
+      id: 'pin-1',
+      content: 'Công nợ quá hạn tháng này?',
+      createdAt: '2026-12-19T00:00:00.000Z',
+    });
+
+    await pinPrompt('Công nợ quá hạn tháng này?');
+
+    expect(apiRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/copilot/pinned-prompts',
+        method: 'POST',
+        data: { content: 'Công nợ quá hạn tháng này?' },
+        headers: { 'Idempotency-Key': expect.any(String) },
+      }),
+    );
+  });
+
+  it('unpins a prompt by id with an idempotency key', async () => {
+    apiRequest.mockResolvedValue({ success: true });
+
+    await deletePinnedPrompt('pin-1');
+
+    expect(apiRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/copilot/pinned-prompts/pin-1',
+        method: 'DELETE',
+        headers: { 'Idempotency-Key': expect.any(String) },
+      }),
+    );
   });
 });
