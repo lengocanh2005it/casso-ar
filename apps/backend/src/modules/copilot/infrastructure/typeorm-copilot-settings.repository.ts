@@ -64,8 +64,12 @@ export class TypeOrmCopilotSettingsRepository
   async saveSettings(settings: CopilotOrganizationSettings): Promise<void> {
     this.assertTenant(settings.organizationId);
     await this.dataSource.transaction(async (manager) => {
-      const updatedRows: Array<{ version: number }> = await manager.query(
-        `
+      // The Postgres driver returns UPDATE results as [rows, rowCount], not
+      // just the returned rows: matching nothing still yields [[], 0], so the
+      // affected count is the only honest signal that the lock matched.
+      const [updatedRows, updatedCount]: [Array<{ version: number }>, number] =
+        await manager.query(
+          `
           UPDATE copilot_organization_settings
           SET "defaultTone" = $2,
             "defaultLanguage" = $3,
@@ -74,16 +78,19 @@ export class TypeOrmCopilotSettingsRepository
           WHERE "organizationId" = $1 AND version = $4
           RETURNING version
         `,
-        [
-          settings.organizationId,
-          settings.defaultTone,
-          settings.defaultLanguage,
-          settings.version,
-        ],
-      );
-      if (updatedRows.length > 0) return;
+          [
+            settings.organizationId,
+            settings.defaultTone,
+            settings.defaultLanguage,
+            settings.version,
+          ],
+        );
+      if (updatedCount > 0 && updatedRows.length > 0) return;
 
-      const insertedRows: Array<{ version: number }> = await manager.query(
+      const [insertedRows, insertedCount]: [
+        Array<{ version: number }>,
+        number,
+      ] = await manager.query(
         `
           INSERT INTO copilot_organization_settings
             ("organizationId", "defaultTone", "defaultLanguage", version)
@@ -97,7 +104,7 @@ export class TypeOrmCopilotSettingsRepository
           settings.defaultLanguage,
         ],
       );
-      if (insertedRows.length === 0) {
+      if (insertedCount === 0 || insertedRows.length === 0) {
         throw new AppError(
           ErrorCode.OPTIMISTIC_LOCK_CONFLICT,
           'Cài đặt Copilot đã thay đổi, vui lòng tải lại.',

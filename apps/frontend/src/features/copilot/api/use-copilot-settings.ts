@@ -11,18 +11,27 @@ import {
   updateCopilotSettings,
 } from './copilot-api';
 
-export function copilotSettingsKey(organizationId: string | undefined) {
-  return ['copilot-settings', organizationId];
+// Keyed by user as well as organization: the query client is a singleton that
+// survives logout, so without the user id the next account in the same browser
+// would see the previous user's pins and settings from cache.
+export function copilotSettingsKey(
+  organizationId: string | undefined,
+  userId: string | undefined,
+) {
+  return ['copilot-settings', organizationId, userId];
 }
 
-export function pinnedPromptsKey(organizationId: string | undefined) {
-  return ['copilot-pinned-prompts', organizationId];
+export function pinnedPromptsKey(
+  organizationId: string | undefined,
+  userId: string | undefined,
+) {
+  return ['copilot-pinned-prompts', organizationId, userId];
 }
 
 export function useCopilotSettings() {
   const { user } = useAuth();
   return useQuery({
-    queryKey: copilotSettingsKey(user?.organizationId),
+    queryKey: copilotSettingsKey(user?.organizationId, user?.id),
     queryFn: fetchCopilotSettings,
     enabled: Boolean(user?.organizationId),
   });
@@ -35,7 +44,7 @@ export function useUpdateCopilotSettings() {
     mutationFn: updateCopilotSettings,
     onSuccess: (settings: CopilotSettings) => {
       queryClient.setQueryData(
-        copilotSettingsKey(user?.organizationId),
+        copilotSettingsKey(user?.organizationId, user?.id),
         settings,
       );
       toast.success('Đã lưu mặc định Copilot.');
@@ -50,7 +59,7 @@ export function useUpdateCopilotSettings() {
 export function usePinnedPrompts(enabled = true) {
   const { user } = useAuth();
   return useQuery({
-    queryKey: pinnedPromptsKey(user?.organizationId),
+    queryKey: pinnedPromptsKey(user?.organizationId, user?.id),
     queryFn: fetchPinnedPrompts,
     enabled: enabled && Boolean(user?.organizationId),
   });
@@ -63,7 +72,7 @@ export function usePinPrompt() {
     mutationFn: pinPrompt,
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: pinnedPromptsKey(user?.organizationId),
+        queryKey: pinnedPromptsKey(user?.organizationId, user?.id),
       });
       toast.success('Đã ghim câu hỏi.');
     },
@@ -79,7 +88,7 @@ export function useUnpinPrompt() {
     mutationFn: deletePinnedPrompt,
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: pinnedPromptsKey(user?.organizationId),
+        queryKey: pinnedPromptsKey(user?.organizationId, user?.id),
       });
     },
     onError: () => toast.error('Không thể bỏ ghim câu hỏi.'),

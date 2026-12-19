@@ -70,7 +70,8 @@ describe('TypeOrmCopilotSettingsRepository', () => {
 
   it('updates existing settings with the version as the optimistic lock', async () => {
     const { repository, query, transaction } = buildRepository();
-    query.mockResolvedValueOnce([{ version: 3 }]);
+    // The Postgres driver returns UPDATE results as [rows, rowCount].
+    query.mockResolvedValueOnce([[{ version: 3 }], 1]);
 
     await repository.saveSettings(
       new CopilotOrganizationSettings({
@@ -89,9 +90,34 @@ describe('TypeOrmCopilotSettingsRepository', () => {
     expect(params).toEqual(['org-1', DraftTone.POLITE, null, 2]);
   });
 
+  it('does not treat a matched-nothing update as success', async () => {
+    const { repository, query } = buildRepository();
+    // Exactly what the driver returns when the version predicate matches no
+    // row: an empty rows array is still truthy in a naive length check.
+    query
+      .mockResolvedValueOnce([[], 0])
+      .mockResolvedValueOnce([[{ version: 1 }], 1]);
+
+    await repository.saveSettings(
+      new CopilotOrganizationSettings({
+        organizationId: 'org-1',
+        defaultTone: DraftTone.FIRM,
+        defaultLanguage: null,
+        version: 9,
+      }),
+    );
+
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[1][0]).toContain(
+      'INSERT INTO copilot_organization_settings',
+    );
+  });
+
   it('inserts the first settings row when none exists', async () => {
     const { repository, query } = buildRepository();
-    query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ version: 1 }]);
+    query
+      .mockResolvedValueOnce([[], 0])
+      .mockResolvedValueOnce([[{ version: 1 }], 1]);
 
     await repository.saveSettings(
       CopilotOrganizationSettings.defaults('org-1'),
@@ -108,7 +134,7 @@ describe('TypeOrmCopilotSettingsRepository', () => {
 
   it('reports a conflict when a concurrent write won the row', async () => {
     const { repository, query } = buildRepository();
-    query.mockResolvedValue([]);
+    query.mockResolvedValue([[], 0]);
 
     await expect(
       repository.saveSettings(CopilotOrganizationSettings.defaults('org-1')),
