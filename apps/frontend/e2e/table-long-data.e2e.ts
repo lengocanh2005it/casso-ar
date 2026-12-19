@@ -833,6 +833,10 @@ test('buttons keep their label off their own border on a 320px phone', async ({
         periodEnd: DATE,
       },
     },
+    'v1/copilot/settings': {
+      body: { defaultTone: null, defaultLanguage: null },
+    },
+    'v1/copilot/pinned-prompts': { body: { items: [] } },
     'v1/copilot/conversations': { body: { items: [], total: 0 } },
     'v1/copilot/drafts': { body: { items: [], total: 0 } },
     // The welcome screen fetches one card per source; unstubbed, the test

@@ -1,5 +1,7 @@
+import { DraftTone, Permission } from '@casso-ar/shared-types';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { ErrorCode } from '../../../common/errors/error-code';
+import { REQUIRED_PERMISSION_KEY } from '../../../common/rbac/require-permission.decorator';
 import { Role } from '../../organizations/domain/membership';
 import { CopilotController } from './copilot.controller';
 import { CopilotRateLimitGuard } from './copilot-rate-limit.guard';
@@ -21,6 +23,11 @@ function buildController(role: Role = Role.FINANCE_MANAGER) {
   const listCopilotConversationsUseCase = { execute: jest.fn() };
   const getCopilotConversationMessagesUseCase = { execute: jest.fn() };
   const regenerateCopilotDraftUseCase = { execute: jest.fn() };
+  const getCopilotSettingsUseCase = { execute: jest.fn() };
+  const updateCopilotSettingsUseCase = { execute: jest.fn() };
+  const listPinnedPromptsUseCase = { execute: jest.fn() };
+  const pinCopilotPromptUseCase = { execute: jest.fn() };
+  const unpinCopilotPromptUseCase = { execute: jest.fn() };
   const idempotency = {
     execute: jest.fn((_endpoint, _key, _input, operation) => operation()),
   };
@@ -41,6 +48,11 @@ function buildController(role: Role = Role.FINANCE_MANAGER) {
       getCopilotConversationMessagesUseCase as any,
       idempotency as any,
       regenerateCopilotDraftUseCase as any,
+      getCopilotSettingsUseCase as any,
+      updateCopilotSettingsUseCase as any,
+      listPinnedPromptsUseCase as any,
+      pinCopilotPromptUseCase as any,
+      unpinCopilotPromptUseCase as any,
       undefined,
       undefined,
       undefined,
@@ -61,6 +73,11 @@ function buildController(role: Role = Role.FINANCE_MANAGER) {
     getCopilotConversationMessagesUseCase,
     idempotency,
     regenerateCopilotDraftUseCase,
+    getCopilotSettingsUseCase,
+    updateCopilotSettingsUseCase,
+    listPinnedPromptsUseCase,
+    pinCopilotPromptUseCase,
+    unpinCopilotPromptUseCase,
   };
 }
 
@@ -904,4 +921,126 @@ it('projects identical cards for regular, SSE completion and persisted history r
     { type: 'RECEIVABLE', id: 'private-receivable', label: 'HD-001' },
     { type: 'CUSTOMER', id: 'private-customer', label: 'An Phát' },
   ]);
+});
+
+describe('CopilotController settings and pinned prompts (#575)', () => {
+  it('returns only the organization defaults, never internal fields', async () => {
+    const deps = buildController();
+    deps.getCopilotSettingsUseCase.execute.mockResolvedValue({
+      organizationId: 'org-1',
+      defaultTone: 'FIRM',
+      defaultLanguage: 'EN',
+      version: 7,
+    });
+
+    await expect(deps.controller.getSettings()).resolves.toEqual({
+      defaultTone: 'FIRM',
+      defaultLanguage: 'EN',
+    });
+  });
+
+  it('requires REMINDER_POLICY_WRITE to change the defaults', () => {
+    expect(
+      Reflect.getMetadata(
+        REQUIRED_PERMISSION_KEY,
+        CopilotController.prototype.updateSettings,
+      ),
+    ).toBe(Permission.REMINDER_POLICY_WRITE);
+    // Reading is open to every Copilot user.
+    expect(
+      Reflect.getMetadata(
+        REQUIRED_PERMISSION_KEY,
+        CopilotController.prototype.getSettings,
+      ),
+    ).toBe(Permission.RECEIVABLE_READ);
+  });
+
+  it('writes settings through idempotency', async () => {
+    const deps = buildController();
+    deps.updateCopilotSettingsUseCase.execute.mockResolvedValue({
+      organizationId: 'org-1',
+      defaultTone: 'POLITE',
+      defaultLanguage: null,
+      version: 1,
+    });
+
+    await expect(
+      deps.controller.updateSettings(
+        { defaultTone: DraftTone.POLITE },
+        'key-1',
+      ),
+    ).resolves.toEqual({ defaultTone: 'POLITE', defaultLanguage: null });
+    expect(deps.updateCopilotSettingsUseCase.execute).toHaveBeenCalledWith({
+      defaultTone: 'POLITE',
+      defaultLanguage: undefined,
+    });
+    expect(deps.idempotency.execute).toHaveBeenCalledWith(
+      'PATCH /copilot/settings',
+      'key-1',
+      { defaultTone: 'POLITE' },
+      expect.any(Function),
+    );
+  });
+
+  it('lists pins without leaking the owner or organization', async () => {
+    const deps = buildController();
+    deps.listPinnedPromptsUseCase.execute.mockResolvedValue([
+      {
+        id: 'pin-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+        content: 'Công nợ quá hạn tháng này?',
+        createdAt: new Date('2026-12-19T00:00:00Z'),
+      },
+    ]);
+
+    await expect(deps.controller.listPinnedPrompts()).resolves.toEqual({
+      items: [
+        {
+          id: 'pin-1',
+          content: 'Công nợ quá hạn tháng này?',
+          createdAt: '2026-12-19T00:00:00.000Z',
+        },
+      ],
+    });
+  });
+
+  it('pins and unpins through idempotency', async () => {
+    const deps = buildController();
+    deps.pinCopilotPromptUseCase.execute.mockResolvedValue({
+      id: 'pin-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+      content: 'Soạn nhắc cho khách VIP',
+      createdAt: new Date('2026-12-19T00:00:00Z'),
+    });
+    deps.unpinCopilotPromptUseCase.execute.mockResolvedValue(undefined);
+
+    await expect(
+      deps.controller.pinPrompt(
+        { content: 'Soạn nhắc cho khách VIP' },
+        'key-2',
+      ),
+    ).resolves.toEqual({
+      id: 'pin-1',
+      content: 'Soạn nhắc cho khách VIP',
+      createdAt: '2026-12-19T00:00:00.000Z',
+    });
+    await expect(
+      deps.controller.unpinPrompt('pin-1', 'key-3'),
+    ).resolves.toEqual({ success: true });
+
+    expect(deps.pinCopilotPromptUseCase.execute).toHaveBeenCalledWith({
+      content: 'Soạn nhắc cho khách VIP',
+    });
+    expect(deps.unpinCopilotPromptUseCase.execute).toHaveBeenCalledWith(
+      'pin-1',
+    );
+    expect(deps.idempotency.execute).toHaveBeenCalledWith(
+      'DELETE /copilot/pinned-prompts/:id',
+      'key-3',
+      { id: 'pin-1' },
+      expect.any(Function),
+    );
+  });
 });

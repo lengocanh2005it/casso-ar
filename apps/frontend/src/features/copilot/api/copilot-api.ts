@@ -1,3 +1,4 @@
+import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import { useQuery } from '@tanstack/react-query';
 import { API_BASE_URL, apiRequest, authTokenManager } from '@/lib/api-client';
 import type {
@@ -93,6 +94,63 @@ export function listCopilotConversations(
     url: '/api/v1/copilot/conversations',
     method: 'GET',
     params: { page, limit, ...(search ? { search } : {}) },
+  });
+}
+
+export interface CopilotSettings {
+  defaultTone: DraftTone | null;
+  defaultLanguage: DraftLanguage | null;
+}
+
+export interface PinnedPrompt {
+  id: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface PinnedPromptsPage {
+  items: PinnedPrompt[];
+}
+
+export function fetchCopilotSettings(): Promise<CopilotSettings> {
+  return apiRequest<CopilotSettings>({
+    url: '/api/v1/copilot/settings',
+    method: 'GET',
+  });
+}
+
+export function updateCopilotSettings(
+  input: Partial<CopilotSettings>,
+): Promise<CopilotSettings> {
+  return apiRequest<CopilotSettings>({
+    url: '/api/v1/copilot/settings',
+    method: 'PATCH',
+    data: input,
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+  });
+}
+
+export function fetchPinnedPrompts(): Promise<PinnedPromptsPage> {
+  return apiRequest<PinnedPromptsPage>({
+    url: '/api/v1/copilot/pinned-prompts',
+    method: 'GET',
+  });
+}
+
+export function pinPrompt(content: string): Promise<PinnedPrompt> {
+  return apiRequest<PinnedPrompt>({
+    url: '/api/v1/copilot/pinned-prompts',
+    method: 'POST',
+    data: { content },
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+  });
+}
+
+export function deletePinnedPrompt(id: string): Promise<{ success: boolean }> {
+  return apiRequest<{ success: boolean }>({
+    url: `/api/v1/copilot/pinned-prompts/${id}`,
+    method: 'DELETE',
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
   });
 }
 

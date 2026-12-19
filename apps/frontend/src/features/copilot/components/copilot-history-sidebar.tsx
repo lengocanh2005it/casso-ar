@@ -1,10 +1,11 @@
-import { MessageSquare, Plus, Search, X } from 'lucide-react';
+import { MessageSquare, Pin, Plus, Search, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { TooltipLabel } from '@/components/shared/tooltip-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import type { PinnedPrompt } from '../api/copilot-api';
 import type { CopilotConversationSummary } from '../types';
 
 const UNTITLED_CONVERSATION_LABEL = 'Cuộc trò chuyện không tên';
@@ -43,6 +44,9 @@ export function CopilotHistorySidebar({
   onLoadMore,
   search = '',
   onSearchChange,
+  pinnedPrompts = [],
+  onPinnedSelect,
+  onUnpin,
 }: {
   conversations: CopilotConversationSummary[];
   activeConversationId: string;
@@ -55,6 +59,9 @@ export function CopilotHistorySidebar({
   onLoadMore?: () => void;
   search?: string;
   onSearchChange?: (value: string) => void;
+  pinnedPrompts?: PinnedPrompt[];
+  onPinnedSelect?: (content: string) => void;
+  onUnpin?: (id: string) => void;
 }) {
   const groupedConversations = useMemo(() => {
     const groups = new Map<string, CopilotConversationSummary[]>();
@@ -129,6 +136,41 @@ export function CopilotHistorySidebar({
         </div>
       )}
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+        {pinnedPrompts.length > 0 && (
+          <section aria-label="Câu hỏi đã ghim" className="space-y-1 pb-1">
+            <h3 className="flex items-center gap-1 px-2.5 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+              <Pin aria-hidden="true" className="size-3" />
+              Câu hỏi đã ghim
+            </h3>
+            {pinnedPrompts.map((prompt) => (
+              <div key={prompt.id} className="group flex items-center gap-1">
+                <TooltipLabel label={prompt.content}>
+                  <button
+                    type="button"
+                    onClick={() => onPinnedSelect?.(prompt.content)}
+                    className="block min-w-0 flex-1 truncate rounded-md border border-transparent px-2.5 py-2 text-left text-sm text-foreground/90 transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                  >
+                    {prompt.content}
+                  </button>
+                </TooltipLabel>
+                {onUnpin && (
+                  <TooltipLabel label="Bỏ ghim câu hỏi này">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Bỏ ghim câu hỏi này"
+                      onClick={() => onUnpin(prompt.id)}
+                      className="size-8 shrink-0 text-muted-foreground opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+                    >
+                      <X aria-hidden="true" className="size-3.5" />
+                    </Button>
+                  </TooltipLabel>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
         {isLoading && conversations.length === 0 && (
           <div
             role="status"

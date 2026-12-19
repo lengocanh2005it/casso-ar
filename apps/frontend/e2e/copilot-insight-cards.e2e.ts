@@ -109,6 +109,10 @@ for (const theme of ['light', 'dark'] as const) {
             periodEnd: '2026-12-31',
           },
         },
+        'v1/copilot/settings': {
+          body: { defaultTone: null, defaultLanguage: null },
+        },
+        'v1/copilot/pinned-prompts': { body: { items: [] } },
         'v1/copilot/conversations': {
           body: {
             items: [

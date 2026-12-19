@@ -12,6 +12,7 @@ import {
   Lock,
   Mail,
   PanelLeftOpen,
+  Pin,
   SlidersHorizontal,
   Sparkles,
   Square,
@@ -53,6 +54,12 @@ import { useCopilotUsage } from '../api/copilot-api';
 import { useCopilotChat } from '../api/use-copilot';
 import { useCopilotAttentionCards } from '../api/use-copilot-attention-cards';
 import { useCopilotConversations } from '../api/use-copilot-conversations';
+import {
+  useCopilotSettings,
+  usePinnedPrompts,
+  usePinPrompt,
+  useUnpinPrompt,
+} from '../api/use-copilot-settings';
 import { BatchPendingActionCard } from '../components/batch-pending-action-card';
 import { CopilotHistorySidebar } from '../components/copilot-history-sidebar';
 import { CopilotWelcomeState } from '../components/copilot-welcome-state';
@@ -83,10 +90,15 @@ export function CopilotPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [draft, setDraft] = useState('');
-  const [draftTone, setDraftTone] = useState<DraftTone | null>(null);
-  const [draftLanguage, setDraftLanguage] = useState<DraftLanguage | null>(
-    null,
-  );
+  // undefined = follow the organization default; null = explicit "no choice"
+  // for this turn. A turn consumes the override, so the next one starts from
+  // the organization default again.
+  const [toneOverride, setToneOverride] = useState<
+    DraftTone | null | undefined
+  >(undefined);
+  const [languageOverride, setLanguageOverride] = useState<
+    DraftLanguage | null | undefined
+  >(undefined);
   // Lifted here (not inside the sidebar) so a closed drawer reopens on the
   // same keyword instead of dropping it.
   const [conversationSearch, setConversationSearch] = useState('');
@@ -217,6 +229,20 @@ export function CopilotPage() {
   // turn lets users type and send into a dead end. The server message still
   // wins when it arrives (e.g. the plan limit changed mid-session).
   const { data: usage } = useCopilotUsage();
+  // The composer starts from the organization's defaults; an override chosen
+  // in the popover applies to the current turn only.
+  const { data: orgSettings } = useCopilotSettings();
+  const { data: pinnedPromptsPage } = usePinnedPrompts(hasCopilotAccess);
+  const pinPrompt = usePinPrompt();
+  const unpinPrompt = useUnpinPrompt();
+  const draftTone =
+    toneOverride !== undefined
+      ? toneOverride
+      : (orgSettings?.defaultTone ?? null);
+  const draftLanguage =
+    languageOverride !== undefined
+      ? languageOverride
+      : (orgSettings?.defaultLanguage ?? null);
   const { sources: attentionSources } = useCopilotAttentionCards({
     enabled: hasCopilotAccess,
     canViewExceptions: user
@@ -275,6 +301,10 @@ export function CopilotPage() {
     }
     setDraft('');
     submitQuestion(content);
+    // The override belongs to the turn that just left: the next turn starts
+    // from the organization default again.
+    setToneOverride(undefined);
+    setLanguageOverride(undefined);
   }
 
   // A finished turn disables nothing, but the Stop button unmounting used to
@@ -430,6 +460,12 @@ export function CopilotPage() {
       onClose={() => setActiveDrawer(null)}
       search={conversationSearch}
       onSearchChange={setConversationSearch}
+      pinnedPrompts={pinnedPromptsPage?.items ?? []}
+      onPinnedSelect={(content) => {
+        fillComposer(content);
+        setActiveDrawer(null);
+      }}
+      onUnpin={(id) => unpinPrompt.mutate(id)}
     />
   );
   const draftsPanel = (
@@ -721,7 +757,7 @@ export function CopilotPage() {
                       <Select
                         value={draftTone ?? DRAFT_CHOICE_DEFAULT_VALUE}
                         onValueChange={(value) =>
-                          setDraftTone(
+                          setToneOverride(
                             DRAFT_TONE_OPTIONS.find(
                               (option) =>
                                 (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
@@ -757,7 +793,7 @@ export function CopilotPage() {
                       <Select
                         value={draftLanguage ?? DRAFT_CHOICE_DEFAULT_VALUE}
                         onValueChange={(value) =>
-                          setDraftLanguage(
+                          setLanguageOverride(
                             DRAFT_LANGUAGE_OPTIONS.find(
                               (option) =>
                                 (option.value ?? DRAFT_CHOICE_DEFAULT_VALUE) ===
@@ -789,6 +825,23 @@ export function CopilotPage() {
                   </PopoverContent>
                 </Popover>
               )}
+              <TooltipLabel label="Ghim câu hỏi đang viết">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Ghim câu hỏi đang viết"
+                  disabled={!draft.trim() || pinPrompt.isPending}
+                  onClick={() => {
+                    const content = draft.trim();
+                    if (!content) return;
+                    pinPrompt.mutate(content);
+                  }}
+                  className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-0"
+                >
+                  <Pin aria-hidden="true" className="size-4" />
+                </Button>
+              </TooltipLabel>
               <Input
                 ref={composerRef}
                 name="question"

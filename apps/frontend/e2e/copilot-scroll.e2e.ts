@@ -83,6 +83,55 @@ async function openCopilotHistory(page: Page, drafts: unknown[] = []) {
           periodEnd: '2026-10-31',
         },
       },
+      'v1/copilot/settings': {
+        body: { defaultTone: null, defaultLanguage: null },
+      },
+      'v1/copilot/pinned-prompts': { body: { items: [] } },
+      'v1/copilot/attention-cards/exception-queue': {
+        body: {
+          kind: 'EXCEPTION_QUEUE',
+          status: 'empty',
+          prompt: 'Exception Queue?',
+          count: 0,
+          customerName: null,
+          invoiceNumber: null,
+          remainingAmount: null,
+          dueDate: null,
+          riskScore: null,
+          riskBand: null,
+          reasons: [],
+        },
+      },
+      'v1/copilot/attention-cards/largest-overdue': {
+        body: {
+          kind: 'LARGEST_OVERDUE',
+          status: 'empty',
+          prompt: 'Quá hạn lớn nhất?',
+          count: null,
+          customerName: null,
+          invoiceNumber: null,
+          remainingAmount: null,
+          dueDate: null,
+          riskScore: null,
+          riskBand: null,
+          reasons: [],
+        },
+      },
+      'v1/copilot/attention-cards/top-risk': {
+        body: {
+          kind: 'TOP_RISK',
+          status: 'empty',
+          prompt: 'Rủi ro cao nhất?',
+          count: null,
+          customerName: null,
+          invoiceNumber: null,
+          remainingAmount: null,
+          dueDate: null,
+          riskScore: null,
+          riskBand: null,
+          reasons: [],
+        },
+      },
       'v1/copilot/conversations': {
         body: {
           items: [

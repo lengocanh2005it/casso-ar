@@ -293,4 +293,79 @@ describe('CopilotHistorySidebar', () => {
       }
     }
   });
+
+  it('shows pinned prompts above the conversation groups and fills the composer on click', () => {
+    const onPinnedSelect = vi.fn();
+    render(
+      <CopilotHistorySidebar
+        conversations={CONVERSATIONS}
+        activeConversationId="c1"
+        isLoading={false}
+        onSelect={vi.fn()}
+        onNewChat={vi.fn()}
+        pinnedPrompts={[
+          { id: 'p1', content: 'Công nợ quá hạn tháng này?', createdAt: '' },
+        ]}
+        onPinnedSelect={onPinnedSelect}
+      />,
+    );
+
+    expect(
+      screen.getByRole('region', { name: 'Câu hỏi đã ghim' }),
+    ).toBeInTheDocument();
+    const pinned = screen.getByRole('button', {
+      name: 'Công nợ quá hạn tháng này?',
+    });
+    // Pinned section renders before the conversation groups.
+    expect(
+      pinned.compareDocumentPosition(
+        screen.getByRole('region', { name: 'Trước đó' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    fireEvent.click(pinned);
+    expect(onPinnedSelect).toHaveBeenCalledWith('Công nợ quá hạn tháng này?');
+  });
+
+  it('unpins a prompt without selecting it', () => {
+    const onPinnedSelect = vi.fn();
+    const onUnpin = vi.fn();
+    render(
+      <CopilotHistorySidebar
+        conversations={[]}
+        activeConversationId="c1"
+        isLoading={false}
+        onSelect={vi.fn()}
+        onNewChat={vi.fn()}
+        pinnedPrompts={[
+          { id: 'p1', content: 'Soạn nhắc cho khách VIP', createdAt: '' },
+        ]}
+        onPinnedSelect={onPinnedSelect}
+        onUnpin={onUnpin}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Bỏ ghim câu hỏi này' }),
+    );
+
+    expect(onUnpin).toHaveBeenCalledWith('p1');
+    expect(onPinnedSelect).not.toHaveBeenCalled();
+  });
+
+  it('omits the pinned section when nothing is pinned', () => {
+    render(
+      <CopilotHistorySidebar
+        conversations={CONVERSATIONS}
+        activeConversationId="c1"
+        isLoading={false}
+        onSelect={vi.fn()}
+        onNewChat={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('region', { name: 'Câu hỏi đã ghim' }),
+    ).not.toBeInTheDocument();
+  });
 });
