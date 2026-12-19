@@ -660,6 +660,94 @@ describe('useCopilotChat', () => {
       );
     });
 
+    it('shows the in-chat notice when the pending action times out', async () => {
+      sendWithPendingAction();
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+
+      await act(async () => {
+        await result.current.send('Soạn email nhắc');
+      });
+
+      await act(async () => {
+        vi.advanceTimersByTime(10 * 60 * 1000 + 1);
+      });
+
+      expect(result.current.pendingAction).toBeNull();
+      expect(result.current.pendingActionNotice).toBe(
+        'Email chờ đã hết hạn. Hãy yêu cầu Copilot soạn lại.',
+      );
+    });
+
+    it('shows the notice instead of a card when history restores an expired proposal', async () => {
+      getCopilotConversationMessages.mockResolvedValue({
+        items: [],
+        pendingAction: { ...PENDING_ACTION, status: 'EXPIRED' },
+        pendingActions: [],
+      });
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      expect(result.current.pendingAction).toBeNull();
+      expect(result.current.pendingActionNotice).toBe(
+        'Email chờ đã hết hạn. Hãy yêu cầu Copilot soạn lại.',
+      );
+    });
+
+    it('drops the notice once a new proposal arrives', async () => {
+      getCopilotConversationMessages.mockResolvedValue({
+        items: [],
+        pendingAction: { ...PENDING_ACTION, status: 'EXPIRED' },
+      });
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() =>
+        expect(result.current.pendingActionNotice).not.toBeNull(),
+      );
+
+      sendWithPendingAction();
+      await act(async () => {
+        await result.current.send('Soạn lại email nhắc');
+      });
+
+      expect(result.current.pendingAction).not.toBeNull();
+      expect(result.current.pendingActionNotice).toBeNull();
+    });
+
+    it('shows the notice when confirm reports the proposal expired', async () => {
+      sendWithPendingAction();
+      confirmCopilotAction.mockRejectedValue({
+        response: {
+          status: 409,
+          data: {
+            errorCode: 'CONFLICT',
+            message: 'Đề xuất gửi email đã hết hạn.',
+            details: { reason: 'EXPIRED' },
+          },
+        },
+      });
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+
+      await act(async () => {
+        await result.current.send('Soạn email nhắc');
+      });
+      await act(async () => {
+        await result.current.confirm();
+      });
+
+      expect(result.current.pendingAction).toBeNull();
+      expect(result.current.pendingActionNotice).toBe(
+        'Email chờ đã hết hạn. Hãy yêu cầu Copilot soạn lại.',
+      );
+    });
+
     it('clears the pending action when confirm reports it is no longer pending', async () => {
       sendWithPendingAction();
       confirmCopilotAction.mockRejectedValue({

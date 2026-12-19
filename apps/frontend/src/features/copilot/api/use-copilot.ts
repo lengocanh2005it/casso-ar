@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { getApiErrorCode } from '@/lib/api-client';
+import { getApiErrorCode, getApiErrorDetails } from '@/lib/api-client';
 import type {
   CopilotDraftChoiceInput,
   CopilotMessage,
@@ -26,6 +26,10 @@ const PENDING_ACTION_EXPIRED_MESSAGE =
   'Email nhắc thanh toán đã hết thời gian chờ xác nhận.';
 const PENDING_ACTION_STALE_MESSAGE =
   'Email nhắc thanh toán không còn hiệu lực. Vui lòng kiểm tra lại.';
+// Persistent in-chat line replacing the card: the toast is transient, and the
+// user needs to know why the confirm/cancel buttons vanished.
+export const PENDING_ACTION_EXPIRED_NOTICE =
+  'Email chờ đã hết hạn. Hãy yêu cầu Copilot soạn lại.';
 
 export function useCopilotChat(
   canResolvePendingAction: boolean,
@@ -35,6 +39,9 @@ export function useCopilotChat(
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
   const [pendingAction, setPendingAction] =
     useState<CopilotPendingAction | null>(null);
+  const [pendingActionNotice, setPendingActionNotice] = useState<string | null>(
+    null,
+  );
   const [batchPendingActions, setBatchPendingActions] = useState<
     CopilotPendingAction[]
   >([]);
@@ -90,22 +97,36 @@ export function useCopilotChat(
 
   // A batch turn carries several independent pending actions; a single-item
   // turn carries one. Route both shapes onto the matching state so the page
-  // renders either the single card or the batch card, never both.
+  // renders either the single card or the batch card, never both. A resolved
+  // proposal (e.g. EXPIRED restored from history) is not confirmable, so it
+  // becomes the in-chat notice instead of a card.
   const applyPendingState = useCallback(
     (
       single: CopilotPendingAction | null | undefined,
       list?: CopilotPendingAction[] | null,
     ) => {
-      const actions = list ?? [];
-      if (actions.length > 1 || (actions.length === 1 && !single)) {
+      const rawActions = list ?? [];
+      const actions = rawActions.filter(
+        (action) => action.status === 'PENDING',
+      );
+      const liveSingle = single?.status === 'PENDING' ? single : null;
+      if (actions.length > 1 || (actions.length === 1 && !liveSingle)) {
         setBatchPendingActions(actions);
         setPendingAction(null);
       } else if (actions.length === 1) {
         setPendingAction(actions[0]);
         setBatchPendingActions([]);
       } else {
-        setPendingAction(single ?? null);
+        setPendingAction(liveSingle);
         setBatchPendingActions([]);
+      }
+      const expiredSeen =
+        single?.status === 'EXPIRED' ||
+        rawActions.some((action) => action.status === 'EXPIRED');
+      if (liveSingle || actions.length > 0) {
+        setPendingActionNotice(null);
+      } else if (expiredSeen) {
+        setPendingActionNotice(PENDING_ACTION_EXPIRED_NOTICE);
       }
       setBatchItemErrors({});
     },
@@ -126,6 +147,7 @@ export function useCopilotChat(
     historyBaselineAppliedRef.current = false;
     setMessages([]);
     setPendingAction(null);
+    setPendingActionNotice(null);
     setBatchPendingActions([]);
     setBatchBusy(false);
     setBatchItemErrors({});
@@ -190,12 +212,14 @@ export function useCopilotChat(
     const expiresIn = expiresAt - Date.now();
     if (expiresIn <= 0) {
       setPendingAction(null);
+      setPendingActionNotice(PENDING_ACTION_EXPIRED_NOTICE);
       toast.info(PENDING_ACTION_EXPIRED_MESSAGE);
       return;
     }
 
     const timer = setTimeout(() => {
       setPendingAction(null);
+      setPendingActionNotice(PENDING_ACTION_EXPIRED_NOTICE);
       toast.info(PENDING_ACTION_EXPIRED_MESSAGE);
     }, expiresIn);
     return () => clearTimeout(timer);
@@ -230,6 +254,7 @@ export function useCopilotChat(
         return next;
       });
       if (remaining.length === 0) {
+        setPendingActionNotice(PENDING_ACTION_EXPIRED_NOTICE);
         toast.info(PENDING_ACTION_EXPIRED_MESSAGE);
       }
     };
@@ -526,9 +551,14 @@ export function useCopilotChat(
   // The backend answers CONFLICT for an action that is expired, already
   // confirmed, already cancelled, or bound to another draft; none of those can
   // be resolved from this UI anymore, so stop blocking the composer on it.
+  // Only a stable `reason` detail may claim expiry: the message text is
+  // display-only and must never drive logic.
   function dropIfResolvedElsewhere(error: unknown, actionId: string): boolean {
     if (getApiErrorCode(error) !== 'CONFLICT') return false;
     clearPendingAction(actionId);
+    if (getApiErrorDetails(error)?.reason === 'EXPIRED') {
+      setPendingActionNotice(PENDING_ACTION_EXPIRED_NOTICE);
+    }
     toast.info(PENDING_ACTION_STALE_MESSAGE);
     return true;
   }
@@ -662,6 +692,7 @@ export function useCopilotChat(
   return {
     messages,
     pendingAction,
+    pendingActionNotice,
     batchPendingActions,
     batchBusy,
     batchItemErrors,
