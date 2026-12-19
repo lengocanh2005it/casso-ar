@@ -120,7 +120,7 @@ export function fetchCopilotSettings(): Promise<CopilotSettings> {
 }
 
 export function updateCopilotSettings(
-  input: CopilotSettings,
+  input: Partial<CopilotSettings>,
 ): Promise<CopilotSettings> {
   return apiRequest<CopilotSettings>({
     url: '/api/v1/copilot/settings',

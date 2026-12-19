@@ -60,7 +60,9 @@ describe('CopilotSettingsTab', () => {
         expect.objectContaining({
           url: '/api/v1/copilot/settings',
           method: 'PATCH',
-          data: { defaultTone: 'POLITE', defaultLanguage: 'EN' },
+          // Only the changed field: a full object would revert another
+          // manager's concurrent save of the untouched field.
+          data: { defaultTone: 'POLITE' },
           headers: { 'Idempotency-Key': expect.any(String) },
         }),
       ),

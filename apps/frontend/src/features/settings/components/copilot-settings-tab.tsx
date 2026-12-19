@@ -79,8 +79,9 @@ export function CopilotSettingsTab() {
   }
 
   const settings = query.data;
-  const save = (patch: Partial<typeof settings>) =>
-    update.mutate({ ...settings, ...patch });
+  // Only the changed field is sent: the cached object may be stale next to
+  // another manager's save, and spreading it would silently revert theirs.
+  const save = (patch: Partial<typeof settings>) => update.mutate(patch);
 
   return (
     <div className="space-y-4">
