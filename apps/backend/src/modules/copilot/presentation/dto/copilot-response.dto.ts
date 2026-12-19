@@ -163,6 +163,7 @@ export class ReopenCopilotDraftResponseDto {
 
 export const toCopilotMessageDto = (
   message: CopilotMessageRecord,
+  canSendReminders = true,
 ): CopilotMessageDto => {
   const guidedEvent = message.guidedEvent;
   return {
@@ -171,7 +172,7 @@ export const toCopilotMessageDto = (
     content: message.content,
     createdAt: message.createdAt.toISOString(),
     isPartial: message.isPartial ?? false,
-    suggestions: toCopilotSuggestions(message),
+    suggestions: toCopilotSuggestions(message, canSendReminders),
     references: toCopilotEntityReferences(message),
     insightCards: toCopilotInsightCards(message),
     drafts: (message.toolCalls ?? [])
@@ -287,11 +288,14 @@ export const toCopilotConversationMessagesDto = (
         pendingAction: CopilotPendingAction | null;
         pendingActions?: CopilotPendingAction[];
       },
+  canSendReminders = true,
 ): CopilotConversationMessagesDto => {
   const messages = Array.isArray(result) ? result : result.messages;
   const pendingAction = Array.isArray(result) ? null : result.pendingAction;
   const response = {
-    items: messages.map(toCopilotMessageDto),
+    items: messages.map((message) =>
+      toCopilotMessageDto(message, canSendReminders),
+    ),
     pendingAction: pendingAction
       ? toCopilotPendingActionDto(pendingAction)
       : null,

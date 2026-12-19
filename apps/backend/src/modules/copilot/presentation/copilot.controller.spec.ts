@@ -4,7 +4,7 @@ import { Role } from '../../organizations/domain/membership';
 import { CopilotController } from './copilot.controller';
 import { CopilotRateLimitGuard } from './copilot-rate-limit.guard';
 
-function buildController() {
+function buildController(role: Role = Role.FINANCE_MANAGER) {
   const copilotChatUseCase = {
     execute: jest.fn(),
     persistUserMessage: jest.fn(),
@@ -23,6 +23,9 @@ function buildController() {
   const regenerateCopilotDraftUseCase = { execute: jest.fn() };
   const idempotency = {
     execute: jest.fn((_endpoint, _key, _input, operation) => operation()),
+  };
+  const tenantContext = {
+    getCurrentUser: jest.fn(() => ({ role })),
   };
   return {
     controller: new CopilotController(
@@ -43,6 +46,7 @@ function buildController() {
       undefined,
       undefined,
       batchConfirmPendingActionsUseCase as any,
+      tenantContext as any,
     ),
     copilotChatUseCase,
     confirmPendingActionUseCase,
@@ -118,6 +122,53 @@ describe('CopilotController', () => {
       { content: 'Show summary' },
       expect.any(Function),
     );
+  });
+
+  it('omits drafting suggestions for a role without the reminder permission', async () => {
+    const deps = buildController(Role.SALES_REP);
+    deps.copilotChatUseCase.execute.mockResolvedValue({
+      message: {
+        id: 'message-1',
+        organizationId: 'org-1',
+        conversationId: 'conversation-1',
+        role: 'ASSISTANT',
+        content: 'Công nợ quá hạn',
+        toolCalls: [
+          {
+            id: 'call-1',
+            name: 'findOverdueReceivables',
+            input: {},
+            output: {
+              items: [
+                {
+                  receivableId: 'rec-1',
+                  customerId: 'cus-1',
+                  customerName: 'An Phát',
+                  invoiceNumber: 'HD-001',
+                  remainingAmount: 1000000,
+                  dueDate: '2026-12-01T00:00:00Z',
+                },
+              ],
+              hasMore: false,
+              nextCursor: null,
+            },
+          },
+        ],
+        createdAt: new Date('2026-12-19T10:00:00Z'),
+      },
+      pendingAction: null,
+      pendingActions: [],
+    });
+
+    const result = await deps.controller.postMessage(
+      'conversation-1',
+      { content: 'Công nợ' },
+      'key-1',
+    );
+
+    expect(result.message.suggestions).toEqual([
+      'Xem lịch sử thanh toán của khách hàng "An Phát".',
+    ]);
   });
 
   it('wraps confirm and cancel and passes the authenticated user id', async () => {

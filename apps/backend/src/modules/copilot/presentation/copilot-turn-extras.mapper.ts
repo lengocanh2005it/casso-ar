@@ -53,8 +53,13 @@ function vnd(amount: unknown): string | null {
 /**
  * Follow-up questions derived from the tools a turn actually ran, so they are
  * always answerable in the next turn. At most three, deduped, in Vietnamese.
+ * Drafting suggestions are gated by the reminder permission: the draft tool
+ * is not registered for a user without it, so the chip would dead-end.
  */
-export function toCopilotSuggestions(message: CopilotMessageRecord): string[] {
+export function toCopilotSuggestions(
+  message: CopilotMessageRecord,
+  canSendReminders = true,
+): string[] {
   const suggestions: string[] = [];
   for (const call of usableCalls(message)) {
     const rows = items(call);
@@ -63,10 +68,12 @@ export function toCopilotSuggestions(message: CopilotMessageRecord): string[] {
       case 'findOverdueReceivables': {
         const name = first ? customerName(first) : null;
         if (name) {
-          suggestions.push(
-            `Xem lịch sử thanh toán của khách hàng "${name}".`,
-            `Soạn email nhắc thanh toán cho khách hàng "${name}".`,
-          );
+          suggestions.push(`Xem lịch sử thanh toán của khách hàng "${name}".`);
+          if (canSendReminders) {
+            suggestions.push(
+              `Soạn email nhắc thanh toán cho khách hàng "${name}".`,
+            );
+          }
         }
         if (object(call.output) && call.output.hasMore === true) {
           suggestions.push('Xem tiếp công nợ quá hạn.');
@@ -76,10 +83,12 @@ export function toCopilotSuggestions(message: CopilotMessageRecord): string[] {
       case 'rankReceivablesByRisk': {
         const name = first ? customerName(first) : null;
         if (name) {
-          suggestions.push(
-            `Giải thích rủi ro của khách hàng "${name}".`,
-            `Soạn email nhắc thanh toán cho khách hàng "${name}".`,
-          );
+          suggestions.push(`Giải thích rủi ro của khách hàng "${name}".`);
+          if (canSendReminders) {
+            suggestions.push(
+              `Soạn email nhắc thanh toán cho khách hàng "${name}".`,
+            );
+          }
         }
         break;
       }

@@ -82,6 +82,37 @@ describe('toCopilotSuggestions', () => {
     expect(suggestions).toHaveLength(3);
   });
 
+  it('keeps only read-only follow-ups when the user cannot send reminders', () => {
+    const overdue = toCopilotSuggestions(
+      message('findOverdueReceivables', {
+        items: [overdueItem],
+        hasMore: true,
+        nextCursor: null,
+      }),
+      false,
+    );
+    expect(overdue).toEqual([
+      'Xem lịch sử thanh toán của khách hàng "An Phát".',
+      'Xem tiếp công nợ quá hạn.',
+    ]);
+
+    expect(
+      toCopilotSuggestions(
+        message('rankReceivablesByRisk', { items: [overdueItem] }),
+        false,
+      ),
+    ).toEqual(['Giải thích rủi ro của khách hàng "An Phát".']);
+  });
+
+  it('keeps the reminder suggestion when the user can send reminders', () => {
+    expect(
+      toCopilotSuggestions(
+        message('findOverdueReceivables', { items: [overdueItem] }),
+        true,
+      ),
+    ).toContain('Soạn email nhắc thanh toán cho khách hàng "An Phát".');
+  });
+
   it('caps at three suggestions across several tool calls and dedupes', () => {
     const record = message('findOverdueReceivables', {
       items: [overdueItem],

@@ -1,4 +1,4 @@
-import { Permission } from '@casso-ar/shared-types';
+import { Permission, ROLE_PERMISSIONS } from '@casso-ar/shared-types';
 import {
   Body,
   Controller,
@@ -34,6 +34,7 @@ import { RequirePermission } from '../../../common/rbac/require-permission.decor
 import { ApiErrorResponse } from '../../../common/swagger/api-error-response.decorator';
 import { ApiIdempotencyKey } from '../../../common/swagger/api-idempotency-key.decorator';
 import { successResponseSchema } from '../../../common/swagger/success-response-schema';
+import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import { BatchConfirmPendingActionsUseCase } from '../application/batch-confirm-pending-actions.usecase';
 import { CancelPendingActionUseCase } from '../application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from '../application/confirm-pending-action.usecase';
@@ -119,7 +120,19 @@ export class CopilotController {
     private readonly batchConfirmPendingActionsUseCase?: BatchConfirmPendingActionsUseCase,
     @Optional()
     private readonly getCopilotAttentionCardsUseCase?: GetCopilotAttentionCardsUseCase,
+    @Optional()
+    private readonly tenantContext?: TenantContextService,
   ) {}
+
+  // Suggestion chips must only offer what this user can actually do: a
+  // drafting chip for a role without the reminder permission would dead-end,
+  // because the draft tool is not registered for it.
+  private canSendReminders(): boolean {
+    const role = this.tenantContext?.getCurrentUser()?.role;
+    return role
+      ? ROLE_PERMISSIONS[role].includes(Permission.REMINDER_SEND_MANUAL)
+      : false;
+  }
 
   @Get('guided/customers')
   @ApiOperation({ summary: 'List customers eligible for guided reminders' })
@@ -193,6 +206,7 @@ export class CopilotController {
             step: dto.step,
             status: 'ACTIVE',
           }),
+          this.canSendReminders(),
         );
       },
     );
@@ -235,7 +249,7 @@ export class CopilotController {
         });
         const pendingAction = toCopilotPendingActionDto(result.pendingAction);
         return {
-          message: toCopilotMessageDto(result.message),
+          message: toCopilotMessageDto(result.message, this.canSendReminders()),
           pendingAction,
           pendingActions: [pendingAction],
         };
@@ -497,7 +511,7 @@ export class CopilotController {
   async getConversationMessages(@Param('id') id: string) {
     const messages =
       await this.getCopilotConversationMessagesUseCase.execute(id);
-    return toCopilotConversationMessagesDto(messages);
+    return toCopilotConversationMessagesDto(messages, this.canSendReminders());
   }
 
   @Post('conversations/:id/messages')
@@ -532,7 +546,7 @@ export class CopilotController {
           language: dto.language ?? null,
         });
         return {
-          message: toCopilotMessageDto(result.message),
+          message: toCopilotMessageDto(result.message, this.canSendReminders()),
           pendingAction: result.pendingAction
             ? toCopilotPendingActionDto(result.pendingAction)
             : null,
@@ -628,7 +642,10 @@ export class CopilotController {
           )) {
             if (event.type === 'done') {
               return {
-                message: toCopilotMessageDto(event.message),
+                message: toCopilotMessageDto(
+                  event.message,
+                  this.canSendReminders(),
+                ),
                 pendingAction: event.pendingAction
                   ? toCopilotPendingActionDto(event.pendingAction)
                   : null,
