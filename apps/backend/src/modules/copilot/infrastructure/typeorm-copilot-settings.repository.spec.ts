@@ -96,7 +96,7 @@ describe('TypeOrmCopilotSettingsRepository', () => {
     // row: an empty rows array is still truthy in a naive length check.
     query
       .mockResolvedValueOnce([[], 0])
-      .mockResolvedValueOnce([[{ version: 1 }], 1]);
+      .mockResolvedValueOnce([{ version: 1 }]);
 
     await repository.saveSettings(
       new CopilotOrganizationSettings({
@@ -115,9 +115,10 @@ describe('TypeOrmCopilotSettingsRepository', () => {
 
   it('inserts the first settings row when none exists', async () => {
     const { repository, query } = buildRepository();
+    // UPDATE: [rows, rowCount]; INSERT: rows directly.
     query
       .mockResolvedValueOnce([[], 0])
-      .mockResolvedValueOnce([[{ version: 1 }], 1]);
+      .mockResolvedValueOnce([{ version: 1 }]);
 
     await repository.saveSettings(
       CopilotOrganizationSettings.defaults('org-1'),
@@ -134,7 +135,7 @@ describe('TypeOrmCopilotSettingsRepository', () => {
 
   it('reports a conflict when a concurrent write won the row', async () => {
     const { repository, query } = buildRepository();
-    query.mockResolvedValue([[], 0]);
+    query.mockResolvedValueOnce([[], 0]).mockResolvedValueOnce([]);
 
     await expect(
       repository.saveSettings(CopilotOrganizationSettings.defaults('org-1')),

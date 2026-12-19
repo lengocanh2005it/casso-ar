@@ -87,10 +87,9 @@ export class TypeOrmCopilotSettingsRepository
         );
       if (updatedCount > 0 && updatedRows.length > 0) return;
 
-      const [insertedRows, insertedCount]: [
-        Array<{ version: number }>,
-        number,
-      ] = await manager.query(
+      // INSERT is not an UPDATE tuple: the driver returns the rows directly
+      // (an empty array when ON CONFLICT skipped the row).
+      const insertedRows: Array<{ version: number }> = await manager.query(
         `
           INSERT INTO copilot_organization_settings
             ("organizationId", "defaultTone", "defaultLanguage", version)
@@ -104,7 +103,7 @@ export class TypeOrmCopilotSettingsRepository
           settings.defaultLanguage,
         ],
       );
-      if (insertedCount === 0 || insertedRows.length === 0) {
+      if (insertedRows.length === 0) {
         throw new AppError(
           ErrorCode.OPTIMISTIC_LOCK_CONFLICT,
           'Cài đặt Copilot đã thay đổi, vui lòng tải lại.',
