@@ -100,6 +100,8 @@ describe('CopilotController', () => {
         isPartial: false,
         drafts: [],
         insightCards: [],
+        suggestions: [],
+        references: [],
       },
       pendingAction: null,
       pendingActions: [],
@@ -500,6 +502,8 @@ describe('CopilotController', () => {
             isPartial: false,
             drafts: [],
             insightCards: [],
+            suggestions: [],
+            references: [],
           },
         ],
       });
@@ -832,6 +836,21 @@ it('projects identical cards for regular, SSE completion and persisted history r
   expect(regular.message.insightCards).toHaveLength(1);
   expect(history.items[0].insightCards).toEqual(regular.message.insightCards);
   expect(streamed.message.insightCards).toEqual(regular.message.insightCards);
-  expect(JSON.stringify(regular.message)).not.toContain('private-receivable');
-  expect(JSON.stringify(regular.message)).not.toContain('private-customer');
+  // Entity ids are exposed only as routing targets for the reference links
+  // (the UI renders the readable label, never the id), so they must not leak
+  // into any other field of the message.
+  const withoutReferences = (message: unknown) => ({
+    ...(message as { references?: unknown }),
+    references: undefined,
+  });
+  expect(JSON.stringify(withoutReferences(regular.message))).not.toContain(
+    'private-receivable',
+  );
+  expect(JSON.stringify(withoutReferences(regular.message))).not.toContain(
+    'private-customer',
+  );
+  expect(regular.message.references).toEqual([
+    { type: 'RECEIVABLE', id: 'private-receivable', label: 'HD-001' },
+    { type: 'CUSTOMER', id: 'private-customer', label: 'An Phát' },
+  ]);
 });
