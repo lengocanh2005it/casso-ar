@@ -1183,6 +1183,10 @@ async function openCopilot(
           periodEnd: '2026-10-31',
         },
       },
+      'v1/copilot/settings': {
+        body: { defaultTone: null, defaultLanguage: null },
+      },
+      'v1/copilot/pinned-prompts': { body: { items: [] } },
       'v1/copilot/conversations': {
         body: {
           items: Array.from({ length: count }, (_, index) =>
