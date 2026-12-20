@@ -49,6 +49,11 @@ pnpm --filter @casso-ar/backend test:eval:capability   # measurement
 can repeat a variant (that is why pass^k can be below pass@1) and a different
 seed explores a different draw.
 
+CI (`.github/workflows/ci.yml`, job `eval`) runs `test:eval`: the harness unit
+specs (`*.spec.ts`, which prove the grader fails when it should) plus both
+suites. The `test:eval:regression` / `test:eval:capability` commands run one
+part locally.
+
 The regression suite drives every scenario through **both** production paths,
 `execute` and `executeStreaming`, and reports each separately. The capability
 suite runs `execute` only.

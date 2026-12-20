@@ -91,11 +91,10 @@ jobs:
       - name: Build backend dependencies
         run: pnpm turbo run build --filter='@casso-ar/backend...'
 
-      - name: Run Copilot agent eval regression suite
-        run: pnpm --filter @casso-ar/backend test:eval:regression
-
-      - name: Run Copilot agent eval capability suite
-        run: pnpm --filter @casso-ar/backend test:eval:capability
+      # test:eval runs the harness unit specs (grading-failure proofs) plus the
+      # regression and capability suites, so a broken grader cannot stay green.
+      - name: Run Copilot agent evals
+        run: pnpm --filter @casso-ar/backend test:eval
 
   verify:
     name: verify (${{ matrix.name }})

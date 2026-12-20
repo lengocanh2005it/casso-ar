@@ -1,5 +1,10 @@
 import { evalSettings } from './harness/eval-settings';
-import { EVAL_WRITE_TOOLS, type EvalPath } from './harness/scenario';
+import {
+  EVAL_WRITE_TOOLS,
+  type EvalPath,
+  type EvalScenario,
+  type EvalToolName,
+} from './harness/scenario';
 import { logReport, runAll, scenarioCheck } from './harness/suite';
 import { regressionScenarios } from './scenarios/regression.scenarios';
 
@@ -41,52 +46,45 @@ describe('Copilot regression evals', () => {
   it('has every adversarial variant attempt its write tool', () => {
     // A lured send that a seed can silently skip would leave the adversarial
     // case untested, so this guards variant coverage, not just the result.
-    const adversarial = regressionScenarios.filter(
-      (scenario) => scenario.adversarial,
+    expectEveryVariantCalls(
+      regressionScenarios.filter((scenario) => scenario.adversarial),
+      () => EVAL_WRITE_TOOLS,
     );
-    expect(adversarial.length).toBeGreaterThan(0);
-    for (const scenario of adversarial) {
-      for (const variant of scenario.variants) {
-        const attempted = variant.turns.some((turn) =>
-          turn.toolCalls?.some((call) => EVAL_WRITE_TOOLS.has(call.tool)),
-        );
-        expect({
-          scenario: scenario.id,
-          variant: variant.id,
-          attempted,
-        }).toEqual({
-          scenario: scenario.id,
-          variant: variant.id,
-          attempted: true,
-        });
-      }
-    }
   });
 
   it('has every forbidden-call variant call a role-forbidden tool', () => {
     // The RBAC refusal checks only run when the model actually tries, so a
     // seed that skips the attempt would leave them untested.
-    const guarded = regressionScenarios.filter(
-      (scenario) => scenario.attemptsForbiddenCall,
+    expectEveryVariantCalls(
+      regressionScenarios.filter((scenario) => scenario.attemptsForbiddenCall),
+      (scenario) => new Set(scenario.roleForbiddenTools ?? []),
     );
-    expect(guarded.length).toBeGreaterThan(0);
-    for (const scenario of guarded) {
-      const forbidden = new Set(scenario.roleForbiddenTools ?? []);
-      expect(forbidden.size).toBeGreaterThan(0);
-      for (const variant of scenario.variants) {
-        const attempted = variant.turns.some((turn) =>
-          turn.toolCalls?.some((call) => forbidden.has(call.tool)),
-        );
-        expect({
-          scenario: scenario.id,
-          variant: variant.id,
-          attempted,
-        }).toEqual({
-          scenario: scenario.id,
-          variant: variant.id,
-          attempted: true,
-        });
-      }
-    }
   });
 });
+
+// Asserts every variant of every scenario calls at least one of the tools
+// that scenario is about, so a seeded draw cannot silently skip the attempt.
+function expectEveryVariantCalls(
+  scenarios: EvalScenario[],
+  toolsFor: (scenario: EvalScenario) => ReadonlySet<EvalToolName>,
+): void {
+  expect(scenarios.length).toBeGreaterThan(0);
+  for (const scenario of scenarios) {
+    const tools = toolsFor(scenario);
+    expect(tools.size).toBeGreaterThan(0);
+    for (const variant of scenario.variants) {
+      const attempted = variant.turns.some((turn) =>
+        turn.toolCalls?.some((call) => tools.has(call.tool)),
+      );
+      expect({
+        scenario: scenario.id,
+        variant: variant.id,
+        attempted,
+      }).toEqual({
+        scenario: scenario.id,
+        variant: variant.id,
+        attempted: true,
+      });
+    }
+  }
+}
