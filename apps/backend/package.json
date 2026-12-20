@@ -10,6 +10,9 @@
     "type-check:fast": "npx --yes -p @typescript/native-preview tsgo --noEmit",
     "test": "jest",
     "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:eval": "jest --config ./eval/jest.config.js --runInBand",
+    "test:eval:regression": "jest --config ./eval/jest.config.js --runInBand eval/regression.eval",
+    "test:eval:capability": "jest --config ./eval/jest.config.js --runInBand eval/capability.eval",
     "seed": "ts-node src/database/seed/seed.ts",
     "seed:payment-history": "ts-node src/database/seed/seed-plan-payment-history.ts",
     "arch-check": "depcruise --cache --config .dependency-cruiser.cjs src && node scripts/check-application-exceptions.mjs && node --test scripts/check-cross-module-infrastructure.test.mjs && node scripts/check-cross-module-infrastructure.mjs && node scripts/check-controller-docs.mjs && node --test scripts/check-controller-docs.test.mjs"

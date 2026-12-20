@@ -178,6 +178,21 @@ await this.repo.findOne({ where: { id } }); // missing organizationId
 - Layout invariants are defined in `apps/frontend/e2e/README.md`; reuse them rather than re-measuring
 - Not part of `pnpm verify` or CI yet
 
+### Eval tests (Copilot agent)
+
+- Files: `apps/backend/eval/**/*.eval.ts` (scenario suites) and
+  `apps/backend/eval/**/*.spec.ts` (harness unit tests), run by
+  `apps/backend/eval/jest.config.js` — a separate Jest project, not part of the
+  backend `test` run
+- Commands: `pnpm --filter @casso-ar/backend test:eval` (harness specs + both
+  suites), `test:eval:regression` and `test:eval:capability`
+- Regression evals must keep `pass^k = 1`; capability evals only fail below
+  their aggregate floor. The `eval` job in `.github/workflows/ci.yml` runs
+  `test:eval` as a hard gate, so the harness specs that prove grading fails
+  when it should are part of CI
+- Not part of `pnpm verify`; see `apps/backend/eval/README.md` for adding a
+  scenario and reading `pass@1` / `pass^k`
+
 ### Test commands
 
 ```bash

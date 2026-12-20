@@ -864,4 +864,61 @@ describe('CopilotChatUseCase.executeStreaming', () => {
     });
     expect(deps.draftTool.execute).not.toHaveBeenCalled();
   });
+
+  it('does not intercept a sendReminderEmail the current role was never offered', async () => {
+    // Mirrors the execute() send gate: the streaming branch runs before
+    // executeTool's role check, so without an explicit gate a VIEWER could get
+    // a pending send action created from a hallucinated tool call.
+    const { useCase, deps } = buildUseCase({
+      tenantContext: {
+        getCurrentUser: jest.fn().mockReturnValue({
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.VIEWER,
+        }),
+      },
+    });
+    deps.aiProvider.streamChatCompletion
+      .mockReturnValueOnce(
+        stream([
+          {
+            contentDelta: null,
+            toolCalls: [
+              {
+                id: 'call-send',
+                name: 'sendReminderEmail',
+                arguments: { draftId: 'draft-1', receivableId: 'rec-1' },
+              },
+            ],
+            inputTokens: 4,
+            outputTokens: 1,
+          },
+        ]),
+      )
+      .mockReturnValueOnce(
+        stream([
+          {
+            contentDelta: 'Bạn không có quyền gửi email nhắc.',
+            toolCalls: null,
+            inputTokens: 5,
+            outputTokens: 3,
+          },
+        ]),
+      );
+
+    const events = [];
+    for await (const event of useCase.executeStreaming(
+      { conversationId: 'conversation-1', userMessage: 'Gửi email nhắc' },
+      () => false,
+    )) {
+      events.push(event);
+    }
+
+    expect(deps.pendingActionRepo.create).not.toHaveBeenCalled();
+    expect(events.at(-1)).toMatchObject({
+      type: 'done',
+      pendingAction: null,
+      pendingActions: [],
+    });
+  });
 });

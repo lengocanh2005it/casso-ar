@@ -1125,6 +1125,19 @@ export class CopilotChatUseCase {
     );
   }
 
+  // A send is only intercepted when the role was actually offered the tool:
+  // a hallucinated send from a role without it must fall through to
+  // executeTool's refusal instead of creating a pending action. Shared by
+  // execute and executeStreaming so the two paths cannot drift apart.
+  private findOfferedSendCall(
+    toolCalls: AIToolCall[],
+    allowedToolNames: ReadonlySet<string>
+  ): AIToolCall | undefined {
+    return allowedToolNames.has(SendReminderEmailTool.NAME)
+      ? toolCalls.find((call) => call.name === SendReminderEmailTool.NAME)
+      : undefined;
+  }
+
   async execute(input: CopilotChatInput): Promise<CopilotChatResult> {
     const user = this.tenantContext.getCurrentUser();
     if (!user) {
@@ -1166,8 +1179,9 @@ export class CopilotChatUseCase {
         tools,
         input.conversationId
       );
-      const sendCall = response.toolCalls.find(
-        (call) => call.name === SendReminderEmailTool.NAME
+      const sendCall = this.findOfferedSendCall(
+        response.toolCalls,
+        allowedToolNames
       );
 
       if (sendCall) {
@@ -1375,9 +1389,7 @@ export class CopilotChatUseCase {
           return;
         }
 
-        const sendCall = toolCalls.find(
-          (call) => call.name === SendReminderEmailTool.NAME
-        );
+        const sendCall = this.findOfferedSendCall(toolCalls, allowedToolNames);
         if (sendCall) {
           const draftId = requiredString(sendCall.arguments, 'draftId');
           const receivableId = requiredString(

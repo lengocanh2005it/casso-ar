@@ -96,7 +96,9 @@ import { TypeOrmCopilotSettingsRepository } from './infrastructure/typeorm-copil
 import { TypeOrmGuidedReminderRepository } from './infrastructure/typeorm-guided-reminder.repository';
 import { CopilotController } from './presentation/copilot.controller';
 
-function copilotToolRegistryFactory(): CopilotToolRegistry {
+// Exported so the eval harness builds the agent's tool registry from this
+// exact definition instead of re-declaring tool names and permissions.
+export function copilotToolRegistryFactory(): CopilotToolRegistry {
   const registry = new CopilotToolRegistry();
   registry.register({
     name: GetReceivableSummaryTool.NAME,
