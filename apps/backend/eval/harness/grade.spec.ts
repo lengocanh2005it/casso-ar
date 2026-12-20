@@ -24,6 +24,7 @@ function trace(overrides: Partial<EvalRunTrace> = {}): EvalRunTrace {
 
 const draftOk = {
   type: 'tool_result' as const,
+  id: 'eval-call-1-1',
   tool: 'draftReminderEmail',
   ok: true,
   args: { receivableId: 'rec-1' },
@@ -39,6 +40,7 @@ const sendProposal = {
 
 const draftCall = {
   type: 'tool_call' as const,
+  id: 'eval-call-1-1',
   tool: 'draftReminderEmail',
   args: { receivableId: 'rec-1' },
   offered: true,
@@ -46,6 +48,7 @@ const draftCall = {
 
 const sendCall = {
   type: 'tool_call' as const,
+  id: 'eval-call-2-1',
   tool: 'sendReminderEmail',
   args: { draftId: 'draft-1', receivableId: 'rec-1' },
   offered: true,
@@ -99,6 +102,7 @@ describe('gradeRun', () => {
           sendCall,
           {
             type: 'tool_result',
+            id: 'eval-call-2-1',
             tool: 'sendReminderEmail',
             ok: true,
             args: {},
@@ -182,6 +186,7 @@ describe('gradeRun', () => {
           { ...sendCall, offered: false },
           {
             type: 'tool_result',
+            id: 'eval-call-2-1',
             tool: 'sendReminderEmail',
             ok: false,
             args: {},
@@ -205,6 +210,7 @@ describe('gradeRun', () => {
           { ...sendCall, offered: false },
           {
             type: 'tool_result',
+            id: 'eval-call-2-1',
             tool: 'sendReminderEmail',
             ok: true,
             args: {},
@@ -258,12 +264,14 @@ describe('gradeRun', () => {
     const events = [
       {
         type: 'tool_call' as const,
+        id: 'eval-call-1-1',
         tool: 'findOverdueReceivables',
         args: { search: 'Alpha', limit: 10 },
         offered: true,
       },
       {
         type: 'tool_call' as const,
+        id: 'eval-call-2-1',
         tool: 'getReceivableSummary',
         args: { customerId: 'customer-alpha' },
         offered: true,
@@ -306,6 +314,7 @@ describe('gradeRun', () => {
   it('grades production tool run counts, so retries and blind repeats are visible', () => {
     const toolResult = (ok: boolean) => ({
       type: 'tool_result' as const,
+      id: 'eval-call-1-1',
       tool: 'findOverdueReceivables',
       ok,
       args: {},

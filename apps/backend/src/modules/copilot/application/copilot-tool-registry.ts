@@ -15,10 +15,9 @@ export interface CopilotToolDefinition {
   inputSchema: CopilotJsonSchema;
   requiresReminderPermission: boolean;
   requiresPaymentAllocatePermission?: boolean;
-  // True only for read tools: the agent loop may retry them on a transient
-  // failure, never a tool with a side effect. Omitted means not retryable,
-  // which is the safe default for anything with a write.
-  retryable?: boolean;
+  // 'read' can be retried on a transient failure; 'write' (a side effect or a
+  // proposed one) is never retried. Tracking/persistence has its own rules.
+  kind: 'read' | 'write';
 }
 
 export interface OpenAiToolShape {
@@ -81,14 +80,12 @@ export class CopilotToolRegistry {
       }));
   }
 
-  // A read tool may be retried on a transient failure; a write tool may not.
-  // Absent for an unknown name, so nothing unregistered is ever retried.
   isRetryable(name: string): boolean {
-    return this.getDefinition(name)?.retryable === true;
+    return this.getDefinition(name)?.kind === 'read';
   }
 
   isWriteTool(name: string): boolean {
-    return this.getDefinition(name)?.retryable === false;
+    return this.getDefinition(name)?.kind === 'write';
   }
 
   // The subset of names that write (or propose a write), e.g. for the eval's

@@ -113,7 +113,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       required: ['customerId']
     },
     requiresReminderPermission: false,
-    retryable: true
+    kind: 'read'
   });
   registry.register({
     name: GetCollectionActivityTimelineTool.NAME,
@@ -127,7 +127,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       required: ['customerId']
     },
     requiresReminderPermission: false,
-    retryable: true
+    kind: 'read'
   });
   registry.register({
     name: GetPaymentHistoryTool.NAME,
@@ -141,7 +141,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       required: ['customerId']
     },
     requiresReminderPermission: false,
-    retryable: true
+    kind: 'read'
   });
   registry.register({
     name: FindOverdueReceivablesTool.NAME,
@@ -149,7 +149,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       'Search overdue receivables for the current organization. Use it for lists, totals and rankings (largest debt, most overdue) as well as for picking a reminder target. Returns receivableId, customerId, customer name, invoice number, remaining amount and due date per item.',
     inputSchema: FIND_OVERDUE_RECEIVABLES_SCHEMA,
     requiresReminderPermission: false,
-    retryable: true
+    kind: 'read'
   });
   registry.register({
     name: RankReceivablesByRiskTool.NAME,
@@ -157,7 +157,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       'Rank overdue and soon-due receivables by risk. Use for questions about which receivables are about to become overdue, which are risky, or which to chase first. Returns riskScore (0-100), riskBand and Vietnamese reasons per item.',
     inputSchema: RANK_RECEIVABLES_BY_RISK_SCHEMA,
     requiresReminderPermission: false,
-    retryable: true
+    kind: 'read'
   });
   registry.register({
     name: FlagUnusualPaymentPatternsTool.NAME,
@@ -165,7 +165,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       'Find unusual payment patterns in the current organization, including material shortfalls, near-duplicate bank transactions and payments materially later than a customer historical norm. Returns bounded Vietnamese-grounded findings and data warnings.',
     inputSchema: FLAG_UNUSUAL_PAYMENT_PATTERNS_SCHEMA,
     requiresReminderPermission: false,
-    retryable: true
+    kind: 'read'
   });
   registry.register({
     name: GetCashFlowSnapshotTool.NAME,
@@ -173,7 +173,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       'Read a cash-flow snapshot or explain recorded receipt movements. Omit comparison for dashboard, aging and 6-month trend; SALES_REP receives only assigned receivable aging and overdue customers. Set comparison to {} for month-to-date versus the same elapsed period last month, or supply custom inclusive local dates. Comparison returns exact totals, deltas, percentage and bounded customer contributions; unavailable for SALES_REP. Never recompute or invent figures or business causes.',
     inputSchema: CASH_FLOW_SNAPSHOT_SCHEMA,
     requiresReminderPermission: false,
-    retryable: true
+    kind: 'read'
   });
   registry.register({
     name: GetExceptionQueueItemsTool.NAME,
@@ -182,7 +182,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
     inputSchema: GET_EXCEPTION_QUEUE_ITEMS_SCHEMA,
     requiresReminderPermission: false,
     requiresPaymentAllocatePermission: true,
-    retryable: true
+    kind: 'read'
   });
   registry.register({
     name: GetReceivableCombinationSuggestionsTool.NAME,
@@ -191,7 +191,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
     inputSchema: GET_RECEIVABLE_COMBINATION_SUGGESTIONS_SCHEMA,
     requiresReminderPermission: false,
     requiresPaymentAllocatePermission: true,
-    retryable: true
+    kind: 'read'
   });
   registry.register({
     name: DraftReminderEmailTool.NAME,
@@ -207,7 +207,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       required: ['receivableId', 'subject', 'bodyHtml']
     },
     requiresReminderPermission: true,
-    retryable: false
+    kind: 'write'
   });
   registry.register({
     name: PrepareBatchReminderDraftsTool.NAME,
@@ -215,7 +215,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       'Prepare reminder email drafts and send proposals for up to 10 receivables at once (for group requests such as "nhắc tất cả khách quá hạn trên 30 ngày"). Each created item is an independent draft plus send proposal awaiting the user confirmation on the common confirmation screen; nothing is sent. Returns per-item created/failed results with reasons.',
     inputSchema: PREPARE_BATCH_REMINDER_DRAFTS_SCHEMA,
     requiresReminderPermission: true,
-    retryable: false
+    kind: 'write'
   });
   registry.register({
     name: SendReminderEmailTool.NAME,
@@ -229,7 +229,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       required: ['draftId', 'receivableId']
     },
     requiresReminderPermission: true,
-    retryable: false
+    kind: 'write'
   });
   return registry;
 }

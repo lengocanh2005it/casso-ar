@@ -226,7 +226,7 @@ describe('runScenario', () => {
                 error: {
                   errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
                   message: 'Mất kết nối tạm thời.',
-                  code: 'ETIMEDOUT',
+                  rawCode: 'ETIMEDOUT',
                 },
               },
             ],

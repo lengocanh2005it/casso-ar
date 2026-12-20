@@ -70,7 +70,9 @@ describe('classifyToolError', () => {
     ).toBe('permanent');
   });
 
-  it('classifies an AppError wrapping a 5xx as transient', () => {
+  it('treats every AppError as permanent, even one wrapping a 5xx', () => {
+    // AppErrors are decisions made by the application; no producer retries
+    // them, so an infrastructure-looking cause must not make one transient.
     expect(
       classifyToolError(
         new AppError(
@@ -80,9 +82,7 @@ describe('classifyToolError', () => {
           { cause: queryFailed('08006') },
         ),
       ),
-    ).toBe('transient');
-    // An unavailable tool uses INTERNAL_SERVER_ERROR too, but has no
-    // infrastructure cause, so it is a decision and must not be retried.
+    ).toBe('permanent');
     expect(
       classifyToolError(
         new AppError(ErrorCode.INTERNAL_SERVER_ERROR, 'Lỗi hệ thống.'),

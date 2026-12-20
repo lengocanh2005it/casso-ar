@@ -1,105 +1,14 @@
+import {
+  buildRegistry,
+  buildUseCase,
+} from '../../../../test/helpers/copilot-chat';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { Role } from '../../organizations/domain/membership';
 import { CopilotChatUseCase } from './copilot-chat.usecase';
-import { CopilotToolRegistry } from './copilot-tool-registry';
 import { RankReceivablesByRiskTool } from './tools/rank-receivables-by-risk.tool';
-
-function buildRegistry(): CopilotToolRegistry {
-  const registry = new CopilotToolRegistry();
-  registry.register({
-    name: 'getReceivableSummary',
-    description: 'summary',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
-  });
-  registry.register({
-    name: 'getExceptionQueueItems',
-    description: 'exception queue',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
-    requiresPaymentAllocatePermission: true,
-  });
-  registry.register({
-    name: 'findOverdueReceivables',
-    description: 'overdue',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
-  });
-  registry.register({
-    name: RankReceivablesByRiskTool.NAME,
-    description: 'risk ranking',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
-  });
-  return registry;
-}
 
 async function* stream(chunks: unknown[]) {
   for (const chunk of chunks) yield chunk;
-}
-
-function buildUseCase(overrides: Record<string, unknown> = {}) {
-  const deps = {
-    aiProvider: {
-      createChatCompletion: jest.fn(),
-      streamChatCompletion: jest.fn(),
-    },
-    summaryTool: { execute: jest.fn() },
-    timelineTool: { execute: jest.fn() },
-    paymentHistoryTool: { execute: jest.fn() },
-    findOverdueReceivablesTool: { execute: jest.fn() },
-    draftTool: { execute: jest.fn() },
-    conversationRepo: {
-      findOrCreate: jest.fn(),
-      listMessages: jest.fn().mockResolvedValue([]),
-      getContextSummaryState: jest.fn().mockResolvedValue(null),
-      listRecentMessages: jest.fn().mockResolvedValue([]),
-      listMessagesAfterCursor: jest.fn().mockResolvedValue([]),
-      countMessagesAfterCursor: jest
-        .fn()
-        .mockResolvedValue({ count: 0, chars: 0 }),
-      persistConversationSummary: jest.fn().mockResolvedValue(true),
-      appendMessage: jest.fn().mockImplementation((message) =>
-        Promise.resolve({
-          id: 'message-1',
-          organizationId: 'org-1',
-          ...message,
-        }),
-      ),
-    },
-    pendingActionRepo: {
-      create: jest.fn(),
-      findCurrentPending: jest.fn().mockResolvedValue(null),
-      findLatestResolved: jest.fn().mockResolvedValue(null),
-    },
-    usageLogRepo: { log: jest.fn() },
-    planLimitService: { enforceCopilotChatLimit: jest.fn() },
-    dataSource: { transaction: jest.fn().mockImplementation((cb) => cb({})) },
-    tenantContext: {
-      getCurrentUser: jest.fn().mockReturnValue({
-        userId: 'user-1',
-        organizationId: 'org-1',
-        role: Role.FINANCE_MANAGER,
-      }),
-    },
-    ...overrides,
-  };
-  const useCase = new CopilotChatUseCase(
-    deps.aiProvider as any,
-    buildRegistry(),
-    deps.summaryTool as any,
-    deps.timelineTool as any,
-    deps.paymentHistoryTool as any,
-    deps.findOverdueReceivablesTool as any,
-    deps.draftTool as any,
-    deps.conversationRepo as any,
-    deps.pendingActionRepo as any,
-    deps.usageLogRepo as any,
-    deps.planLimitService as any,
-    deps.dataSource as any,
-    deps.tenantContext as any,
-  );
-  return { useCase, deps };
 }
 
 describe('CopilotChatUseCase.executeStreaming', () => {
@@ -410,6 +319,9 @@ describe('CopilotChatUseCase.executeStreaming', () => {
       undefined,
       undefined,
       queueTool as any,
+      undefined,
+      undefined,
+      deps.retryDelay as any,
     );
     deps.aiProvider.streamChatCompletion
       .mockReturnValueOnce(
@@ -484,6 +396,9 @@ describe('CopilotChatUseCase.executeStreaming', () => {
       undefined,
       undefined,
       queueTool as any,
+      undefined,
+      undefined,
+      deps.retryDelay as any,
     );
     deps.aiProvider.streamChatCompletion
       .mockReturnValueOnce(
@@ -789,6 +704,9 @@ describe('CopilotChatUseCase.executeStreaming', () => {
       undefined,
       undefined,
       rankTool as any,
+      undefined,
+      undefined,
+      deps.retryDelay as any,
     );
     deps.aiProvider.streamChatCompletion
       .mockReturnValueOnce(

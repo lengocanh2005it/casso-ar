@@ -1,6 +1,6 @@
+import { buildUseCase } from '../../../../test/helpers/copilot-chat';
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
-import { buildUseCase } from './copilot-chat.test-helpers';
 import {
   type CopilotStreamEvent,
   MAX_COPILOT_TOOL_ITERATIONS,
@@ -157,6 +157,69 @@ describe('CopilotChatUseCase tool error policy', () => {
       attempts: 1,
       retryExhausted: false,
     });
+  });
+
+  it('still persists a batch-drafts tool call so its draft cards are not lost (#548)', async () => {
+    // Regression of #548: prepareBatchReminderDrafts is a write (never
+    // retried) but its output must still be tracked for the DTO's drafts.
+    const { useCase, deps } = buildUseCase();
+    const batchOutput = {
+      items: [
+        {
+          status: 'created',
+          receivableId: 'rec-1',
+          draftId: 'draft-1',
+          pendingActionId: 'action-1',
+          recipientEmail: 'ap@taman.vn',
+          subject: 'Nhắc thanh toán',
+          bodyHtml: '<p>Nội dung</p>',
+          tone: null,
+          language: null,
+        },
+      ],
+      created: 1,
+      failed: 0,
+    };
+    deps.prepareBatchReminderDraftsTool.execute.mockResolvedValue(batchOutput);
+    deps.aiProvider.createChatCompletion
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'call-batch',
+            name: 'prepareBatchReminderDrafts',
+            arguments: { receivableIds: ['rec-1'] },
+          },
+        ],
+        inputTokens: 1,
+        outputTokens: 1,
+      })
+      .mockResolvedValue({
+        content: 'Đã chuẩn bị 1 bản nháp.',
+        toolCalls: [],
+        inputTokens: 1,
+        outputTokens: 1,
+      });
+    deps.pendingActionRepo.findByIds.mockResolvedValue([
+      { id: 'action-1', payload: {} },
+    ]);
+
+    const result = await useCase.execute({
+      conversationId: 'c',
+      userMessage: 'Nhắc tất cả khách quá hạn.',
+    });
+
+    const persisted =
+      deps.conversationRepo.appendMessage.mock.calls.at(-1)?.[0];
+    expect(persisted.toolCalls).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'prepareBatchReminderDrafts',
+          output: batchOutput,
+        }),
+      ]),
+    );
+    expect(result.message).toBeDefined();
   });
 
   describe.each(['execute', 'streaming'] as const)('%s', (path) => {
@@ -373,7 +436,6 @@ describe('CopilotChatUseCase tool error policy', () => {
           }),
           pendingAction: null,
           pendingActions: [],
-          roundsExhausted: { message: TOOL_ROUNDS_EXHAUSTED_MESSAGE },
         });
       }
       expect(
@@ -430,15 +492,20 @@ describe('CopilotChatUseCase tool error policy', () => {
             () => false,
           ),
         );
-        // The client already saw the last round's text; the done event carries
-        // the exhausted notice as metadata instead of contradicting it.
-        expect(events.at(-1)).toMatchObject({
-          type: 'done',
-          message: expect.objectContaining({
-            content: TOOL_ROUNDS_EXHAUSTED_MESSAGE,
-          }),
-          roundsExhausted: { message: TOOL_ROUNDS_EXHAUSTED_MESSAGE },
-        });
+        const done = events.at(-1) as Extract<
+          CopilotStreamEvent,
+          { type: 'done' }
+        >;
+        // The final delta gives clients the same exhausted text persisted by
+        // done.message, even when the model streamed text before its tools.
+        const deltas = events
+          .filter(
+            (event): event is Extract<CopilotStreamEvent, { type: 'delta' }> =>
+              event.type === 'delta',
+          )
+          .map((event) => event.text);
+        expect(deltas.at(-1)).toBe(done.message.content);
+        expect(done.message.content).toBe(TOOL_ROUNDS_EXHAUSTED_MESSAGE);
       }
       // Rounds 1-3 have budget left, so each gets 1 attempt + 2 retries; round
       // 4 has one round left so it gets 1 retry; the last round gets exactly
@@ -562,4 +629,84 @@ describe('CopilotChatUseCase tool error policy', () => {
     expect(deps.draftTool.execute).toHaveBeenCalledTimes(1);
     expect(deps.retryDelay).not.toHaveBeenCalled();
   });
+
+  describe.each(['execute', 'streaming'] as const)(
+    'send enrichment failure (%s)',
+    (path) => {
+      it('ends the turn with an error instead of dropping sibling tool results', async () => {
+        const { useCase, deps } = buildUseCase();
+        // A connection-shaped read failure while enriching the send payload.
+        deps.receivableRepo.findById.mockResolvedValue({
+          id: 'rec-1',
+          organizationId: 'org-1',
+          customerId: 'c1',
+          invoiceId: null,
+          remainingAmount: 1000,
+          dueDate: new Date('2026-11-01T00:00:00.000Z'),
+        });
+        deps.customerRepo.findById.mockRejectedValue(
+          Object.assign(new Error('connection terminated'), {
+            name: 'QueryFailedError',
+            driverError: Object.assign(new Error('connection terminated'), {
+              code: '08006',
+            }),
+          }),
+        );
+        deps.draftTool.execute.mockResolvedValue({ draftId: 'draft-1' });
+        const sendTurn = {
+          content: null,
+          toolCalls: [
+            {
+              id: 'call-draft',
+              name: 'draftReminderEmail',
+              arguments: {
+                receivableId: 'rec-1',
+                subject: 's',
+                bodyHtml: '<p>b</p>',
+              },
+            },
+            {
+              id: 'call-send',
+              name: 'sendReminderEmail',
+              arguments: { draftId: 'draft-1', receivableId: 'rec-1' },
+            },
+          ],
+          inputTokens: 1,
+          outputTokens: 1,
+        };
+        if (path === 'execute') {
+          deps.aiProvider.createChatCompletion.mockResolvedValue(sendTurn);
+          await expect(
+            useCase.execute({ conversationId: 'c', userMessage: 'Gửi nhắc.' }),
+          ).rejects.toMatchObject({
+            errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
+          });
+        } else {
+          deps.aiProvider.streamChatCompletion.mockImplementation(() =>
+            (async function* () {
+              yield {
+                contentDelta: null,
+                toolCalls: sendTurn.toolCalls,
+                inputTokens: 1,
+                outputTokens: 1,
+              };
+            })(),
+          );
+          const events = await drain(
+            useCase.executeStreaming(
+              { conversationId: 'c', userMessage: 'Gửi nhắc.' },
+              () => false,
+            ),
+          );
+          expect(events.at(-1)).toMatchObject({ type: 'error' });
+        }
+        // The draft write already ran; the turn must not have created a
+        // pending action and must not have asked the model again.
+        expect(deps.pendingActionRepo.create).not.toHaveBeenCalled();
+        expect(deps.aiProvider.createChatCompletion).toHaveBeenCalledTimes(
+          path === 'execute' ? 1 : 0,
+        );
+      });
+    },
+  );
 });

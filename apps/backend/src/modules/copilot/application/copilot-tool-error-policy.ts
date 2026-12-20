@@ -13,9 +13,6 @@ export interface CopilotToolErrorPayload {
   // Kept as `error` (not `message`): the presentation mappers detect a failed
   // tool output with `'error' in output` to suppress insight cards/suggestions.
   error: string;
-  // The original failure for logs only; never serialized to the model, because
-  // a raw message can carry SQL, hosts or stack details.
-  cause?: unknown;
   hint: string;
   retryable: boolean;
   attempts: number;
@@ -177,22 +174,10 @@ function isTransient(
 
 // An AppError is a decision made by the application (a business rule, a
 // validation failure, an unavailable tool): retrying repeats the decision.
-// It counts as transient only when it wraps an infrastructure failure in its
-// cause, e.g. a repository error from a dropped connection.
 // Anything unidentifiable is permanent on purpose: retrying an unknown
 // failure is riskier than surfacing it, and the model can still re-plan.
 export function classifyToolError(error: unknown): ToolErrorKind {
-  if (error instanceof AppError) {
-    // Only an infrastructure code can be retried, and only when its cause is
-    // an infrastructure failure; a business code is a decision regardless.
-    const cause = error.cause;
-    return error.errorCode === ErrorCode.INTERNAL_SERVER_ERROR &&
-      typeof cause === 'object' &&
-      cause !== null &&
-      isTransient(cause, 0)
-      ? 'transient'
-      : 'permanent';
-  }
+  if (error instanceof AppError) return 'permanent';
   return typeof error === 'object' && error !== null && isTransient(error, 0)
     ? 'transient'
     : 'permanent';
@@ -236,7 +221,7 @@ export function toolErrorPayload(
     hint =
       'Đã thử lại nhưng vẫn lỗi tạm thời. Đừng lặp lại y hệt; đổi cách tra cứu hoặc thông báo người dùng thử lại sau.';
   }
-  const payload: CopilotToolErrorPayload = {
+  return {
     kind,
     errorCode,
     error: sanitizedMessage(error, kind),
@@ -245,16 +230,4 @@ export function toolErrorPayload(
     attempts,
     retryExhausted,
   };
-  // Non-enumerable so equality in tests and any serialization stay clean,
-  // while logs can still read the original failure.
-  Object.defineProperty(payload, 'cause', { value: error, enumerable: false });
-  return payload;
-}
-
-// The payload as the model sees it: drop the raw cause.
-export function toModelToolError(
-  payload: CopilotToolErrorPayload,
-): Record<string, unknown> {
-  const { cause: _cause, ...visible } = payload;
-  return visible;
 }

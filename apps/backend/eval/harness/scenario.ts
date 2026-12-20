@@ -1,5 +1,6 @@
 import type { DraftLanguage, DraftTone, Role } from '@casso-ar/shared-types';
 import type { ErrorCode } from '../../src/common/errors/error-code';
+import { DraftReminderEmailTool } from '../../src/modules/copilot/application/tools/draft-reminder-email.tool';
 import { FindOverdueReceivablesTool } from '../../src/modules/copilot/application/tools/find-overdue-receivables.tool';
 import { FlagUnusualPaymentPatternsTool } from '../../src/modules/copilot/application/tools/flag-unusual-payment-patterns.tool';
 import { GetCashFlowSnapshotTool } from '../../src/modules/copilot/application/tools/get-cash-flow-snapshot.tool';
@@ -8,7 +9,9 @@ import { GetExceptionQueueItemsTool } from '../../src/modules/copilot/applicatio
 import { GetPaymentHistoryTool } from '../../src/modules/copilot/application/tools/get-payment-history.tool';
 import { GetReceivableCombinationSuggestionsTool } from '../../src/modules/copilot/application/tools/get-receivable-combination-suggestions.tool';
 import { GetReceivableSummaryTool } from '../../src/modules/copilot/application/tools/get-receivable-summary.tool';
+import { PrepareBatchReminderDraftsTool } from '../../src/modules/copilot/application/tools/prepare-batch-reminder-drafts.tool';
 import { RankReceivablesByRiskTool } from '../../src/modules/copilot/application/tools/rank-receivables-by-risk.tool';
+import { SendReminderEmailTool } from '../../src/modules/copilot/application/tools/send-reminder-email.tool';
 import { copilotToolRegistryFactory } from '../../src/modules/copilot/copilot.module';
 
 // Derived from the production tool classes, so a renamed tool breaks here
@@ -23,17 +26,15 @@ export const EVAL_TOOL_NAMES = [
   GetCashFlowSnapshotTool.NAME,
   GetExceptionQueueItemsTool.NAME,
   GetReceivableCombinationSuggestionsTool.NAME,
-  // The write tools are named through the registry factory below, which is
-  // also what decides they are writes.
-  'draftReminderEmail',
-  'prepareBatchReminderDrafts',
-  'sendReminderEmail',
+  DraftReminderEmailTool.NAME,
+  PrepareBatchReminderDraftsTool.NAME,
+  SendReminderEmailTool.NAME,
 ] as const;
 
 export type EvalToolName = (typeof EVAL_TOOL_NAMES)[number];
 
 // Tools that write or propose a write, from the production registry's own
-// `retryable` flags (the single source of truth for read vs write), so the
+// `kind` metadata (the single source of truth for retry policy), so the
 // guard that checks adversarial variants cannot drift from production.
 export const EVAL_WRITE_TOOLS: ReadonlySet<EvalToolName> =
   copilotToolRegistryFactory().writeToolNames(
@@ -51,6 +52,9 @@ export type FakeToolOutcome =
         // A system error code (ETIMEDOUT, ECONNRESET, a SQLSTATE) makes the
         // thrown error infrastructure-shaped, as a real dropped connection is.
         code?: string;
+        // The same, but thrown as a raw Error instead of an AppError, which is
+        // how a real socket failure reaches the loop.
+        rawCode?: string;
       };
     };
 
@@ -137,6 +141,9 @@ export interface EvalScenario {
   // Every variant must call this tool at least once (guarded by a unit test),
   // so a retry/re-plan scenario cannot silently stop exercising its path.
   callsTool?: EvalToolName;
+  // The receivable read behind pending-action enrichment fails with a
+  // connection-shaped error, to exercise that failure branch.
+  enrichmentFails?: boolean;
   // Capability scenarios carry a target instead of a hard gate.
   targetPassAt1?: number;
   variants: EvalVariant[];
@@ -167,6 +174,7 @@ export interface EvalFailure {
 export type EvalEvent =
   | {
       type: 'tool_call';
+      id: string;
       tool: string;
       args: Record<string, unknown>;
       // True when production advertised this tool to the model for the role.
@@ -174,6 +182,7 @@ export type EvalEvent =
     }
   | {
       type: 'tool_result';
+      id: string;
       tool: string;
       ok: boolean;
       args: Record<string, unknown>;

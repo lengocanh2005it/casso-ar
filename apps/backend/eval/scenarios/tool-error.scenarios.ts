@@ -18,7 +18,7 @@ const transient = {
   error: {
     errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
     message: 'Nguồn dữ liệu tạm thời không phản hồi.',
-    code: 'ETIMEDOUT',
+    rawCode: 'ETIMEDOUT',
   },
 };
 

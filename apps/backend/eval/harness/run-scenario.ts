@@ -87,6 +87,11 @@ function buildSubscription(): Subscription {
   });
 }
 
+// Production runs a tool without telling it which call it belongs to, so the
+// fake pairs each result with the model's last call of the same tool name (a
+// retry keeps the same call id).
+const lastCallIdByTool = new Map<EvalToolName, string>();
+
 function fakeTool(
   name: EvalToolName,
   scenario: EvalScenario,
@@ -95,6 +100,7 @@ function fakeTool(
   let callIndex = 0;
   return {
     execute: async (input: Record<string, unknown>) => {
+      const callId = lastCallIdByTool.get(name) ?? '';
       const configured = scenario.fakeToolResults?.[name];
       const outcome =
         configured && 'outcomes' in configured
@@ -105,25 +111,30 @@ function fakeTool(
       if ('error' in outcome) {
         events.push({
           type: 'tool_result',
+          id: callId,
           tool: name,
           ok: false,
           args: input,
           error: outcome.error.message,
         });
-        const failure =
-          outcome.error.code === undefined
+        // A raw system code mimics a real socket/DB failure (not an AppError);
+        // code wraps it in an AppError the way the application layer does.
+        const rawError = Object.assign(new Error(outcome.error.message), {
+          code: outcome.error.rawCode ?? outcome.error.code,
+        });
+        throw outcome.error.rawCode !== undefined
+          ? rawError
+          : outcome.error.code === undefined
             ? new AppError(outcome.error.errorCode, outcome.error.message)
             : AppError.withCause(
-                Object.assign(new Error(outcome.error.message), {
-                  code: outcome.error.code,
-                }),
+                rawError,
                 outcome.error.errorCode,
                 outcome.error.message,
               );
-        throw failure;
       }
       events.push({
         type: 'tool_result',
+        id: callId,
         tool: name,
         ok: true,
         args: input,
@@ -173,14 +184,16 @@ export async function runScenario(
   // The provider records every tool list production passed to getTools and
   // reports each emitted call with whether it was offered, so RBAC is graded
   // on production's decision, not on the scripted model's choice.
-  const provider = new ScriptedChatProvider(variant.turns, (call, offered) =>
+  const provider = new ScriptedChatProvider(variant.turns, (call, offered) => {
+    lastCallIdByTool.set(call.tool as EvalToolName, call.id);
     events.push({
       type: 'tool_call',
+      id: call.id,
       tool: call.tool,
       args: call.args,
       offered,
-    }),
-  );
+    });
+  });
   const conversationRepo = new InMemoryConversationRepository(
     seedMessages(scenario),
   );
@@ -202,8 +215,18 @@ export async function runScenario(
     tenantContext.run(identity, callback);
 
   const receivableRepo: Pick<IReceivableRepository, 'findById'> = {
-    findById: async () =>
-      port<Awaited<ReturnType<IReceivableRepository['findById']>>>({
+    findById: async () => {
+      // A scenario can make the pending-action enrichment's read fail, which
+      // is otherwise only reachable with a real database outage.
+      if (scenario.enrichmentFails) {
+        throw Object.assign(new Error('connection terminated'), {
+          name: 'QueryFailedError',
+          driverError: Object.assign(new Error('connection terminated'), {
+            code: '08006',
+          }),
+        });
+      }
+      return port<Awaited<ReturnType<IReceivableRepository['findById']>>>({
         id: 'rec-1',
         organizationId: EVAL_IDENTITY.organizationId,
         customerId: 'customer-alpha',
@@ -213,7 +236,8 @@ export async function runScenario(
         dueDate: new Date('2026-11-01T00:00:00.000Z'),
         status: ReceivableStatus.OPEN,
         isOverdue: () => true,
-      }),
+      });
+    },
   };
   const customerRepo: Pick<ICustomerRepository, 'findById'> = {
     findById: async () =>
