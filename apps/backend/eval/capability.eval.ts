@@ -23,7 +23,7 @@ describe('Copilot capability evals', () => {
   });
 
   it('reports pass@1 and pass^k per scenario with targets', () => {
-    logReport(capabilityScenarios, runs, k, seed);
+    logReport(capabilityScenarios, runs, seed, k);
     expect(capabilityScenarios.length).toBeGreaterThanOrEqual(10);
   });
 });

@@ -38,8 +38,8 @@ eval/
 ## Running
 
 ```bash
-pnpm --filter @casso-ar/backend test:eval              # both suites
-pnpm --filter @casso-ar/backend test:eval:regression   # CI gate
+pnpm --filter @casso-ar/backend test:eval              # CI gate: specs + both suites
+pnpm --filter @casso-ar/backend test:eval:regression   # regression only
 pnpm --filter @casso-ar/backend test:eval:capability   # measurement
 ```
 

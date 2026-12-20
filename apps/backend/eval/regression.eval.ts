@@ -5,7 +5,7 @@ import {
   type EvalScenario,
   type EvalToolName,
 } from './harness/scenario';
-import { logReport, runAll, scenarioCheck } from './harness/suite';
+import { expectPassK, logReport, runAll } from './harness/suite';
 import { regressionScenarios } from './scenarios/regression.scenarios';
 
 // Regression eval gate: every scenario must pass every run on BOTH production
@@ -26,20 +26,11 @@ describe('Copilot regression evals', () => {
       regressionScenarios.map((scenario) => [path, scenario.id] as const),
     ),
   )('%s %s passes every run (pass^k = 1)', (path, scenarioId) => {
-    // Built inside the test so it reads the runs filled by beforeAll.
-    scenarioCheck(
-      regressionScenarios,
-      runs,
-      seed,
-      k,
-      scenarioId,
-      (report) => report.passK === 1,
-      path,
-    )();
+    expectPassK(regressionScenarios, runs, seed, k, scenarioId, path);
   });
 
   it('reports pass@1 and pass^k per path', () => {
-    logReport(regressionScenarios, runs, k, seed, PATHS);
+    logReport(regressionScenarios, runs, seed, k, PATHS);
     expect(regressionScenarios.length).toBeGreaterThan(0);
   });
 

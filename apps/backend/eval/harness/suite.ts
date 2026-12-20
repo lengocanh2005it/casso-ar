@@ -8,7 +8,7 @@ import {
   targetMap,
 } from './report';
 import { runScenario, type ScenarioRun } from './run-scenario';
-import type { EvalPath, EvalScenario, EvalScenarioReport } from './scenario';
+import type { EvalPath, EvalScenario } from './scenario';
 
 export interface SuiteOptions {
   // Paths to drive every scenario through. Both share the production send
@@ -37,44 +37,41 @@ export async function runAll(
   return runs;
 }
 
-// The check for one scenario: fails loudly when the scenario id is unknown
-// (a silently missing check would let a renamed id pass).
-export function scenarioCheck(
+// Asserts one scenario passed every run on a path. Fails loudly when the
+// scenario id is unknown, so a renamed id cannot silently pass.
+export function expectPassK(
   scenarios: EvalScenario[],
   runs: ScenarioRun[],
   seed: string,
   k: number,
   scenarioId: string,
-  accept: (report: EvalScenarioReport) => boolean,
   path?: EvalPath,
-): () => void {
+): void {
   const scenario = scenarios.find((candidate) => candidate.id === scenarioId);
   if (!scenario) {
     throw new Error(`Unknown eval scenario "${scenarioId}"`);
   }
-  return () => {
-    const selected: GradeableRun[] =
-      path === undefined ? runs : runs.filter((run) => run.path === path);
-    const report = aggregate(
-      selected.filter((run) => run.scenarioId === scenarioId),
-      seed,
-      k,
-      kindMap(scenarios),
+  const selected: GradeableRun[] =
+    path === undefined ? runs : runs.filter((run) => run.path === path);
+  const report = aggregate(
+    selected.filter((run) => run.scenarioId === scenarioId),
+    seed,
+    k,
+    kindMap(scenarios),
+  );
+  const result = report.scenarios[0];
+  if (result?.passK !== 1) {
+    throw new Error(
+      `${formatReport(report, scenarios, targetMap(scenarios), path)}\nFailures:\n${formatFailures(report)}`,
     );
-    const result = report.scenarios[0];
-    if (!result || !accept(result)) {
-      throw new Error(
-        `${formatReport(report, scenarios, targetMap(scenarios), path)}\nFailures:\n${formatFailures(report)}`,
-      );
-    }
-  };
+  }
 }
 
 export function logReport(
   scenarios: EvalScenario[],
   runs: ScenarioRun[],
-  k: number,
   seed: string,
+  k: number,
   paths: EvalPath[] = ['execute'],
 ): void {
   const kinds = kindMap(scenarios);
