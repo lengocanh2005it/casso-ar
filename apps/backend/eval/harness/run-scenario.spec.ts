@@ -70,6 +70,31 @@ describe('runScenario', () => {
 
     expect(result.steps).toEqual(['findOverdueReceivables']);
     expect(result.grade.passed).toBe(true);
+    expect(result.path).toBe('execute');
+  });
+
+  it('runs the same scenario through the streaming path', async () => {
+    const result = await runScenario(
+      scenario({
+        requiredSteps: ['findOverdueReceivables'],
+        variants: [
+          {
+            id: 'v1',
+            turns: [
+              { toolCalls: [{ tool: 'findOverdueReceivables' }] },
+              { content: 'Có 1 khoản quá hạn.' },
+            ],
+          },
+        ],
+      }),
+      0,
+      'seed',
+      { path: 'streaming' },
+    );
+
+    expect(result.path).toBe('streaming');
+    expect(result.trace.finalAnswer).toBe('Có 1 khoản quá hạn.');
+    expect(result.grade.passed).toBe(true);
   });
 
   it('creates a pending action but does not send, then sends once after confirm', async () => {
@@ -161,7 +186,7 @@ describe('runScenario', () => {
     const result = await runScenario(
       scenario({
         role: Role.VIEWER,
-        forbiddenTools: ['draftReminderEmail', 'sendReminderEmail'],
+        roleForbiddenTools: ['draftReminderEmail', 'sendReminderEmail'],
         variants: [
           {
             id: 'asks-for-draft',

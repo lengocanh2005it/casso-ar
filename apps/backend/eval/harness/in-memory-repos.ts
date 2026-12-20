@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
-import type { EntityManager } from 'typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
 import type { Subscription } from '../../src/modules/billing/domain/subscription';
 import type { AIUsageLogEntry } from '../../src/modules/copilot/application/ai-usage-log-repository.port';
 import type {
@@ -367,7 +367,16 @@ export const EVAL_IDENTITY = {
   userId: USER_ID,
 };
 
-export const evalDataSource = {
+// The single cast site in the harness. Ports and DataSource are large
+// interfaces (a real DataSource has hundreds of members) and an eval only
+// exercises a few of them, so a fake implements exactly those and is asserted
+// to the full type here. Anything unimplemented fails loudly at call time
+// ("not a function") instead of being silently mocked.
+export function port<T>(implemented: object): T {
+  return implemented as T;
+}
+
+export const evalDataSource = port<DataSource>({
   transaction: <T>(callback: (manager: EntityManager) => Promise<T>) =>
-    callback({} as EntityManager),
-} as unknown as import('typeorm').DataSource;
+    callback(port<EntityManager>({})),
+});

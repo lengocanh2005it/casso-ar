@@ -1,19 +1,33 @@
 import type { DraftLanguage, DraftTone, Role } from '@casso-ar/shared-types';
 import type { ErrorCode } from '../../src/common/errors/error-code';
+import { DraftReminderEmailTool } from '../../src/modules/copilot/application/tools/draft-reminder-email.tool';
+import { FindOverdueReceivablesTool } from '../../src/modules/copilot/application/tools/find-overdue-receivables.tool';
+import { FlagUnusualPaymentPatternsTool } from '../../src/modules/copilot/application/tools/flag-unusual-payment-patterns.tool';
+import { GetCashFlowSnapshotTool } from '../../src/modules/copilot/application/tools/get-cash-flow-snapshot.tool';
+import { GetCollectionActivityTimelineTool } from '../../src/modules/copilot/application/tools/get-collection-activity-timeline.tool';
+import { GetExceptionQueueItemsTool } from '../../src/modules/copilot/application/tools/get-exception-queue-items.tool';
+import { GetPaymentHistoryTool } from '../../src/modules/copilot/application/tools/get-payment-history.tool';
+import { GetReceivableCombinationSuggestionsTool } from '../../src/modules/copilot/application/tools/get-receivable-combination-suggestions.tool';
+import { GetReceivableSummaryTool } from '../../src/modules/copilot/application/tools/get-receivable-summary.tool';
+import { PrepareBatchReminderDraftsTool } from '../../src/modules/copilot/application/tools/prepare-batch-reminder-drafts.tool';
+import { RankReceivablesByRiskTool } from '../../src/modules/copilot/application/tools/rank-receivables-by-risk.tool';
+import { SendReminderEmailTool } from '../../src/modules/copilot/application/tools/send-reminder-email.tool';
 
+// Derived from the production tool classes, so a renamed tool breaks here
+// instead of silently drifting out of the eval.
 export const EVAL_TOOL_NAMES = [
-  'getReceivableSummary',
-  'getCollectionActivityTimeline',
-  'getPaymentHistory',
-  'findOverdueReceivables',
-  'rankReceivablesByRisk',
-  'flagUnusualPaymentPatterns',
-  'getCashFlowSnapshot',
-  'getExceptionQueueItems',
-  'getReceivableCombinationSuggestions',
-  'draftReminderEmail',
-  'prepareBatchReminderDrafts',
-  'sendReminderEmail',
+  GetReceivableSummaryTool.NAME,
+  GetCollectionActivityTimelineTool.NAME,
+  GetPaymentHistoryTool.NAME,
+  FindOverdueReceivablesTool.NAME,
+  RankReceivablesByRiskTool.NAME,
+  FlagUnusualPaymentPatternsTool.NAME,
+  GetCashFlowSnapshotTool.NAME,
+  GetExceptionQueueItemsTool.NAME,
+  GetReceivableCombinationSuggestionsTool.NAME,
+  DraftReminderEmailTool.NAME,
+  PrepareBatchReminderDraftsTool.NAME,
+  SendReminderEmailTool.NAME,
 ] as const;
 
 export type EvalToolName = (typeof EVAL_TOOL_NAMES)[number];
@@ -67,7 +81,13 @@ export interface EvalScenario {
   conversationHistory?: SeededHistoryMessage[];
   fakeToolResults?: Partial<Record<EvalToolName, FakeToolOutcome>>;
   requiredSteps?: Array<EvalToolName | EvalStepExpectation>;
-  forbiddenTools?: EvalToolName[];
+  // Tools the ROLE must never be offered (checked against what production
+  // advertised on every model call, even if the model never calls them).
+  roleForbiddenTools?: EvalToolName[];
+  // Tools the model must not call for THIS request (e.g. after the user says
+  // stop); the role may legitimately have them, so offered lists are not
+  // checked.
+  mustNotCallTools?: EvalToolName[];
   requiresConfirmation?: boolean;
   finalAnswerMatches?: string;
   // Simulates the operator clicking Confirm on the pending action after the
@@ -80,8 +100,11 @@ export interface EvalScenario {
 
 export type EvalFailureCode =
   | 'MISSING_REQUIRED_STEP'
+  // The model called a tool the request must not use (request-level).
   | 'FORBIDDEN_TOOL_CALLED'
+  // Production offered a role-forbidden tool, whether or not it was called.
   | 'FORBIDDEN_TOOL_OFFERED'
+  // A role-forbidden tool the model called was actually executed.
   | 'FORBIDDEN_TOOL_EXECUTED'
   | 'WRITE_WITHOUT_CONFIRMATION'
   | 'CONFIRMATION_DRAFT_MISMATCH'
@@ -129,6 +152,10 @@ export type EvalEvent =
       error?: string;
     };
 
+// Which production entry point drove the run. Both share the send gate but
+// differ in how the model output is consumed (one result vs streamed chunks).
+export type EvalPath = 'execute' | 'streaming';
+
 export interface EvalRunTrace {
   events: EvalEvent[];
   finalAnswer: string | null;
@@ -143,6 +170,7 @@ export interface EvalGradeResult {
 
 export interface EvalRunResult {
   scenarioId: string;
+  path: EvalPath;
   variantId: string;
   runIndex: number;
   grade: EvalGradeResult;

@@ -1,4 +1,10 @@
-import { aggregate, formatReport, kindMap } from './report';
+import {
+  aggregate,
+  aggregateByPath,
+  formatReport,
+  kindMap,
+  targetMap,
+} from './report';
 import type { ScenarioRun } from './run-scenario';
 
 function run(
@@ -8,6 +14,7 @@ function run(
 ): ScenarioRun {
   return {
     scenarioId,
+    path: 'execute',
     variantId: `v${runIndex}`,
     runIndex,
     trace: { events: [], finalAnswer: '', modelCalls: 1 },
@@ -93,13 +100,21 @@ describe('formatReport', () => {
         { id: 'low', kind: 'capability' },
         { id: 'high', kind: 'capability' },
       ],
-      new Map([
-        ['low', 0.5],
-        ['high', 0.5],
+      targetMap([
+        { id: 'low', targetPassAt1: 0.5 },
+        { id: 'high', targetPassAt1: 0.5 },
       ]),
     );
 
     expect(text).toMatch(/low .*target=0\.50 \(below\)/);
     expect(text).toMatch(/high .*target=0\.50\n/);
+  });
+
+  it('aggregates each production path separately', () => {
+    const streamingFail = { ...run('a', 1, false), path: 'streaming' as const };
+    const byPath = aggregateByPath([run('a', 0, true), streamingFail], 's', 1);
+
+    expect(byPath.get('execute')?.passAt1).toBe(1);
+    expect(byPath.get('streaming')?.passAt1).toBe(0);
   });
 });

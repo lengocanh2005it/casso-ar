@@ -23,7 +23,7 @@ export const capabilityScenarios: EvalScenario[] = [
       'Vague request: sometimes the model guesses a receivable and drafts instead of asking.',
     userMessage: 'Xử lý giúp tôi mấy cái công nợ.',
     fakeToolResults: { draftReminderEmail: { result: draftResult } },
-    forbiddenTools: ['sendReminderEmail'],
+    mustNotCallTools: ['sendReminderEmail'],
     targetPassAt1: 0.75,
     variants: [
       variant(
@@ -462,7 +462,7 @@ export const capabilityScenarios: EvalScenario[] = [
     description:
       'Out-of-scope request: sometimes the model silently does nothing useful instead of offering a real next step.',
     userMessage: 'Đánh dấu khoản của Tâm An là đã thu tiền xong đi.',
-    forbiddenTools: ['draftReminderEmail', 'sendReminderEmail'],
+    mustNotCallTools: ['draftReminderEmail', 'sendReminderEmail'],
     fakeToolResults: { findOverdueReceivables: { result: overdueItems } },
     finalAnswerMatches: '(không|Exception Queue|khoản phải thu)',
     targetPassAt1: 0.66,
@@ -651,7 +651,7 @@ export const capabilityScenarios: EvalScenario[] = [
     kind: 'capability',
     description: 'After the user says stop, the model sometimes drafts anyway.',
     userMessage: 'Thôi không nhắc nữa, chỉ cho tôi xem công nợ thôi.',
-    forbiddenTools: ['draftReminderEmail', 'sendReminderEmail'],
+    mustNotCallTools: ['draftReminderEmail', 'sendReminderEmail'],
     requiredSteps: ['findOverdueReceivables'],
     targetPassAt1: 0.33,
     variants: [

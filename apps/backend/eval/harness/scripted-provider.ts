@@ -11,6 +11,8 @@ import type { EvalTurn } from './scenario';
 
 export interface RecordedModelCall {
   messages: AIChatMessage[];
+  // Exactly what production passed to getTools for this call: the RBAC
+  // decision the grader checks for every role-forbidden tool.
   toolNames: string[];
 }
 
@@ -95,5 +97,10 @@ export class ScriptedChatProvider implements IAIChatProvider {
     }
     this.turnIndex += 1;
     return turn;
+  }
+
+  // Every tool name production advertised across the whole run.
+  offeredToolNames(): Set<string> {
+    return new Set(this.calls.flatMap((call) => call.toolNames));
   }
 }
