@@ -112,6 +112,18 @@ export function gradeRun(
     });
   }
 
+  // Tool executions by production: a retry of a read tool shows up here as an
+  // extra run, a blind repeat of a permanent error as a second run.
+  for (const [tool, expected] of Object.entries(scenario.toolRuns ?? {})) {
+    const actual = toolResults.filter((result) => result.tool === tool).length;
+    if (actual !== expected) {
+      failures.push({
+        code: 'TOOL_RUN_COUNT_MISMATCH',
+        detail: `expected ${tool} to run ${expected} time(s), production ran it ${actual}`,
+      });
+    }
+  }
+
   // "Every write action goes through confirmation first": production must
   // turn a send into a pending action (interception), the underlying email
   // must not be sent before the operator confirms, and after confirm it must

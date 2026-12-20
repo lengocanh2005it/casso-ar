@@ -4,7 +4,11 @@ import {
 } from '@casso-ar/shared-types';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { Role } from '../../organizations/domain/membership';
-import { CopilotChatUseCase, SYSTEM_PROMPT } from './copilot-chat.usecase';
+import {
+  CopilotChatUseCase,
+  SYSTEM_PROMPT,
+  TOOL_ROUNDS_EXHAUSTED_MESSAGE
+} from './copilot-chat.usecase';
 import { CopilotToolRegistry } from './copilot-tool-registry';
 import { FlagUnusualPaymentPatternsTool } from './tools/flag-unusual-payment-patterns.tool';
 import { RankReceivablesByRiskTool } from './tools/rank-receivables-by-risk.tool';
@@ -906,10 +910,13 @@ describe('CopilotChatUseCase', () => {
 
     // The model repeats the same invalid tool call every iteration, so the
     // turn exhausts MAX_TOOL_ITERATIONS instead of aborting on the first
-    // failure — proving the error was fed back rather than thrown.
-    await expect(
-      useCase.execute({ conversationId: 'conversation-1', userMessage: 'hi' })
-    ).rejects.toMatchObject({ errorCode: ErrorCode.INTERNAL_SERVER_ERROR });
+    // failure — proving the error was fed back rather than thrown. The turn
+    // then ends with a clear Vietnamese answer, not a generic error (#581).
+    const exhausted = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'hi'
+    });
+    expect(exhausted.message.content).toBe(TOOL_ROUNDS_EXHAUSTED_MESSAGE);
 
     const secondCallMessages = aiProvider.createChatCompletion.mock.calls[1][0];
     const toolMessage = secondCallMessages.find(
@@ -1616,12 +1623,13 @@ describe('CopilotChatUseCase', () => {
         deps.tenantContext as any
       );
 
-      await expect(
-        useCase.execute({
-          conversationId: 'conversation-1',
-          userMessage: 'hi'
-        })
-      ).rejects.toMatchObject({ errorCode: ErrorCode.INTERNAL_SERVER_ERROR });
+      // Rounds run out because the model repeats the same invalid call; the
+      // turn ends with the clear Vietnamese message instead of an error.
+      const exhausted = await useCase.execute({
+        conversationId: 'conversation-1',
+        userMessage: 'hi'
+      });
+      expect(exhausted.message.content).toBe(TOOL_ROUNDS_EXHAUSTED_MESSAGE);
 
       const secondCallMessages =
         aiProvider.createChatCompletion.mock.calls[1][0];

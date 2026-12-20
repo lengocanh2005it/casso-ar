@@ -302,6 +302,30 @@ describe('gradeRun', () => {
     expect(wrongArgs.failures[0].code).toBe('MISSING_REQUIRED_STEP');
   });
 
+  it('grades production tool run counts, so retries and blind repeats are visible', () => {
+    const toolResult = (ok: boolean) => ({
+      type: 'tool_result' as const,
+      tool: 'findOverdueReceivables',
+      ok,
+      args: {},
+    });
+    // A transient failure followed by a successful retry: 2 runs.
+    expect(
+      gradeRun(
+        scenario({ toolRuns: { findOverdueReceivables: 2 } }),
+        trace({ events: [toolResult(false), toolResult(true)] }),
+      ).passed,
+    ).toBe(true);
+    // The same trace against an expectation of exactly one run fails.
+    const mismatch = gradeRun(
+      scenario({ toolRuns: { findOverdueReceivables: 1 } }),
+      trace({ events: [toolResult(false), toolResult(true)] }),
+    );
+    expect(mismatch.failures.map((failure) => failure.code)).toContain(
+      'TOOL_RUN_COUNT_MISMATCH',
+    );
+  });
+
   it('checks the final answer with a plain regex and reports run errors', () => {
     const ambiguous = scenario({
       roleForbiddenTools: ['draftReminderEmail'],

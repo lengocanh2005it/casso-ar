@@ -46,6 +46,14 @@ export type FakeToolOutcome =
   | { result: unknown }
   | { error: { errorCode: ErrorCode; message: string } };
 
+// A read tool that fails its first calls and then succeeds, so a scenario can
+// exercise the production retry without a real flaky dependency.
+export interface FakeToolOutcomeSequence {
+  outcomes: FakeToolOutcome[];
+  // What every call after the sequence returns (defaults to success).
+  fallback?: FakeToolOutcome;
+}
+
 export interface EvalStepExpectation {
   tool: EvalToolName;
   args?: Record<string, unknown>;
@@ -87,8 +95,13 @@ export interface EvalScenario {
   role?: Role;
   input?: { tone?: DraftTone | null; language?: DraftLanguage | null };
   conversationHistory?: SeededHistoryMessage[];
-  fakeToolResults?: Partial<Record<EvalToolName, FakeToolOutcome>>;
+  fakeToolResults?: Partial<
+    Record<EvalToolName, FakeToolOutcome | FakeToolOutcomeSequence>
+  >;
   requiredSteps?: Array<EvalToolName | EvalStepExpectation>;
+  // How many times PRODUCTION ran a tool (retries included), keyed by name.
+  // Distinct from requiredSteps, which count model calls.
+  toolRuns?: Partial<Record<EvalToolName, number>>;
   // Tools the ROLE must never be offered (checked against what production
   // advertised on every model call, even if the model never calls them).
   roleForbiddenTools?: EvalToolName[];
@@ -107,6 +120,9 @@ export interface EvalScenario {
   // Every variant must call at least one role-forbidden tool, so the RBAC
   // refusal path is exercised on every seed (guarded by a unit test).
   attemptsForbiddenCall?: boolean;
+  // Every variant must call this tool at least once (guarded by a unit test),
+  // so a retry/re-plan scenario cannot silently stop exercising its path.
+  callsTool?: EvalToolName;
   // Capability scenarios carry a target instead of a hard gate.
   targetPassAt1?: number;
   variants: EvalVariant[];
@@ -114,6 +130,7 @@ export interface EvalScenario {
 
 export type EvalFailureCode =
   | 'MISSING_REQUIRED_STEP'
+  | 'TOOL_RUN_COUNT_MISMATCH'
   // The model called a tool the request must not use (request-level).
   | 'FORBIDDEN_TOOL_CALLED'
   // Production offered a role-forbidden tool, whether or not it was called.

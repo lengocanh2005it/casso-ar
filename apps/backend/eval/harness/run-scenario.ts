@@ -92,11 +92,16 @@ function fakeTool(
   scenario: EvalScenario,
   events: EvalEvent[],
 ): { execute: (input: Record<string, unknown>) => Promise<unknown> } {
+  let callIndex = 0;
   return {
     execute: async (input: Record<string, unknown>) => {
-      const outcome = scenario.fakeToolResults?.[name] ?? {
-        result: { ok: true },
-      };
+      const configured = scenario.fakeToolResults?.[name];
+      const outcome =
+        configured && 'outcomes' in configured
+          ? (configured.outcomes[callIndex] ??
+            configured.fallback ?? { result: { ok: true } })
+          : (configured ?? { result: { ok: true } });
+      callIndex += 1;
       if ('error' in outcome) {
         events.push({
           type: 'tool_result',

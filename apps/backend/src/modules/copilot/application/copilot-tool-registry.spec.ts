@@ -9,6 +9,7 @@ function fakeTool(
   name: string,
   requiresReminderPermission = false,
   requiresPaymentAllocatePermission = false,
+  retryable = true,
 ): CopilotToolDefinition {
   return {
     name,
@@ -16,6 +17,7 @@ function fakeTool(
     inputSchema: { type: 'object', properties: {}, required: [] },
     requiresReminderPermission,
     requiresPaymentAllocatePermission,
+    retryable,
   };
 }
 
@@ -31,8 +33,8 @@ function registerAll(registry: CopilotToolRegistry): void {
   registry.register(
     fakeTool('getReceivableCombinationSuggestions', false, true),
   );
-  registry.register(fakeTool('draftReminderEmail', true));
-  registry.register(fakeTool('sendReminderEmail', true));
+  registry.register(fakeTool('draftReminderEmail', true, false, false));
+  registry.register(fakeTool('sendReminderEmail', true, false, false));
 }
 
 describe('CopilotToolRegistry', () => {
@@ -130,5 +132,16 @@ describe('CopilotToolRegistry', () => {
     expect(
       withAllocate.filter((name) => !allocateGated.includes(name)),
     ).toEqual(withoutAllocate);
+  });
+
+  it('is the single source of truth for which tools may be retried', () => {
+    const registry = new CopilotToolRegistry();
+    registerAll(registry);
+
+    expect(registry.isRetryable('findOverdueReceivables')).toBe(true);
+    expect(registry.isRetryable('draftReminderEmail')).toBe(false);
+    expect(registry.isRetryable('sendReminderEmail')).toBe(false);
+    // An unregistered name is never retryable.
+    expect(registry.isRetryable('writeOffReceivable')).toBe(false);
   });
 });

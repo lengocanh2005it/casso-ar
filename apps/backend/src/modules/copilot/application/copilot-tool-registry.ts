@@ -15,6 +15,10 @@ export interface CopilotToolDefinition {
   inputSchema: CopilotJsonSchema;
   requiresReminderPermission: boolean;
   requiresPaymentAllocatePermission?: boolean;
+  // True only for read tools: the agent loop may retry them on a transient
+  // failure, never a tool with a side effect. Omitted means not retryable,
+  // which is the safe default for anything with a write.
+  retryable?: boolean;
 }
 
 export interface OpenAiToolShape {
@@ -75,5 +79,9 @@ export class CopilotToolRegistry {
           parameters: tool.inputSchema,
         },
       }));
+  }
+
+  isRetryable(name: string): boolean {
+    return this.tools.get(name)?.retryable === true;
   }
 }

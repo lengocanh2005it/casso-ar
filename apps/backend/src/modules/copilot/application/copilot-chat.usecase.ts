@@ -65,6 +65,11 @@ import {
   selectRecentTail,
   selectSummaryChunk
 } from './conversation-summary';
+import {
+  type CopilotToolErrorPayload,
+  classifyToolError,
+  toolErrorPayload
+} from './copilot-tool-error-policy';
 import { CopilotToolRegistry } from './copilot-tool-registry';
 import { deriveConversationTitle } from './derive-conversation-title';
 import {
@@ -98,6 +103,14 @@ const MODEL_CALL_TIMEOUT_MS = 15_000;
 const MODEL_CALL_RETRY_BACKOFF_MS = 500;
 const MAX_OUTPUT_TOKENS = 2048;
 const MAX_TOOL_ITERATIONS = 5;
+// Exported for the eval harness and unit tests; the loop is the only reader.
+export const MAX_COPILOT_TOOL_ITERATIONS = MAX_TOOL_ITERATIONS;
+// One retry is enough to ride out a dropped connection or a 5xx blip; more
+// would burn the turn's round budget on one flaky tool.
+const MAX_TOOL_RETRIES = 2;
+const TOOL_RETRY_BACKOFF_MS = 250;
+export const TOOL_ROUNDS_EXHAUSTED_MESSAGE =
+  'Copilot đã dùng hết số vòng xử lý cho lượt này mà chưa hoàn tất câu trả lời. Vui lòng thử lại với câu hỏi cụ thể hơn, hoặc chia nhỏ yêu cầu.';
 const SUMMARY_TOOL_NAME = 'recordConversationSummary';
 const SUMMARY_TOOL = {
   name: SUMMARY_TOOL_NAME,
@@ -210,16 +223,6 @@ function asArguments(input: unknown): Record<string, unknown> {
   return input as Record<string, unknown>;
 }
 
-function toToolErrorPayload(error: unknown): {
-  error: string;
-  errorCode?: ErrorCode;
-} {
-  if (error instanceof AppError) {
-    return { error: error.message, errorCode: error.errorCode };
-  }
-  return { error: error instanceof Error ? error.message : String(error) };
-}
-
 function requiredString(input: Record<string, unknown>, key: string): string {
   const value = input[key];
   if (typeof value !== 'string' || value.length === 0) {
@@ -304,7 +307,9 @@ export class CopilotChatUseCase {
     private readonly getExceptionQueueItemsTool?: GetExceptionQueueItemsTool,
     private readonly getReceivableCombinationSuggestionsTool?: GetReceivableCombinationSuggestionsTool,
     private readonly flagUnusualPaymentPatternsTool?: FlagUnusualPaymentPatternsTool,
-    private readonly prepareBatchReminderDraftsTool?: PrepareBatchReminderDraftsTool
+    private readonly prepareBatchReminderDraftsTool?: PrepareBatchReminderDraftsTool,
+    // Injected so retries are testable without real sleeping.
+    private readonly sleep: (ms: number) => Promise<void> = delay
   ) {}
 
   private enrichPendingActionPayload(
@@ -410,6 +415,110 @@ export class CopilotChatUseCase {
       await delay(MODEL_CALL_RETRY_BACKOFF_MS);
       return this.callModel(messages, tools, conversationId);
     }
+  }
+
+  // Classifies a tool failure and turns it into the structured result the
+  // model reads: a transient failure of a read tool is retried with backoff
+  // (bounded by the turn's remaining rounds), everything else is returned
+  // once with a hint for re-planning. Shared by execute, executeStreaming
+  // and runNonSendToolCalls so the policy cannot drift between paths.
+  private async runToolWithPolicy(
+    call: AIToolCall,
+    remainingRounds: number,
+    isAborted: () => boolean,
+    execute: () => Promise<unknown>
+  ): Promise<
+    | { ok: true; result: unknown }
+    | { ok: false; error: CopilotToolErrorPayload }
+  > {
+    const retryable = this.toolRegistry.isRetryable(call.name);
+    // A retry must fit in the rounds the turn has left, so a nearly-finished
+    // turn cannot spend its last round retrying one flaky tool.
+    const retryLimit = Math.min(MAX_TOOL_RETRIES, remainingRounds);
+    let attempts = 0;
+    for (;;) {
+      attempts += 1;
+      try {
+        return { ok: true, result: await execute() };
+      } catch (error) {
+        const kind = classifyToolError(error);
+        const canRetry =
+          kind === 'transient' &&
+          retryable &&
+          attempts <= retryLimit &&
+          !isAborted();
+        if (!canRetry) {
+          // No retry will happen, whether because the tool is a write, the
+          // round budget is gone, or the turn was aborted: report it as a
+          // terminal transient failure so the model re-plans instead of
+          // waiting for a retry that never comes.
+          return {
+            ok: false,
+            error: toolErrorPayload(
+              error,
+              false,
+              attempts,
+              kind === 'transient'
+            )
+          };
+        }
+        await this.sleep(TOOL_RETRY_BACKOFF_MS * attempts);
+        // The client may have disconnected during the backoff; do not run
+        // another attempt for a turn nobody is waiting for.
+        if (isAborted()) {
+          return {
+            ok: false,
+            error: toolErrorPayload(error, false, attempts, true)
+          };
+        }
+      }
+    }
+  }
+
+  // Runs every tool call of one model response through the shared policy and
+  // returns one id/result pair per call, in call order, for feeding back to
+  // the model and persisting.
+  private async runToolCalls(
+    calls: AIToolCall[],
+    remainingRounds: number,
+    isAborted: () => boolean,
+    organizationId: string,
+    userId: string,
+    allowedToolNames: ReadonlySet<string>,
+    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null },
+    conversationId?: string
+  ): Promise<Array<{ id: string; result: unknown }>> {
+    return Promise.all(
+      calls.map(async (call) => {
+        const outcome = await this.runToolWithPolicy(
+          call,
+          remainingRounds,
+          isAborted,
+          () =>
+            this.executeTool(
+              call.name,
+              call.arguments,
+              organizationId,
+              userId,
+              allowedToolNames,
+              draftChoice,
+              conversationId
+            )
+        );
+        if (outcome.ok) return { id: call.id, result: outcome.result };
+        const user = this.tenantContext.getCurrentUser();
+        this.logger.error({
+          message: 'Copilot tool call failed',
+          toolName: call.name,
+          errorCode: outcome.error.errorCode,
+          attempts: outcome.error.attempts,
+          organizationId,
+          userId,
+          requestId: user?.requestId
+        });
+        return { id: call.id, result: outcome.error };
+      })
+    );
   }
 
   private async executeTool(
@@ -621,23 +730,33 @@ export class CopilotChatUseCase {
     userId: string,
     allowedToolNames: ReadonlySet<string>,
     draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null },
-    conversationId?: string
+    conversationId?: string,
+    remainingRounds = MAX_TOOL_ITERATIONS
   ): Promise<Map<string, unknown>> {
     const batchedResults = await Promise.all(
       calls
         .filter((call) => call.name !== SendReminderEmailTool.NAME)
-        .map(async (call) => ({
-          call,
-          result: await this.executeTool(
-            call.name,
-            call.arguments,
-            organizationId,
-            userId,
-            allowedToolNames,
-            draftChoice,
-            conversationId
-          ).catch(() => null)
-        }))
+        .map(async (call) => {
+          const outcome = await this.runToolWithPolicy(
+            call,
+            remainingRounds,
+            () => false,
+            () =>
+              this.executeTool(
+                call.name,
+                call.arguments,
+                organizationId,
+                userId,
+                allowedToolNames,
+                draftChoice,
+                conversationId
+              )
+          );
+          return {
+            call,
+            result: outcome.ok ? outcome.result : outcome.error
+          };
+        })
     );
     return new Map(batchedResults.map(({ call, result }) => [call.id, result]));
   }
@@ -1247,28 +1366,15 @@ export class CopilotChatUseCase {
         return { message: saved, ...batchPendingView(batchPendingActions) };
       }
 
-      const toolResults = await Promise.all(
-        response.toolCalls.map(async (call) => ({
-          id: call.id,
-          result: await this.executeTool(
-            call.name,
-            call.arguments,
-            user.organizationId,
-            user.userId,
-            allowedToolNames,
-            draftChoice,
-            input.conversationId
-          ).catch((error: unknown) => {
-            this.logger.error({
-              message: 'Copilot tool call failed',
-              toolName: call.name,
-              organizationId: user.organizationId,
-              userId: user.userId,
-              error: error instanceof Error ? error.stack : String(error)
-            });
-            return toToolErrorPayload(error);
-          })
-        }))
+      const toolResults = await this.runToolCalls(
+        response.toolCalls,
+        MAX_TOOL_ITERATIONS - iteration - 1,
+        () => false,
+        user.organizationId,
+        user.userId,
+        allowedToolNames,
+        draftChoice,
+        input.conversationId
       );
       this.trackDraftToolCalls(response.toolCalls, toolResults, draftToolCalls);
       this.trackReadToolCalls(response.toolCalls, toolResults, readToolCalls);
@@ -1291,10 +1397,20 @@ export class CopilotChatUseCase {
       }
     }
 
-    throw new AppError(
-      ErrorCode.INTERNAL_SERVER_ERROR,
-      'Copilot đã vượt quá số vòng xử lý cho một lượt chat.'
-    );
+    // Out of rounds: answer in plain Vietnamese instead of a generic error,
+    // so the user knows what happened and what to do next.
+    const saved = await this.conversationRepo.appendMessage({
+      conversationId: input.conversationId,
+      role: 'ASSISTANT',
+      content: TOOL_ROUNDS_EXHAUSTED_MESSAGE,
+      toolCalls:
+        draftToolCalls.length + readToolCalls.length > 0
+          ? [...readToolCalls, ...draftToolCalls]
+          : null,
+      createdAt: new Date()
+    });
+    this.triggerConversationSummaryMaintenance(input.conversationId);
+    return { message: saved, ...batchPendingView(batchPendingActions) };
   }
 
   // ponytail: no timeout/retry wrapper and no per-iteration usage logging on
@@ -1463,28 +1579,15 @@ export class CopilotChatUseCase {
           return;
         }
 
-        const toolResults = await Promise.all(
-          toolCalls.map(async (call) => ({
-            id: call.id,
-            result: await this.executeTool(
-              call.name,
-              call.arguments,
-              user.organizationId,
-              user.userId,
-              allowedToolNames,
-              draftChoice,
-              input.conversationId
-            ).catch((error: unknown) => {
-              this.logger.error({
-                message: 'Copilot tool call failed',
-                toolName: call.name,
-                organizationId: user.organizationId,
-                userId: user.userId,
-                error: error instanceof Error ? error.stack : String(error)
-              });
-              return toToolErrorPayload(error);
-            })
-          }))
+        const toolResults = await this.runToolCalls(
+          toolCalls,
+          MAX_TOOL_ITERATIONS - iteration - 1,
+          isAborted,
+          user.organizationId,
+          user.userId,
+          allowedToolNames,
+          draftChoice,
+          input.conversationId
         );
         this.trackDraftToolCalls(toolCalls, toolResults, draftToolCalls);
         this.trackReadToolCalls(toolCalls, toolResults, readToolCalls);
@@ -1508,10 +1611,21 @@ export class CopilotChatUseCase {
       }
 
       if (!isAborted()) {
+        const saved = await this.conversationRepo.appendMessage({
+          conversationId: input.conversationId,
+          role: 'ASSISTANT',
+          content: TOOL_ROUNDS_EXHAUSTED_MESSAGE,
+          toolCalls:
+            draftToolCalls.length + readToolCalls.length > 0
+              ? [...readToolCalls, ...draftToolCalls]
+              : null,
+          createdAt: new Date()
+        });
+        this.triggerConversationSummaryMaintenance(input.conversationId);
         yield {
-          type: 'error',
-          errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
-          message: 'Copilot đã vượt quá số vòng xử lý cho một lượt chat.'
+          type: 'done',
+          message: saved,
+          ...batchPendingView(batchPendingActions)
         };
       }
     } catch (error) {
