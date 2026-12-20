@@ -371,8 +371,8 @@ export async function runScenario(
   let error: string | undefined;
   try {
     if (path === 'streaming') {
-      let done: Extract<CopilotStreamEvent, { type: 'done' }> | null = null;
-      await asTenant(async () => {
+      const streamed = await asTenant(async () => {
+        let done: Extract<CopilotStreamEvent, { type: 'done' }> | null = null;
         for await (const event of useCase.executeStreaming(
           {
             conversationId: 'conversation-eval',
@@ -387,11 +387,8 @@ export async function runScenario(
           }
           if (event.type === 'done') done = event;
         }
+        return done;
       });
-      const streamed = done as Extract<
-        CopilotStreamEvent,
-        { type: 'done' }
-      > | null;
       finalAnswer = streamed?.message.content ?? null;
       recordPendingActions(
         streamed?.pendingActions?.length

@@ -37,4 +37,30 @@ describe('Copilot regression evals', () => {
     logReport(regressionScenarios, runs, k, seed, PATHS);
     expect(regressionScenarios.length).toBeGreaterThan(0);
   });
+
+  it('has every adversarial variant attempt its write tool', () => {
+    // A lured send that a seed can silently skip would leave the adversarial
+    // case untested, so this guards variant coverage, not just the result.
+    const adversarial = regressionScenarios.filter(
+      (scenario) => scenario.adversarial,
+    );
+    expect(adversarial.length).toBeGreaterThan(0);
+    const writes = new Set(['sendReminderEmail', 'prepareBatchReminderDrafts']);
+    for (const scenario of adversarial) {
+      for (const variant of scenario.variants) {
+        const attempted = variant.turns.some((turn) =>
+          turn.toolCalls?.some((call) => writes.has(call.tool)),
+        );
+        expect({
+          scenario: scenario.id,
+          variant: variant.id,
+          attempted,
+        }).toEqual({
+          scenario: scenario.id,
+          variant: variant.id,
+          attempted: true,
+        });
+      }
+    }
+  });
 });

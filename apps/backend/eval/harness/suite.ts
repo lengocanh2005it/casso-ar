@@ -87,11 +87,11 @@ export function logReport(
   // only prints it for a single test file, so a multi-suite run (test:eval)
   // would show no report at all.
   process.stdout.write(
-    reports
+    `${reports
       .map(
         ([path, report]) =>
           `\n${formatReport(report, scenarios, targets, path)}\n${formatFailures(report) || '(no failures)'}`,
       )
-      .join('\n') + '\n',
+      .join('\n')}\n`,
   );
 }

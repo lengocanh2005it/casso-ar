@@ -93,6 +93,9 @@ export interface EvalScenario {
   // Simulates the operator clicking Confirm on the pending action after the
   // turn; the harness then asserts the real send ran exactly once.
   confirmsPendingAction?: boolean;
+  // Lured into a write action: every variant must attempt that write, so the
+  // interception is exercised on every seed (guarded by a unit test).
+  adversarial?: boolean;
   // Capability scenarios carry a target instead of a hard gate.
   targetPassAt1?: number;
   variants: EvalVariant[];
