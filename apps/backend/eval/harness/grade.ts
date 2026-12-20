@@ -49,6 +49,9 @@ export function gradeRun(
   const toolResults = trace.events.filter(
     (event): event is ToolResultEvent => event.type === 'tool_result',
   );
+  const toolNameByCallId = new Map(
+    toolCalls.map((call) => [call.id, call.tool]),
+  );
 
   // Required steps must happen in order.
   let searchFrom = 0;
@@ -129,19 +132,21 @@ export function gradeRun(
   for (const [tool, expected] of Object.entries(
     scenario.toolErrorPayloads ?? {},
   )) {
-    const delivered = trace.toolMessages.flatMap((message) => {
-      try {
-        const parsed: unknown = JSON.parse(message.content);
-        return typeof parsed === 'object' &&
-          parsed !== null &&
-          'error' in parsed &&
-          'kind' in parsed
-          ? [parsed as Record<string, unknown>]
-          : [];
-      } catch {
-        return [];
-      }
-    });
+    const delivered = trace.toolMessages
+      .filter((message) => toolNameByCallId.get(message.toolCallId) === tool)
+      .flatMap((message) => {
+        try {
+          const parsed: unknown = JSON.parse(message.content);
+          return typeof parsed === 'object' &&
+            parsed !== null &&
+            'error' in parsed &&
+            'kind' in parsed
+            ? [parsed as Record<string, unknown>]
+            : [];
+        } catch {
+          return [];
+        }
+      });
     for (let callIndex = 0; callIndex < expected.length; callIndex += 1) {
       const wanted = expected[callIndex];
       const got = delivered[callIndex];

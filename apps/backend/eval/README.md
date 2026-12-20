@@ -83,8 +83,9 @@ suite runs `execute` only.
 2. Fill the declarative fields:
    - `userMessage`, optional `role` and `input` (tone/language);
    - `fakeToolResults`: what each fake tool returns, or an `error`. An
-     `error` may carry a `code` (e.g. `ETIMEDOUT`, a SQLSTATE) to raise an
-     infrastructure-shaped failure, and a read tool can return
+     `error` may carry a `rawCode` (e.g. `ETIMEDOUT`, `ECONNRESET`) to raise a
+     raw infrastructure-shaped failure; without it the harness raises the
+     declared `AppError`. A read tool can return
      `{ outcomes, fallback }` to fail its first calls and then succeed, which
      exercises the production retry;
    - `requiredSteps`: tools that must happen, in order, with optional

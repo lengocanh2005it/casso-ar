@@ -87,20 +87,16 @@ function buildSubscription(): Subscription {
   });
 }
 
-// Production runs a tool without telling it which call it belongs to, so the
-// fake pairs each result with the model's last call of the same tool name (a
-// retry keeps the same call id).
-const lastCallIdByTool = new Map<EvalToolName, string>();
-
 function fakeTool(
   name: EvalToolName,
   scenario: EvalScenario,
   events: EvalEvent[],
+  callIds: ReadonlyMap<EvalToolName, string>,
 ): { execute: (input: Record<string, unknown>) => Promise<unknown> } {
   let callIndex = 0;
   return {
     execute: async (input: Record<string, unknown>) => {
-      const callId = lastCallIdByTool.get(name) ?? '';
+      const callId = callIds.get(name) ?? '';
       const configured = scenario.fakeToolResults?.[name];
       const outcome =
         configured && 'outcomes' in configured
@@ -117,20 +113,13 @@ function fakeTool(
           args: input,
           error: outcome.error.message,
         });
-        // A raw system code mimics a real socket/DB failure (not an AppError);
-        // code wraps it in an AppError the way the application layer does.
+        // A raw system code mimics a real socket/DB failure (not an AppError).
         const rawError = Object.assign(new Error(outcome.error.message), {
-          code: outcome.error.rawCode ?? outcome.error.code,
+          code: outcome.error.rawCode,
         });
         throw outcome.error.rawCode !== undefined
           ? rawError
-          : outcome.error.code === undefined
-            ? new AppError(outcome.error.errorCode, outcome.error.message)
-            : AppError.withCause(
-                rawError,
-                outcome.error.errorCode,
-                outcome.error.message,
-              );
+          : new AppError(outcome.error.errorCode, outcome.error.message);
       }
       events.push({
         type: 'tool_result',
@@ -181,6 +170,8 @@ export async function runScenario(
   const path = options.path ?? 'execute';
   const variant = pickVariant(scenario, runIndex, seed);
   const events: EvalEvent[] = [];
+  // Scoped to this run so call ids cannot leak between scenarios or retries.
+  const lastCallIdByTool = new Map<EvalToolName, string>();
   // The provider records every tool list production passed to getTools and
   // reports each emitted call with whether it was offered, so RBAC is graded
   // on production's decision, not on the scripted model's choice.
@@ -216,16 +207,6 @@ export async function runScenario(
 
   const receivableRepo: Pick<IReceivableRepository, 'findById'> = {
     findById: async () => {
-      // A scenario can make the pending-action enrichment's read fail, which
-      // is otherwise only reachable with a real database outage.
-      if (scenario.enrichmentFails) {
-        throw Object.assign(new Error('connection terminated'), {
-          name: 'QueryFailedError',
-          driverError: Object.assign(new Error('connection terminated'), {
-            code: '08006',
-          }),
-        });
-      }
       return port<Awaited<ReturnType<IReceivableRepository['findById']>>>({
         id: 'rec-1',
         organizationId: EVAL_IDENTITY.organizationId,
@@ -260,7 +241,12 @@ export async function runScenario(
     findOpenDispute: async () => null,
   };
 
-  const draftTool = fakeTool(DraftReminderEmailTool.NAME, scenario, events);
+  const draftTool = fakeTool(
+    DraftReminderEmailTool.NAME,
+    scenario,
+    events,
+    lastCallIdByTool,
+  );
   // The real confirm use case looks the draft up in the draft repository, so
   // a fake draft result must also land there (the production tool saves it).
   const draftingTool = {
@@ -294,7 +280,8 @@ export async function runScenario(
     },
   };
 
-  const tool = (name: EvalToolName) => fakeTool(name, scenario, events);
+  const tool = (name: EvalToolName) =>
+    fakeTool(name, scenario, events, lastCallIdByTool);
   const registry = copilotToolRegistryFactory();
   const useCase = new CopilotChatUseCase(
     provider,

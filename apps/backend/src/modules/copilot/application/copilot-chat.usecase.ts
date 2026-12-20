@@ -438,7 +438,7 @@ export class CopilotChatUseCase {
       return await this.callModel(messages, tools, conversationId);
     } catch (error) {
       if (!(error instanceof CopilotModelTimeoutError)) throw error;
-      await defaultCopilotToolRetryDelay(MODEL_CALL_RETRY_BACKOFF_MS);
+      await this.retryDelay(MODEL_CALL_RETRY_BACKOFF_MS);
       return this.callModel(messages, tools, conversationId);
     }
   }

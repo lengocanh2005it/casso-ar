@@ -49,11 +49,8 @@ export type FakeToolOutcome =
       error: {
         errorCode: ErrorCode;
         message: string;
-        // A system error code (ETIMEDOUT, ECONNRESET, a SQLSTATE) makes the
-        // thrown error infrastructure-shaped, as a real dropped connection is.
-        code?: string;
-        // The same, but thrown as a raw Error instead of an AppError, which is
-        // how a real socket failure reaches the loop.
+        // Thrown as a raw Error so the production classifier sees the real
+        // infrastructure errno instead of an AppError business decision.
         rawCode?: string;
       };
     };
@@ -141,9 +138,6 @@ export interface EvalScenario {
   // Every variant must call this tool at least once (guarded by a unit test),
   // so a retry/re-plan scenario cannot silently stop exercising its path.
   callsTool?: EvalToolName;
-  // The receivable read behind pending-action enrichment fails with a
-  // connection-shaped error, to exercise that failure branch.
-  enrichmentFails?: boolean;
   // Capability scenarios carry a target instead of a hard gate.
   targetPassAt1?: number;
   variants: EvalVariant[];
