@@ -17,6 +17,10 @@ function queryFailed(driverCode: string, message = 'query failed'): Error {
   });
 }
 
+function transientError(): Error {
+  return Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+}
+
 describe('classifyToolError', () => {
   it.each([
     withCode('socket timeout', 'ETIMEDOUT'),
@@ -77,19 +81,21 @@ describe('classifyToolError', () => {
         ),
       ),
     ).toBe('transient');
-    // A provider/database failure often surfaces as INTERNAL_SERVER_ERROR
-    // without the cause being attached; the code alone is enough.
+    // An unavailable tool uses INTERNAL_SERVER_ERROR too, but has no
+    // infrastructure cause, so it is a decision and must not be retried.
     expect(
       classifyToolError(
         new AppError(ErrorCode.INTERNAL_SERVER_ERROR, 'Lỗi hệ thống.'),
       ),
-    ).toBe('transient');
+    ).toBe('permanent');
   });
 
   it.each([
     new AppError(ErrorCode.VALIDATION_ERROR, 'Tham số không hợp lệ.'),
     new AppError(ErrorCode.FORBIDDEN, 'Không có quyền.'),
     queryFailed('23505', 'duplicate key'),
+    withCode('operation not permitted', 'EPERM'),
+    withCode('getaddrinfo ENOTFOUND bad-host', 'ENOTFOUND'),
     new Error('unexpected boom'),
     'not even an error',
     null,
@@ -102,9 +108,7 @@ describe('toolErrorPayload', () => {
   it('returns a structured, Vietnamese, user-safe payload for a permanent AppError', () => {
     const payload = toolErrorPayload(
       new AppError(ErrorCode.FORBIDDEN, 'Không có quyền truy cập.'),
-      false,
-      1,
-      false,
+      { kind: 'permanent', retryable: false, attempts: 1, retried: false },
     );
 
     expect(payload).toEqual({
@@ -122,9 +126,7 @@ describe('toolErrorPayload', () => {
   it('never leaks a raw unknown error message to the model', () => {
     const payload = toolErrorPayload(
       withCode('connect ECONNREFUSED 10.0.0.5:5432', 'ECONNREFUSED'),
-      true,
-      3,
-      true,
+      { kind: 'transient', retryable: true, attempts: 3, retried: true },
     );
 
     expect(payload.kind).toBe('transient');
@@ -137,19 +139,40 @@ describe('toolErrorPayload', () => {
     expect(payload.hint).toContain('thử lại');
   });
 
-  it('gives a non-retryable transient failure a re-call hint instead of a retry claim', () => {
-    const payload = toolErrorPayload(
-      withCode('boom', 'ETIMEDOUT'),
-      false,
-      1,
-      false,
-    );
+  it('gives a write-tool transient failure a check-state hint instead of a retry claim', () => {
+    const payload = toolErrorPayload(withCode('boom', 'ETIMEDOUT'), {
+      kind: 'transient',
+      retryable: false,
+      attempts: 1,
+      retried: false,
+    });
 
     expect(payload.kind).toBe('transient');
     expect(payload.retryable).toBe(false);
     expect(payload.retryExhausted).toBe(false);
-    expect(payload.hint).toContain('gọi lại');
+    expect(payload.hint).toContain('Kiểm tra trạng thái');
     expect(payload.hint).toContain('không được tự động thử lại');
+  });
+
+  it('marks a read-tool transient failure as retry-exhausted only after a real retry', () => {
+    const exhausted = toolErrorPayload(transientError(), {
+      kind: 'transient',
+      retryable: true,
+      attempts: 3,
+      retried: true,
+    });
+    expect(exhausted.retryExhausted).toBe(true);
+    expect(exhausted.hint).toContain('Đã thử lại');
+
+    // A read tool with no retry left in the budget was not retried, so it must
+    // not claim the retries were exhausted.
+    const noBudget = toolErrorPayload(transientError(), {
+      kind: 'transient',
+      retryable: true,
+      attempts: 1,
+      retried: false,
+    });
+    expect(noBudget.retryExhausted).toBe(false);
   });
 
   it('has a hint for every documented error code', () => {

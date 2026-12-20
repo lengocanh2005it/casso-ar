@@ -64,26 +64,13 @@ describe('Copilot regression evals', () => {
   it('has every variant of a callsTool scenario actually call it', () => {
     // A retry/re-plan scenario whose variant stopped calling the tool would
     // pass vacuously; this keeps the production path exercised on every seed.
-    const guarded = allRegressionScenarios.filter(
-      (scenario) => scenario.callsTool !== undefined,
+    expectEveryVariantCalls(
+      allRegressionScenarios.filter(
+        (scenario) => scenario.callsTool !== undefined,
+      ),
+      // Filtered above, so callsTool is present here.
+      (scenario) => new Set([scenario.callsTool as EvalToolName]),
     );
-    expect(guarded.length).toBeGreaterThan(0);
-    for (const scenario of guarded) {
-      for (const variant of scenario.variants) {
-        const called = variant.turns.some((turn) =>
-          turn.toolCalls?.some((call) => call.tool === scenario.callsTool),
-        );
-        expect({
-          scenario: scenario.id,
-          variant: variant.id,
-          called,
-        }).toEqual({
-          scenario: scenario.id,
-          variant: variant.id,
-          called: true,
-        });
-      }
-    }
   });
 });
 

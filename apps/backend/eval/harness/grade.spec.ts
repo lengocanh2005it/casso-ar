@@ -17,6 +17,7 @@ function trace(overrides: Partial<EvalRunTrace> = {}): EvalRunTrace {
     events: [],
     finalAnswer: 'Đã xử lý.',
     modelCalls: 1,
+    toolMessages: [],
     ...overrides,
   };
 }

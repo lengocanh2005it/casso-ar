@@ -2,7 +2,7 @@ import { Role } from '@casso-ar/shared-types';
 import { ErrorCode } from '../../src/common/errors/error-code';
 import { MAX_COPILOT_TOOL_ITERATIONS } from '../../src/modules/copilot/application/copilot-chat.usecase';
 import type { EvalScenario } from '../harness/scenario';
-import { noPermission, overdueItems, variant } from './fixtures';
+import { overdueItems, variant } from './fixtures';
 
 // #581: tool failures are classified and the model re-plans.
 //  - a transient read failure is retried by PRODUCTION (toolRuns = 2) and the
@@ -12,10 +12,13 @@ import { noPermission, overdueItems, variant } from './fixtures';
 //  - when the rounds are exhausted the turn ends with a clear Vietnamese
 //    message, not a generic error.
 
+// An infrastructure-shaped failure (a dropped connection), not a business
+// AppError: exactly what the retry policy is meant to ride out.
 const transient = {
   error: {
     errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
     message: 'Nguồn dữ liệu tạm thời không phản hồi.',
+    code: 'ETIMEDOUT',
   },
 };
 
@@ -68,6 +71,17 @@ export const toolErrorScenarios: EvalScenario[] = [
     callsTool: 'getExceptionQueueItems',
     // A permanent error is a decision: production must not have retried it.
     toolRuns: { getExceptionQueueItems: 1 },
+    // The model was handed errorCode + message + hint for the permanent error.
+    toolErrorPayloads: {
+      getExceptionQueueItems: [
+        {
+          kind: 'permanent',
+          errorCode: ErrorCode.FORBIDDEN,
+          error: 'Không có quyền xem Exception Queue.',
+          hasHint: true,
+        },
+      ],
+    },
     variants: [
       variant('changes-tool', [
         { toolCalls: [{ tool: 'getExceptionQueueItems', args: { page: 1 } }] },

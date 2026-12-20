@@ -81,7 +81,25 @@ export class CopilotToolRegistry {
       }));
   }
 
+  // A read tool may be retried on a transient failure; a write tool may not.
+  // Absent for an unknown name, so nothing unregistered is ever retried.
   isRetryable(name: string): boolean {
-    return this.tools.get(name)?.retryable === true;
+    return this.getDefinition(name)?.retryable === true;
+  }
+
+  isWriteTool(name: string): boolean {
+    return this.getDefinition(name)?.retryable === false;
+  }
+
+  // The subset of names that write (or propose a write), e.g. for the eval's
+  // adversarial guard. Derived from the same definitions as isWriteTool.
+  writeToolNames(
+    names: readonly string[] = [...this.tools.keys()],
+  ): ReadonlySet<string> {
+    return new Set(names.filter((name) => this.isWriteTool(name)));
+  }
+
+  private getDefinition(name: string): CopilotToolDefinition | undefined {
+    return this.tools.get(name);
   }
 }

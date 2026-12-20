@@ -68,15 +68,22 @@ import {
 import {
   type CopilotToolErrorPayload,
   classifyToolError,
+  toModelToolError,
   toolErrorPayload
 } from './copilot-tool-error-policy';
 import { CopilotToolRegistry } from './copilot-tool-registry';
+import {
+  COPILOT_TOOL_RETRY_DELAY,
+  type CopilotToolRetryDelay,
+  defaultCopilotToolRetryDelay
+} from './copilot-tool-retry-delay.port';
 import { deriveConversationTitle } from './derive-conversation-title';
 import {
   COPILOT_PENDING_ACTION_REPOSITORY,
   type CopilotPendingAction,
   enrichSendReminderEmailPayload,
-  type ICopilotPendingActionRepository
+  type ICopilotPendingActionRepository,
+  type SendReminderEmailPayload
 } from './pending-action-repository.port';
 import { validateSearchAndLimit } from './tools/copilot-tool-input';
 import {
@@ -102,11 +109,9 @@ const PROMPT_VERSION = 'copilot-v10';
 const MODEL_CALL_TIMEOUT_MS = 15_000;
 const MODEL_CALL_RETRY_BACKOFF_MS = 500;
 const MAX_OUTPUT_TOKENS = 2048;
-const MAX_TOOL_ITERATIONS = 5;
-// Exported for the eval harness and unit tests; the loop is the only reader.
-export const MAX_COPILOT_TOOL_ITERATIONS = MAX_TOOL_ITERATIONS;
-// One retry is enough to ride out a dropped connection or a 5xx blip; more
-// would burn the turn's round budget on one flaky tool.
+export const MAX_COPILOT_TOOL_ITERATIONS = 5;
+// Two retries ride out a dropped connection or a 5xx blip; more would burn the
+// turn's round budget on one flaky tool.
 const MAX_TOOL_RETRIES = 2;
 const TOOL_RETRY_BACKOFF_MS = 250;
 export const TOOL_ROUNDS_EXHAUSTED_MESSAGE =
@@ -177,6 +182,18 @@ export interface CopilotChatResult {
   pendingActions: CopilotPendingAction[];
 }
 
+// Everything a tool call needs besides the call itself, bundled so it is not
+// threaded as six positional parameters through runToolCalls/executeTool.
+interface CopilotToolRunContext {
+  organizationId: string;
+  userId: string;
+  allowedToolNames: ReadonlySet<string>;
+  draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null };
+  conversationId?: string;
+  remainingRounds: number;
+  isAborted: () => boolean;
+}
+
 export type CopilotStreamEvent =
   | { type: 'status'; text: string }
   | { type: 'delta'; text: string }
@@ -185,6 +202,8 @@ export type CopilotStreamEvent =
       message: CopilotMessageRecord;
       pendingAction: CopilotPendingAction | null;
       pendingActions: CopilotPendingAction[];
+      // Set when the round budget ran out: what the client should show.
+      roundsExhausted?: { message: string };
     }
   | { type: 'error'; errorCode: ErrorCode; message: string };
 
@@ -198,6 +217,8 @@ class CopilotModelTimeoutError extends Error {
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+const NO_ABORT = () => false;
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -308,8 +329,8 @@ export class CopilotChatUseCase {
     private readonly getReceivableCombinationSuggestionsTool?: GetReceivableCombinationSuggestionsTool,
     private readonly flagUnusualPaymentPatternsTool?: FlagUnusualPaymentPatternsTool,
     private readonly prepareBatchReminderDraftsTool?: PrepareBatchReminderDraftsTool,
-    // Injected so retries are testable without real sleeping.
-    private readonly sleep: (ms: number) => Promise<void> = delay
+    @Inject(COPILOT_TOOL_RETRY_DELAY)
+    private readonly retryDelay: CopilotToolRetryDelay = defaultCopilotToolRetryDelay
   ) {}
 
   private enrichPendingActionPayload(
@@ -422,19 +443,17 @@ export class CopilotChatUseCase {
   // (bounded by the turn's remaining rounds), everything else is returned
   // once with a hint for re-planning. Shared by execute, executeStreaming
   // and runNonSendToolCalls so the policy cannot drift between paths.
-  private async runToolWithPolicy(
+  private async runToolWithPolicy<T = unknown>(
     call: AIToolCall,
-    remainingRounds: number,
-    isAborted: () => boolean,
-    execute: () => Promise<unknown>
+    context: CopilotToolRunContext,
+    execute: () => Promise<T>
   ): Promise<
-    | { ok: true; result: unknown }
-    | { ok: false; error: CopilotToolErrorPayload }
+    { ok: true; result: T } | { ok: false; error: CopilotToolErrorPayload }
   > {
     const retryable = this.toolRegistry.isRetryable(call.name);
     // A retry must fit in the rounds the turn has left, so a nearly-finished
     // turn cannot spend its last round retrying one flaky tool.
-    const retryLimit = Math.min(MAX_TOOL_RETRIES, remainingRounds);
+    const retryLimit = Math.min(MAX_TOOL_RETRIES, context.remainingRounds);
     let attempts = 0;
     for (;;) {
       attempts += 1;
@@ -446,29 +465,33 @@ export class CopilotChatUseCase {
           kind === 'transient' &&
           retryable &&
           attempts <= retryLimit &&
-          !isAborted();
+          !context.isAborted();
         if (!canRetry) {
-          // No retry will happen, whether because the tool is a write, the
-          // round budget is gone, or the turn was aborted: report it as a
-          // terminal transient failure so the model re-plans instead of
-          // waiting for a retry that never comes.
+          // No retry will happen (a write tool, no round budget, aborted or a
+          // permanent error): report what actually happened so the model
+          // re-plans instead of waiting for a retry that never comes.
           return {
             ok: false,
-            error: toolErrorPayload(
-              error,
-              false,
+            error: toolErrorPayload(error, {
+              kind,
+              retryable,
               attempts,
-              kind === 'transient'
-            )
+              retried: attempts > 1
+            })
           };
         }
-        await this.sleep(TOOL_RETRY_BACKOFF_MS * attempts);
+        await this.retryDelay(TOOL_RETRY_BACKOFF_MS * attempts);
         // The client may have disconnected during the backoff; do not run
         // another attempt for a turn nobody is waiting for.
-        if (isAborted()) {
+        if (context.isAborted()) {
           return {
             ok: false,
-            error: toolErrorPayload(error, false, attempts, true)
+            error: toolErrorPayload(error, {
+              kind,
+              retryable,
+              attempts,
+              retried: attempts > 1
+            })
           };
         }
       }
@@ -480,30 +503,12 @@ export class CopilotChatUseCase {
   // the model and persisting.
   private async runToolCalls(
     calls: AIToolCall[],
-    remainingRounds: number,
-    isAborted: () => boolean,
-    organizationId: string,
-    userId: string,
-    allowedToolNames: ReadonlySet<string>,
-    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null },
-    conversationId?: string
+    context: CopilotToolRunContext
   ): Promise<Array<{ id: string; result: unknown }>> {
     return Promise.all(
       calls.map(async (call) => {
-        const outcome = await this.runToolWithPolicy(
-          call,
-          remainingRounds,
-          isAborted,
-          () =>
-            this.executeTool(
-              call.name,
-              call.arguments,
-              organizationId,
-              userId,
-              allowedToolNames,
-              draftChoice,
-              conversationId
-            )
+        const outcome = await this.runToolWithPolicy(call, context, () =>
+          this.executeTool(call.name, call.arguments, context)
         );
         if (outcome.ok) return { id: call.id, result: outcome.result };
         const user = this.tenantContext.getCurrentUser();
@@ -512,11 +517,12 @@ export class CopilotChatUseCase {
           toolName: call.name,
           errorCode: outcome.error.errorCode,
           attempts: outcome.error.attempts,
-          organizationId,
-          userId,
-          requestId: user?.requestId
+          organizationId: context.organizationId,
+          userId: context.userId,
+          requestId: user?.requestId,
+          error: outcome.error.error
         });
-        return { id: call.id, result: outcome.error };
+        return { id: call.id, result: toModelToolError(outcome.error) };
       })
     );
   }
@@ -524,15 +530,11 @@ export class CopilotChatUseCase {
   private async executeTool(
     name: string,
     input: Record<string, unknown>,
-    organizationId: string,
-    userId: string,
-    allowedToolNames: ReadonlySet<string>,
-    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null },
-    conversationId?: string
+    context: CopilotToolRunContext
   ): Promise<unknown> {
     // A provider can echo a function name that was never advertised for this
     // role; refusing here keeps the gate in getTools authoritative.
-    if (!allowedToolNames.has(name)) {
+    if (!context.allowedToolNames.has(name)) {
       throw new AppError(
         ErrorCode.VALIDATION_ERROR,
         `Tool Copilot không xác định: "${name}".`
@@ -670,11 +672,11 @@ export class CopilotChatUseCase {
             receivableId: requiredString(input, 'receivableId'),
             subject: requiredString(input, 'subject'),
             bodyHtml: requiredString(input, 'bodyHtml'),
-            tone: draftChoice?.tone ?? null,
-            language: draftChoice?.language ?? null
+            tone: context.draftChoice?.tone ?? null,
+            language: context.draftChoice?.language ?? null
           },
-          organizationId,
-          userId
+          context.organizationId,
+          context.userId
         );
       case PrepareBatchReminderDraftsTool.NAME: {
         if (!this.prepareBatchReminderDraftsTool) {
@@ -683,7 +685,7 @@ export class CopilotChatUseCase {
             'Công cụ soạn nháp hàng loạt không khả dụng.'
           );
         }
-        if (!conversationId) {
+        if (!context.conversationId) {
           throw new AppError(
             ErrorCode.VALIDATION_ERROR,
             'prepareBatchReminderDrafts cần conversationId.'
@@ -701,10 +703,10 @@ export class CopilotChatUseCase {
         }
         return this.prepareBatchReminderDraftsTool.execute(
           { receivableIds: receivableIds as string[] },
-          organizationId,
-          userId,
-          conversationId,
-          draftChoice
+          context.organizationId,
+          context.userId,
+          context.conversationId,
+          context.draftChoice
         );
       }
       case SendReminderEmailTool.NAME:
@@ -726,39 +728,15 @@ export class CopilotChatUseCase {
   // output and (for draftReminderEmail) surfacing to the frontend.
   private async runNonSendToolCalls(
     calls: AIToolCall[],
-    organizationId: string,
-    userId: string,
-    allowedToolNames: ReadonlySet<string>,
-    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null },
-    conversationId?: string,
-    remainingRounds = MAX_TOOL_ITERATIONS
+    context: CopilotToolRunContext
   ): Promise<Map<string, unknown>> {
-    const batchedResults = await Promise.all(
-      calls
-        .filter((call) => call.name !== SendReminderEmailTool.NAME)
-        .map(async (call) => {
-          const outcome = await this.runToolWithPolicy(
-            call,
-            remainingRounds,
-            () => false,
-            () =>
-              this.executeTool(
-                call.name,
-                call.arguments,
-                organizationId,
-                userId,
-                allowedToolNames,
-                draftChoice,
-                conversationId
-              )
-          );
-          return {
-            call,
-            result: outcome.ok ? outcome.result : outcome.error
-          };
-        })
+    // Same policy, logging and context as the main loop; only the send call
+    // (which is intercepted into a pending action) is left out.
+    const results = await this.runToolCalls(
+      calls.filter((call) => call.name !== SendReminderEmailTool.NAME),
+      context
     );
-    return new Map(batchedResults.map(({ call, result }) => [call.id, result]));
+    return new Map(results.map(({ id, result }) => [id, result]));
   }
 
   // Merges draft results accumulated from earlier iterations of this turn
@@ -804,22 +782,18 @@ export class CopilotChatUseCase {
     }
   }
 
-  // Same accumulator as trackDraftToolCalls, but for every tool that is not a
-  // send/draft call. Their outputs are what a later turn needs to pick up where
-  // this one stopped (a continuation cursor, a page of results), so they are
-  // persisted alongside the answer instead of being dropped once the turn ends.
+  // Same accumulator as trackDraftToolCalls, but for every read tool (as the
+  // registry defines it). Their outputs are what a later turn needs to pick up
+  // where this one stopped (a continuation cursor, a page of results), so they
+  // are persisted alongside the answer instead of being dropped once the turn
+  // ends. A write tool's output (batch pending actions) is carried separately.
   private trackReadToolCalls(
     calls: AIToolCall[],
     toolResults: Array<{ id: string; result: unknown }>,
     readToolCalls: ToolCallRecord[]
   ): void {
     for (const call of calls) {
-      if (
-        call.name === SendReminderEmailTool.NAME ||
-        call.name === DraftReminderEmailTool.NAME
-      ) {
-        continue;
-      }
+      if (!this.toolRegistry.isRetryable(call.name)) continue;
       const toolResult = toolResults.find((r) => r.id === call.id);
       readToolCalls.push({
         id: call.id,
@@ -1292,7 +1266,11 @@ export class CopilotChatUseCase {
     const readToolCalls: ToolCallRecord[] = [];
     const batchPendingActions: CopilotPendingAction[] = [];
 
-    for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration += 1) {
+    for (
+      let iteration = 0;
+      iteration < MAX_COPILOT_TOOL_ITERATIONS;
+      iteration += 1
+    ) {
       const response = await this.callModelWithRetry(
         messages,
         tools,
@@ -1308,17 +1286,51 @@ export class CopilotChatUseCase {
         const receivableId = requiredString(sendCall.arguments, 'receivableId');
         const outputByCallId = await this.runNonSendToolCalls(
           response.toolCalls,
-          user.organizationId,
-          user.userId,
-          allowedToolNames,
-          draftChoice,
-          input.conversationId
+          {
+            organizationId: user.organizationId,
+            userId: user.userId,
+            allowedToolNames,
+            draftChoice,
+            conversationId: input.conversationId,
+            remainingRounds: MAX_COPILOT_TOOL_ITERATIONS - iteration - 1,
+            // execute is not streaming, so nothing can abort mid-turn.
+            isAborted: NO_ABORT
+          }
         );
-        const payload = await this.enrichPendingActionPayload(
-          draftId,
-          receivableId,
-          user.organizationId
+        // The enrichment reads the receivable; if that read fails the model
+        // still needs a structured result instead of a thrown turn.
+        const enriched = await this.runToolWithPolicy(
+          sendCall,
+          {
+            organizationId: user.organizationId,
+            userId: user.userId,
+            allowedToolNames,
+            draftChoice,
+            conversationId: input.conversationId,
+            remainingRounds: MAX_COPILOT_TOOL_ITERATIONS - iteration - 1,
+            isAborted: NO_ABORT
+          },
+          (): Promise<SendReminderEmailPayload> =>
+            this.enrichPendingActionPayload(
+              draftId,
+              receivableId,
+              user.organizationId
+            )
         );
+        if (!enriched.ok) {
+          messages.push({
+            role: 'assistant',
+            content: response.content,
+            toolCalls: response.toolCalls
+          });
+          messages.push({
+            role: 'tool',
+            content: JSON.stringify(enriched.error),
+            toolCallId: sendCall.id
+          });
+          continue;
+        }
+        const payload = enriched.result;
         const { pendingAction, saved } = await this.dataSource.transaction(
           async (manager) => {
             const action = await this.pendingActionRepo.create(
@@ -1366,16 +1378,15 @@ export class CopilotChatUseCase {
         return { message: saved, ...batchPendingView(batchPendingActions) };
       }
 
-      const toolResults = await this.runToolCalls(
-        response.toolCalls,
-        MAX_TOOL_ITERATIONS - iteration - 1,
-        () => false,
-        user.organizationId,
-        user.userId,
+      const toolResults = await this.runToolCalls(response.toolCalls, {
+        organizationId: user.organizationId,
+        userId: user.userId,
         allowedToolNames,
         draftChoice,
-        input.conversationId
-      );
+        conversationId: input.conversationId,
+        remainingRounds: MAX_COPILOT_TOOL_ITERATIONS - iteration - 1,
+        isAborted: NO_ABORT
+      });
       this.trackDraftToolCalls(response.toolCalls, toolResults, draftToolCalls);
       this.trackReadToolCalls(response.toolCalls, toolResults, readToolCalls);
       await this.collectBatchPendingActions(
@@ -1399,18 +1410,33 @@ export class CopilotChatUseCase {
 
     // Out of rounds: answer in plain Vietnamese instead of a generic error,
     // so the user knows what happened and what to do next.
+    const saved = await this.persistRoundsExhausted(
+      input.conversationId,
+      readToolCalls,
+      draftToolCalls
+    );
+    return { message: saved, ...batchPendingView(batchPendingActions) };
+  }
+
+  // One ending for both paths: the same Vietnamese answer is persisted and
+  // (in streaming) displayed, so stored and shown text cannot disagree.
+  private async persistRoundsExhausted(
+    conversationId: string,
+    readToolCalls: ToolCallRecord[],
+    draftToolCalls: ToolCallRecord[]
+  ): Promise<CopilotMessageRecord> {
     const saved = await this.conversationRepo.appendMessage({
-      conversationId: input.conversationId,
+      conversationId,
       role: 'ASSISTANT',
       content: TOOL_ROUNDS_EXHAUSTED_MESSAGE,
       toolCalls:
-        draftToolCalls.length + readToolCalls.length > 0
+        readToolCalls.length + draftToolCalls.length > 0
           ? [...readToolCalls, ...draftToolCalls]
           : null,
       createdAt: new Date()
     });
-    this.triggerConversationSummaryMaintenance(input.conversationId);
-    return { message: saved, ...batchPendingView(batchPendingActions) };
+    this.triggerConversationSummaryMaintenance(conversationId);
+    return saved;
   }
 
   // ponytail: no timeout/retry wrapper and no per-iteration usage logging on
@@ -1464,7 +1490,7 @@ export class CopilotChatUseCase {
 
       for (
         let iteration = 0;
-        iteration < MAX_TOOL_ITERATIONS && !isAborted();
+        iteration < MAX_COPILOT_TOOL_ITERATIONS && !isAborted();
         iteration += 1
       ) {
         yield { type: 'status', text: 'Đang xử lý…' };
@@ -1512,19 +1538,47 @@ export class CopilotChatUseCase {
             sendCall.arguments,
             'receivableId'
           );
-          const outputByCallId = await this.runNonSendToolCalls(
-            toolCalls,
-            user.organizationId,
-            user.userId,
+          const outputByCallId = await this.runNonSendToolCalls(toolCalls, {
+            organizationId: user.organizationId,
+            userId: user.userId,
             allowedToolNames,
             draftChoice,
-            input.conversationId
+            conversationId: input.conversationId,
+            remainingRounds: MAX_COPILOT_TOOL_ITERATIONS - iteration - 1,
+            isAborted
+          });
+          const enriched = await this.runToolWithPolicy(
+            sendCall,
+            {
+              organizationId: user.organizationId,
+              userId: user.userId,
+              allowedToolNames,
+              draftChoice,
+              conversationId: input.conversationId,
+              remainingRounds: MAX_COPILOT_TOOL_ITERATIONS - iteration - 1,
+              isAborted
+            },
+            (): Promise<SendReminderEmailPayload> =>
+              this.enrichPendingActionPayload(
+                draftId,
+                receivableId,
+                user.organizationId
+              )
           );
-          const payload = await this.enrichPendingActionPayload(
-            draftId,
-            receivableId,
-            user.organizationId
-          );
+          if (!enriched.ok) {
+            messages.push({
+              role: 'assistant',
+              content: content || null,
+              toolCalls
+            });
+            messages.push({
+              role: 'tool',
+              content: JSON.stringify(enriched.error),
+              toolCallId: sendCall.id
+            });
+            continue;
+          }
+          const payload = enriched.result;
           const { pendingAction, saved } = await this.dataSource.transaction(
             async (manager) => {
               const action = await this.pendingActionRepo.create(
@@ -1579,16 +1633,15 @@ export class CopilotChatUseCase {
           return;
         }
 
-        const toolResults = await this.runToolCalls(
-          toolCalls,
-          MAX_TOOL_ITERATIONS - iteration - 1,
-          isAborted,
-          user.organizationId,
-          user.userId,
+        const toolResults = await this.runToolCalls(toolCalls, {
+          organizationId: user.organizationId,
+          userId: user.userId,
           allowedToolNames,
           draftChoice,
-          input.conversationId
-        );
+          conversationId: input.conversationId,
+          remainingRounds: MAX_COPILOT_TOOL_ITERATIONS - iteration - 1,
+          isAborted
+        });
         this.trackDraftToolCalls(toolCalls, toolResults, draftToolCalls);
         this.trackReadToolCalls(toolCalls, toolResults, readToolCalls);
         await this.collectBatchPendingActions(
@@ -1611,21 +1664,19 @@ export class CopilotChatUseCase {
       }
 
       if (!isAborted()) {
-        const saved = await this.conversationRepo.appendMessage({
-          conversationId: input.conversationId,
-          role: 'ASSISTANT',
-          content: TOOL_ROUNDS_EXHAUSTED_MESSAGE,
-          toolCalls:
-            draftToolCalls.length + readToolCalls.length > 0
-              ? [...readToolCalls, ...draftToolCalls]
-              : null,
-          createdAt: new Date()
-        });
-        this.triggerConversationSummaryMaintenance(input.conversationId);
+        // Whatever the last round already streamed stays on screen, so the
+        // notice is metadata on `done` rather than more text: the client
+        // shows it alongside the message persisted here.
+        const saved = await this.persistRoundsExhausted(
+          input.conversationId,
+          readToolCalls,
+          draftToolCalls
+        );
         yield {
           type: 'done',
           message: saved,
-          ...batchPendingView(batchPendingActions)
+          ...batchPendingView(batchPendingActions),
+          roundsExhausted: { message: TOOL_ROUNDS_EXHAUSTED_MESSAGE }
         };
       }
     } catch (error) {

@@ -23,6 +23,10 @@ import { COPILOT_CONVERSATION_REPOSITORY } from './application/conversation-repo
 import { CopilotChatUseCase } from './application/copilot-chat.usecase';
 import { COPILOT_SETTINGS_REPOSITORY } from './application/copilot-settings-repository.port';
 import { CopilotToolRegistry } from './application/copilot-tool-registry';
+import {
+  COPILOT_TOOL_RETRY_DELAY,
+  defaultCopilotToolRetryDelay
+} from './application/copilot-tool-retry-delay.port';
 import { CreateGuidedReminderDraftUseCase } from './application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from './application/delete-copilot-draft.usecase';
 import { COPILOT_DRAFT_REPOSITORY } from './application/draft-repository.port';
@@ -108,7 +112,8 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
       properties: { customerId: { type: 'string' } },
       required: ['customerId']
     },
-    requiresReminderPermission: false
+    requiresReminderPermission: false,
+    retryable: true
   });
   registry.register({
     name: GetCollectionActivityTimelineTool.NAME,
@@ -280,6 +285,10 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
     },
     { provide: AI_USAGE_LOG_REPOSITORY, useClass: TypeOrmAIUsageLogRepository },
     { provide: CopilotToolRegistry, useFactory: copilotToolRegistryFactory },
+    {
+      provide: COPILOT_TOOL_RETRY_DELAY,
+      useValue: defaultCopilotToolRetryDelay
+    },
     GetReceivableSummaryTool,
     GetCollectionActivityTimelineTool,
     GetPaymentHistoryTool,

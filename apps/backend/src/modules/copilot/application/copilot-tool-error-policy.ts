@@ -13,6 +13,9 @@ export interface CopilotToolErrorPayload {
   // Kept as `error` (not `message`): the presentation mappers detect a failed
   // tool output with `'error' in output` to suppress insight cards/suggestions.
   error: string;
+  // The original failure for logs only; never serialized to the model, because
+  // a raw message can carry SQL, hosts or stack details.
+  cause?: unknown;
   hint: string;
   retryable: boolean;
   attempts: number;
@@ -97,7 +100,8 @@ const TRANSIENT_NETWORK_CODES = new Set([
   'ECONNABORTED',
   'EPIPE',
   'EAI_AGAIN',
-  'ENOTFOUND',
+  // ENOTFOUND is deliberately absent: it is usually a bad host name in
+  // configuration, which a retry cannot fix.
 ]);
 const TRANSIENT_ERROR_NAMES = new Set([
   'TimeoutError',
@@ -115,14 +119,34 @@ function codeOf(error: object): string | undefined {
   return undefined;
 }
 
-function isTransient(error: object, depth: number): boolean {
+function isSqlstate(
+  error: object,
+  code: string,
+  insideDriver: boolean,
+): boolean {
+  // Only a database driver error carries a SQLSTATE; a bare errno such as
+  // EPERM is 5 characters too but must not short-circuit the other checks.
+  return (
+    error instanceof AppError === false &&
+    (insideDriver ||
+      'driverError' in error ||
+      'query' in error ||
+      'severity' in error) &&
+    /^[0-9A-Z]{5}$/.test(code)
+  );
+}
+
+function isTransient(
+  error: object,
+  depth: number,
+  insideDriver = false,
+): boolean {
   if (depth > 3) return false;
   const code = codeOf(error);
   if (code && TRANSIENT_NETWORK_CODES.has(code)) return true;
-  // A 5-char code is a PostgreSQL SQLSTATE, authoritative over socket codes:
   // 23505 (unique violation) is a business conflict, not a flaky connection.
-  if (code && /^[0-9A-Z]{5}$/.test(code)) {
-    return TRANSIENT_SQLSTATE_CLASSES.has(code.slice(0, 2));
+  if (code && isSqlstate(error, code, insideDriver)) {
+    if (TRANSIENT_SQLSTATE_CLASSES.has(code.slice(0, 2))) return true;
   }
   if ('name' in error && typeof error.name === 'string') {
     if (TRANSIENT_ERROR_NAMES.has(error.name)) return true;
@@ -138,7 +162,7 @@ function isTransient(error: object, depth: number): boolean {
   if ('driverError' in error && typeof error.driverError === 'object') {
     if (
       error.driverError !== null &&
-      isTransient(error.driverError, depth + 1)
+      isTransient(error.driverError, depth + 1, true)
     ) {
       return true;
     }
@@ -152,17 +176,20 @@ function isTransient(error: object, depth: number): boolean {
 }
 
 // An AppError is a decision made by the application (a business rule, a
-// validation failure): retrying repeats the decision. It counts as transient
-// only when it wraps an infrastructure failure in its cause, e.g.
-// INTERNAL_SERVER_ERROR from a dropped connection.
+// validation failure, an unavailable tool): retrying repeats the decision.
+// It counts as transient only when it wraps an infrastructure failure in its
+// cause, e.g. a repository error from a dropped connection.
 // Anything unidentifiable is permanent on purpose: retrying an unknown
 // failure is riskier than surfacing it, and the model can still re-plan.
 export function classifyToolError(error: unknown): ToolErrorKind {
   if (error instanceof AppError) {
-    // INTERNAL_SERVER_ERROR is the infrastructure code (a dropped connection
-    // often surfaces as it, with or without a cause attached); every other
-    // code is a business decision that a retry would just repeat.
-    return error.errorCode === ErrorCode.INTERNAL_SERVER_ERROR
+    // Only an infrastructure code can be retried, and only when its cause is
+    // an infrastructure failure; a business code is a decision regardless.
+    const cause = error.cause;
+    return error.errorCode === ErrorCode.INTERNAL_SERVER_ERROR &&
+      typeof cause === 'object' &&
+      cause !== null &&
+      isTransient(cause, 0)
       ? 'transient'
       : 'permanent';
   }
@@ -180,30 +207,54 @@ function sanitizedMessage(error: unknown, kind: ToolErrorKind): string {
     : 'Không xử lý được yêu cầu với dữ liệu hiện có.';
 }
 
+export interface ToolErrorPayloadOptions {
+  kind: ToolErrorKind;
+  // Whether the tool is allowed to be retried at all (read tool).
+  retryable: boolean;
+  attempts: number;
+  // Whether at least one retry actually ran.
+  retried: boolean;
+}
+
+// Computed from what actually happened, so the model is not told a retry is
+// coming when none is, or that a write was retried when it never was.
 export function toolErrorPayload(
   error: unknown,
-  retryable: boolean,
-  attempts: number,
-  retryExhausted: boolean,
+  { kind, retryable, attempts, retried }: ToolErrorPayloadOptions,
 ): CopilotToolErrorPayload {
-  const kind = classifyToolError(error);
   const errorCode =
     error instanceof AppError
       ? error.errorCode
       : ErrorCode.INTERNAL_SERVER_ERROR;
-  const hint =
-    kind === 'transient' && !retryExhausted
-      ? retryable
-        ? 'Lỗi tạm thời; tool này sẽ được thử lại.'
-        : 'Lỗi tạm thời và thao tác này không được tự động thử lại. Kiểm tra trạng thái trước khi gọi lại, hoặc hỏi người dùng.'
-      : TOOL_ERROR_HINTS[errorCode];
-  return {
+  const retryExhausted = kind === 'transient' && retryable && retried;
+  let hint = TOOL_ERROR_HINTS[errorCode];
+  if (kind === 'transient' && !retryable) {
+    // A write may have partly run: checking state matters more than retrying.
+    hint =
+      'Lỗi tạm thời ở thao tác có ghi dữ liệu và không được tự động thử lại. Kiểm tra trạng thái hiện tại trước khi gọi lại, hoặc hỏi người dùng.';
+  } else if (retryExhausted) {
+    hint =
+      'Đã thử lại nhưng vẫn lỗi tạm thời. Đừng lặp lại y hệt; đổi cách tra cứu hoặc thông báo người dùng thử lại sau.';
+  }
+  const payload: CopilotToolErrorPayload = {
     kind,
     errorCode,
     error: sanitizedMessage(error, kind),
     hint,
-    retryable,
+    retryable: retryable && kind === 'transient',
     attempts,
     retryExhausted,
   };
+  // Non-enumerable so equality in tests and any serialization stay clean,
+  // while logs can still read the original failure.
+  Object.defineProperty(payload, 'cause', { value: error, enumerable: false });
+  return payload;
+}
+
+// The payload as the model sees it: drop the raw cause.
+export function toModelToolError(
+  payload: CopilotToolErrorPayload,
+): Record<string, unknown> {
+  const { cause: _cause, ...visible } = payload;
+  return visible;
 }

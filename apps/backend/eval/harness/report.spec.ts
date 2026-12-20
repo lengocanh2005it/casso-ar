@@ -17,7 +17,7 @@ function run(
     path: 'execute',
     variantId: `v${runIndex}`,
     runIndex,
-    trace: { events: [], finalAnswer: '', modelCalls: 1 },
+    trace: { events: [], finalAnswer: '', modelCalls: 1, toolMessages: [] },
     grade: { passed, failures: [] },
     steps: [],
   };

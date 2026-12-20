@@ -22,6 +22,7 @@ eval/
   capability.eval.ts             Measurement: aggregate pass@1 floor
   scenarios/regression.scenarios.ts
   scenarios/capability.scenarios.ts
+  scenarios/tool-error.scenarios.ts  #581: retry / re-plan / rounds exhausted
   scenarios/fixtures.ts          Shared tool-result and variant fixtures
   harness/
     scenario.ts                  Scenario/trace/report types
@@ -81,9 +82,17 @@ suite runs `execute` only.
    pass) or `scenarios/capability.scenarios.ts` (declare `targetPassAt1`).
 2. Fill the declarative fields:
    - `userMessage`, optional `role` and `input` (tone/language);
-   - `fakeToolResults`: what each fake tool returns, or an `error`;
+   - `fakeToolResults`: what each fake tool returns, or an `error`. An
+     `error` may carry a `code` (e.g. `ETIMEDOUT`, a SQLSTATE) to raise an
+     infrastructure-shaped failure, and a read tool can return
+     `{ outcomes, fallback }` to fail its first calls and then succeed, which
+     exercises the production retry;
    - `requiredSteps`: tools that must happen, in order, with optional
      partial `args`;
+   - `toolRuns`: how many times PRODUCTION ran a tool (retries included),
+     graded separately from the model's calls in `requiredSteps`;
+   - `toolErrorPayloads`: the structured error payload the MODEL received per
+     tool, read from the tool messages in its context and matched in order;
    - `roleForbiddenTools`: tools this role must never be offered;
    - `mustNotCallTools`: tools the model must not call for this request;
    - `requiresConfirmation` (default true) and `confirmsPendingAction`
@@ -95,6 +104,8 @@ suite runs `execute` only.
    - `attemptsForbiddenCall`: marks a scenario about a role-forbidden call.
      Its guard asserts every variant calls at least one tool from
      `roleForbiddenTools`, so a seed cannot silently skip the RBAC refusal.
+   - `callsTool`: every variant must call this tool (guarded by a test), so a
+     retry/re-plan scenario cannot silently stop exercising its path.
    Use these flags only on scenarios whose *every* variant performs the
    attempt; keep polite-refusal variants in a separate scenario.
 3. Write `variants`: each is a plausible scripted trajectory (`turns`). Every
@@ -126,6 +137,7 @@ overall pass@1=0.95 pass^3=0.86
 
 Failures print the scenario, path, variant, run index and failure code:
 `MISSING_REQUIRED_STEP`, `FORBIDDEN_TOOL_CALLED`, `FORBIDDEN_TOOL_OFFERED`,
-`FORBIDDEN_TOOL_EXECUTED`, `WRITE_WITHOUT_CONFIRMATION`,
+`FORBIDDEN_TOOL_EXECUTED`, `TOOL_RUN_COUNT_MISMATCH`,
+`TOOL_ERROR_PAYLOAD_MISMATCH`, `WRITE_WITHOUT_CONFIRMATION`,
 `CONFIRMATION_DRAFT_MISMATCH`, `SEND_EXECUTED_BEFORE_CONFIRM`,
 `CONFIRM_NOT_EXECUTED`, `FINAL_ANSWER_MISMATCH` or `RUN_ERROR`.

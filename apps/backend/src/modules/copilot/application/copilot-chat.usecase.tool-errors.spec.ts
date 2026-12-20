@@ -1,114 +1,11 @@
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
-import { Role } from '../../organizations/domain/membership';
+import { buildUseCase } from './copilot-chat.test-helpers';
 import {
-  CopilotChatUseCase,
   type CopilotStreamEvent,
   MAX_COPILOT_TOOL_ITERATIONS,
   TOOL_ROUNDS_EXHAUSTED_MESSAGE,
 } from './copilot-chat.usecase';
-import { CopilotToolRegistry } from './copilot-tool-registry';
-
-function buildRegistry(): CopilotToolRegistry {
-  const registry = new CopilotToolRegistry();
-  registry.register({
-    name: 'getReceivableSummary',
-    description: 'summary',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
-    retryable: true,
-  });
-  registry.register({
-    name: 'draftReminderEmail',
-    description: 'draft',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: true,
-    retryable: false,
-  });
-  return registry;
-}
-
-function buildDeps(overrides: Record<string, unknown> = {}) {
-  return {
-    aiProvider: {
-      createChatCompletion: jest.fn(),
-      streamChatCompletion: jest.fn(),
-    },
-    summaryTool: { execute: jest.fn() },
-    timelineTool: { execute: jest.fn() },
-    paymentHistoryTool: { execute: jest.fn() },
-    findOverdueReceivablesTool: { execute: jest.fn() },
-    draftTool: { execute: jest.fn() },
-    conversationRepo: {
-      getContextSummaryState: jest.fn().mockResolvedValue(null),
-      listRecentMessages: jest.fn().mockResolvedValue([]),
-      listMessagesAfterCursor: jest.fn().mockResolvedValue([]),
-      countMessagesAfterCursor: jest
-        .fn()
-        .mockResolvedValue({ count: 0, chars: 0 }),
-      persistConversationSummary: jest.fn().mockResolvedValue(true),
-      findOrCreate: jest
-        .fn()
-        .mockResolvedValue({ id: 'conversation-1', userId: 'user-1' }),
-      listMessages: jest.fn().mockResolvedValue([]),
-      appendMessage: jest.fn().mockImplementation((message) =>
-        Promise.resolve({
-          id: 'message-1',
-          organizationId: 'org-1',
-          ...message,
-        }),
-      ),
-    },
-    pendingActionRepo: {
-      create: jest.fn(),
-      findByIds: jest.fn().mockResolvedValue([]),
-      findCurrentPending: jest.fn().mockResolvedValue(null),
-      findLatestResolved: jest.fn().mockResolvedValue(null),
-    },
-    usageLogRepo: { log: jest.fn() },
-    planLimitService: { enforceCopilotChatLimit: jest.fn() },
-    dataSource: { transaction: jest.fn().mockImplementation((cb) => cb({})) },
-    tenantContext: {
-      getCurrentUser: jest.fn().mockReturnValue({
-        userId: 'user-1',
-        organizationId: 'org-1',
-        role: Role.FINANCE_MANAGER,
-      }),
-    },
-    sleep: jest.fn().mockResolvedValue(undefined),
-    ...overrides,
-  };
-}
-
-function buildUseCase(overrides: Record<string, unknown> = {}) {
-  const deps = buildDeps(overrides);
-  const useCase = new CopilotChatUseCase(
-    deps.aiProvider as never,
-    buildRegistry(),
-    deps.summaryTool as never,
-    deps.timelineTool as never,
-    deps.paymentHistoryTool as never,
-    deps.findOverdueReceivablesTool as never,
-    deps.draftTool as never,
-    deps.conversationRepo as never,
-    deps.pendingActionRepo as never,
-    deps.usageLogRepo as never,
-    deps.planLimitService as never,
-    deps.dataSource as never,
-    deps.tenantContext as never,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    deps.sleep as never,
-  );
-  return { useCase, deps };
-}
 
 function transientError(): Error {
   return Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
@@ -171,7 +68,7 @@ describe('CopilotChatUseCase tool error policy', () => {
 
     // 4 earlier rounds succeeded; the last round got exactly one attempt.
     expect(summaryExecute).toHaveBeenCalledTimes(5);
-    expect(deps.sleep).not.toHaveBeenCalled();
+    expect(deps.retryDelay).not.toHaveBeenCalled();
   });
 
   it('stops retrying once the stream is aborted during backoff', async () => {
@@ -179,7 +76,7 @@ describe('CopilotChatUseCase tool error policy', () => {
     const sleep = jest.fn().mockImplementation(async () => {
       aborted = true;
     });
-    const { useCase, deps } = buildUseCase({ sleep });
+    const { useCase, deps } = buildUseCase({ retryDelay: sleep });
     deps.summaryTool.execute = jest.fn().mockRejectedValue(transientError());
     deps.aiProvider.streamChatCompletion.mockImplementation(() =>
       (async function* () {
@@ -218,7 +115,7 @@ describe('CopilotChatUseCase tool error policy', () => {
 
     const execute = deps.summaryTool.execute as jest.Mock;
     expect(execute).toHaveBeenCalledTimes(1);
-    expect(deps.sleep).toHaveBeenCalledTimes(1);
+    expect(deps.retryDelay).toHaveBeenCalledTimes(1);
   });
 
   it('returns a structured permanent payload without retrying', async () => {
@@ -251,7 +148,7 @@ describe('CopilotChatUseCase tool error policy', () => {
     await useCase.execute({ conversationId: 'c', userMessage: 'hi' });
 
     expect(deps.summaryTool.execute).toHaveBeenCalledTimes(1);
-    expect(deps.sleep).not.toHaveBeenCalled();
+    expect(deps.retryDelay).not.toHaveBeenCalled();
     expect(lastToolMessage(deps.aiProvider)).toMatchObject({
       kind: 'permanent',
       errorCode: ErrorCode.FORBIDDEN,
@@ -328,8 +225,8 @@ describe('CopilotChatUseCase tool error policy', () => {
       }
 
       expect(summaryExecute).toHaveBeenCalledTimes(2);
-      expect(deps.sleep).toHaveBeenCalledTimes(1);
-      expect(deps.sleep).toHaveBeenCalledWith(expect.any(Number));
+      expect(deps.retryDelay).toHaveBeenCalledTimes(1);
+      expect(deps.retryDelay).toHaveBeenCalledWith(expect.any(Number));
     });
 
     it('gives up after N retries and returns a structured transient failure', async () => {
@@ -348,7 +245,7 @@ describe('CopilotChatUseCase tool error policy', () => {
       }
 
       expect(summaryExecute).toHaveBeenCalledTimes(3);
-      expect(deps.sleep).toHaveBeenCalledTimes(2);
+      expect(deps.retryDelay).toHaveBeenCalledTimes(2);
       // Retries are spent, so the payload tells the model to re-plan.
       const lastStreamMessages =
         deps.aiProvider.streamChatCompletion.mock.calls.at(-1)?.[0] as Array<{
@@ -364,7 +261,7 @@ describe('CopilotChatUseCase tool error policy', () => {
             );
       expect(fedBack).toMatchObject({
         kind: 'transient',
-        retryable: false,
+        retryable: true,
         attempts: 3,
         retryExhausted: true,
       });
@@ -427,7 +324,7 @@ describe('CopilotChatUseCase tool error policy', () => {
       }
 
       expect(draftExecute).toHaveBeenCalledTimes(1);
-      expect(deps.sleep).not.toHaveBeenCalled();
+      expect(deps.retryDelay).not.toHaveBeenCalled();
     });
 
     it('answers in Vietnamese instead of a generic error when rounds are exhausted', async () => {
@@ -476,6 +373,7 @@ describe('CopilotChatUseCase tool error policy', () => {
           }),
           pendingAction: null,
           pendingActions: [],
+          roundsExhausted: { message: TOOL_ROUNDS_EXHAUSTED_MESSAGE },
         });
       }
       expect(
@@ -483,5 +381,185 @@ describe('CopilotChatUseCase tool error policy', () => {
           deps.aiProvider.streamChatCompletion.mock.calls.length,
       ).toBeGreaterThanOrEqual(MAX_COPILOT_TOOL_ITERATIONS);
     });
+
+    it('does not retry after the last round, and shows the exhausted text the client gets', async () => {
+      const { useCase, deps } = buildUseCase();
+      deps.summaryTool.execute.mockRejectedValue(transientError());
+      let round = 0;
+      const turn = (content: string | null) => ({
+        content,
+        toolCalls: [
+          {
+            id: `call-${round}`,
+            name: 'getReceivableSummary',
+            arguments: { customerId: 'c1' },
+          },
+        ],
+        inputTokens: 1,
+        outputTokens: 1,
+      });
+      if (path === 'execute') {
+        deps.aiProvider.createChatCompletion.mockImplementation(async () => {
+          round += 1;
+          // The last round is the fifth: its "remainingRounds" is 0.
+          return turn(
+            round === MAX_COPILOT_TOOL_ITERATIONS ? 'Đang kiểm tra…' : null,
+          );
+        });
+        const result = await useCase.execute({
+          conversationId: 'c',
+          userMessage: 'hi',
+        });
+        expect(result.message.content).toBe(TOOL_ROUNDS_EXHAUSTED_MESSAGE);
+      } else {
+        deps.aiProvider.streamChatCompletion.mockImplementation(() =>
+          (async function* () {
+            round += 1;
+            yield {
+              contentDelta:
+                round === MAX_COPILOT_TOOL_ITERATIONS ? 'Đang kiểm tra…' : null,
+              toolCalls: turn(null).toolCalls,
+              inputTokens: 1,
+              outputTokens: 1,
+            };
+          })(),
+        );
+        const events = await drain(
+          useCase.executeStreaming(
+            { conversationId: 'c', userMessage: 'hi' },
+            () => false,
+          ),
+        );
+        // The client already saw the last round's text; the done event carries
+        // the exhausted notice as metadata instead of contradicting it.
+        expect(events.at(-1)).toMatchObject({
+          type: 'done',
+          message: expect.objectContaining({
+            content: TOOL_ROUNDS_EXHAUSTED_MESSAGE,
+          }),
+          roundsExhausted: { message: TOOL_ROUNDS_EXHAUSTED_MESSAGE },
+        });
+      }
+      // Rounds 1-3 have budget left, so each gets 1 attempt + 2 retries; round
+      // 4 has one round left so it gets 1 retry; the last round gets exactly
+      // one attempt: no retry after the budget is gone.
+      expect(deps.summaryTool.execute).toHaveBeenCalledTimes(3 * 3 + 2 + 1);
+      expect(deps.retryDelay).toHaveBeenCalledTimes(3 * 2 + 1);
+    });
+
+    it('does not retry an unavailable-tool AppError', async () => {
+      const { useCase, deps } = buildUseCase();
+      deps.summaryTool.execute.mockRejectedValue(
+        new AppError(
+          ErrorCode.INTERNAL_SERVER_ERROR,
+          'Công cụ xếp hạng rủi ro không khả dụng.',
+        ),
+      );
+      if (path === 'execute') {
+        deps.aiProvider.createChatCompletion
+          .mockResolvedValueOnce({
+            content: null,
+            toolCalls: [
+              {
+                id: 'call-1',
+                name: 'getReceivableSummary',
+                arguments: { customerId: 'c1' },
+              },
+            ],
+            inputTokens: 1,
+            outputTokens: 1,
+          })
+          .mockResolvedValue({
+            content: 'Xong.',
+            toolCalls: [],
+            inputTokens: 1,
+            outputTokens: 1,
+          });
+        await useCase.execute({ conversationId: 'c', userMessage: 'hi' });
+      } else {
+        deps.aiProvider.streamChatCompletion.mockImplementation(
+          (messages: unknown[]) => {
+            const looped = messages.some(
+              (message) => (message as { role?: string }).role === 'tool',
+            );
+            return (async function* () {
+              yield looped
+                ? {
+                    contentDelta: 'Xong.',
+                    toolCalls: null,
+                    inputTokens: 1,
+                    outputTokens: 1,
+                  }
+                : {
+                    contentDelta: null,
+                    toolCalls: [
+                      {
+                        id: 'call-1',
+                        name: 'getReceivableSummary',
+                        arguments: { customerId: 'c1' },
+                      },
+                    ],
+                    inputTokens: 1,
+                    outputTokens: 1,
+                  };
+            })();
+          },
+        );
+        await drain(
+          useCase.executeStreaming(
+            { conversationId: 'c', userMessage: 'hi' },
+            () => false,
+          ),
+        );
+      }
+      expect(deps.summaryTool.execute).toHaveBeenCalledTimes(1);
+      expect(deps.retryDelay).not.toHaveBeenCalled();
+    });
+  });
+
+  it('honours abort on the send-interception path in streaming', async () => {
+    const { useCase, deps } = buildUseCase();
+    let aborted = false;
+    deps.draftTool.execute.mockImplementation(async () => {
+      // Flips while the send's sibling tool runs, before its retry decision.
+      aborted = true;
+      throw transientError();
+    });
+    deps.aiProvider.streamChatCompletion.mockImplementation(() =>
+      (async function* () {
+        yield {
+          contentDelta: null,
+          toolCalls: [
+            {
+              id: 'call-draft',
+              name: 'draftReminderEmail',
+              arguments: {
+                receivableId: 'rec-1',
+                subject: 's',
+                bodyHtml: '<p>b</p>',
+              },
+            },
+            {
+              id: 'call-send',
+              name: 'sendReminderEmail',
+              arguments: { draftId: 'draft-1', receivableId: 'rec-1' },
+            },
+          ],
+          inputTokens: 1,
+          outputTokens: 1,
+        };
+      })(),
+    );
+
+    await drain(
+      useCase.executeStreaming(
+        { conversationId: 'c', userMessage: 'hi' },
+        () => aborted,
+      ),
+    );
+
+    // The abort reached the send-path policy: no retry was attempted.
+    expect(deps.draftTool.execute).toHaveBeenCalledTimes(1);
+    expect(deps.retryDelay).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,5 @@
 import type { DraftLanguage, DraftTone, Role } from '@casso-ar/shared-types';
 import type { ErrorCode } from '../../src/common/errors/error-code';
-import { DraftReminderEmailTool } from '../../src/modules/copilot/application/tools/draft-reminder-email.tool';
 import { FindOverdueReceivablesTool } from '../../src/modules/copilot/application/tools/find-overdue-receivables.tool';
 import { FlagUnusualPaymentPatternsTool } from '../../src/modules/copilot/application/tools/flag-unusual-payment-patterns.tool';
 import { GetCashFlowSnapshotTool } from '../../src/modules/copilot/application/tools/get-cash-flow-snapshot.tool';
@@ -9,9 +8,8 @@ import { GetExceptionQueueItemsTool } from '../../src/modules/copilot/applicatio
 import { GetPaymentHistoryTool } from '../../src/modules/copilot/application/tools/get-payment-history.tool';
 import { GetReceivableCombinationSuggestionsTool } from '../../src/modules/copilot/application/tools/get-receivable-combination-suggestions.tool';
 import { GetReceivableSummaryTool } from '../../src/modules/copilot/application/tools/get-receivable-summary.tool';
-import { PrepareBatchReminderDraftsTool } from '../../src/modules/copilot/application/tools/prepare-batch-reminder-drafts.tool';
 import { RankReceivablesByRiskTool } from '../../src/modules/copilot/application/tools/rank-receivables-by-risk.tool';
-import { SendReminderEmailTool } from '../../src/modules/copilot/application/tools/send-reminder-email.tool';
+import { copilotToolRegistryFactory } from '../../src/modules/copilot/copilot.module';
 
 // Derived from the production tool classes, so a renamed tool breaks here
 // instead of silently drifting out of the eval.
@@ -25,26 +23,36 @@ export const EVAL_TOOL_NAMES = [
   GetCashFlowSnapshotTool.NAME,
   GetExceptionQueueItemsTool.NAME,
   GetReceivableCombinationSuggestionsTool.NAME,
-  DraftReminderEmailTool.NAME,
-  PrepareBatchReminderDraftsTool.NAME,
-  SendReminderEmailTool.NAME,
+  // The write tools are named through the registry factory below, which is
+  // also what decides they are writes.
+  'draftReminderEmail',
+  'prepareBatchReminderDrafts',
+  'sendReminderEmail',
 ] as const;
 
 export type EvalToolName = (typeof EVAL_TOOL_NAMES)[number];
 
-// Tools that write or propose a write. Derived from the tool classes so the
-// guard that checks adversarial variants cannot drift from the real names.
-export const EVAL_WRITE_TOOLS: ReadonlySet<EvalToolName> = new Set([
-  DraftReminderEmailTool.NAME,
-  PrepareBatchReminderDraftsTool.NAME,
-  SendReminderEmailTool.NAME,
-]);
+// Tools that write or propose a write, from the production registry's own
+// `retryable` flags (the single source of truth for read vs write), so the
+// guard that checks adversarial variants cannot drift from production.
+export const EVAL_WRITE_TOOLS: ReadonlySet<EvalToolName> =
+  copilotToolRegistryFactory().writeToolNames(
+    EVAL_TOOL_NAMES,
+  ) as ReadonlySet<EvalToolName>;
 
 // What a fake tool returns for one call. Plain data so a scenario stays a
 // declarative record rather than executable test code.
 export type FakeToolOutcome =
   | { result: unknown }
-  | { error: { errorCode: ErrorCode; message: string } };
+  | {
+      error: {
+        errorCode: ErrorCode;
+        message: string;
+        // A system error code (ETIMEDOUT, ECONNRESET, a SQLSTATE) makes the
+        // thrown error infrastructure-shaped, as a real dropped connection is.
+        code?: string;
+      };
+    };
 
 // A read tool that fails its first calls and then succeeds, so a scenario can
 // exercise the production retry without a real flaky dependency.
@@ -102,6 +110,12 @@ export interface EvalScenario {
   // How many times PRODUCTION ran a tool (retries included), keyed by name.
   // Distinct from requiredSteps, which count model calls.
   toolRuns?: Partial<Record<EvalToolName, number>>;
+  // Structured error payloads the MODEL received (the tool messages in its
+  // context), keyed by tool name and matched one by one in order. This grades
+  // what production delivered to the model, not what the script says.
+  toolErrorPayloads?: Partial<
+    Record<EvalToolName, Array<Record<string, unknown>>>
+  >;
   // Tools the ROLE must never be offered (checked against what production
   // advertised on every model call, even if the model never calls them).
   roleForbiddenTools?: EvalToolName[];
@@ -131,6 +145,7 @@ export interface EvalScenario {
 export type EvalFailureCode =
   | 'MISSING_REQUIRED_STEP'
   | 'TOOL_RUN_COUNT_MISMATCH'
+  | 'TOOL_ERROR_PAYLOAD_MISMATCH'
   // The model called a tool the request must not use (request-level).
   | 'FORBIDDEN_TOOL_CALLED'
   // Production offered a role-forbidden tool, whether or not it was called.
@@ -192,6 +207,8 @@ export interface EvalRunTrace {
   finalAnswer: string | null;
   modelCalls: number;
   error?: string;
+  // Every tool message the model was sent, in order: what it actually read.
+  toolMessages: Array<{ toolCallId: string; content: string }>;
 }
 
 export interface EvalGradeResult {

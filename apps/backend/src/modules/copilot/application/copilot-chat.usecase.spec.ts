@@ -19,69 +19,80 @@ function buildRegistry(): CopilotToolRegistry {
     name: 'getReceivableSummary',
     description: 'summary',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
+    requiresReminderPermission: false,
+    retryable: true
   });
   registry.register({
     name: 'getCollectionActivityTimeline',
     description: 'timeline',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
+    requiresReminderPermission: false,
+    retryable: true
   });
   registry.register({
     name: 'getPaymentHistory',
     description: 'payments',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
+    requiresReminderPermission: false,
+    retryable: true
   });
   registry.register({
     name: 'findOverdueReceivables',
     description: 'overdue',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
+    requiresReminderPermission: false,
+    retryable: true
   });
   registry.register({
     name: RankReceivablesByRiskTool.NAME,
     description: 'risk ranking',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
+    requiresReminderPermission: false,
+    retryable: true
   });
   registry.register({
     name: FlagUnusualPaymentPatternsTool.NAME,
     description: 'unusual payment patterns',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
+    requiresReminderPermission: false,
+    retryable: true
   });
   registry.register({
     name: 'getCashFlowSnapshot',
     description: 'cash flow',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
+    requiresReminderPermission: false,
+    retryable: true
   });
   registry.register({
     name: 'getExceptionQueueItems',
     description: 'exception queue',
     inputSchema: { type: 'object', properties: {}, required: [] },
     requiresReminderPermission: false,
-    requiresPaymentAllocatePermission: true
+    requiresPaymentAllocatePermission: true,
+    retryable: true
   });
   registry.register({
     name: 'getReceivableCombinationSuggestions',
     description: 'exact-sum groups',
     inputSchema: { type: 'object', properties: {}, required: [] },
     requiresReminderPermission: false,
-    requiresPaymentAllocatePermission: true
+    requiresPaymentAllocatePermission: true,
+    retryable: true
   });
   registry.register({
     name: 'draftReminderEmail',
     description: 'draft',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: true
+    requiresReminderPermission: true,
+    retryable: false
   });
   registry.register({
     name: 'sendReminderEmail',
     description: 'send proposal',
     inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: true
+    requiresReminderPermission: true,
+    retryable: false
   });
   return registry;
 }

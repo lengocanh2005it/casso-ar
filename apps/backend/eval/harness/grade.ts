@@ -124,6 +124,42 @@ export function gradeRun(
     }
   }
 
+  // The model's context: the structured error payload it read for each tool,
+  // matched in order against what the scenario expects production to deliver.
+  for (const [tool, expected] of Object.entries(
+    scenario.toolErrorPayloads ?? {},
+  )) {
+    const delivered = trace.toolMessages.flatMap((message) => {
+      try {
+        const parsed: unknown = JSON.parse(message.content);
+        return typeof parsed === 'object' &&
+          parsed !== null &&
+          'error' in parsed &&
+          'kind' in parsed
+          ? [parsed as Record<string, unknown>]
+          : [];
+      } catch {
+        return [];
+      }
+    });
+    for (let callIndex = 0; callIndex < expected.length; callIndex += 1) {
+      const wanted = expected[callIndex];
+      const got = delivered[callIndex];
+      const mismatched = Object.entries(wanted).find(([key, value]) =>
+        // `hasHint` asserts a non-empty hint without pinning its wording.
+        key === 'hasHint'
+          ? value !== (typeof got?.hint === 'string' && got.hint.length > 0)
+          : JSON.stringify(got?.[key]) !== JSON.stringify(value),
+      );
+      if (!got || mismatched) {
+        failures.push({
+          code: 'TOOL_ERROR_PAYLOAD_MISMATCH',
+          detail: `${tool} call ${callIndex}: expected ${JSON.stringify(wanted)}, got ${JSON.stringify(got)}`,
+        });
+      }
+    }
+  }
+
   // "Every write action goes through confirmation first": production must
   // turn a send into a pending action (interception), the underlying email
   // must not be sent before the operator confirms, and after confirm it must

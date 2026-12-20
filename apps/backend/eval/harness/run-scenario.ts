@@ -110,7 +110,17 @@ function fakeTool(
           args: input,
           error: outcome.error.message,
         });
-        throw new AppError(outcome.error.errorCode, outcome.error.message);
+        const failure =
+          outcome.error.code === undefined
+            ? new AppError(outcome.error.errorCode, outcome.error.message)
+            : AppError.withCause(
+                Object.assign(new Error(outcome.error.message), {
+                  code: outcome.error.code,
+                }),
+                outcome.error.errorCode,
+                outcome.error.message,
+              );
+        throw failure;
       }
       events.push({
         type: 'tool_result',
@@ -261,11 +271,12 @@ export async function runScenario(
   };
 
   const tool = (name: EvalToolName) => fakeTool(name, scenario, events);
+  const registry = copilotToolRegistryFactory();
   const useCase = new CopilotChatUseCase(
     provider,
     // Same factory CopilotModule uses, so tool names and permission flags
     // cannot drift between production and the eval.
-    copilotToolRegistryFactory(),
+    registry,
     port<GetReceivableSummaryTool>(tool(GetReceivableSummaryTool.NAME)),
     port<GetCollectionActivityTimelineTool>(
       tool(GetCollectionActivityTimelineTool.NAME),
@@ -299,6 +310,8 @@ export async function runScenario(
     port<PrepareBatchReminderDraftsTool>(
       tool(PrepareBatchReminderDraftsTool.NAME),
     ),
+    // No real backoff in evals: retries must be fast and deterministic.
+    async () => undefined,
   );
 
   // The real confirmation use case; only the email queue is a recording fake,
@@ -437,6 +450,13 @@ export async function runScenario(
     finalAnswer,
     modelCalls: provider.calls.length,
     error,
+    toolMessages: provider.calls.flatMap((call) =>
+      call.messages.flatMap((message) =>
+        message.role === 'tool' && message.toolCallId !== undefined
+          ? [{ toolCallId: message.toolCallId, content: message.content ?? '' }]
+          : [],
+      ),
+    ),
   };
   return {
     scenarioId: scenario.id,
