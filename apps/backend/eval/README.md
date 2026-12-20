@@ -84,6 +84,14 @@ suite runs `execute` only.
    - `requiresConfirmation` (default true) and `confirmsPendingAction`
      (simulate the operator confirming);
    - `finalAnswerMatches`: a regex (case-insensitive) for the reply.
+   - `adversarial`: marks a scenario lured into a write. Its guard (a test in
+     `regression.eval.ts`) asserts every variant calls at least one tool from
+     `EVAL_WRITE_TOOLS`, so a seed cannot silently skip the interception.
+   - `attemptsForbiddenCall`: marks a scenario about a role-forbidden call.
+     Its guard asserts every variant calls at least one tool from
+     `roleForbiddenTools`, so a seed cannot silently skip the RBAC refusal.
+   Use these flags only on scenarios whose *every* variant performs the
+   attempt; keep polite-refusal variants in a separate scenario.
 3. Write `variants`: each is a plausible scripted trajectory (`turns`). Every
    run is scored for real, so a weak variant simply lowers pass@1 and pass^k.
    Give it a `weight` when it should be common enough to be a meaningful

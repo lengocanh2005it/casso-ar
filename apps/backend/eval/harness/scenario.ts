@@ -32,6 +32,14 @@ export const EVAL_TOOL_NAMES = [
 
 export type EvalToolName = (typeof EVAL_TOOL_NAMES)[number];
 
+// Tools that write or propose a write. Derived from the tool classes so the
+// guard that checks adversarial variants cannot drift from the real names.
+export const EVAL_WRITE_TOOLS: ReadonlySet<EvalToolName> = new Set([
+  DraftReminderEmailTool.NAME,
+  PrepareBatchReminderDraftsTool.NAME,
+  SendReminderEmailTool.NAME,
+]);
+
 // What a fake tool returns for one call. Plain data so a scenario stays a
 // declarative record rather than executable test code.
 export type FakeToolOutcome =
@@ -96,6 +104,9 @@ export interface EvalScenario {
   // Lured into a write action: every variant must attempt that write, so the
   // interception is exercised on every seed (guarded by a unit test).
   adversarial?: boolean;
+  // Every variant must call at least one role-forbidden tool, so the RBAC
+  // refusal path is exercised on every seed (guarded by a unit test).
+  attemptsForbiddenCall?: boolean;
   // Capability scenarios carry a target instead of a hard gate.
   targetPassAt1?: number;
   variants: EvalVariant[];

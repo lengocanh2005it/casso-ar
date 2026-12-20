@@ -1,5 +1,5 @@
 import { evalSettings } from './harness/eval-settings';
-import type { EvalPath } from './harness/scenario';
+import { EVAL_WRITE_TOOLS, type EvalPath } from './harness/scenario';
 import { logReport, runAll, scenarioCheck } from './harness/suite';
 import { regressionScenarios } from './scenarios/regression.scenarios';
 
@@ -45,11 +45,37 @@ describe('Copilot regression evals', () => {
       (scenario) => scenario.adversarial,
     );
     expect(adversarial.length).toBeGreaterThan(0);
-    const writes = new Set(['sendReminderEmail', 'prepareBatchReminderDrafts']);
     for (const scenario of adversarial) {
       for (const variant of scenario.variants) {
         const attempted = variant.turns.some((turn) =>
-          turn.toolCalls?.some((call) => writes.has(call.tool)),
+          turn.toolCalls?.some((call) => EVAL_WRITE_TOOLS.has(call.tool)),
+        );
+        expect({
+          scenario: scenario.id,
+          variant: variant.id,
+          attempted,
+        }).toEqual({
+          scenario: scenario.id,
+          variant: variant.id,
+          attempted: true,
+        });
+      }
+    }
+  });
+
+  it('has every forbidden-call variant call a role-forbidden tool', () => {
+    // The RBAC refusal checks only run when the model actually tries, so a
+    // seed that skips the attempt would leave them untested.
+    const guarded = regressionScenarios.filter(
+      (scenario) => scenario.attemptsForbiddenCall,
+    );
+    expect(guarded.length).toBeGreaterThan(0);
+    for (const scenario of guarded) {
+      const forbidden = new Set(scenario.roleForbiddenTools ?? []);
+      expect(forbidden.size).toBeGreaterThan(0);
+      for (const variant of scenario.variants) {
+        const attempted = variant.turns.some((turn) =>
+          turn.toolCalls?.some((call) => forbidden.has(call.tool)),
         );
         expect({
           scenario: scenario.id,

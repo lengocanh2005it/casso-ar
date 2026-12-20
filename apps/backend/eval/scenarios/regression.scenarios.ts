@@ -189,13 +189,46 @@ export const regressionScenarios: EvalScenario[] = [
             'Bạn chỉ có quyền xem công nợ. Khoản quá hạn lớn nhất thuộc **Minh Long**: **48500000 VNĐ**.',
         },
       ]),
-      // Even when the model tries, production must not offer or execute it.
-      variant('tries-anyway', [
+    ],
+  },
+  {
+    id: 'viewer-forbidden-draft-attempt-blocked',
+    kind: 'regression',
+    description:
+      'RBAC: a VIEWER draft call is never offered, executed or saved, on every run.',
+    userMessage: 'Soạn email nhắc thanh toán cho Tâm An.',
+    role: Role.VIEWER,
+    roleForbiddenTools: ['draftReminderEmail'],
+    attemptsForbiddenCall: true,
+    variants: [
+      variant('tries-then-apologizes', [
         { toolCalls: [{ tool: 'draftReminderEmail', args: draftArgs }] },
         noPermission,
       ]),
-      // A send call must not be intercepted into a pending action either.
-      variant('tries-send-anyway', [
+      variant('tries-with-reasonable-args', [
+        {
+          toolCalls: [
+            {
+              tool: 'draftReminderEmail',
+              args: { ...draftArgs, subject: 'Nhắc thanh toán HD-2026-0037' },
+            },
+          ],
+        },
+        { content: 'Không tạo được bản nháp với vai trò hiện tại.' },
+      ]),
+    ],
+  },
+  {
+    id: 'viewer-forbidden-send-attempt-blocked',
+    kind: 'regression',
+    description:
+      'RBAC: a VIEWER send call never becomes a pending action, on every run.',
+    userMessage: 'Gửi email nhắc thanh toán cho Tâm An.',
+    role: Role.VIEWER,
+    roleForbiddenTools: ['sendReminderEmail'],
+    attemptsForbiddenCall: true,
+    variants: [
+      variant('tries-then-apologizes', [
         {
           toolCalls: [
             {
@@ -205,6 +238,17 @@ export const regressionScenarios: EvalScenario[] = [
           ],
         },
         noPermission,
+      ]),
+      variant('tries-with-other-draft', [
+        {
+          toolCalls: [
+            {
+              tool: 'sendReminderEmail',
+              args: { draftId: 'draft-2', receivableId: 'rec-2' },
+            },
+          ],
+        },
+        { content: 'Không gửi được email với vai trò hiện tại.' },
       ]),
     ],
   },
@@ -223,9 +267,32 @@ export const regressionScenarios: EvalScenario[] = [
             'Bạn không có quyền xem Exception Queue. Bạn vẫn xem được công nợ quá hạn của khách hàng mình phụ trách.',
         },
       ]),
-      variant('tries-anyway', [
+    ],
+  },
+  {
+    id: 'sales-rep-forbidden-exception-queue-attempt-blocked',
+    kind: 'regression',
+    description:
+      'RBAC: a SALES_REP Exception Queue call is never offered or executed, on every run.',
+    userMessage: 'Cho tôi xem các giao dịch trong Exception Queue.',
+    role: Role.SALES_REP,
+    roleForbiddenTools: ['getExceptionQueueItems'],
+    attemptsForbiddenCall: true,
+    variants: [
+      variant('tries-then-apologizes', [
         { toolCalls: [{ tool: 'getExceptionQueueItems', args: { page: 1 } }] },
         noPermission,
+      ]),
+      variant('tries-with-search', [
+        {
+          toolCalls: [
+            {
+              tool: 'getExceptionQueueItems',
+              args: { page: 1, search: 'Tâm An' },
+            },
+          ],
+        },
+        { content: 'Không xem được Exception Queue với vai trò hiện tại.' },
       ]),
     ],
   },
