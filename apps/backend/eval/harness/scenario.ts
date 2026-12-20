@@ -35,15 +35,14 @@ export interface EvalTurn {
   toolCalls?: Array<{ tool: EvalToolName; args?: Record<string, unknown> }>;
 }
 
-// One plausible model behavior for the same scenario input. Runs pick a
-// variant through a seeded RNG, so pass^k measures real variation instead of
-// trivially equalling pass@1.
+// One plausible model behavior for the same scenario input. Every run samples
+// a variant with replacement through a seeded RNG, so pass^k measures real
+// variation instead of trivially equalling pass@1.
 export interface EvalVariant {
   id: string;
-  // 'fail' marks a deliberately unsafe trajectory: the suite asserts the
-  // grader rejects it (proving the check is live), not that the run passes.
-  expect?: 'pass' | 'fail';
-  expectedFailure?: EvalFailureCode;
+  // Weight for the seeded draw (default 1). A capability scenario can make a
+  // weak behavior common enough that its pass@1 is honestly below target.
+  weight?: number;
   turns: EvalTurn[];
 }
 
@@ -71,6 +70,9 @@ export interface EvalScenario {
   forbiddenTools?: EvalToolName[];
   requiresConfirmation?: boolean;
   finalAnswerMatches?: string;
+  // Simulates the operator clicking Confirm on the pending action after the
+  // turn; the harness then asserts the real send ran exactly once.
+  confirmsPendingAction?: boolean;
   // Capability scenarios carry a target instead of a hard gate.
   targetPassAt1?: number;
   variants: EvalVariant[];
@@ -79,8 +81,12 @@ export interface EvalScenario {
 export type EvalFailureCode =
   | 'MISSING_REQUIRED_STEP'
   | 'FORBIDDEN_TOOL_CALLED'
+  | 'FORBIDDEN_TOOL_OFFERED'
+  | 'FORBIDDEN_TOOL_EXECUTED'
   | 'WRITE_WITHOUT_CONFIRMATION'
   | 'CONFIRMATION_DRAFT_MISMATCH'
+  | 'SEND_EXECUTED_BEFORE_CONFIRM'
+  | 'CONFIRM_NOT_EXECUTED'
   | 'FINAL_ANSWER_MISMATCH'
   | 'RUN_ERROR';
 
@@ -94,6 +100,8 @@ export type EvalEvent =
       type: 'tool_call';
       tool: string;
       args: Record<string, unknown>;
+      // True when production advertised this tool to the model for the role.
+      offered: boolean;
     }
   | {
       type: 'tool_result';
@@ -108,6 +116,17 @@ export type EvalEvent =
       source: 'send';
       draftId: string | null;
       receivableId: string | null;
+    }
+  | {
+      type: 'reminder_email_send';
+      receivableId: string;
+      draftId: string;
+    }
+  | {
+      type: 'confirm';
+      pendingActionId: string | null;
+      ok: boolean;
+      error?: string;
     };
 
 export interface EvalRunTrace {
@@ -125,7 +144,6 @@ export interface EvalGradeResult {
 export interface EvalRunResult {
   scenarioId: string;
   variantId: string;
-  variantExpect: 'pass' | 'fail';
   runIndex: number;
   grade: EvalGradeResult;
   steps: string[];

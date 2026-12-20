@@ -1166,9 +1166,14 @@ export class CopilotChatUseCase {
         tools,
         input.conversationId
       );
-      const sendCall = response.toolCalls.find(
-        (call) => call.name === SendReminderEmailTool.NAME
-      );
+      // allowedToolNames, not just the name: a hallucinated send from a role
+      // that was never offered the tool must fall through to executeTool's
+      // refusal instead of being intercepted into a pending action.
+      const sendCall = allowedToolNames.has(SendReminderEmailTool.NAME)
+        ? response.toolCalls.find(
+            (call) => call.name === SendReminderEmailTool.NAME
+          )
+        : undefined;
 
       if (sendCall) {
         const draftId = requiredString(sendCall.arguments, 'draftId');
@@ -1375,9 +1380,9 @@ export class CopilotChatUseCase {
           return;
         }
 
-        const sendCall = toolCalls.find(
-          (call) => call.name === SendReminderEmailTool.NAME
-        );
+        const sendCall = allowedToolNames.has(SendReminderEmailTool.NAME)
+          ? toolCalls.find((call) => call.name === SendReminderEmailTool.NAME)
+          : undefined;
         if (sendCall) {
           const draftId = requiredString(sendCall.arguments, 'draftId');
           const receivableId = requiredString(

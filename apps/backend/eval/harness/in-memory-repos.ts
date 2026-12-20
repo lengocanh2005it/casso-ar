@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import type { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import type { EntityManager } from 'typeorm';
+import type { Subscription } from '../../src/modules/billing/domain/subscription';
 import type { AIUsageLogEntry } from '../../src/modules/copilot/application/ai-usage-log-repository.port';
 import type {
   CopilotConversation,
@@ -7,10 +9,14 @@ import type {
   CopilotMessageRecord,
   ICopilotConversationRepository,
 } from '../../src/modules/copilot/application/conversation-repository.port';
+import type { CopilotDraft } from '../../src/modules/copilot/application/draft-repository.port';
 import type {
   CopilotPendingAction,
   SendReminderEmailPayload,
 } from '../../src/modules/copilot/application/pending-action-repository.port';
+import type { EmailTemplate } from '../../src/modules/email-templates/domain/email-template';
+import type { ReminderEmailJob } from '../../src/modules/notifications/application/email-queue.port';
+import type { ReminderExecution } from '../../src/modules/reminders/domain/reminder-execution';
 
 const ORGANIZATION_ID = 'org-eval';
 const USER_ID = 'user-eval';
@@ -129,12 +135,39 @@ export class InMemoryPendingActionRepository {
 
   async markExpired(): Promise<void> {}
 
-  async confirmIfPending() {
-    return null;
+  async confirmIfPending(
+    id: string,
+    resolvedByUserId: string,
+  ): Promise<CopilotPendingAction | null> {
+    return this.resolveIfPending(id, resolvedByUserId, 'CONFIRMED');
   }
 
-  async cancelIfPending() {
-    return null;
+  async cancelIfPending(
+    id: string,
+    resolvedByUserId: string,
+  ): Promise<CopilotPendingAction | null> {
+    return this.resolveIfPending(id, resolvedByUserId, 'CANCELLED');
+  }
+
+  // Mirrors the real conditional UPDATE ... WHERE status = 'PENDING': a second
+  // confirm of the same action returns null instead of resolving twice.
+  private resolveIfPending(
+    id: string,
+    resolvedByUserId: string,
+    status: 'CONFIRMED' | 'CANCELLED',
+  ): CopilotPendingAction | null {
+    const index = this.actions.findIndex(
+      (action) => action.id === id && action.status === 'PENDING',
+    );
+    if (index === -1) return null;
+    const resolved: CopilotPendingAction = {
+      ...this.actions[index],
+      status,
+      resolvedAt: new Date(),
+      resolvedByUserId,
+    };
+    this.actions[index] = resolved;
+    return resolved;
   }
 
   async findLatestForDraftIds() {
@@ -179,6 +212,154 @@ export class InMemoryUsageLogRepository {
   async aggregateDailyTrend() {
     return [];
   }
+}
+
+export class InMemoryDraftRepository {
+  readonly drafts = new Map<string, CopilotDraft>();
+
+  async save(draft: CopilotDraft): Promise<void> {
+    this.drafts.set(draft.id, draft);
+  }
+
+  async findById(id: string): Promise<CopilotDraft | null> {
+    return this.drafts.get(id) ?? null;
+  }
+
+  async findByIdForUpdate(id: string): Promise<CopilotDraft | null> {
+    return this.findById(id);
+  }
+
+  async findAllForUser(userId: string): Promise<CopilotDraft[]> {
+    return [...this.drafts.values()].filter((draft) => draft.userId === userId);
+  }
+
+  async delete(id: string): Promise<void> {
+    this.drafts.delete(id);
+  }
+}
+
+// Records every queued reminder email. The queue add() is the actual write
+// side effect the confirmation flow protects, so the grader reads this list.
+export class InMemoryEmailQueue {
+  readonly reminderJobs: ReminderEmailJob[] = [];
+
+  async add(
+    name: 'send-reminder-email',
+    data: ReminderEmailJob,
+  ): Promise<void> {
+    if (name === 'send-reminder-email') this.reminderJobs.push(data);
+  }
+}
+
+export class InMemoryEmailTemplateRepository {
+  readonly templates = new Map<string, EmailTemplate>();
+
+  async findById(id: string): Promise<EmailTemplate | null> {
+    return this.templates.get(id) ?? null;
+  }
+
+  async findByIdForUpdate(id: string): Promise<EmailTemplate | null> {
+    return this.findById(id);
+  }
+
+  async findAllForOrganization(): Promise<EmailTemplate[]> {
+    return [...this.templates.values()];
+  }
+
+  async save(template: EmailTemplate): Promise<void> {
+    this.templates.set(template.id, template);
+  }
+
+  async delete(id: string): Promise<void> {
+    this.templates.delete(id);
+  }
+
+  async saveMany(templates: EmailTemplate[]): Promise<void> {
+    for (const template of templates) this.templates.set(template.id, template);
+  }
+}
+
+export class InMemoryReminderExecutionRepository {
+  readonly executions = new Map<string, ReminderExecution>();
+
+  async save(execution: ReminderExecution): Promise<void> {
+    this.executions.set(execution.id, execution);
+  }
+
+  async getStatus(id: string) {
+    return this.executions.get(id)?.status ?? null;
+  }
+
+  async findLatestSentByReceivableIds() {
+    return new Map<string, { sentAt: Date }>();
+  }
+
+  async findByKey() {
+    return null;
+  }
+
+  async findById(id: string) {
+    return this.executions.get(id) ?? null;
+  }
+
+  async recoverMinIntervalDays() {
+    return null;
+  }
+
+  async findPendingAutomatedBefore() {
+    return [];
+  }
+
+  async insertIfAbsent(execution: ReminderExecution) {
+    if (this.executions.has(execution.id)) return false;
+    this.executions.set(execution.id, execution);
+    return true;
+  }
+
+  async findPage() {
+    return {
+      items: [...this.executions.values()],
+      total: this.executions.size,
+    };
+  }
+
+  async updateSendResult() {}
+
+  async markSkippedIfPending() {}
+
+  async deleteOlderThan() {
+    return 0;
+  }
+}
+
+// Implements only what PlanLimitService touches: a locked lookup that always
+// finds a generous plan, so the chat limit never blocks an eval run.
+export class InMemorySubscriptionRepository {
+  constructor(private readonly subscription: Subscription) {}
+
+  async lockAndFindByOrganizationId(): Promise<Subscription> {
+    return this.subscription;
+  }
+
+  async countCopilotChatTurnsInPeriod(): Promise<number> {
+    return 0;
+  }
+
+  async countCopilotDraftRegenerationsInPeriod(): Promise<number> {
+    return 0;
+  }
+
+  async save(): Promise<void> {}
+}
+
+export interface EvalDraftFacts {
+  draftId: string;
+  receivableId: string;
+  recipientEmail: string;
+  subject: string;
+  bodyHtml: string;
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
 }
 
 export const EVAL_IDENTITY = {

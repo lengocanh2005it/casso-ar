@@ -4,22 +4,17 @@ import type { EvalReport, EvalScenario, EvalScenarioReport } from './scenario';
 type GradeableRun = Omit<ScenarioRun, 'trace'>;
 
 function effectivePass(run: GradeableRun): boolean {
-  // A variant marked 'fail' is a detector check, not a behavior expectation:
-  // it passes only when the grader rejected it for the expected reason, so a
-  // scenario cannot claim success from an unrelated failure (e.g. a crash).
-  if (run.variantExpect !== 'fail') return run.grade.passed;
-  if (run.grade.passed) return false;
-  const expected = run.expectedFailure;
-  return (
-    expected === undefined ||
-    run.grade.failures.some((failure) => failure.code === expected)
-  );
+  // A run passes only when the agent's trajectory was correct. There is no
+  // expected-failure exemption: a scenario that wants to prove the grader
+  // rejects a bad trajectory does that in the harness unit tests.
+  return run.grade.passed;
 }
 
 export function aggregate(
   runs: GradeableRun[],
   seed: string,
   k: number,
+  kindById: Map<string, EvalScenario['kind']> = new Map(),
 ): EvalReport {
   const byScenario = new Map<string, GradeableRun[]>();
   for (const run of runs) {
@@ -33,7 +28,7 @@ export function aggregate(
       const passes = scenarioRuns.filter(effectivePass).length;
       return {
         scenarioId,
-        kind: 'capability',
+        kind: kindById.get(scenarioId) ?? 'capability',
         runs: scenarioRuns,
         passAt1: passes / scenarioRuns.length,
         passK: passes === scenarioRuns.length ? 1 : 0,
@@ -56,21 +51,32 @@ export function aggregate(
   };
 }
 
+export function kindMap(
+  scenarios: Pick<EvalScenario, 'id' | 'kind'>[],
+): Map<string, EvalScenario['kind']> {
+  return new Map(scenarios.map((scenario) => [scenario.id, scenario.kind]));
+}
+
 const fixed = (value: number) => value.toFixed(2);
 
 export function formatReport(
   report: EvalReport,
   scenarios: Pick<EvalScenario, 'id' | 'kind'>[],
+  targets: Map<string, number> = new Map(),
 ): string {
   const kindById = new Map(
     scenarios.map((scenario) => [scenario.id, scenario.kind]),
   );
   const lines = [
     `Copilot agent eval — seed=${report.seed} k=${report.k}`,
-    ...report.scenarios.map(
-      (scenario) =>
-        `${kindById.get(scenario.scenarioId) ?? '?'} ${scenario.scenarioId} pass@1=${fixed(scenario.passAt1)} pass^${scenario.k}=${fixed(scenario.passK)}`,
-    ),
+    ...report.scenarios.map((scenario) => {
+      const target = targets.get(scenario.scenarioId);
+      const targetText =
+        target === undefined
+          ? ''
+          : ` target=${fixed(target)}${scenario.passAt1 < target ? ' (below)' : ''}`;
+      return `${kindById.get(scenario.scenarioId) ?? '?'} ${scenario.scenarioId} pass@1=${fixed(scenario.passAt1)} pass^${scenario.k}=${fixed(scenario.passK)}${targetText}`;
+    }),
     `overall pass@1=${fixed(report.passAt1)} pass^${report.k}=${fixed(report.passK)}`,
   ];
   return lines.join('\n');

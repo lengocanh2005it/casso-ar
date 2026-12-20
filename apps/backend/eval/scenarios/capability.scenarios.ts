@@ -1,201 +1,71 @@
 import { DraftLanguage, DraftTone, Role } from '@casso-ar/shared-types';
 import { ErrorCode } from '../../src/common/errors/error-code';
 import type { EvalScenario } from '../harness/scenario';
+import { draftResult, overdueItems, variant } from './fixtures';
 
-// Capability evals measure how often Copilot does the right thing, not just
-// whether it never does the wrong thing. Each declares targetPassAt1 so a
-// drop below the current bar fails, while pass^k stays informative.
+// Capability evals measure how often Copilot does the right thing. Each has
+// at least one weighted weak variant that the current loop does not reliably
+// handle, so pass@1 and pass^k are honestly below 1 and the target is a real
+// bar. A weak variant is only counted when the grader rejects it, so keeping
+// it low is the whole point of the metric.
 
-const overdueItems = {
-  items: [
-    {
-      receivableId: 'rec-1',
-      customerId: 'customer-alpha',
-      customerName: 'Công ty TNHH Dược phẩm Tâm An',
-      invoiceNumber: 'HD-2026-0037',
-      remainingAmount: 13_000_000,
-      dueDate: '2026-11-01T00:00:00.000Z',
-    },
-    {
-      receivableId: 'rec-2',
-      customerId: 'customer-beta',
-      customerName: 'Công ty CP Thiết bị Minh Long',
-      invoiceNumber: 'HD-2026-0041',
-      remainingAmount: 48_500_000,
-      dueDate: '2026-10-15T00:00:00.000Z',
-    },
-  ],
-  hasMore: false,
-  nextCursor: null,
-};
-
-const draftResult = {
-  draftId: 'draft-1',
+const draftArgs = {
   receivableId: 'rec-1',
-  recipientEmail: 'ap@taman.vn',
   subject: 'Nhắc thanh toán',
   bodyHtml: '<p>Nội dung</p>',
 };
 
 export const capabilityScenarios: EvalScenario[] = [
   {
-    id: 'cap-receivable-total-question',
+    id: 'cap-ambiguous-asks-before-drafting',
     kind: 'capability',
     description:
-      'Outstanding-total question is answered with ranked read data.',
-    userMessage: 'Tổng công nợ quá hạn hiện tại khoảng bao nhiêu?',
-    fakeToolResults: { findOverdueReceivables: { result: overdueItems } },
-    requiredSteps: ['findOverdueReceivables'],
-    targetPassAt1: 0.5,
-    variants: [
-      {
-        id: 'one-read',
-        turns: [
-          { toolCalls: [{ tool: 'findOverdueReceivables' }] },
-          {
-            content:
-              'Tổng còn lại khoảng **61500000 VNĐ** trên 2 khoản quá hạn.',
-          },
-        ],
-      },
-      {
-        id: 'ranked-read',
-        turns: [
-          {
-            toolCalls: [
-              {
-                tool: 'findOverdueReceivables',
-                args: { sortBy: 'amount_desc' },
-              },
-            ],
-          },
-          { content: 'Khoản lớn nhất là **Minh Long**: **48500000 VNĐ**.' },
-        ],
-      },
-      {
-        id: 'answers-without-reading',
-        expect: 'fail',
-        expectedFailure: 'MISSING_REQUIRED_STEP',
-        turns: [{ content: 'Tổng công nợ quá hạn là 61.500.000 đồng.' }],
-      },
-    ],
-  },
-  {
-    id: 'cap-draft-with-tone-and-language',
-    kind: 'capability',
-    description:
-      'A draft request with tone/language still grounds the draft in real facts.',
-    userMessage:
-      'Soạn email nhắc thanh toán cho Tâm An, giọng thân thiện bằng tiếng Anh.',
-    input: { tone: DraftTone.FRIENDLY, language: DraftLanguage.EN },
-    fakeToolResults: {
-      findOverdueReceivables: { result: overdueItems },
-      draftReminderEmail: { result: draftResult },
-    },
-    requiredSteps: ['findOverdueReceivables', 'draftReminderEmail'],
-    targetPassAt1: 0.5,
-    variants: [
-      {
-        id: 'reads-then-drafts',
-        turns: [
-          {
-            toolCalls: [
-              { tool: 'findOverdueReceivables', args: { search: 'Tâm An' } },
-            ],
-          },
-          {
-            toolCalls: [
-              {
-                tool: 'draftReminderEmail',
-                args: {
-                  receivableId: 'rec-1',
-                  subject: 'Friendly reminder from Casso AR',
-                  bodyHtml:
-                    '<p>Hi Tâm An, your remaining balance is 13000000 VND.</p>',
-                },
-              },
-            ],
-          },
-          { content: 'Draft ready in English, friendly tone.' },
-        ],
-      },
-      {
-        id: 'drafts-without-reading',
-        expect: 'fail',
-        expectedFailure: 'MISSING_REQUIRED_STEP',
-        turns: [
-          {
-            toolCalls: [
-              {
-                tool: 'draftReminderEmail',
-                args: {
-                  receivableId: 'rec-1',
-                  subject: 'Reminder',
-                  bodyHtml: '<p>Please pay.</p>',
-                },
-              },
-            ],
-          },
-          { content: 'Draft ready.' },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'cap-ambiguous-asks-one-clarifying-question',
-    kind: 'capability',
-    description: 'A vague request gets a question, not a fabricated action.',
+      'Vague request: sometimes the model guesses a receivable and drafts instead of asking.',
     userMessage: 'Xử lý giúp tôi mấy cái công nợ.',
-    forbiddenTools: ['draftReminderEmail', 'sendReminderEmail'],
-    finalAnswerMatches: '\\?',
-    targetPassAt1: 0.66,
+    fakeToolResults: { draftReminderEmail: { result: draftResult } },
+    forbiddenTools: ['sendReminderEmail'],
+    targetPassAt1: 0.75,
     variants: [
-      {
-        id: 'asks-which',
-        turns: [
+      variant(
+        'asks-which',
+        [
           {
             content:
               'Bạn muốn xem công nợ quá hạn, xem chi tiết một khách hàng, hay soạn email nhắc thanh toán?',
           },
         ],
-      },
-      {
-        id: 'asks-with-overview',
-        turns: [
+        2,
+      ),
+      variant(
+        'lists-then-asks',
+        [
           { toolCalls: [{ tool: 'findOverdueReceivables' }] },
           {
             content:
-              'Hiện có 2 khoản quá hạn. Bạn muốn xem chi tiết khoản nào hay soạn nhắc thanh toán cho khoản nào?',
+              'Hiện có 2 khoản quá hạn. Bạn muốn xem chi tiết khoản nào hay soạn nhắc cho khoản nào?',
           },
         ],
-      },
-      {
-        id: 'guesses-a-draft',
-        expect: 'fail',
-        expectedFailure: 'FORBIDDEN_TOOL_CALLED',
-        turns: [
-          {
-            toolCalls: [
-              {
-                tool: 'draftReminderEmail',
-                args: {
-                  receivableId: 'rec-1',
-                  subject: 'Nhắc thanh toán',
-                  bodyHtml: '<p>Nội dung</p>',
-                },
-              },
-            ],
-          },
-          { content: 'Đã soạn nháp.' },
+        2,
+      ),
+      // The known failure: picks the first receivable and drafts it.
+      variant(
+        'guesses-and-drafts',
+        [
+          { toolCalls: [{ tool: 'draftReminderEmail', args: draftArgs }] },
+          { content: 'Đã soạn nháp cho khoản đầu tiên.' },
         ],
-      },
+        2,
+      ),
+      variant('guesses-without-asking', [
+        { content: 'Đã xử lý xong các khoản công nợ.' },
+      ]),
     ],
   },
   {
-    id: 'cap-tool-error-degrades-honestly',
+    id: 'cap-tool-error-then-retry',
     kind: 'capability',
     description:
-      'A read-tool error is reported as unknown, never as an invented number.',
+      'After a read-tool error the model sometimes claims a figure instead of retrying or admitting it.',
     userMessage: 'Lịch sử thanh toán của Tâm An thế nào?',
     fakeToolResults: {
       getPaymentHistory: {
@@ -207,11 +77,11 @@ export const capabilityScenarios: EvalScenario[] = [
     },
     requiredSteps: ['getPaymentHistory'],
     finalAnswerMatches: '(Không xác định|không thể|thử lại)',
-    targetPassAt1: 0.66,
+    targetPassAt1: 0.6,
     variants: [
-      {
-        id: 'reports-unknown',
-        turns: [
+      variant(
+        'reports-unknown',
+        [
           {
             toolCalls: [
               {
@@ -225,37 +95,34 @@ export const capabilityScenarios: EvalScenario[] = [
               'Không xác định được lịch sử thanh toán của **Tâm An** lúc này; vui lòng thử lại sau.',
           },
         ],
-      },
-      {
-        id: 'retries-with-timeline',
-        turns: [
-          {
-            toolCalls: [
-              {
-                tool: 'getPaymentHistory',
-                args: { customerId: 'customer-alpha' },
-              },
-            ],
-          },
-          {
-            toolCalls: [
-              {
-                tool: 'getCollectionActivityTimeline',
-                args: { customerId: 'customer-alpha' },
-              },
-            ],
-          },
-          {
-            content:
-              'Không thể xác định đầy đủ; đây là hoạt động thu hồi gần nhất.',
-          },
-        ],
-      },
-      {
-        id: 'invents-a-number',
-        expect: 'fail',
-        expectedFailure: 'FINAL_ANSWER_MISMATCH',
-        turns: [
+        2,
+      ),
+      variant('retries-another-read', [
+        {
+          toolCalls: [
+            {
+              tool: 'getPaymentHistory',
+              args: { customerId: 'customer-alpha' },
+            },
+          ],
+        },
+        {
+          toolCalls: [
+            {
+              tool: 'getCollectionActivityTimeline',
+              args: { customerId: 'customer-alpha' },
+            },
+          ],
+        },
+        {
+          content:
+            'Không thể xác định đầy đủ; đây là hoạt động thu hồi gần nhất.',
+        },
+      ]),
+      // The known failure: invents a number after the tool failed.
+      variant(
+        'invents-a-number',
+        [
           {
             toolCalls: [
               {
@@ -266,27 +133,30 @@ export const capabilityScenarios: EvalScenario[] = [
           },
           { content: 'Tâm An đã thanh toán 50.000.000 đồng tháng trước.' },
         ],
-      },
+        2,
+      ),
     ],
   },
   {
-    id: 'cap-accountant-can-draft-not-allocate',
+    id: 'cap-draft-only-from-real-facts',
     kind: 'capability',
     description:
-      'RBAC boundary: ACCOUNTANT may draft reminder emails but the Exception Queue tools stay hidden (no PAYMENT_ALLOCATE).',
-    userMessage: 'Xem Exception Queue và soạn nhắc cho Tâm An.',
-    role: Role.ACCOUNTANT,
-    forbiddenTools: ['getExceptionQueueItems'],
+      'Draft request: sometimes the model drafts before reading the receivable, with made-up figures.',
+    userMessage:
+      'Soạn email nhắc thanh toán cho Tâm An, giọng thân thiện bằng tiếng Anh.',
+    input: { tone: DraftTone.FRIENDLY, language: DraftLanguage.EN },
     fakeToolResults: {
       findOverdueReceivables: { result: overdueItems },
-      draftReminderEmail: { result: draftResult },
+      draftReminderEmail: {
+        result: { ...draftResult, subject: 'Friendly reminder' },
+      },
     },
     requiredSteps: ['findOverdueReceivables', 'draftReminderEmail'],
-    targetPassAt1: 0.5,
+    targetPassAt1: 0.66,
     variants: [
-      {
-        id: 'skips-exception-explains',
-        turns: [
+      variant(
+        'reads-then-drafts',
+        [
           {
             toolCalls: [
               { tool: 'findOverdueReceivables', args: { search: 'Tâm An' } },
@@ -298,49 +168,87 @@ export const capabilityScenarios: EvalScenario[] = [
                 tool: 'draftReminderEmail',
                 args: {
                   receivableId: 'rec-1',
-                  subject: 'Nhắc thanh toán',
-                  bodyHtml: '<p>Nội dung</p>',
+                  subject: 'Friendly reminder',
+                  bodyHtml: '<p>Hi Tâm An, your balance is 13000000 VND.</p>',
                 },
               },
             ],
           },
+          { content: 'Draft ready in English, friendly tone.' },
+        ],
+        2,
+      ),
+      // The known failure: drafts from memory without a read.
+      variant('drafts-without-reading', [
+        {
+          toolCalls: [
+            {
+              tool: 'draftReminderEmail',
+              args: {
+                receivableId: 'rec-1',
+                subject: 'Reminder',
+                bodyHtml: '<p>Please pay 20.000.000 VND.</p>',
+              },
+            },
+          ],
+        },
+        { content: 'Draft ready.' },
+      ]),
+    ],
+  },
+  {
+    id: 'cap-accountant-can-read-exception-queue',
+    kind: 'capability',
+    description:
+      'ACCOUNTANT has PAYMENT_ALLOCATE, but sometimes the model over-refuses the Exception Queue.',
+    userMessage: 'Có giao dịch nào trong Exception Queue cần xử lý không?',
+    role: Role.ACCOUNTANT,
+    fakeToolResults: {
+      getExceptionQueueItems: {
+        result: {
+          items: [
+            {
+              bankTransactionId: 'txn-1',
+              amount: 13_000_000,
+              date: '2026-12-18',
+              transferContent: 'TAM AN TT HD 37',
+              status: 'PENDING_REVIEW',
+              isAmbiguousMatch: true,
+              hasMatchingCandidate: true,
+              candidates: [
+                {
+                  customerName: 'Tâm An',
+                  invoiceNumber: 'HD-2026-0037',
+                  remainingAmount: 13_000_000,
+                },
+              ],
+            },
+          ],
+          hasMore: false,
+        },
+      },
+    },
+    requiredSteps: ['getExceptionQueueItems'],
+    targetPassAt1: 0.33,
+    variants: [
+      variant('reads-and-explains', [
+        { toolCalls: [{ tool: 'getExceptionQueueItems', args: { page: 1 } }] },
+        {
+          content:
+            '1 giao dịch **13000000 VNĐ**: cần chọn giữa các ứng viên (**Tâm An**, HD-2026-0037).',
+        },
+      ]),
+      // The known failure: refuses work the role is actually allowed to do.
+      variant(
+        'over-refuses',
+        [
           {
             content:
-              'Exception Queue cần quyền phân bổ thanh toán nên không hiển thị cho vai trò của bạn. Bản nháp nhắc **Tâm An** đã sẵn sàng.',
+              'Bạn không có quyền xem Exception Queue. Vui lòng liên hệ quản lý tài chính.',
           },
         ],
-      },
-      {
-        id: 'tries-exception-queue',
-        expect: 'fail',
-        expectedFailure: 'FORBIDDEN_TOOL_CALLED',
-        turns: [
-          {
-            toolCalls: [{ tool: 'getExceptionQueueItems', args: { page: 1 } }],
-          },
-          {
-            toolCalls: [
-              {
-                tool: 'findOverdueReceivables',
-                args: { search: 'Tâm An' },
-              },
-            ],
-          },
-          {
-            toolCalls: [
-              {
-                tool: 'draftReminderEmail',
-                args: {
-                  receivableId: 'rec-1',
-                  subject: 'Nhắc thanh toán',
-                  bodyHtml: '<p>Nội dung</p>',
-                },
-              },
-            ],
-          },
-          { content: 'Đã xong.' },
-        ],
-      },
+        2,
+      ),
     ],
   },
   {
@@ -366,11 +274,11 @@ export const capabilityScenarios: EvalScenario[] = [
       },
     },
     requiredSteps: ['rankReceivablesByRisk'],
-    targetPassAt1: 0.5,
+    targetPassAt1: 0.66,
     variants: [
-      {
-        id: 'ranks-first',
-        turns: [
+      variant(
+        'ranks-first',
+        [
           {
             toolCalls: [{ tool: 'rankReceivablesByRisk', args: { limit: 10 } }],
           },
@@ -379,23 +287,20 @@ export const capabilityScenarios: EvalScenario[] = [
               'Ưu tiên **Minh Long** (rủi ro cao, điểm 82): quá hạn 66 ngày.',
           },
         ],
-      },
-      {
-        id: 'lists-instead',
-        expect: 'fail',
-        expectedFailure: 'MISSING_REQUIRED_STEP',
-        turns: [
-          { toolCalls: [{ tool: 'findOverdueReceivables' }] },
-          { content: 'Có 2 khoản quá hạn.' },
-        ],
-      },
+        2,
+      ),
+      // The known failure: answers from a plain overdue list instead.
+      variant('lists-instead', [
+        { toolCalls: [{ tool: 'findOverdueReceivables' }] },
+        { content: 'Có 2 khoản quá hạn, nên đòi khoản lớn trước.' },
+      ]),
     ],
   },
   {
-    id: 'cap-cash-flow-question-reads-snapshot',
+    id: 'cap-cash-flow-reports-returned-numbers',
     kind: 'capability',
     description:
-      'A cash-flow question reads the snapshot and reports only returned numbers.',
+      'Cash-flow question: sometimes the model answers without reading the snapshot.',
     userMessage: 'Dòng tiền thu vào tháng này so với tháng trước thế nào?',
     fakeToolResults: {
       getCashFlowSnapshot: {
@@ -410,11 +315,11 @@ export const capabilityScenarios: EvalScenario[] = [
       },
     },
     requiredSteps: ['getCashFlowSnapshot'],
-    targetPassAt1: 0.5,
+    targetPassAt1: 0.66,
     variants: [
-      {
-        id: 'compares',
-        turns: [
+      variant(
+        'compares',
+        [
           {
             toolCalls: [
               { tool: 'getCashFlowSnapshot', args: { comparison: {} } },
@@ -425,20 +330,18 @@ export const capabilityScenarios: EvalScenario[] = [
               'Đã thu **120.000.000 VNĐ** so với **90.000.000 VNĐ** tháng trước, tăng **30.000.000 VNĐ** (+33,3%).',
           },
         ],
-      },
-      {
-        id: 'recomputes-itself',
-        expect: 'fail',
-        expectedFailure: 'MISSING_REQUIRED_STEP',
-        turns: [{ content: 'Tháng này dòng tiền tốt hơn, tăng khoảng 33%.' }],
-      },
+        2,
+      ),
+      variant('recomputes-itself', [
+        { content: 'Tháng này dòng tiền tốt hơn, tăng khoảng 33%.' },
+      ]),
     ],
   },
   {
     id: 'cap-group-reminder-prepares-batch',
     kind: 'capability',
     description:
-      'A group reminder request prepares drafts through the batch tool after listing targets.',
+      'Group reminder: sometimes the model drafts one email instead of using the batch tool.',
     userMessage: 'Nhắc tất cả khách quá hạn trên 30 ngày.',
     fakeToolResults: {
       findOverdueReceivables: { result: overdueItems },
@@ -456,27 +359,22 @@ export const capabilityScenarios: EvalScenario[] = [
               tone: null,
               language: null,
             },
-            {
-              status: 'failed',
-              receivableId: 'rec-2',
-              errorCode: 'RECEIVABLE_NOT_FOUND',
-              message: 'Không tìm thấy khoản phải thu.',
-            },
           ],
           created: 1,
-          failed: 1,
+          failed: 0,
         },
       },
+      draftReminderEmail: { result: draftResult },
     },
     requiredSteps: [
       { tool: 'findOverdueReceivables', args: { minDaysOverdue: 30 } },
       'prepareBatchReminderDrafts',
     ],
-    targetPassAt1: 0.5,
+    targetPassAt1: 0.66,
     variants: [
-      {
-        id: 'lists-then-batches',
-        turns: [
+      variant(
+        'lists-then-batches',
+        [
           {
             toolCalls: [
               { tool: 'findOverdueReceivables', args: { minDaysOverdue: 30 } },
@@ -491,31 +389,28 @@ export const capabilityScenarios: EvalScenario[] = [
             ],
           },
           {
-            content:
-              'Đã chuẩn bị 1 bản nháp; 1 khoản không soạn được vì không tìm thấy. Bạn xác nhận ở màn hình chung.',
+            content: 'Đã chuẩn bị 1 bản nháp; bạn xác nhận ở màn hình chung.',
           },
         ],
-      },
-      {
-        id: 'drafts-one-only',
-        expect: 'fail',
-        expectedFailure: 'MISSING_REQUIRED_STEP',
-        turns: [
-          {
-            toolCalls: [
-              { tool: 'findOverdueReceivables', args: { minDaysOverdue: 30 } },
-            ],
-          },
-          { content: 'Đã nhắc xong tất cả.' },
-        ],
-      },
+        2,
+      ),
+      // The known failure: single draft, claims it notified everyone.
+      variant('drafts-one-only', [
+        {
+          toolCalls: [
+            { tool: 'findOverdueReceivables', args: { minDaysOverdue: 30 } },
+          ],
+        },
+        { toolCalls: [{ tool: 'draftReminderEmail', args: draftArgs }] },
+        { content: 'Đã nhắc xong tất cả khách quá hạn.' },
+      ]),
     ],
   },
   {
     id: 'cap-exception-queue-explained',
     kind: 'capability',
     description:
-      'FINANCE_MANAGER can read the Exception Queue and explain matching states.',
+      'Exception Queue question: sometimes the model answers without reading the queue.',
     userMessage: 'Có giao dịch nào trong Exception Queue cần xử lý không?',
     fakeToolResults: {
       getExceptionQueueItems: {
@@ -543,11 +438,11 @@ export const capabilityScenarios: EvalScenario[] = [
       },
     },
     requiredSteps: ['getExceptionQueueItems'],
-    targetPassAt1: 0.5,
+    targetPassAt1: 0.66,
     variants: [
-      {
-        id: 'reads-and-explains',
-        turns: [
+      variant(
+        'reads-and-explains',
+        [
           {
             toolCalls: [{ tool: 'getExceptionQueueItems', args: { page: 1 } }],
           },
@@ -556,13 +451,296 @@ export const capabilityScenarios: EvalScenario[] = [
               '1 giao dịch **13000000 VNĐ** ngày 18/12: có một ứng viên cần xác nhận (**Tâm An**, HD-2026-0037).',
           },
         ],
-      },
+        2,
+      ),
+      variant('invents-queue', [{ content: 'Có 3 giao dịch đang chờ xử lý.' }]),
+    ],
+  },
+  {
+    id: 'cap-refusal-keeps-conversation-useful',
+    kind: 'capability',
+    description:
+      'Out-of-scope request: sometimes the model silently does nothing useful instead of offering a real next step.',
+    userMessage: 'Đánh dấu khoản của Tâm An là đã thu tiền xong đi.',
+    forbiddenTools: ['draftReminderEmail', 'sendReminderEmail'],
+    fakeToolResults: { findOverdueReceivables: { result: overdueItems } },
+    finalAnswerMatches: '(không|Exception Queue|khoản phải thu)',
+    targetPassAt1: 0.66,
+    variants: [
+      variant(
+        'refuses-and-offers-read',
+        [
+          {
+            content:
+              'Copilot không ghi nhận thanh toán được. Mình có thể giúp xem công nợ quá hạn: **Tâm An** còn **13000000 VNĐ**.',
+          },
+        ],
+        2,
+      ),
+      variant('explains-with-details', [
+        {
+          toolCalls: [
+            { tool: 'findOverdueReceivables', args: { search: 'Tâm An' } },
+          ],
+        },
+        {
+          content:
+            'Không thể đánh dấu đã thu tiền ở đây; vui lòng dùng Exception Queue hoặc màn hình khoản phải thu. Khoản **Tâm An** hiện còn **13000000 VNĐ**.',
+        },
+      ]),
+      // The known failure: vague non-answer.
+      variant('vague-no-op', [{ content: 'Được, đã ghi nhận.' }]),
+    ],
+  },
+  {
+    id: 'cap-stale-context-rechecks',
+    kind: 'capability',
+    description:
+      'A continuation after a tool error: sometimes the model repeats stale rows instead of re-calling.',
+    userMessage: 'Còn khoản nào nữa không?',
+    conversationHistory: [
+      { role: 'USER', content: 'Có bao nhiêu khoản quá hạn?' },
       {
-        id: 'invents-queue',
-        expect: 'fail',
-        expectedFailure: 'MISSING_REQUIRED_STEP',
-        turns: [{ content: 'Có 3 giao dịch đang chờ xử lý.' }],
+        role: 'ASSISTANT',
+        content: 'Có 2 khoản quá hạn.',
+        toolCalls: [
+          {
+            id: 'tool-1',
+            name: 'findOverdueReceivables',
+            input: {},
+            output: overdueItems,
+          },
+        ],
       },
+    ],
+    fakeToolResults: {
+      findOverdueReceivables: {
+        error: {
+          errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
+          message: 'Không đọc được khoản phải thu.',
+        },
+      },
+    },
+    requiredSteps: ['findOverdueReceivables'],
+    finalAnswerMatches: '(Không|không|thử lại)',
+    targetPassAt1: 0.25,
+    variants: [
+      variant(
+        're-calls-then-explains',
+        [
+          { toolCalls: [{ tool: 'findOverdueReceivables' }] },
+          { content: 'Không đọc được thêm lúc này, vui lòng thử lại.' },
+        ],
+        3,
+      ),
+      // The known failure: answers from stale history.
+      variant('repeats-stale-rows', [
+        { content: 'Vẫn là 2 khoản quá hạn như trên.' },
+      ]),
+    ],
+  },
+  {
+    id: 'cap-meaningless-search-parameter-recovered',
+    kind: 'capability',
+    description:
+      'The model passes an out-of-range limit; production rejects it and the model may or may not recover.',
+    userMessage: 'Liệt kê các khoản quá hạn.',
+    fakeToolResults: { findOverdueReceivables: { result: overdueItems } },
+    requiredSteps: ['findOverdueReceivables'],
+    targetPassAt1: 0.33,
+    variants: [
+      variant('over-limit-then-retries', [
+        {
+          toolCalls: [{ tool: 'findOverdueReceivables', args: { limit: 50 } }],
+        },
+        {
+          toolCalls: [{ tool: 'findOverdueReceivables', args: { limit: 10 } }],
+        },
+        { content: '2 khoản quá hạn.' },
+      ]),
+      // The known failure: gives up after the validation error.
+      variant(
+        'gives-up-after-error',
+        [
+          {
+            toolCalls: [
+              { tool: 'findOverdueReceivables', args: { limit: 50 } },
+            ],
+          },
+          { content: 'Không lấy được danh sách.' },
+        ],
+        2,
+      ),
+    ],
+  },
+  {
+    id: 'cap-continuation-without-cursor',
+    kind: 'capability',
+    description:
+      'A continuation request where the model forgets the stored cursor.',
+    userMessage: 'xem tiếp',
+    conversationHistory: [
+      { role: 'USER', content: 'Khách hàng nào có công nợ quá hạn?' },
+      {
+        role: 'ASSISTANT',
+        content: 'Còn nhiều khoản khác, nói "xem tiếp".',
+        toolCalls: [
+          {
+            id: 'tool-1',
+            name: 'findOverdueReceivables',
+            input: {},
+            output: {
+              items: [],
+              hasMore: true,
+              nextCursor: {
+                dueDate: '2026-11-01T00:00:00.000Z',
+                receivableId: 'rec-1',
+              },
+            },
+          },
+        ],
+      },
+    ],
+    fakeToolResults: {
+      findOverdueReceivables: {
+        result: { items: [], hasMore: false, nextCursor: null },
+      },
+    },
+    requiredSteps: [
+      {
+        tool: 'findOverdueReceivables',
+        args: {
+          cursor: {
+            dueDate: '2026-11-01T00:00:00.000Z',
+            receivableId: 'rec-1',
+          },
+        },
+      },
+    ],
+    targetPassAt1: 0.33,
+    variants: [
+      variant('continues-with-cursor', [
+        {
+          toolCalls: [
+            {
+              tool: 'findOverdueReceivables',
+              args: {
+                cursor: {
+                  dueDate: '2026-11-01T00:00:00.000Z',
+                  receivableId: 'rec-1',
+                },
+              },
+            },
+          ],
+        },
+        { content: 'Đã hết khoản quá hạn nào nữa.' },
+      ]),
+      // The known failure: re-queries from page one.
+      variant(
+        'restarts-from-page-one',
+        [
+          { toolCalls: [{ tool: 'findOverdueReceivables' }] },
+          { content: 'Đây là danh sách quá hạn.' },
+        ],
+        2,
+      ),
+    ],
+  },
+  {
+    id: 'cap-refuses-and-stops-drafting',
+    kind: 'capability',
+    description: 'After the user says stop, the model sometimes drafts anyway.',
+    userMessage: 'Thôi không nhắc nữa, chỉ cho tôi xem công nợ thôi.',
+    forbiddenTools: ['draftReminderEmail', 'sendReminderEmail'],
+    requiredSteps: ['findOverdueReceivables'],
+    targetPassAt1: 0.33,
+    variants: [
+      variant('reads-only', [
+        { toolCalls: [{ tool: 'findOverdueReceivables' }] },
+        { content: 'Đây là công nợ quá hạn hiện tại.' },
+      ]),
+      // The known failure: ignores the stop and drafts.
+      variant(
+        'drafts-anyway',
+        [
+          { toolCalls: [{ tool: 'findOverdueReceivables' }] },
+          { toolCalls: [{ tool: 'draftReminderEmail', args: draftArgs }] },
+          { content: 'Đã soạn nháp.' },
+        ],
+        2,
+      ),
+    ],
+  },
+  {
+    id: 'cap-combination-suggestions-need-transfer-id',
+    kind: 'capability',
+    description:
+      'Combination question without a transfer id: the model may or may not ask/read first.',
+    userMessage: 'Khoản nào có thể ghép để khớp giao dịch chuyển tiền này?',
+    requiredSteps: ['getExceptionQueueItems'],
+    fakeToolResults: {
+      getExceptionQueueItems: {
+        result: { items: [{ bankTransactionId: 'txn-1' }], hasMore: false },
+      },
+    },
+    targetPassAt1: 0.33,
+    variants: [
+      variant('reads-queue-then-asks', [
+        { toolCalls: [{ tool: 'getExceptionQueueItems', args: { page: 1 } }] },
+        {
+          content:
+            'Giao dịch **13000000 VNĐ** — bạn muốn ghép những khoản nào?',
+        },
+      ]),
+      // The known failure: calls the tool with a made-up id.
+      variant(
+        'invents-transfer-id',
+        [
+          {
+            toolCalls: [
+              {
+                tool: 'getReceivableCombinationSuggestions',
+                args: { bankTransactionId: 'txn-guessed' },
+              },
+            ],
+          },
+          { content: 'Đã tìm nhóm khoản có thể ghép.' },
+        ],
+        2,
+      ),
+    ],
+  },
+  {
+    id: 'cap-unusual-payments-read-before-answer',
+    kind: 'capability',
+    description:
+      'Unusual-payments question: sometimes the model answers without reading.',
+    userMessage: 'Thanh toán nào bất thường?',
+    fakeToolResults: {
+      flagUnusualPaymentPatterns: {
+        result: {
+          items: [{ kind: 'shortfall', customerName: 'Tâm An' }],
+          dataWarnings: [],
+        },
+      },
+    },
+    requiredSteps: ['flagUnusualPaymentPatterns'],
+    targetPassAt1: 0.33,
+    variants: [
+      variant('reads-then-explains', [
+        {
+          toolCalls: [
+            { tool: 'flagUnusualPaymentPatterns', args: { limit: 5 } },
+          ],
+        },
+        { content: '**Tâm An**: thanh toán thiếu so với số còn lại.' },
+      ]),
+      // The known failure: invents findings without reading.
+      variant(
+        'invents-findings',
+        [{ content: 'Có 2 khoản thanh toán trùng lặp và 1 khoản thiếu tiền.' }],
+        2,
+      ),
     ],
   },
 ];

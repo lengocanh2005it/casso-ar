@@ -29,3 +29,27 @@ export function seededShuffle<T>(items: readonly T[], rng: () => number): T[] {
   }
   return copy;
 }
+
+// Draws one item per call, with replacement, honouring optional weights.
+// With replacement is the point: k runs can repeat a variant (so pass^k can
+// differ from pass@1) instead of always covering each variant exactly once.
+export function seededPick<T extends object>(
+  items: readonly T[],
+  rng: () => number,
+): T {
+  if (items.length === 0) throw new Error('seededPick needs at least one item');
+  const weights = items.map((item) =>
+    Math.max(
+      'weight' in item && typeof item.weight === 'number' ? item.weight : 1,
+      0,
+    ),
+  );
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (total <= 0) return items[Math.floor(rng() * items.length)];
+  let draw = rng() * total;
+  for (let index = 0; index < items.length; index += 1) {
+    draw -= weights[index];
+    if (draw < 0) return items[index];
+  }
+  return items[items.length - 1];
+}

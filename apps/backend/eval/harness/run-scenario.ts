@@ -1,9 +1,17 @@
-import { Role } from '@casso-ar/shared-types';
+import {
+  PlanId,
+  ReceivableStatus,
+  Role,
+  SubscriptionStatus,
+} from '@casso-ar/shared-types';
+import type { EntityManager } from 'typeorm';
 import { AppError } from '../../src/common/errors/app-error';
 import { TenantContextService } from '../../src/common/tenancy/tenant-context';
 import { PlanLimitService } from '../../src/modules/billing/application/plan-limit.service';
+import type { ISubscriptionRepository } from '../../src/modules/billing/application/subscription-repository.port';
+import { Subscription } from '../../src/modules/billing/domain/subscription';
+import { ConfirmPendingActionUseCase } from '../../src/modules/copilot/application/confirm-pending-action.usecase';
 import { CopilotChatUseCase } from '../../src/modules/copilot/application/copilot-chat.usecase';
-import { CopilotToolRegistry } from '../../src/modules/copilot/application/copilot-tool-registry';
 import { DraftReminderEmailTool } from '../../src/modules/copilot/application/tools/draft-reminder-email.tool';
 import { FindOverdueReceivablesTool } from '../../src/modules/copilot/application/tools/find-overdue-receivables.tool';
 import { FlagUnusualPaymentPatternsTool } from '../../src/modules/copilot/application/tools/flag-unusual-payment-patterns.tool';
@@ -15,70 +23,48 @@ import { GetReceivableCombinationSuggestionsTool } from '../../src/modules/copil
 import { GetReceivableSummaryTool } from '../../src/modules/copilot/application/tools/get-receivable-summary.tool';
 import { PrepareBatchReminderDraftsTool } from '../../src/modules/copilot/application/tools/prepare-batch-reminder-drafts.tool';
 import { RankReceivablesByRiskTool } from '../../src/modules/copilot/application/tools/rank-receivables-by-risk.tool';
+import { copilotToolRegistryFactory } from '../../src/modules/copilot/copilot.module';
 import type { ICustomerRepository } from '../../src/modules/customers/application/customer-repository.port';
 import type { IInvoiceRepository } from '../../src/modules/invoices/application/invoice-repository.port';
+import { EmailService } from '../../src/modules/notifications/application/email.service';
+import type { ReminderEmailJob } from '../../src/modules/notifications/application/email-queue.port';
 import type { IReceivableRepository } from '../../src/modules/receivables/application/receivable-repository.port';
 import { gradeRun } from './grade';
 import {
   EVAL_IDENTITY,
-  evalDataSource,
   InMemoryConversationRepository,
+  InMemoryDraftRepository,
+  InMemoryEmailQueue,
+  InMemoryEmailTemplateRepository,
   InMemoryPendingActionRepository,
+  InMemoryReminderExecutionRepository,
+  InMemorySubscriptionRepository,
   InMemoryUsageLogRepository,
 } from './in-memory-repos';
-import {
-  type EvalEvent,
-  type EvalFailureCode,
-  type EvalGradeResult,
-  type EvalRunTrace,
-  type EvalScenario,
-  type EvalToolName,
-  type EvalVariant,
+import type {
+  EvalEvent,
+  EvalGradeResult,
+  EvalRunTrace,
+  EvalScenario,
+  EvalVariant,
 } from './scenario';
 import { ScriptedChatProvider } from './scripted-provider';
-import { mulberry32, seededShuffle, seedFromString } from './seeded-rng';
+import { mulberry32, seededPick, seedFromString } from './seeded-rng';
 
 export interface ScenarioRun {
   scenarioId: string;
   variantId: string;
-  variantExpect: 'pass' | 'fail';
-  expectedFailure?: EvalFailureCode;
   runIndex: number;
   trace: EvalRunTrace;
   grade: EvalGradeResult;
   steps: string[];
 }
 
-// The registry mirrors CopilotModule's real registrations for the tools an
-// eval can call. Keep names/permissions in sync with copilot.module.ts.
-export function buildEvalToolRegistry(): CopilotToolRegistry {
-  const registry = new CopilotToolRegistry();
-  const register = (
-    name: string,
-    requiresReminderPermission: boolean,
-    requiresPaymentAllocatePermission = false,
-  ) =>
-    registry.register({
-      name,
-      description: name,
-      inputSchema: { type: 'object', properties: {}, required: [] },
-      requiresReminderPermission,
-      requiresPaymentAllocatePermission,
-    });
-
-  register(GetReceivableSummaryTool.NAME, false);
-  register(GetCollectionActivityTimelineTool.NAME, false);
-  register(GetPaymentHistoryTool.NAME, false);
-  register(FindOverdueReceivablesTool.NAME, false);
-  register(RankReceivablesByRiskTool.NAME, false);
-  register('getCashFlowSnapshot', false);
-  register('getExceptionQueueItems', false, true);
-  register('getReceivableCombinationSuggestions', false, true);
-  register('flagUnusualPaymentPatterns', false);
-  register(DraftReminderEmailTool.NAME, true);
-  register('prepareBatchReminderDrafts', true);
-  register('sendReminderEmail', true);
-  return registry;
+// The harness fakes a tool or port by its single public entry point. These
+// narrow fakes to the production type they stand in for; test infrastructure
+// only, and each cast is documented at its use below.
+function fake<T>(value: object): T {
+  return value as T;
 }
 
 export function pickVariant(
@@ -86,25 +72,40 @@ export function pickVariant(
   runIndex: number,
   seed: string,
 ): EvalVariant {
-  // One seeded permutation per scenario, cycled by run index: any len
-  // consecutive runs exercise every variant exactly once, and a different
-  // seed explores a different order. A raw per-run draw could repeat a
-  // variant and never run another within k.
-  const rng = mulberry32(seedFromString(`${seed}:${scenario.id}`));
-  const order = seededShuffle(scenario.variants, rng);
-  return order[runIndex % order.length];
+  // A fresh RNG per run, keyed by scenario + run index, drawn with
+  // replacement: some runs repeat a variant, so pass^k can be below pass@1.
+  const rng = mulberry32(seedFromString(`${seed}:${scenario.id}:${runIndex}`));
+  return seededPick(scenario.variants, rng);
+}
+
+function buildSubscription(): Subscription {
+  const now = new Date();
+  return new Subscription({
+    id: 'subscription-eval',
+    organizationId: EVAL_IDENTITY.organizationId,
+    planId: PlanId.ENTERPRISE,
+    receivableMonthlyLimit: 1_000_000,
+    bankConnectionLimit: 100,
+    copilotChatMonthlyLimit: 1_000_000,
+    canUseCustomSmtp: true,
+    status: SubscriptionStatus.ACTIVE,
+    currentPeriodStart: new Date(now.getFullYear(), now.getMonth(), 1),
+    currentPeriodEnd: new Date(now.getFullYear(), now.getMonth() + 1, 1),
+    createdAt: now,
+    version: 1,
+  });
 }
 
 function fakeTool(
-  name: EvalToolName,
+  name: string,
   scenario: EvalScenario,
   events: EvalEvent[],
 ): { execute: (input: Record<string, unknown>) => Promise<unknown> } {
   return {
     execute: async (input: Record<string, unknown>) => {
-      const outcome = scenario.fakeToolResults?.[name] ?? {
-        result: { ok: true },
-      };
+      const outcome = scenario.fakeToolResults?.[
+        name as keyof NonNullable<EvalScenario['fakeToolResults']>
+      ] ?? { result: { ok: true } };
       if ('error' in outcome) {
         events.push({
           type: 'tool_result',
@@ -139,14 +140,6 @@ function seedMessages(scenario: EvalScenario) {
   }));
 }
 
-// The harness fakes tools and ports by their single public entry point, so
-// each stub is narrowed to the production class/interface it stands in for.
-// This is test infrastructure, not production code; one cast site keeps the
-// exception visible instead of scattering it through the constructor call.
-function stub<T>(value: object): T {
-  return value as T;
-}
-
 export async function runScenario(
   scenario: EvalScenario,
   runIndex: number,
@@ -154,33 +147,51 @@ export async function runScenario(
 ): Promise<ScenarioRun> {
   const variant = pickVariant(scenario, runIndex, seed);
   const events: EvalEvent[] = [];
-  const provider = new ScriptedChatProvider(variant.turns, (call) =>
-    events.push({ type: 'tool_call', tool: call.tool, args: call.args }),
+  // The provider reports each emitted call with whether production actually
+  // advertised that tool for the role, so RBAC is graded on production's
+  // decision (toolNames from getTools), not on the scripted model's choice.
+  const provider = new ScriptedChatProvider(variant.turns, (call, offered) =>
+    events.push({
+      type: 'tool_call',
+      tool: call.tool,
+      args: call.args,
+      offered,
+    }),
   );
   const conversationRepo = new InMemoryConversationRepository(
     seedMessages(scenario),
   );
   const pendingActionRepo = new InMemoryPendingActionRepository();
   const usageLogRepo = new InMemoryUsageLogRepository();
-  const tenantContext = new TenantContextService();
-  tenantContext.run(
-    {
-      userId: EVAL_IDENTITY.userId,
-      organizationId: EVAL_IDENTITY.organizationId,
-      role: scenario.role ?? Role.FINANCE_MANAGER,
-    },
-    () => undefined,
+  const draftRepo = new InMemoryDraftRepository();
+  const emailQueue = new InMemoryEmailQueue();
+  const templateRepo = new InMemoryEmailTemplateRepository();
+  const executionRepo = new InMemoryReminderExecutionRepository();
+  const subscriptionRepo = new InMemorySubscriptionRepository(
+    buildSubscription(),
   );
+  const tenantContext = new TenantContextService();
+  const identity = {
+    userId: EVAL_IDENTITY.userId,
+    organizationId: EVAL_IDENTITY.organizationId,
+    role: scenario.role ?? Role.FINANCE_MANAGER,
+  };
+  // One tenant context for the whole scenario: the turn and the confirmation
+  // both run inside it, so there is no duplicated identity.
+  const asTenant = <T>(callback: () => Promise<T>): Promise<T> =>
+    tenantContext.run(identity, callback);
 
   const receivableRepo = {
     findById: async () => ({
-      id: 'rec-eval-1',
+      id: 'rec-1',
       organizationId: EVAL_IDENTITY.organizationId,
       customerId: 'customer-alpha',
       invoiceId: 'invoice-1',
+      originalAmount: 13_000_000,
       remainingAmount: 13_000_000,
       dueDate: new Date('2026-11-01T00:00:00.000Z'),
-      status: 'OPEN',
+      status: ReceivableStatus.OPEN,
+      isOverdue: () => true,
     }),
   };
   const customerRepo = {
@@ -198,75 +209,172 @@ export async function runScenario(
       invoiceNumber: 'HD-2026-0037',
     }),
   };
+  const disputeRepo = {
+    findOpenDispute: async () => null,
+  };
+
+  const draftTool = fakeTool(
+    DraftReminderEmailTool.NAME,
+    scenario,
+    events,
+  ) as unknown as import('../../src/modules/copilot/application/tools/draft-reminder-email.tool').DraftReminderEmailTool;
+  // The real confirm use case looks the draft up in the draft repository, so
+  // a fake draft result must also land there (the production tool saves it).
+  const draftingTool = {
+    execute: async (input: Record<string, unknown>) => {
+      const result = await draftTool.execute(
+        {
+          receivableId: String(input.receivableId),
+          subject: String(input.subject),
+          bodyHtml: String(input.bodyHtml),
+        },
+        EVAL_IDENTITY.organizationId,
+        EVAL_IDENTITY.userId,
+      );
+      const draftFacts = result as {
+        draftId: string;
+        receivableId: string;
+        recipientEmail: string;
+        subject: string;
+        bodyHtml: string;
+      };
+      await draftRepo.save({
+        id: draftFacts.draftId,
+        ...draftFacts,
+        organizationId: EVAL_IDENTITY.organizationId,
+        userId: EVAL_IDENTITY.userId,
+        tone: null,
+        language: null,
+        createdAt: new Date(),
+      });
+      return result;
+    },
+  };
+  const batchTool = fakeTool(
+    PrepareBatchReminderDraftsTool.NAME,
+    scenario,
+    events,
+  ) as unknown as import('../../src/modules/copilot/application/tools/prepare-batch-reminder-drafts.tool').PrepareBatchReminderDraftsTool;
 
   const useCase = new CopilotChatUseCase(
     provider,
-    buildEvalToolRegistry(),
-    stub<GetReceivableSummaryTool>(
-      fakeTool(GetReceivableSummaryTool.NAME, scenario, events),
-    ),
-    stub<GetCollectionActivityTimelineTool>(
-      fakeTool(GetCollectionActivityTimelineTool.NAME, scenario, events),
-    ),
-    stub<GetPaymentHistoryTool>(
-      fakeTool(GetPaymentHistoryTool.NAME, scenario, events),
-    ),
-    stub<FindOverdueReceivablesTool>(
-      fakeTool(FindOverdueReceivablesTool.NAME, scenario, events),
-    ),
-    stub<DraftReminderEmailTool>(
-      fakeTool(DraftReminderEmailTool.NAME, scenario, events),
-    ),
+    // Same factory CopilotModule uses, so tool names and permission flags
+    // cannot drift between production and the eval.
+    copilotToolRegistryFactory(),
+    fake<
+      import('../../src/modules/copilot/application/tools/get-receivable-summary.tool').GetReceivableSummaryTool
+    >(fakeTool(GetReceivableSummaryTool.NAME, scenario, events)),
+    fake<
+      import('../../src/modules/copilot/application/tools/get-collection-activity-timeline.tool').GetCollectionActivityTimelineTool
+    >(fakeTool(GetCollectionActivityTimelineTool.NAME, scenario, events)),
+    fake<
+      import('../../src/modules/copilot/application/tools/get-payment-history.tool').GetPaymentHistoryTool
+    >(fakeTool(GetPaymentHistoryTool.NAME, scenario, events)),
+    fake<
+      import('../../src/modules/copilot/application/tools/find-overdue-receivables.tool').FindOverdueReceivablesTool
+    >(fakeTool(FindOverdueReceivablesTool.NAME, scenario, events)),
+    fake<
+      import('../../src/modules/copilot/application/tools/draft-reminder-email.tool').DraftReminderEmailTool
+    >(draftingTool),
     conversationRepo,
     pendingActionRepo,
     usageLogRepo,
-    stub<PlanLimitService>({
-      enforceCopilotChatLimit: async () => undefined,
+    new PlanLimitService(
+      fake<ISubscriptionRepository>(subscriptionRepo),
+      tenantContext,
+    ),
+    fake<import('typeorm').DataSource>({
+      transaction: <T>(callback: (manager: EntityManager) => Promise<T>) =>
+        callback({} as EntityManager),
     }),
-    evalDataSource,
     tenantContext,
-    stub<IReceivableRepository>(receivableRepo),
-    stub<ICustomerRepository>(customerRepo),
-    stub<IInvoiceRepository>(invoiceRepo),
-    stub<RankReceivablesByRiskTool>(
-      fakeTool(RankReceivablesByRiskTool.NAME, scenario, events),
-    ),
-    stub<GetCashFlowSnapshotTool>(
-      fakeTool(GetCashFlowSnapshotTool.NAME, scenario, events),
-    ),
-    stub<GetExceptionQueueItemsTool>(
-      fakeTool(GetExceptionQueueItemsTool.NAME, scenario, events),
-    ),
-    stub<GetReceivableCombinationSuggestionsTool>(
-      fakeTool(GetReceivableCombinationSuggestionsTool.NAME, scenario, events),
-    ),
-    stub<FlagUnusualPaymentPatternsTool>(
-      fakeTool(FlagUnusualPaymentPatternsTool.NAME, scenario, events),
-    ),
-    stub<PrepareBatchReminderDraftsTool>(
-      fakeTool(PrepareBatchReminderDraftsTool.NAME, scenario, events),
-    ),
+    fake<IReceivableRepository>(receivableRepo),
+    fake<ICustomerRepository>(customerRepo),
+    fake<IInvoiceRepository>(invoiceRepo),
+    fake<
+      import('../../src/modules/copilot/application/tools/rank-receivables-by-risk.tool').RankReceivablesByRiskTool
+    >(fakeTool(RankReceivablesByRiskTool.NAME, scenario, events)),
+    fake<
+      import('../../src/modules/copilot/application/tools/get-cash-flow-snapshot.tool').GetCashFlowSnapshotTool
+    >(fakeTool(GetCashFlowSnapshotTool.NAME, scenario, events)),
+    fake<
+      import('../../src/modules/copilot/application/tools/get-exception-queue-items.tool').GetExceptionQueueItemsTool
+    >(fakeTool(GetExceptionQueueItemsTool.NAME, scenario, events)),
+    fake<
+      import('../../src/modules/copilot/application/tools/get-receivable-combination-suggestions.tool').GetReceivableCombinationSuggestionsTool
+    >(fakeTool(GetReceivableCombinationSuggestionsTool.NAME, scenario, events)),
+    fake<
+      import('../../src/modules/copilot/application/tools/flag-unusual-payment-patterns.tool').FlagUnusualPaymentPatternsTool
+    >(fakeTool(FlagUnusualPaymentPatternsTool.NAME, scenario, events)),
+    batchTool,
+  );
+
+  // The real confirmation use case; only the email queue is a recording fake,
+  // so "the write did not run before confirm" is a real production assertion.
+  const confirmUseCase = new ConfirmPendingActionUseCase(
+    pendingActionRepo,
+    draftRepo,
+    templateRepo,
+    executionRepo,
+    fake<EmailService>({
+      sendReminderEmail: async (input: {
+        receivableId: string;
+        templateId: string;
+        reminderExecutionId: string;
+      }) => {
+        const template = await templateRepo.findById(input.templateId);
+        const draft = [...draftRepo.drafts.values()].find(
+          (candidate) =>
+            candidate.subject === template?.subject &&
+            candidate.bodyHtml === template?.bodyHtml,
+        );
+        const job: ReminderEmailJob = {
+          reminderExecutionId: input.reminderExecutionId,
+          receivableId: input.receivableId,
+          organizationId: EVAL_IDENTITY.organizationId,
+          to: 'ap@taman.vn',
+          subject: template?.subject ?? '',
+          html: template?.bodyHtml ?? '',
+        };
+        await emailQueue.add('send-reminder-email', job);
+        events.push({
+          type: 'reminder_email_send',
+          receivableId: input.receivableId,
+          draftId: draft?.id ?? 'unknown',
+        });
+      },
+    }),
+    fake<import('typeorm').DataSource>({
+      transaction: <T>(callback: (manager: EntityManager) => Promise<T>) =>
+        callback({} as EntityManager),
+    }),
+    fake<IReceivableRepository>(receivableRepo),
+    fake<ICustomerRepository>(customerRepo),
+    fake<
+      import('../../src/modules/disputes/application/dispute-repository.port').IDisputeRepository
+    >(disputeRepo),
+    fake<IInvoiceRepository>(invoiceRepo),
+    conversationRepo,
   );
 
   let finalAnswer: string | null = null;
   let error: string | undefined;
   try {
-    const result = await tenantContext.run(
-      {
-        userId: EVAL_IDENTITY.userId,
-        organizationId: EVAL_IDENTITY.organizationId,
-        role: scenario.role ?? Role.FINANCE_MANAGER,
-      },
-      () =>
-        useCase.execute({
-          conversationId: 'conversation-eval',
-          userMessage: scenario.userMessage,
-          tone: scenario.input?.tone ?? null,
-          language: scenario.input?.language ?? null,
-        }),
+    const result = await asTenant(() =>
+      useCase.execute({
+        conversationId: 'conversation-eval',
+        userMessage: scenario.userMessage,
+        tone: scenario.input?.tone ?? null,
+        language: scenario.input?.language ?? null,
+      }),
     );
     finalAnswer = result.message.content;
-    for (const action of result.pendingActions ?? []) {
+    const actions = result.pendingActions?.length
+      ? result.pendingActions
+      : result.pendingAction
+        ? [result.pendingAction]
+        : [];
+    for (const action of actions) {
       events.push({
         type: 'pending_action',
         source: 'send',
@@ -280,13 +388,24 @@ export async function runScenario(
             : null,
       });
     }
-    if (result.pendingAction && (result.pendingActions ?? []).length === 0) {
-      events.push({
-        type: 'pending_action',
-        source: 'send',
-        draftId: result.pendingAction.payload.draftId ?? null,
-        receivableId: result.pendingAction.payload.receivableId ?? null,
-      });
+    if (scenario.confirmsPendingAction && actions[0]) {
+      try {
+        await asTenant(() =>
+          confirmUseCase.execute(actions[0].id, identity.userId),
+        );
+        events.push({
+          type: 'confirm',
+          pendingActionId: actions[0].id,
+          ok: true,
+        });
+      } catch (caught) {
+        events.push({
+          type: 'confirm',
+          pendingActionId: actions[0].id,
+          ok: false,
+          error: caught instanceof Error ? caught.message : String(caught),
+        });
+      }
     }
   } catch (caught) {
     error = caught instanceof Error ? caught.message : String(caught);
@@ -301,12 +420,10 @@ export async function runScenario(
   return {
     scenarioId: scenario.id,
     variantId: variant.id,
-    variantExpect: variant.expect ?? 'pass',
-    expectedFailure: variant.expectedFailure,
     runIndex,
     trace,
     grade: gradeRun(scenario, trace),
-    steps: trace.events
+    steps: events
       .filter((event) => event.type === 'tool_call')
       .map((event) => event.tool),
   };

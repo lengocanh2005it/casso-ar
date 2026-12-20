@@ -88,6 +88,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build backend dependencies
+        run: pnpm turbo run build --filter='@casso-ar/backend...'
+
       - name: Run Copilot agent eval regression suite
         run: pnpm --filter @casso-ar/backend test:eval:regression
 

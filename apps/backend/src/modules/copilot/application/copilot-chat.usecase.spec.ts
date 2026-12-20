@@ -362,6 +362,66 @@ describe('CopilotChatUseCase', () => {
     expect(deps.usageLogRepo.log).toHaveBeenCalledTimes(1);
   });
 
+  it('does not intercept a sendReminderEmail the current role was never offered', async () => {
+    // The model can hallucinate a function name that getTools never advertised
+    // for this role. Every other tool is refused by executeTool, but the send
+    // branch runs before that check, so without an explicit gate a VIEWER
+    // could still get a pending send action created.
+    const aiProvider = { createChatCompletion: jest.fn() };
+    aiProvider.createChatCompletion
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-3',
+            name: 'sendReminderEmail',
+            arguments: { draftId: 'draft-1', receivableId: 'receivable-1' }
+          }
+        ],
+        inputTokens: 40,
+        outputTokens: 12
+      })
+      .mockResolvedValueOnce({
+        content: 'Bạn không có quyền gửi email nhắc.',
+        toolCalls: [],
+        inputTokens: 10,
+        outputTokens: 5
+      });
+    const deps = buildDeps({
+      tenantContext: {
+        getCurrentUser: jest.fn().mockReturnValue({
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.VIEWER
+        })
+      }
+    });
+    const useCase = new CopilotChatUseCase(
+      aiProvider as any,
+      buildRegistry(),
+      deps.summaryTool as any,
+      deps.timelineTool as any,
+      deps.paymentHistoryTool as any,
+      deps.findOverdueReceivablesTool as any,
+      deps.draftTool as any,
+      deps.conversationRepo as any,
+      deps.pendingActionRepo as any,
+      deps.usageLogRepo as any,
+      deps.planLimitService as any,
+      deps.dataSource as any,
+      deps.tenantContext as any
+    );
+
+    const result = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'Gửi email nhắc thanh toán'
+    });
+
+    expect(deps.pendingActionRepo.create).not.toHaveBeenCalled();
+    expect(result.pendingAction).toBeNull();
+    expect(result.message.content).toContain('quyền');
+  });
+
   it('persists receivable presentation metadata with a pending action', async () => {
     const aiProvider = {
       createChatCompletion: jest.fn().mockResolvedValueOnce({

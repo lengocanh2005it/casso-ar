@@ -23,10 +23,10 @@ export class ScriptedChatProvider implements IAIChatProvider {
 
   constructor(
     private readonly turns: EvalTurn[],
-    private readonly onToolCall?: (call: {
-      tool: string;
-      args: Record<string, unknown>;
-    }) => void,
+    private readonly onToolCall?: (
+      call: { tool: string; args: Record<string, unknown> },
+      offered: boolean,
+    ) => void,
   ) {}
 
   async createChatCompletion(
@@ -66,11 +66,14 @@ export class ScriptedChatProvider implements IAIChatProvider {
   }
 
   private toToolCalls(turn: EvalTurn): AIToolCall[] {
+    const offeredNames = new Set(
+      this.calls[this.calls.length - 1]?.toolNames ?? [],
+    );
     return (turn.toolCalls ?? []).map((call, index) => {
       const args = call.args ?? {};
       // Fired as the model emits the call, before the use case runs it, so
       // the trace still sees a call the use case rejects or intercepts.
-      this.onToolCall?.({ tool: call.tool, args });
+      this.onToolCall?.({ tool: call.tool, args }, offeredNames.has(call.tool));
       return {
         id: `eval-call-${this.calls.length}-${index + 1}`,
         name: call.tool,
