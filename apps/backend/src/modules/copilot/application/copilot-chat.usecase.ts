@@ -352,6 +352,31 @@ export class CopilotChatUseCase {
     );
   }
 
+  private async enrichSendCallOrThrow(
+    sendCall: AIToolCall,
+    context: CopilotToolRunContext,
+    draftId: string,
+    receivableId: string
+  ): Promise<SendReminderEmailPayload> {
+    const enriched = await this.runToolWithPolicy(
+      sendCall,
+      context,
+      (): Promise<SendReminderEmailPayload> =>
+        this.enrichPendingActionPayload(
+          draftId,
+          receivableId,
+          context.organizationId
+        )
+    );
+    if (enriched.ok) return enriched.result;
+    this.logToolFailure(sendCall, context, enriched.error, enriched.cause);
+    throw AppError.withCause(
+      enriched.cause,
+      enriched.error.errorCode,
+      enriched.error.error
+    );
+  }
+
   async persistUserMessage(
     input: CopilotChatInput,
     user: { userId: string; organizationId: string }
@@ -1321,33 +1346,12 @@ export class CopilotChatUseCase {
           response.toolCalls,
           context
         );
-        const enriched = await this.runToolWithPolicy(
+        const payload = await this.enrichSendCallOrThrow(
           sendCall,
           context,
-          (): Promise<SendReminderEmailPayload> =>
-            this.enrichPendingActionPayload(
-              draftId,
-              receivableId,
-              user.organizationId
-            )
+          draftId,
+          receivableId
         );
-        if (!enriched.ok) {
-          // Nothing was written: surface the send failure to the model and
-          // answer the user with a clear message, as before this policy.
-          this.logToolFailure(
-            sendCall,
-            context,
-            enriched.error,
-            enriched.cause
-          );
-          throw new AppError(
-            enriched.error.errorCode,
-            enriched.error.error,
-            undefined,
-            { cause: enriched.cause }
-          );
-        }
-        const payload = enriched.result;
         const { pendingAction, saved } = await this.dataSource.transaction(
           async (manager) => {
             const action = await this.pendingActionRepo.create(
@@ -1563,31 +1567,12 @@ export class CopilotChatUseCase {
             toolCalls,
             context
           );
-          const enriched = await this.runToolWithPolicy(
+          const payload = await this.enrichSendCallOrThrow(
             sendCall,
             context,
-            (): Promise<SendReminderEmailPayload> =>
-              this.enrichPendingActionPayload(
-                draftId,
-                receivableId,
-                user.organizationId
-              )
+            draftId,
+            receivableId
           );
-          if (!enriched.ok) {
-            this.logToolFailure(
-              sendCall,
-              context,
-              enriched.error,
-              enriched.cause
-            );
-            throw new AppError(
-              enriched.error.errorCode,
-              enriched.error.error,
-              undefined,
-              { cause: enriched.cause }
-            );
-          }
-          const payload = enriched.result;
           const { pendingAction, saved } = await this.dataSource.transaction(
             async (manager) => {
               const action = await this.pendingActionRepo.create(
