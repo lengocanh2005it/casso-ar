@@ -87,21 +87,14 @@ function buildSubscription(): Subscription {
   });
 }
 
-// A fake tool only needs execute(); the narrowest surface the use case's
-// constructor params actually call is execute(), so each fake is typed as
-// exactly that and passed where the class is expected.
-interface ExecutableTool {
-  execute: (...args: never[]) => Promise<unknown>;
-}
-
 function fakeTool(
-  name: string,
+  name: EvalToolName,
   scenario: EvalScenario,
   events: EvalEvent[],
 ): { execute: (input: Record<string, unknown>) => Promise<unknown> } {
   return {
     execute: async (input: Record<string, unknown>) => {
-      const outcome = scenario.fakeToolResults?.[name as EvalToolName] ?? {
+      const outcome = scenario.fakeToolResults?.[name] ?? {
         result: { ok: true },
       };
       if ('error' in outcome) {
@@ -455,5 +448,3 @@ export async function runScenario(
       .map((event) => event.tool),
   };
 }
-
-void (null as ExecutableTool | null);

@@ -92,7 +92,8 @@ suite runs `execute` only.
 
 ## Reading results
 
-The suite prints one line per scenario per path plus an overall line:
+`test:eval` prints one block per suite (and per path for regression), each with
+one line per scenario plus an overall line:
 
 ```
 Copilot agent eval [execute] — seed=casso-copilot-eval-v1 k=3

@@ -83,13 +83,15 @@ export function logReport(
     paths.length === 1
       ? [[paths[0], aggregate(runs, seed, k, kinds)] as const]
       : [...aggregateByPath(runs, seed, k, kinds).entries()];
-  // Jest displays this as the eval's result table.
-  console.log(
+  // process.stdout.write, not console.log: Jest buffers console output and
+  // only prints it for a single test file, so a multi-suite run (test:eval)
+  // would show no report at all.
+  process.stdout.write(
     reports
       .map(
         ([path, report]) =>
           `\n${formatReport(report, scenarios, targets, path)}\n${formatFailures(report) || '(no failures)'}`,
       )
-      .join('\n'),
+      .join('\n') + '\n',
   );
 }
