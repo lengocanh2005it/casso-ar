@@ -1,3 +1,4 @@
+import { copilotToolRegistryFactory } from '../copilot.module';
 import {
   type CopilotToolDefinition,
   CopilotToolRegistry,
@@ -9,6 +10,7 @@ function fakeTool(
   name: string,
   requiresReminderPermission = false,
   requiresPaymentAllocatePermission = false,
+  kind: 'read' | 'write' = 'read',
 ): CopilotToolDefinition {
   return {
     name,
@@ -16,6 +18,7 @@ function fakeTool(
     inputSchema: { type: 'object', properties: {}, required: [] },
     requiresReminderPermission,
     requiresPaymentAllocatePermission,
+    kind,
   };
 }
 
@@ -31,8 +34,8 @@ function registerAll(registry: CopilotToolRegistry): void {
   registry.register(
     fakeTool('getReceivableCombinationSuggestions', false, true),
   );
-  registry.register(fakeTool('draftReminderEmail', true));
-  registry.register(fakeTool('sendReminderEmail', true));
+  registry.register(fakeTool('draftReminderEmail', true, false, 'write'));
+  registry.register(fakeTool('sendReminderEmail', true, false, 'write'));
 }
 
 describe('CopilotToolRegistry', () => {
@@ -130,5 +133,45 @@ describe('CopilotToolRegistry', () => {
     expect(
       withAllocate.filter((name) => !allocateGated.includes(name)),
     ).toEqual(withoutAllocate);
+  });
+
+  it('is the single source of truth for which tools may be retried', () => {
+    const registry = new CopilotToolRegistry();
+    registerAll(registry);
+
+    expect(registry.isRetryable('findOverdueReceivables')).toBe(true);
+    expect(registry.isRetryable('draftReminderEmail')).toBe(false);
+    expect(registry.isRetryable('sendReminderEmail')).toBe(false);
+    // An unregistered name is never retryable.
+    expect(registry.isRetryable('writeOffReceivable')).toBe(false);
+  });
+
+  it('marks every real production read tool retryable and every write tool not', () => {
+    // The real factory, not a local copy: a tool registered without its kind,
+    // or with the wrong one, fails here.
+    const registry = copilotToolRegistryFactory();
+    const reads = [
+      'getReceivableSummary',
+      'getCollectionActivityTimeline',
+      'getPaymentHistory',
+      'findOverdueReceivables',
+      'rankReceivablesByRisk',
+      'flagUnusualPaymentPatterns',
+      'getCashFlowSnapshot',
+      'getExceptionQueueItems',
+      'getReceivableCombinationSuggestions',
+    ];
+    const writes = [
+      'draftReminderEmail',
+      'prepareBatchReminderDrafts',
+      'sendReminderEmail',
+    ];
+    for (const name of reads)
+      expect([name, registry.isRetryable(name)]).toEqual([name, true]);
+    for (const name of writes) {
+      expect([name, registry.isRetryable(name)]).toEqual([name, false]);
+      expect(registry.isWriteTool(name)).toBe(true);
+    }
+    expect(registry.writeToolNames()).toEqual(new Set(writes));
   });
 });

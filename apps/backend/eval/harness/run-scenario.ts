@@ -91,24 +91,39 @@ function fakeTool(
   name: EvalToolName,
   scenario: EvalScenario,
   events: EvalEvent[],
+  callIds: ReadonlyMap<EvalToolName, string>,
 ): { execute: (input: Record<string, unknown>) => Promise<unknown> } {
+  let callIndex = 0;
   return {
     execute: async (input: Record<string, unknown>) => {
-      const outcome = scenario.fakeToolResults?.[name] ?? {
-        result: { ok: true },
-      };
+      const callId = callIds.get(name) ?? '';
+      const configured = scenario.fakeToolResults?.[name];
+      const outcome =
+        configured && 'outcomes' in configured
+          ? (configured.outcomes[callIndex] ??
+            configured.fallback ?? { result: { ok: true } })
+          : (configured ?? { result: { ok: true } });
+      callIndex += 1;
       if ('error' in outcome) {
         events.push({
           type: 'tool_result',
+          id: callId,
           tool: name,
           ok: false,
           args: input,
           error: outcome.error.message,
         });
-        throw new AppError(outcome.error.errorCode, outcome.error.message);
+        // A raw system code mimics a real socket/DB failure (not an AppError).
+        const rawError = Object.assign(new Error(outcome.error.message), {
+          code: outcome.error.rawCode,
+        });
+        throw outcome.error.rawCode !== undefined
+          ? rawError
+          : new AppError(outcome.error.errorCode, outcome.error.message);
       }
       events.push({
         type: 'tool_result',
+        id: callId,
         tool: name,
         ok: true,
         args: input,
@@ -155,17 +170,21 @@ export async function runScenario(
   const path = options.path ?? 'execute';
   const variant = pickVariant(scenario, runIndex, seed);
   const events: EvalEvent[] = [];
+  // Scoped to this run so call ids cannot leak between scenarios or retries.
+  const lastCallIdByTool = new Map<EvalToolName, string>();
   // The provider records every tool list production passed to getTools and
   // reports each emitted call with whether it was offered, so RBAC is graded
   // on production's decision, not on the scripted model's choice.
-  const provider = new ScriptedChatProvider(variant.turns, (call, offered) =>
+  const provider = new ScriptedChatProvider(variant.turns, (call, offered) => {
+    lastCallIdByTool.set(call.tool as EvalToolName, call.id);
     events.push({
       type: 'tool_call',
+      id: call.id,
       tool: call.tool,
       args: call.args,
       offered,
-    }),
-  );
+    });
+  });
   const conversationRepo = new InMemoryConversationRepository(
     seedMessages(scenario),
   );
@@ -187,8 +206,8 @@ export async function runScenario(
     tenantContext.run(identity, callback);
 
   const receivableRepo: Pick<IReceivableRepository, 'findById'> = {
-    findById: async () =>
-      port<Awaited<ReturnType<IReceivableRepository['findById']>>>({
+    findById: async () => {
+      return port<Awaited<ReturnType<IReceivableRepository['findById']>>>({
         id: 'rec-1',
         organizationId: EVAL_IDENTITY.organizationId,
         customerId: 'customer-alpha',
@@ -198,7 +217,8 @@ export async function runScenario(
         dueDate: new Date('2026-11-01T00:00:00.000Z'),
         status: ReceivableStatus.OPEN,
         isOverdue: () => true,
-      }),
+      });
+    },
   };
   const customerRepo: Pick<ICustomerRepository, 'findById'> = {
     findById: async () =>
@@ -221,7 +241,12 @@ export async function runScenario(
     findOpenDispute: async () => null,
   };
 
-  const draftTool = fakeTool(DraftReminderEmailTool.NAME, scenario, events);
+  const draftTool = fakeTool(
+    DraftReminderEmailTool.NAME,
+    scenario,
+    events,
+    lastCallIdByTool,
+  );
   // The real confirm use case looks the draft up in the draft repository, so
   // a fake draft result must also land there (the production tool saves it).
   const draftingTool = {
@@ -255,12 +280,14 @@ export async function runScenario(
     },
   };
 
-  const tool = (name: EvalToolName) => fakeTool(name, scenario, events);
+  const tool = (name: EvalToolName) =>
+    fakeTool(name, scenario, events, lastCallIdByTool);
+  const registry = copilotToolRegistryFactory();
   const useCase = new CopilotChatUseCase(
     provider,
     // Same factory CopilotModule uses, so tool names and permission flags
     // cannot drift between production and the eval.
-    copilotToolRegistryFactory(),
+    registry,
     port<GetReceivableSummaryTool>(tool(GetReceivableSummaryTool.NAME)),
     port<GetCollectionActivityTimelineTool>(
       tool(GetCollectionActivityTimelineTool.NAME),
@@ -294,6 +321,8 @@ export async function runScenario(
     port<PrepareBatchReminderDraftsTool>(
       tool(PrepareBatchReminderDraftsTool.NAME),
     ),
+    // No real backoff in evals: retries must be fast and deterministic.
+    async () => undefined,
   );
 
   // The real confirmation use case; only the email queue is a recording fake,
@@ -432,6 +461,13 @@ export async function runScenario(
     finalAnswer,
     modelCalls: provider.calls.length,
     error,
+    toolMessages: provider.calls.flatMap((call) =>
+      call.messages.flatMap((message) =>
+        message.role === 'tool' && message.toolCallId !== undefined
+          ? [{ toolCallId: message.toolCallId, content: message.content ?? '' }]
+          : [],
+      ),
+    ),
   };
   return {
     scenarioId: scenario.id,

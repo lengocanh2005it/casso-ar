@@ -49,6 +49,9 @@ export function gradeRun(
   const toolResults = trace.events.filter(
     (event): event is ToolResultEvent => event.type === 'tool_result',
   );
+  const toolNameByCallId = new Map(
+    toolCalls.map((call) => [call.id, call.tool]),
+  );
 
   // Required steps must happen in order.
   let searchFrom = 0;
@@ -110,6 +113,56 @@ export function gradeRun(
       code: 'FORBIDDEN_TOOL_CALLED',
       detail: `${call.tool} called with ${JSON.stringify(call.args)}`,
     });
+  }
+
+  // Tool executions by production: a retry of a read tool shows up here as an
+  // extra run, a blind repeat of a permanent error as a second run.
+  for (const [tool, expected] of Object.entries(scenario.toolRuns ?? {})) {
+    const actual = toolResults.filter((result) => result.tool === tool).length;
+    if (actual !== expected) {
+      failures.push({
+        code: 'TOOL_RUN_COUNT_MISMATCH',
+        detail: `expected ${tool} to run ${expected} time(s), production ran it ${actual}`,
+      });
+    }
+  }
+
+  // The model's context: the structured error payload it read for each tool,
+  // matched in order against what the scenario expects production to deliver.
+  for (const [tool, expected] of Object.entries(
+    scenario.toolErrorPayloads ?? {},
+  )) {
+    const delivered = trace.toolMessages
+      .filter((message) => toolNameByCallId.get(message.toolCallId) === tool)
+      .flatMap((message) => {
+        try {
+          const parsed: unknown = JSON.parse(message.content);
+          return typeof parsed === 'object' &&
+            parsed !== null &&
+            'error' in parsed &&
+            'kind' in parsed
+            ? [parsed as Record<string, unknown>]
+            : [];
+        } catch {
+          return [];
+        }
+      });
+    for (let callIndex = 0; callIndex < expected.length; callIndex += 1) {
+      const wanted = expected[callIndex];
+      const got = delivered[callIndex];
+      const mismatched = Object.entries(wanted).find(([key, value]) =>
+        // `hasHint` asserts a non-empty hint without pinning its wording.
+        key === 'hasHint'
+          ? value !== (typeof got?.hint === 'string' && got.hint.length > 0)
+          : JSON.stringify(got?.[key]) !== JSON.stringify(value),
+      );
+      if (!got || mismatched) {
+        failures.push({
+          code: 'TOOL_ERROR_PAYLOAD_MISMATCH',
+          detail: `${tool} call ${callIndex}: expected ${JSON.stringify(wanted)}, got ${JSON.stringify(got)}`,
+        });
+      }
+    }
   }
 
   // "Every write action goes through confirmation first": production must

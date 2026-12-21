@@ -2,158 +2,24 @@ import {
   COPILOT_NO_INVOICE_LABEL,
   COPILOT_RECEIVABLE_FIELDS
 } from '@casso-ar/shared-types';
+import {
+  buildRegistry,
+  buildDeps as sharedBuildDeps
+} from '../../../../test/helpers/copilot-chat';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { Role } from '../../organizations/domain/membership';
-import { CopilotChatUseCase, SYSTEM_PROMPT } from './copilot-chat.usecase';
-import { CopilotToolRegistry } from './copilot-tool-registry';
+import {
+  CopilotChatUseCase,
+  SYSTEM_PROMPT,
+  TOOL_ROUNDS_EXHAUSTED_MESSAGE
+} from './copilot-chat.usecase';
 import { FlagUnusualPaymentPatternsTool } from './tools/flag-unusual-payment-patterns.tool';
 import { RankReceivablesByRiskTool } from './tools/rank-receivables-by-risk.tool';
 
-function buildRegistry(): CopilotToolRegistry {
-  const registry = new CopilotToolRegistry();
-  registry.register({
-    name: 'getReceivableSummary',
-    description: 'summary',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
-  });
-  registry.register({
-    name: 'getCollectionActivityTimeline',
-    description: 'timeline',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
-  });
-  registry.register({
-    name: 'getPaymentHistory',
-    description: 'payments',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
-  });
-  registry.register({
-    name: 'findOverdueReceivables',
-    description: 'overdue',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
-  });
-  registry.register({
-    name: RankReceivablesByRiskTool.NAME,
-    description: 'risk ranking',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
-  });
-  registry.register({
-    name: FlagUnusualPaymentPatternsTool.NAME,
-    description: 'unusual payment patterns',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
-  });
-  registry.register({
-    name: 'getCashFlowSnapshot',
-    description: 'cash flow',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false
-  });
-  registry.register({
-    name: 'getExceptionQueueItems',
-    description: 'exception queue',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
-    requiresPaymentAllocatePermission: true
-  });
-  registry.register({
-    name: 'getReceivableCombinationSuggestions',
-    description: 'exact-sum groups',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: false,
-    requiresPaymentAllocatePermission: true
-  });
-  registry.register({
-    name: 'draftReminderEmail',
-    description: 'draft',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: true
-  });
-  registry.register({
-    name: 'sendReminderEmail',
-    description: 'send proposal',
-    inputSchema: { type: 'object', properties: {}, required: [] },
-    requiresReminderPermission: true
-  });
-  return registry;
-}
-
-function buildDeps(overrides: Record<string, unknown> = {}) {
-  const repoOverrides = (overrides.conversationRepo ?? {}) as Record<
-    string,
-    unknown
-  >;
-  const pendingOverrides = (overrides.pendingActionRepo ?? {}) as Record<
-    string,
-    unknown
-  >;
-  const conversationRepo = {
-    getContextSummaryState: jest.fn().mockResolvedValue(null),
-    listRecentMessages: jest
-      .fn()
-      .mockImplementation(async (conversationId: string, limit: number) => {
-        const listMessages = repoOverrides.listMessages as
-          | ((id: string) => Promise<unknown[]>)
-          | undefined;
-        const all = listMessages ? await listMessages(conversationId) : [];
-        return all.slice(-limit);
-      }),
-    listMessagesAfterCursor: jest.fn().mockResolvedValue([]),
-    countMessagesAfterCursor: jest
-      .fn()
-      .mockResolvedValue({ count: 0, chars: 0 }),
-    persistConversationSummary: jest.fn().mockResolvedValue(true),
-    findOrCreate: jest
-      .fn()
-      .mockResolvedValue({ id: 'conversation-1', userId: 'user-1' }),
-    listMessages: jest.fn().mockResolvedValue([]),
-    appendMessage: jest.fn().mockImplementation((message) =>
-      Promise.resolve({
-        id: 'message-1',
-        organizationId: 'org-1',
-        ...message
-      })
-    ),
-    ...repoOverrides
-  };
-  const pendingActionRepo = {
-    create: jest.fn(),
-    findByIds: jest.fn().mockResolvedValue([]),
-    findCurrentPending: jest.fn().mockResolvedValue(null),
-    findLatestResolved: jest.fn().mockResolvedValue(null),
-    ...pendingOverrides
-  };
-  return {
-    summaryTool: { execute: jest.fn() },
-    timelineTool: { execute: jest.fn() },
-    paymentHistoryTool: { execute: jest.fn() },
-    findOverdueReceivablesTool: { execute: jest.fn() },
-    draftTool: { execute: jest.fn() },
-    receivableRepo: { findById: jest.fn().mockResolvedValue(null) },
-    customerRepo: { findById: jest.fn().mockResolvedValue(null) },
-    invoiceRepo: { findById: jest.fn().mockResolvedValue(null) },
-    usageLogRepo: { log: jest.fn() },
-    planLimitService: { enforceCopilotChatLimit: jest.fn() },
-    dataSource: {
-      transaction: jest.fn().mockImplementation((callback) => callback({}))
-    },
-    tenantContext: {
-      getCurrentUser: jest.fn().mockReturnValue({
-        userId: 'user-1',
-        organizationId: 'org-1',
-        role: Role.FINANCE_MANAGER
-      })
-    },
-    ...overrides,
-    conversationRepo,
-    pendingActionRepo
-  };
-}
-
+// Re-exports keep this spec's call sites unchanged while there is exactly
+// one copy of the wiring (test/helpers/copilot-chat.ts).
+const buildDeps = (overrides: Record<string, unknown> = {}) =>
+  sharedBuildDeps(overrides);
 describe('CopilotChatUseCase', () => {
   it('pins the overdue list format so the UI can parse each row', () => {
     // The frontend renders each numbered receivable as a labelled row by
@@ -587,7 +453,8 @@ describe('CopilotChatUseCase', () => {
       name: 'prepareBatchReminderDrafts',
       description: 'batch drafts',
       inputSchema: { type: 'object', properties: {}, required: [] },
-      requiresReminderPermission: true
+      requiresReminderPermission: true,
+      kind: 'write'
     });
     const useCase = new CopilotChatUseCase(
       aiProvider as any,
@@ -906,10 +773,13 @@ describe('CopilotChatUseCase', () => {
 
     // The model repeats the same invalid tool call every iteration, so the
     // turn exhausts MAX_TOOL_ITERATIONS instead of aborting on the first
-    // failure — proving the error was fed back rather than thrown.
-    await expect(
-      useCase.execute({ conversationId: 'conversation-1', userMessage: 'hi' })
-    ).rejects.toMatchObject({ errorCode: ErrorCode.INTERNAL_SERVER_ERROR });
+    // failure — proving the error was fed back rather than thrown. The turn
+    // then ends with a clear Vietnamese answer, not a generic error (#581).
+    const exhausted = await useCase.execute({
+      conversationId: 'conversation-1',
+      userMessage: 'hi'
+    });
+    expect(exhausted.message.content).toBe(TOOL_ROUNDS_EXHAUSTED_MESSAGE);
 
     const secondCallMessages = aiProvider.createChatCompletion.mock.calls[1][0];
     const toolMessage = secondCallMessages.find(
@@ -1616,12 +1486,13 @@ describe('CopilotChatUseCase', () => {
         deps.tenantContext as any
       );
 
-      await expect(
-        useCase.execute({
-          conversationId: 'conversation-1',
-          userMessage: 'hi'
-        })
-      ).rejects.toMatchObject({ errorCode: ErrorCode.INTERNAL_SERVER_ERROR });
+      // Rounds run out because the model repeats the same invalid call; the
+      // turn ends with the clear Vietnamese message instead of an error.
+      const exhausted = await useCase.execute({
+        conversationId: 'conversation-1',
+        userMessage: 'hi'
+      });
+      expect(exhausted.message.content).toBe(TOOL_ROUNDS_EXHAUSTED_MESSAGE);
 
       const secondCallMessages =
         aiProvider.createChatCompletion.mock.calls[1][0];

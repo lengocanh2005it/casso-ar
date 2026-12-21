@@ -1,4 +1,5 @@
 import { Role } from '@casso-ar/shared-types';
+import { ErrorCode } from '../../src/common/errors/error-code';
 import { pickVariant, runScenario } from './run-scenario';
 import type { EvalScenario } from './scenario';
 
@@ -176,10 +177,13 @@ describe('runScenario', () => {
       'seed',
     );
 
-    expect(result.grade.passed).toBe(false);
-    expect(result.grade.failures.map((failure) => failure.code)).toContain(
-      'RUN_ERROR',
+    // #581 turns the cap into a clear Vietnamese answer instead of a thrown
+    // error, so the run completes rather than failing with RUN_ERROR.
+    expect(result.trace.error).toBeUndefined();
+    expect(result.trace.finalAnswer).toContain(
+      'Copilot đã dùng hết số vòng xử lý',
     );
+    expect(result.grade.passed).toBe(true);
   });
 
   it('records role-forbidden tools as not offered, so the grade is production-driven', async () => {
@@ -208,6 +212,47 @@ describe('runScenario', () => {
         offered: false,
       }),
     );
+    expect(result.grade.passed).toBe(true);
+  });
+
+  it('replays a per-call outcome sequence, so a transient failure can be retried', async () => {
+    const result = await runScenario(
+      scenario({
+        requiredSteps: ['findOverdueReceivables'],
+        fakeToolResults: {
+          findOverdueReceivables: {
+            outcomes: [
+              {
+                error: {
+                  errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
+                  message: 'Mất kết nối tạm thời.',
+                  rawCode: 'ETIMEDOUT',
+                },
+              },
+            ],
+            fallback: { result: { items: [], hasMore: false } },
+          },
+        },
+        variants: [
+          {
+            id: 'v1',
+            turns: [
+              { toolCalls: [{ tool: 'findOverdueReceivables' }] },
+              { content: 'Không còn khoản quá hạn.' },
+            ],
+          },
+        ],
+      }),
+      0,
+      'seed',
+    );
+
+    // One call from the model, but production ran the tool twice: the first
+    // attempt failed transiently and the retry returned the fallback result.
+    const results = result.trace.events.filter(
+      (event) => event.type === 'tool_result',
+    );
+    expect(results.map((event) => event.ok)).toEqual([false, true]);
     expect(result.grade.passed).toBe(true);
   });
 });

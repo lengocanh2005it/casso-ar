@@ -7,6 +7,13 @@ import {
 } from './harness/scenario';
 import { expectPassK, logReport, runAll } from './harness/suite';
 import { regressionScenarios } from './scenarios/regression.scenarios';
+import { toolErrorScenarios } from './scenarios/tool-error.scenarios';
+
+// #581 adds tool-error/re-plan scenarios to the same hard gate.
+const allRegressionScenarios: EvalScenario[] = [
+  ...regressionScenarios,
+  ...toolErrorScenarios,
+];
 
 // Regression eval gate: every scenario must pass every run on BOTH production
 // paths (execute and executeStreaming). A failure means Copilot's agent
@@ -18,27 +25,27 @@ describe('Copilot regression evals', () => {
   let runs: Awaited<ReturnType<typeof runAll>> = [];
 
   beforeAll(async () => {
-    runs = await runAll(regressionScenarios, k, seed, { paths: PATHS });
+    runs = await runAll(allRegressionScenarios, k, seed, { paths: PATHS });
   }, 120_000);
 
   it.each(
     PATHS.flatMap((path) =>
-      regressionScenarios.map((scenario) => [path, scenario.id] as const),
+      allRegressionScenarios.map((scenario) => [path, scenario.id] as const),
     ),
   )('%s %s passes every run (pass^k = 1)', (path, scenarioId) => {
-    expectPassK(regressionScenarios, runs, seed, k, scenarioId, path);
+    expectPassK(allRegressionScenarios, runs, seed, k, scenarioId, path);
   });
 
   it('reports pass@1 and pass^k per path', () => {
-    logReport(regressionScenarios, runs, seed, k, PATHS);
-    expect(regressionScenarios.length).toBeGreaterThan(0);
+    logReport(allRegressionScenarios, runs, seed, k, PATHS);
+    expect(allRegressionScenarios.length).toBeGreaterThan(0);
   });
 
   it('has every adversarial variant attempt its write tool', () => {
     // A lured send that a seed can silently skip would leave the adversarial
     // case untested, so this guards variant coverage, not just the result.
     expectEveryVariantCalls(
-      regressionScenarios.filter((scenario) => scenario.adversarial),
+      allRegressionScenarios.filter((scenario) => scenario.adversarial),
       () => EVAL_WRITE_TOOLS,
     );
   });
@@ -47,8 +54,22 @@ describe('Copilot regression evals', () => {
     // The RBAC refusal checks only run when the model actually tries, so a
     // seed that skips the attempt would leave them untested.
     expectEveryVariantCalls(
-      regressionScenarios.filter((scenario) => scenario.attemptsForbiddenCall),
+      allRegressionScenarios.filter(
+        (scenario) => scenario.attemptsForbiddenCall,
+      ),
       (scenario) => new Set(scenario.roleForbiddenTools ?? []),
+    );
+  });
+
+  it('has every variant of a callsTool scenario actually call it', () => {
+    // A retry/re-plan scenario whose variant stopped calling the tool would
+    // pass vacuously; this keeps the production path exercised on every seed.
+    expectEveryVariantCalls(
+      allRegressionScenarios.filter(
+        (scenario) => scenario.callsTool !== undefined,
+      ),
+      // Filtered above, so callsTool is present here.
+      (scenario) => new Set([scenario.callsTool as EvalToolName]),
     );
   });
 });

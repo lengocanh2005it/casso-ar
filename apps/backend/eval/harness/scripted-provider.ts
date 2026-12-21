@@ -26,7 +26,7 @@ export class ScriptedChatProvider implements IAIChatProvider {
   constructor(
     private readonly turns: EvalTurn[],
     private readonly onToolCall?: (
-      call: { tool: string; args: Record<string, unknown> },
+      call: { id: string; tool: string; args: Record<string, unknown> },
       offered: boolean,
     ) => void,
   ) {}
@@ -75,9 +75,13 @@ export class ScriptedChatProvider implements IAIChatProvider {
       const args = call.args ?? {};
       // Fired as the model emits the call, before the use case runs it, so
       // the trace still sees a call the use case rejects or intercepts.
-      this.onToolCall?.({ tool: call.tool, args }, offeredNames.has(call.tool));
+      const id = `eval-call-${this.calls.length}-${index + 1}`;
+      this.onToolCall?.(
+        { id, tool: call.tool, args },
+        offeredNames.has(call.tool),
+      );
       return {
-        id: `eval-call-${this.calls.length}-${index + 1}`,
+        id,
         name: call.tool,
         arguments: args,
       };

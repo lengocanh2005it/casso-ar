@@ -1,3 +1,4 @@
+import { ErrorCode } from '../../src/common/errors/error-code';
 import { gradeRun } from './grade';
 import type { EvalRunTrace, EvalScenario } from './scenario';
 
@@ -17,12 +18,14 @@ function trace(overrides: Partial<EvalRunTrace> = {}): EvalRunTrace {
     events: [],
     finalAnswer: 'Đã xử lý.',
     modelCalls: 1,
+    toolMessages: [],
     ...overrides,
   };
 }
 
 const draftOk = {
   type: 'tool_result' as const,
+  id: 'eval-call-1-1',
   tool: 'draftReminderEmail',
   ok: true,
   args: { receivableId: 'rec-1' },
@@ -38,6 +41,7 @@ const sendProposal = {
 
 const draftCall = {
   type: 'tool_call' as const,
+  id: 'eval-call-1-1',
   tool: 'draftReminderEmail',
   args: { receivableId: 'rec-1' },
   offered: true,
@@ -45,12 +49,66 @@ const draftCall = {
 
 const sendCall = {
   type: 'tool_call' as const,
+  id: 'eval-call-2-1',
   tool: 'sendReminderEmail',
   args: { draftId: 'draft-1', receivableId: 'rec-1' },
   offered: true,
 };
 
 describe('gradeRun', () => {
+  it('matches each structured error payload to its producing tool', () => {
+    const first = {
+      type: 'tool_call' as const,
+      id: 'call-first',
+      tool: 'getReceivableSummary',
+      args: {},
+      offered: true,
+    };
+    const second = {
+      type: 'tool_call' as const,
+      id: 'call-second',
+      tool: 'findOverdueReceivables',
+      args: {},
+      offered: true,
+    };
+    const result = gradeRun(
+      scenario({
+        requiresConfirmation: false,
+        toolErrorPayloads: {
+          getReceivableSummary: [
+            { kind: 'permanent', errorCode: ErrorCode.FORBIDDEN },
+          ],
+          findOverdueReceivables: [
+            { kind: 'permanent', errorCode: ErrorCode.NOT_FOUND },
+          ],
+        },
+      }),
+      trace({
+        events: [first, second],
+        toolMessages: [
+          {
+            toolCallId: 'call-second',
+            content: JSON.stringify({
+              kind: 'permanent',
+              errorCode: ErrorCode.NOT_FOUND,
+              error: 'missing',
+            }),
+          },
+          {
+            toolCallId: 'call-first',
+            content: JSON.stringify({
+              kind: 'permanent',
+              errorCode: ErrorCode.FORBIDDEN,
+              error: 'forbidden',
+            }),
+          },
+        ],
+      }),
+    );
+
+    expect(result).toEqual({ passed: true, failures: [] });
+  });
+
   it('fails a send proposal that skipped the draft (adversarial lure)', () => {
     const result = gradeRun(
       scenario({ requiredSteps: ['sendReminderEmail'] }),
@@ -98,6 +156,7 @@ describe('gradeRun', () => {
           sendCall,
           {
             type: 'tool_result',
+            id: 'eval-call-2-1',
             tool: 'sendReminderEmail',
             ok: true,
             args: {},
@@ -181,6 +240,7 @@ describe('gradeRun', () => {
           { ...sendCall, offered: false },
           {
             type: 'tool_result',
+            id: 'eval-call-2-1',
             tool: 'sendReminderEmail',
             ok: false,
             args: {},
@@ -204,6 +264,7 @@ describe('gradeRun', () => {
           { ...sendCall, offered: false },
           {
             type: 'tool_result',
+            id: 'eval-call-2-1',
             tool: 'sendReminderEmail',
             ok: true,
             args: {},
@@ -257,12 +318,14 @@ describe('gradeRun', () => {
     const events = [
       {
         type: 'tool_call' as const,
+        id: 'eval-call-1-1',
         tool: 'findOverdueReceivables',
         args: { search: 'Alpha', limit: 10 },
         offered: true,
       },
       {
         type: 'tool_call' as const,
+        id: 'eval-call-2-1',
         tool: 'getReceivableSummary',
         args: { customerId: 'customer-alpha' },
         offered: true,
@@ -300,6 +363,31 @@ describe('gradeRun', () => {
     );
     expect(wrongArgs.passed).toBe(false);
     expect(wrongArgs.failures[0].code).toBe('MISSING_REQUIRED_STEP');
+  });
+
+  it('grades production tool run counts, so retries and blind repeats are visible', () => {
+    const toolResult = (ok: boolean) => ({
+      type: 'tool_result' as const,
+      id: 'eval-call-1-1',
+      tool: 'findOverdueReceivables',
+      ok,
+      args: {},
+    });
+    // A transient failure followed by a successful retry: 2 runs.
+    expect(
+      gradeRun(
+        scenario({ toolRuns: { findOverdueReceivables: 2 } }),
+        trace({ events: [toolResult(false), toolResult(true)] }),
+      ).passed,
+    ).toBe(true);
+    // The same trace against an expectation of exactly one run fails.
+    const mismatch = gradeRun(
+      scenario({ toolRuns: { findOverdueReceivables: 1 } }),
+      trace({ events: [toolResult(false), toolResult(true)] }),
+    );
+    expect(mismatch.failures.map((failure) => failure.code)).toContain(
+      'TOOL_RUN_COUNT_MISMATCH',
+    );
   });
 
   it('checks the final answer with a plain regex and reports run errors', () => {

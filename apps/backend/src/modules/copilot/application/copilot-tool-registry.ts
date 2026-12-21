@@ -15,6 +15,9 @@ export interface CopilotToolDefinition {
   inputSchema: CopilotJsonSchema;
   requiresReminderPermission: boolean;
   requiresPaymentAllocatePermission?: boolean;
+  // 'read' can be retried on a transient failure; 'write' (a side effect or a
+  // proposed one) is never retried. Tracking/persistence has its own rules.
+  kind: 'read' | 'write';
 }
 
 export interface OpenAiToolShape {
@@ -75,5 +78,25 @@ export class CopilotToolRegistry {
           parameters: tool.inputSchema,
         },
       }));
+  }
+
+  isRetryable(name: string): boolean {
+    return this.getDefinition(name)?.kind === 'read';
+  }
+
+  isWriteTool(name: string): boolean {
+    return this.getDefinition(name)?.kind === 'write';
+  }
+
+  // The subset of names that write (or propose a write), e.g. for the eval's
+  // adversarial guard. Derived from the same definitions as isWriteTool.
+  writeToolNames(
+    names: readonly string[] = [...this.tools.keys()],
+  ): ReadonlySet<string> {
+    return new Set(names.filter((name) => this.isWriteTool(name)));
+  }
+
+  private getDefinition(name: string): CopilotToolDefinition | undefined {
+    return this.tools.get(name);
   }
 }
