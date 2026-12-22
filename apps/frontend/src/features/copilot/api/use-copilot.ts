@@ -5,17 +5,28 @@ import type {
   CopilotDraftChoiceInput,
   CopilotMessage,
   CopilotPendingAction,
+  CopilotTurnState,
 } from '../types';
-import type { CopilotTurnResult } from './copilot-api';
+import type {
+  CopilotStreamEvent,
+  CopilotTurnContinuation,
+  CopilotTurnResult,
+} from './copilot-api';
 import {
   CopilotStreamRequestError,
   cancelCopilotAction,
   confirmCopilotAction,
   confirmCopilotActionsBatch,
   getCopilotConversationMessages,
+  getCopilotTurn,
   stopCopilotTurn,
   streamCopilotMessage,
+  streamCopilotTurn,
 } from './copilot-api';
+import {
+  type FollowOptions,
+  useCopilotTurnFollower,
+} from './use-copilot-turn-follower';
 
 // Mirrors PENDING_ACTION_EXPIRY_MINUTES on the backend: a pending action that
 // outlives this is refused server-side, so the UI must stop blocking the
@@ -33,14 +44,38 @@ export const PENDING_ACTION_EXPIRED_NOTICE =
   'Email chờ đã hết hạn. Hãy yêu cầu Copilot soạn lại.';
 
 export type CopilotTurnFailure = {
-  reason: 'timeout' | 'error' | 'interrupted';
+  reason: 'timeout' | 'error' | 'interrupted' | 'expired' | 'role_changed';
   message: string;
 };
 
 const TURN_FAILURE_TIMEOUT_MESSAGE =
-  'Copilot phản hồi quá lâu nên câu trả lời chưa hoàn tất. Bạn có thể gửi lại câu hỏi.';
+  'Copilot phản hồi quá lâu nên câu trả lời chưa hoàn tất.';
 const TURN_FAILURE_INTERRUPTED_MESSAGE =
   'Kết nối với Copilot bị gián đoạn. Câu trả lời đầy đủ có thể vẫn xuất hiện khi bạn mở lại cuộc trò chuyện.';
+const TURN_ROLE_CHANGED_MESSAGE =
+  'Quyền của bạn đã thay đổi. Vui lòng gửi lại câu hỏi.';
+
+// The line for an unfinished turn that no stream of this page has described.
+function failureFor(turn: CopilotTurnState): CopilotTurnFailure {
+  if (turn.status === 'EXPIRED') {
+    return {
+      reason: 'expired',
+      message: 'Đã quá thời gian tiếp tục câu trả lời này.',
+    };
+  }
+  if (turn.errorCode === 'COPILOT_TIMEOUT') {
+    return { reason: 'timeout', message: TURN_FAILURE_TIMEOUT_MESSAGE };
+  }
+  return turn.status === 'CRASHED'
+    ? {
+        reason: 'interrupted',
+        message: 'Câu trả lời bị gián đoạn trước khi hoàn tất.',
+      }
+    : {
+        reason: 'error',
+        message: 'Copilot gặp lỗi nên câu trả lời chưa hoàn tất.',
+      };
+}
 
 export function useCopilotChat(
   canResolvePendingAction: boolean,
@@ -111,6 +146,10 @@ export function useCopilotChat(
   const batchConfirmKeyRef = useRef<{ signature: string; key: string } | null>(
     null,
   );
+  // The partial answer this page added itself: a continued turn replaces it.
+  const partialIdRef = useRef<string | null>(null);
+  // The followed turn a Stop has already been sent for.
+  const stoppingRef = useRef<string | null>(null);
   const blockedByPendingAction =
     (pendingAction !== null || batchPendingActions.length > 0) &&
     canResolvePendingAction;
@@ -153,6 +192,15 @@ export function useCopilotChat(
     [],
   );
 
+  const follower = useCopilotTurnFollower(conversationId, {
+    onUnfinished: showUnfinishedTurn,
+    onFinished: reloadFinishedTurn,
+    onAutoResume: (turnKey) =>
+      void continueStream(turnKey, { kind: 'resume', manual: false }),
+  });
+  const { follow } = follower;
+  const isTurnRunning = follower.turn?.status === 'RUNNING';
+
   useEffect(() => {
     let cancelled = false;
     activeConversationIdRef.current = conversationId;
@@ -166,6 +214,8 @@ export function useCopilotChat(
     pendingActionRequestRef.current += 1;
     batchConfirmKeyRef.current = null;
     historyBaselineAppliedRef.current = false;
+    partialIdRef.current = null;
+    stoppingRef.current = null;
     setMessages([]);
     setPendingAction(null);
     setPendingActionNotice(null);
@@ -208,7 +258,13 @@ export function useCopilotChat(
         toast.error('Không thể tải lịch sử cuộc trò chuyện.');
       })
       .finally(() => {
-        if (!cancelled) setIsLoadingHistory(false);
+        if (cancelled) return;
+        setIsLoadingHistory(false);
+        // Asked after the history, so a turn that finished in between is seen.
+        // A send that is already running owns the conversation's turn.
+        if (!abortControllerRef.current) {
+          void follow(conversationId, { atOpen: true });
+        }
       });
 
     return () => {
@@ -219,7 +275,7 @@ export function useCopilotChat(
       reconcileControllerRef.current?.abort();
       reconcileControllerRef.current = null;
     };
-  }, [conversationId, applyPendingState]);
+  }, [conversationId, applyPendingState, follow]);
 
   // An expired proposal is refused by the backend, so blocking the composer on
   // it would trap the input: drop it at the same moment the server would.
@@ -290,6 +346,275 @@ export function useCopilotChat(
     return () => clearTimeout(timer);
   }, [batchPendingActions]);
 
+  function showUnfinishedTurn(turn: CopilotTurnState) {
+    // The answer is being written: a failure line would be wrong.
+    if (turn.status === 'RUNNING') {
+      setTurnFailure(null);
+      return;
+    }
+    // What the stream itself reported says more than the state does.
+    setTurnFailure((current) =>
+      turn.status !== 'EXPIRED' &&
+      (current?.reason === 'error' || current?.reason === 'timeout')
+        ? current
+        : failureFor(turn),
+    );
+  }
+
+  // The followed turn is over: the history has its answer, drafts and pending
+  // actions, so it replaces the local list.
+  async function reloadFinishedTurn(atOpen: boolean): Promise<boolean> {
+    // At open the history was just read: only a missing answer needs another.
+    if (atOpen && messagesRef.current.at(-1)?.role !== 'USER') return true;
+    const reloadConversationId = activeConversationIdRef.current;
+    try {
+      const page = await getCopilotConversationMessages(reloadConversationId);
+      // A switch or a new send owns the list now.
+      if (
+        activeConversationIdRef.current !== reloadConversationId ||
+        abortControllerRef.current
+      ) {
+        return true;
+      }
+      messagesRef.current = page.items;
+      historyBaselineAppliedRef.current = true;
+      partialIdRef.current = null;
+      setMessages(page.items);
+      applyPendingState(page.pendingAction, page.pendingActions);
+      setTurnFailure((current) =>
+        current?.reason === 'role_changed' ? current : null,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Writes one stream into the visible conversation, for a new question and for
+  // a continued turn alike.
+  function openAnswer(isCurrentConversation: () => boolean) {
+    let streamedText = '';
+    // Once a done message (or a partial stand-in) is committed, a later error
+    // event must not append the same answer a second time.
+    let answerCommitted = false;
+    // The FIRST terminal event (done, error, stopped) wins. Anything after it
+    // is ignored: no toast, no state change.
+    let terminalEventSeen = false;
+    let needsState = false;
+
+    const appendPartial = (partialReason: 'stopped' | 'failed') => {
+      if (!streamedText || answerCommitted) return;
+      answerCommitted = true;
+      const id = crypto.randomUUID();
+      partialIdRef.current = id;
+      setMessages((current) => [
+        ...current,
+        {
+          id,
+          role: 'ASSISTANT',
+          content: streamedText,
+          createdAt: new Date().toISOString(),
+          isPartial: true,
+          partialReason,
+        },
+      ]);
+      // The message now carries the text; the streaming bubble would render
+      // the same answer twice until the stream closes.
+      setStreamingContent('');
+    };
+
+    return {
+      hasText: () => streamedText !== '',
+      ended: () => terminalEventSeen,
+      // true after an error event: only the server knows what can be done now.
+      needsState: () => needsState,
+      onEvent: (event: CopilotStreamEvent) => {
+        // Everything the old conversation's stream still emits after the
+        // switch belongs to that conversation, not the visible one.
+        if (!isCurrentConversation()) return;
+
+        // The FIRST terminal event wins; anything after it is ignored.
+        if (terminalEventSeen) return;
+
+        if (event.type === 'delta') {
+          setIsWaitingForResponse(false);
+          streamedText += event.text;
+          setStreamingContent((current) => current + event.text);
+        } else if (event.type === 'done') {
+          terminalEventSeen = true;
+          setIsWaitingForResponse(false);
+          answerCommitted = true;
+          // A stored result can carry an answer the history already showed.
+          setMessages((current) => [
+            ...current.filter(
+              (message) => message.id !== event.data.message.id,
+            ),
+            event.data.message,
+          ]);
+          applyPendingState(
+            event.data.pendingAction,
+            event.data.pendingActions,
+          );
+          // The committed message now carries the text. Leave the streaming
+          // bubble up and the same answer renders twice until the stream
+          // closes (and Playwright's strict locator sees two elements).
+          setStreamingContent('');
+        } else if (event.type === 'error') {
+          terminalEventSeen = true;
+          needsState = true;
+          setIsWaitingForResponse(false);
+          // Another process took the turn over: it is still being answered.
+          if (event.errorCode === 'CONFLICT') {
+            setStreamingContent('');
+            return;
+          }
+          const reason =
+            event.errorCode === 'COPILOT_TIMEOUT' ? 'timeout' : 'error';
+          const message =
+            reason === 'timeout' ? TURN_FAILURE_TIMEOUT_MESSAGE : event.message;
+          appendPartial('failed');
+          setTurnFailure({ reason, message });
+          toast.error(message);
+        } else if (event.type === 'stopped') {
+          terminalEventSeen = true;
+          setIsWaitingForResponse(false);
+          appendPartial('stopped');
+        }
+      },
+      // The user pressed Stop: a deliberate partial, not a failure.
+      stop: () => {
+        if (terminalEventSeen) return;
+        terminalEventSeen = true;
+        appendPartial('stopped');
+      },
+      // The stream ended or dropped without done, error or stopped.
+      interrupt: () => {
+        terminalEventSeen = true;
+        appendPartial('failed');
+        setTurnFailure({
+          reason: 'interrupted',
+          message: TURN_FAILURE_INTERRUPTED_MESSAGE,
+        });
+      },
+    };
+  }
+
+  // The stream that owned the composer is over. Comparing the controller (not
+  // the conversation) survives A -> B -> A: the new conversation already reset
+  // this state, and writing it again would clear a stream started there.
+  function releaseStream(controller: AbortController, turnKey: string) {
+    if (abortControllerRef.current !== controller) return;
+    setStreamingContent('');
+    setIsWaitingForResponse(false);
+    setIsSending(false);
+    abortControllerRef.current = null;
+    // Clear the turn ref only if this stream still owns it.
+    if (turnRef.current?.turnKey === turnKey) turnRef.current = null;
+  }
+
+  // "Tiếp tục" or "Chạy lại". The question is already stored, so neither the
+  // message list nor the quota is involved.
+  async function continueStream(
+    turnKey: string,
+    action: CopilotTurnContinuation,
+  ) {
+    if (abortControllerRef.current) return;
+    const streamConversationId = activeConversationIdRef.current;
+    const isCurrentConversation = () =>
+      activeConversationIdRef.current === streamConversationId;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    turnRef.current = { conversationId: streamConversationId, turnKey };
+    const isAutomatic = action.kind === 'resume' && !action.manual;
+    setIsSending(true);
+    setIsWaitingForResponse(true);
+    setStreamingContent('');
+
+    const answer = openAnswer(isCurrentConversation);
+    let accepted = false;
+    // Set when only the server can say what happens next.
+    let next: { options: FollowOptions; later?: boolean } | null = null;
+    const onAccepted = () => {
+      accepted = true;
+      if (!isCurrentConversation()) return;
+      follower.reset();
+      setTurnFailure(null);
+      // The new version replaces the partial one; it is never added to it.
+      const partialId = partialIdRef.current;
+      partialIdRef.current = null;
+      if (partialId) {
+        setMessages((current) =>
+          current.filter((message) => message.id !== partialId),
+        );
+      }
+    };
+    follower.pause();
+
+    try {
+      await streamCopilotTurn(
+        streamConversationId,
+        turnKey,
+        action,
+        answer.onEvent,
+        controller.signal,
+        onAccepted,
+      );
+      if (isCurrentConversation() && !answer.ended()) {
+        answer.interrupt();
+        next = { options: {} };
+      } else if (answer.needsState()) {
+        next = { options: {} };
+      }
+    } catch (error) {
+      if (!isCurrentConversation()) return;
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        if (accepted) answer.stop();
+        else next = { options: {}, later: true };
+      } else if (
+        error instanceof CopilotStreamRequestError &&
+        error.status < 500
+      ) {
+        // A turn refusal: the state says what to offer instead.
+        const { reason } = error;
+        if (reason === 'TURN_ROLE_CHANGED') {
+          follower.reset();
+          setTurnFailure({
+            reason: 'role_changed',
+            message: TURN_ROLE_CHANGED_MESSAGE,
+          });
+        } else if (!reason) {
+          toast.error(error.message);
+        }
+        next = {
+          options: {
+            autoResume: reason !== undefined && reason !== 'TURN_NEEDS_USER',
+          },
+        };
+      } else if (accepted) {
+        if (!answer.ended()) {
+          answer.interrupt();
+          toast.error('Kết nối với Copilot bị gián đoạn.');
+        }
+        next = { options: {} };
+      } else {
+        // The request never got through: ask again at the next poll, which
+        // also keeps an automatic resume from spinning while offline.
+        if (!isAutomatic) toast.error('Không thể kết nối với Copilot.');
+        next = { options: {}, later: true };
+      }
+    } finally {
+      releaseStream(controller, turnKey);
+      if (accepted) options.onTurnComplete?.();
+      if (next && isCurrentConversation()) {
+        if (next.later) {
+          follower.followLater(streamConversationId, next.options);
+        } else {
+          void follow(streamConversationId, next.options);
+        }
+      }
+    }
+  }
+
   // Resolves true once the server accepted the turn (2xx stream, even if it is
   // aborted later) and false when the request never reached the write.
   async function send(
@@ -300,6 +625,7 @@ export function useCopilotChat(
     if (
       !trimmed ||
       isSending ||
+      isTurnRunning ||
       blockedByPendingAction ||
       quotaExceededMessage !== null
     ) {
@@ -319,6 +645,9 @@ export function useCopilotChat(
     ).length;
     const historyWasLoaded = historyBaselineAppliedRef.current;
 
+    // A new question replaces whatever turn was being offered.
+    follower.reset();
+    partialIdRef.current = null;
     setIsSending(true);
     setIsWaitingForResponse(true);
     setStreamingContent('');
@@ -338,22 +667,17 @@ export function useCopilotChat(
     abortControllerRef.current = controller;
     const turnKey = crypto.randomUUID();
     turnRef.current = { conversationId: sendConversationId, turnKey };
-    let streamedText = '';
-    // Once a done message (or a partial stand-in) is committed, a later error
-    // event must not append the same answer a second time.
-    let answerCommitted = false;
+    const answer = openAnswer(isCurrentConversation);
     // Only the API layer knows whether the 2xx response ever arrived; a fetch
     // that rejects and a stream that dies mid-read look the same from here.
     let accepted = false;
     const onAccepted = () => {
       accepted = true;
     };
-    // The FIRST terminal event (done, error, stopped) wins. Anything after it
-    // is ignored: no toast, no state change.
-    let terminalEventSeen = false;
     // A failure before the response headers leaves the outcome unknown: the
     // turn may have been billed even though this client cannot tell.
     let turnMayBeCounted = false;
+    let askServer = false;
 
     // The page restores the question into the composer on a `false` result,
     // so the optimistic bubble must go or the question would show twice.
@@ -362,25 +686,6 @@ export function useCopilotChat(
       setMessages((current) =>
         current.filter((message) => message.id !== optimisticMessageId),
       );
-    };
-
-    const appendPartialAnswer = (partialReason: 'stopped' | 'failed') => {
-      if (!streamedText || answerCommitted) return;
-      answerCommitted = true;
-      setMessages((current) => [
-        ...current,
-        {
-          id: crypto.randomUUID(),
-          role: 'ASSISTANT',
-          content: streamedText,
-          createdAt: new Date().toISOString(),
-          isPartial: true,
-          partialReason,
-        },
-      ]);
-      // The message now carries the text; the streaming bubble would render
-      // the same answer twice until the stream closes.
-      setStreamingContent('');
     };
 
     // The backend persists the question before it flushes the SSE headers and
@@ -414,7 +719,12 @@ export function useCopilotChat(
         if (historyWasLoaded && fetchedMatching > knownMatching) {
           return { outcome: 'persisted', items: page.items };
         }
-        return { outcome: 'unknown', items: null };
+        // The server knowing this very turn proves the question is stored.
+        const turn = await getCopilotTurn(sendConversationId);
+        return {
+          outcome: turn?.turnKey === turnKey ? 'persisted' : 'unknown',
+          items: null,
+        };
       } catch {
         return { outcome: 'unknown', items: null };
       } finally {
@@ -460,63 +770,19 @@ export function useCopilotChat(
       await streamCopilotMessage(
         conversationId,
         trimmed,
-        (event) => {
-          // Everything the old conversation's stream still emits after the
-          // switch belongs to that conversation, not the visible one.
-          if (!isCurrentConversation()) return;
-
-          // The FIRST terminal event wins; anything after it is ignored.
-          if (terminalEventSeen) return;
-
-          if (event.type === 'delta') {
-            setIsWaitingForResponse(false);
-            streamedText += event.text;
-            setStreamingContent((current) => current + event.text);
-          } else if (event.type === 'done') {
-            terminalEventSeen = true;
-            setIsWaitingForResponse(false);
-            answerCommitted = true;
-            setMessages((current) => [...current, event.data.message]);
-            applyPendingState(
-              event.data.pendingAction,
-              event.data.pendingActions,
-            );
-            // The committed message now carries the text. Leave the streaming
-            // bubble up and the same answer renders twice until the stream
-            // closes (and Playwright's strict locator sees two elements).
-            setStreamingContent('');
-          } else if (event.type === 'error') {
-            terminalEventSeen = true;
-            setIsWaitingForResponse(false);
-            const reason =
-              event.errorCode === 'COPILOT_TIMEOUT' ? 'timeout' : 'error';
-            const message =
-              reason === 'timeout'
-                ? TURN_FAILURE_TIMEOUT_MESSAGE
-                : event.message;
-            appendPartialAnswer('failed');
-            setTurnFailure({ reason, message });
-            toast.error(message);
-          } else if (event.type === 'stopped') {
-            terminalEventSeen = true;
-            setIsWaitingForResponse(false);
-            appendPartialAnswer('stopped');
-          }
-        },
+        answer.onEvent,
         controller.signal,
         onAccepted,
         draftChoice,
         turnKey,
       );
-      // A clean close with no terminal event: the stream ended without done,
-      // error, or stopped. Keep the text as a failed partial and record the
-      // interruption. A clean close shows no toast.
-      if (isCurrentConversation() && !terminalEventSeen) {
-        appendPartialAnswer('failed');
-        setTurnFailure({
-          reason: 'interrupted',
-          message: TURN_FAILURE_INTERRUPTED_MESSAGE,
-        });
+      // A clean close with no terminal event: keep the text as a failed
+      // partial and record the interruption. A clean close shows no toast.
+      if (isCurrentConversation() && !answer.ended()) {
+        answer.interrupt();
+        askServer = true;
+      } else {
+        askServer = answer.needsState();
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -525,12 +791,8 @@ export function useCopilotChat(
           // turn before the first byte: refresh usage without touching B.
           accepted = true;
         } else if (accepted) {
-          // A Stop after the response headers: the turn was counted. The user
-          // pressed Stop, so this is a deliberate partial, not a failure.
-          if (!terminalEventSeen) {
-            terminalEventSeen = true;
-            appendPartialAnswer('stopped');
-          }
+          // A Stop after the response headers: the turn was counted.
+          answer.stop();
         } else if (abortControllerRef.current === controller) {
           // A Stop can land while the token lookup is still running, before
           // the POST is even dispatched: the write is not proven, so ask the
@@ -545,15 +807,12 @@ export function useCopilotChat(
         // The 2xx response arrived, so the server already persisted and counted
         // the turn: it resolves true and the question stays sent. The
         // connection dropped mid-stream: record an interrupted failure.
-        if (isCurrentConversation() && !terminalEventSeen) {
-          terminalEventSeen = true;
-          appendPartialAnswer('failed');
-          setTurnFailure({
-            reason: 'interrupted',
-            message: TURN_FAILURE_INTERRUPTED_MESSAGE,
-          });
+        if (isCurrentConversation() && !answer.ended()) {
+          const hadText = answer.hasText();
+          answer.interrupt();
+          askServer = true;
           toast.error(
-            streamedText
+            hadText
               ? 'Kết nối với Copilot bị gián đoạn.'
               : 'Không thể gửi câu hỏi cho Copilot.',
           );
@@ -567,34 +826,27 @@ export function useCopilotChat(
         dropOptimisticMessage();
         // The rejection belongs to a conversation the user may have left.
         if (isCurrentConversation()) {
+          // The turn offered before this question is still there.
+          askServer = true;
           if (error.errorCode === 'PLAN_LIMIT_EXCEEDED') {
             setQuotaExceededMessage(error.message);
             toast.error(error.message);
+          } else if (error.reason === 'TURN_RUNNING') {
+            toast.info(error.message);
           } else {
             toast.error('Không thể gửi câu hỏi cho Copilot.');
           }
         }
       } else {
         await handleUnconfirmedSend();
+        askServer = true;
       }
     } finally {
       if (accepted || turnMayBeCounted) options.onTurnComplete?.();
-      // The new conversation already reset this state; writing it again would
-      // clear a stream that was started there in the meantime. Comparing the
-      // controller (not the conversation) survives A -> B -> A.
-      if (abortControllerRef.current === controller) {
-        setStreamingContent('');
-        setIsWaitingForResponse(false);
-        setIsSending(false);
-        abortControllerRef.current = null;
-        // Clear the turn ref only if this send still owns it (same ownership
-        // check as abortControllerRef).
-        if (
-          turnRef.current?.conversationId === sendConversationId &&
-          turnRef.current?.turnKey === turnKey
-        ) {
-          turnRef.current = null;
-        }
+      const owned = abortControllerRef.current === controller;
+      releaseStream(controller, turnKey);
+      if (askServer && owned && isCurrentConversation()) {
+        void follow(sendConversationId);
       }
     }
     return accepted;
@@ -606,20 +858,50 @@ export function useCopilotChat(
     // twice.
     turnRef.current = null;
     if (turn) {
-      const conversationId = turn.conversationId;
-      // Fire-and-forget: do not wait for the stop response. On failure, show
-      // a toast only if the user is still in that conversation.
-      stopCopilotTurn(conversationId, turn.turnKey).catch(() => {
-        if (activeConversationIdRef.current === conversationId) {
-          toast.error(
-            'Chưa dừng được Copilot. Câu trả lời đầy đủ có thể vẫn xuất hiện trong lịch sử.',
-          );
-        }
-      });
+      requestStop(turn.conversationId, turn.turnKey);
+    } else if (isTurnRunning && follower.turn) {
+      // Followed, not streamed: the key comes from the server, and the next
+      // poll shows the turn as stopped.
+      const { turnKey } = follower.turn;
+      if (stoppingRef.current === turnKey) return;
+      stoppingRef.current = turnKey;
+      requestStop(conversationId, turnKey);
     }
     abortControllerRef.current?.abort();
     // A second Stop must also cut a history read that is still running.
     reconcileControllerRef.current?.abort();
+  }
+
+  // Fire-and-forget: do not wait for the stop response. On failure, show a
+  // toast only if the user is still in that conversation.
+  function requestStop(stopConversationId: string, turnKey: string) {
+    stopCopilotTurn(stopConversationId, turnKey).catch(() => {
+      if (stoppingRef.current === turnKey) stoppingRef.current = null;
+      if (activeConversationIdRef.current === stopConversationId) {
+        toast.error(
+          'Chưa dừng được Copilot. Câu trả lời đầy đủ có thể vẫn xuất hiện trong lịch sử.',
+        );
+      }
+    });
+  }
+
+  const status = follower.turn?.status;
+  const turnAction: 'resume' | 'rerun' | null = isSending
+    ? null
+    : status === 'FAILED' || status === 'CRASHED'
+      ? 'resume'
+      : status === 'EXPIRED'
+        ? 'rerun'
+        : null;
+
+  function continueTurn() {
+    if (!follower.turn || !turnAction) return;
+    void continueStream(
+      follower.turn.turnKey,
+      turnAction === 'rerun'
+        ? { kind: 'rerun' }
+        : { kind: 'resume', manual: true },
+    );
   }
 
   // The page restores a rejected question only into the conversation it was
@@ -795,7 +1077,11 @@ export function useCopilotChat(
     cancelBatchPendingActions,
     send,
     stop,
-    isSending,
+    // A turn followed on the server blocks the composer like a stream does.
+    isSending: isSending || isTurnRunning,
+    isTurnRunning,
+    turnAction,
+    continueTurn,
     isWaitingForResponse,
     streamingContent,
     confirm,

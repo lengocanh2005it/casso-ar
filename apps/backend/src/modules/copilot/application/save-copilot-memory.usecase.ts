@@ -21,6 +21,7 @@ import {
   type CopilotMemoryOwner,
   type ICopilotMemoryRepository,
 } from './copilot-memory-repository.port';
+import type { RunWrite } from './run-write';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -57,7 +58,7 @@ export class SaveCopilotMemoryUseCase {
   /** Ghi lại cùng nội dung chỉ gia hạn, nên gọi lặp lại không tạo mục trùng. */
   async execute(
     input: SaveCopilotMemoryInput,
-    manager?: EntityManager,
+    runWrite?: RunWrite,
   ): Promise<SavedCopilotMemory> {
     const { owner, salesRepresentativeId } = currentMemoryOwner(
       this.tenantContext,
@@ -82,9 +83,7 @@ export class SaveCopilotMemoryUseCase {
       ? await this.findVisibleCustomerName(customerId, salesRepresentativeId)
       : null;
 
-    const write = async (
-      tx: EntityManager,
-    ): Promise<Omit<SavedCopilotMemory, 'customerName'>> => {
+    const write = async (tx: EntityManager): Promise<SavedCopilotMemory> => {
       await this.memoryRepo.lockOwner(owner, tx);
       const active = await this.memoryRepo.listActive(
         owner,
@@ -102,6 +101,7 @@ export class SaveCopilotMemoryUseCase {
           outcome: 'RENEWED',
           content: duplicate.content,
           previousContent: null,
+          customerName,
           expiresAt: draft.expiresAt,
         };
       }
@@ -138,14 +138,13 @@ export class SaveCopilotMemoryUseCase {
         outcome: target ? 'REPLACED' : 'CREATED',
         content: memory.content,
         previousContent: target?.content ?? null,
+        customerName,
         expiresAt: memory.expiresAt,
       };
     };
 
-    const saved = manager
-      ? await write(manager)
-      : await this.dataSource.transaction(write);
-    return { ...saved, customerName };
+    if (runWrite) return runWrite(write);
+    return this.dataSource.transaction(write);
   }
 
   private createMemory(

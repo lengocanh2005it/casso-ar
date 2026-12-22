@@ -252,6 +252,22 @@ export interface GuidedPage<T> {
   page: number;
   limit: number;
 }
+/** The server's view of a streaming turn (#582). */
+export type CopilotTurnStatus =
+  | 'RUNNING'
+  | 'CRASHED'
+  | 'FAILED'
+  | 'EXPIRED'
+  | 'COMPLETED'
+  | 'STOPPED'
+  | 'CANCELLED';
+
+export interface CopilotTurnState {
+  turnKey: string;
+  status: CopilotTurnStatus;
+  errorCode: string | null;
+  canAutoResume: boolean;
+}
 export type GuidedStep =
   | 'STARTED'
   | 'CUSTOMER_SELECTED'

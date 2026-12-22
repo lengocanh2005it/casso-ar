@@ -10,6 +10,7 @@ import { Role } from '../../organizations/domain/membership';
 import { BatchConfirmPendingActionsUseCase } from '../application/batch-confirm-pending-actions.usecase';
 import { CancelPendingActionUseCase } from '../application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from '../application/confirm-pending-action.usecase';
+import { ContinueCopilotTurnUseCase } from '../application/continue-copilot-turn.usecase';
 import { CopilotChatUseCase } from '../application/copilot-chat.usecase';
 import { CopilotTurnRegistry } from '../application/copilot-turn-registry';
 import { CreateGuidedReminderDraftUseCase } from '../application/create-guided-reminder-draft.usecase';
@@ -17,6 +18,7 @@ import { DeleteCopilotDraftUseCase } from '../application/delete-copilot-draft.u
 import { GetCopilotAttentionCardsUseCase } from '../application/get-copilot-attention-cards.usecase';
 import { GetCopilotConversationMessagesUseCase } from '../application/get-copilot-conversation-messages.usecase';
 import { GetCopilotSettingsUseCase } from '../application/get-copilot-settings.usecase';
+import { GetCopilotTurnUseCase } from '../application/get-copilot-turn.usecase';
 import { GetCopilotUsageUseCase } from '../application/get-copilot-usage.usecase';
 import { ListCopilotConversationsUseCase } from '../application/list-copilot-conversations.usecase';
 import { ListCopilotDraftsUseCase } from '../application/list-copilot-drafts.usecase';
@@ -27,6 +29,8 @@ import { PinCopilotPromptUseCase } from '../application/pin-copilot-prompt.useca
 import { RecordGuidedEventUseCase } from '../application/record-guided-event.usecase';
 import { RegenerateCopilotDraftUseCase } from '../application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from '../application/reopen-copilot-draft.usecase';
+import { ReplayCopilotTurnUseCase } from '../application/replay-copilot-turn.usecase';
+import { StopCopilotTurnUseCase } from '../application/stop-copilot-turn.usecase';
 import { UnpinCopilotPromptUseCase } from '../application/unpin-copilot-prompt.usecase';
 import { UpdateCopilotDraftUseCase } from '../application/update-copilot-draft.usecase';
 import { UpdateCopilotSettingsUseCase } from '../application/update-copilot-settings.usecase';
@@ -51,7 +55,7 @@ describe('Copilot stream disconnect (real HTTP)', () => {
   beforeAll(async () => {
     turnRegistry = new CopilotTurnRegistry();
     copilotChatUseCase = {
-      persistUserMessage: jest.fn().mockResolvedValue(undefined),
+      persistUserMessage: jest.fn().mockResolvedValue({ id: 'turn-1' }),
       executeStreaming: jest.fn(),
     };
     const idempotency = {
@@ -70,6 +74,17 @@ describe('Copilot stream disconnect (real HTTP)', () => {
       controllers: [CopilotController],
       providers: [
         { provide: CopilotTurnRegistry, useValue: turnRegistry },
+        {
+          provide: StopCopilotTurnUseCase,
+          useValue: new StopCopilotTurnUseCase(
+            turnRegistry,
+            { requestStop: jest.fn().mockResolvedValue(false) } as never,
+            { getCurrentUser: () => user } as never,
+          ),
+        },
+        { provide: GetCopilotTurnUseCase, useValue: noop },
+        { provide: ReplayCopilotTurnUseCase, useValue: noop },
+        { provide: ContinueCopilotTurnUseCase, useValue: noop },
         { provide: CopilotChatUseCase, useValue: copilotChatUseCase },
         { provide: IdempotencyService, useValue: idempotency },
         {

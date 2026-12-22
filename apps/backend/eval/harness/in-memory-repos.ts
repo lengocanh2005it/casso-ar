@@ -66,6 +66,11 @@ export class InMemoryConversationRepository
     );
   }
 
+  async findMessage(conversationId: string, messageId: string) {
+    const messages = await this.listMessages(conversationId);
+    return messages.find((message) => message.id === messageId) ?? null;
+  }
+
   async getContextSummaryState(): Promise<CopilotConversationContextState | null> {
     return null;
   }

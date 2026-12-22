@@ -76,6 +76,75 @@ function buildTool(overrides: {
 }
 
 describe('DraftReminderEmailTool', () => {
+  it('finishes repository reads before opening the write transaction', async () => {
+    const events: string[] = [];
+    const manager = { transactionMarker: true };
+    const draftRepo = {
+      save: jest.fn(async (_draft: unknown, tx?: unknown) => {
+        events.push(tx === manager ? 'draft-write' : 'draft-write-without-tx');
+      }),
+    };
+    const tool = new DraftReminderEmailTool(
+      {
+        findById: jest.fn(async () => {
+          events.push('read:receivable');
+          return buildReceivable({ invoiceId: 'inv-1' });
+        }),
+      } as never,
+      {
+        findById: jest.fn(async () => {
+          events.push('read:customer');
+          return buildCustomer();
+        }),
+      } as never,
+      draftRepo as never,
+      {
+        findById: jest.fn(async () => {
+          events.push('read:invoice');
+          return {
+            id: 'inv-1',
+            organizationId: 'org-1',
+            invoiceNumber: 'HD-1',
+          };
+        }),
+      } as never,
+      {
+        findOpenDispute: jest.fn(async () => {
+          events.push('read:dispute');
+          return null;
+        }),
+      } as never,
+    );
+    const runWrite = jest.fn(
+      async (write: (tx: never) => Promise<unknown>): Promise<unknown> => {
+        events.push('transaction-open');
+        return write(manager as never);
+      },
+    );
+
+    const result = await tool.execute(
+      {
+        receivableId: 'rec-1',
+        subject: 'Nhắc thanh toán',
+        bodyHtml: '<p>Vui lòng thanh toán.</p>',
+      },
+      'org-1',
+      'user-1',
+      runWrite as never,
+    );
+
+    expect(result.draftId).toBeDefined();
+    expect(events).toEqual([
+      'read:receivable',
+      'read:customer',
+      'read:invoice',
+      'read:dispute',
+      'transaction-open',
+      'draft-write',
+    ]);
+    expect(runWrite).toHaveBeenCalledTimes(1);
+  });
+
   it('persists the model-authored subject/bodyHtml with a tool-derived recipientEmail', async () => {
     const { tool, draftRepo } = buildTool({});
 

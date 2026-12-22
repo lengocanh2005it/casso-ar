@@ -1198,6 +1198,9 @@ async function openCopilot(
       [`v1/copilot/conversations/${ACTIVE_CONVERSATION_ID}/messages`]: {
         body: { items: [] },
       },
+      [`v1/copilot/conversations/${ACTIVE_CONVERSATION_ID}/turn`]: {
+        body: null,
+      },
       'v1/copilot/drafts': {
         body: {
           items: Array.from({ length: count }, (_, index) =>

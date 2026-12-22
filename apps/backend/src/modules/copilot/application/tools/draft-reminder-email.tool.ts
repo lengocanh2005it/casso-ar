@@ -24,6 +24,7 @@ import {
   COPILOT_DRAFT_REPOSITORY,
   type ICopilotDraftRepository,
 } from '../draft-repository.port';
+import type { RunWrite } from '../run-write';
 import { sanitizeEmailHtml } from '../sanitize-email-html';
 
 export const MAX_SUBJECT_LENGTH = 200;
@@ -94,7 +95,11 @@ export class DraftReminderEmailTool {
     input: DraftReminderEmailInput,
     organizationId: string,
     userId: string,
-    manager?: EntityManager,
+    runWrite?: RunWrite,
+    afterWrite?: (
+      result: DraftReminderEmailResult,
+      manager: EntityManager,
+    ) => Promise<void>,
   ): Promise<DraftReminderEmailResult> {
     if (!input.subject || input.subject.length > MAX_SUBJECT_LENGTH) {
       throw new AppError(
@@ -173,10 +178,7 @@ export class DraftReminderEmailTool {
         hasOpenDispute: Boolean(dispute),
       },
     };
-    if (manager) await this.draftRepo.save(draftRecord, manager);
-    else await this.draftRepo.save(draftRecord);
-
-    return {
+    const result: DraftReminderEmailResult = {
       draftId,
       receivableId: receivable.id,
       recipientEmail: customer.email,
@@ -185,5 +187,15 @@ export class DraftReminderEmailTool {
       tone: input.tone ?? null,
       language: input.language ?? null,
     };
+    if (runWrite) {
+      return runWrite(async (manager) => {
+        await this.draftRepo.save(draftRecord, manager);
+        await afterWrite?.(result, manager);
+        return result;
+      });
+    }
+    if (afterWrite) throw new Error('An after-write hook requires a runner.');
+    await this.draftRepo.save(draftRecord);
+    return result;
   }
 }

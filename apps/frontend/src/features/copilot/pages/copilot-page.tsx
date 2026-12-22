@@ -200,6 +200,9 @@ export function CopilotPage() {
     pendingAction,
     pendingActionNotice,
     isSending,
+    isTurnRunning,
+    turnAction,
+    continueTurn,
     isWaitingForResponse,
     streamingContent,
     send,
@@ -448,7 +451,7 @@ export function CopilotPage() {
       top: container.scrollHeight,
       behavior: smooth ? 'smooth' : 'auto',
     });
-  }, [messages, streamingContent, isSending, pendingAction]);
+  }, [messages, streamingContent, isSending, pendingAction, turnFailure]);
 
   const isEmptyConversation = messages.length === 0 && !streamingContent;
   const historySidebar = (
@@ -566,7 +569,11 @@ export function CopilotPage() {
                 appears with the first question would be missed by a screen
                 reader that is already listening. */}
             <span className="sr-only" role="status">
-              {isWaitingForResponse ? 'Copilot đang trả lời…' : ''}
+              {isTurnRunning
+                ? 'Đang xử lý…'
+                : isWaitingForResponse
+                  ? 'Copilot đang trả lời…'
+                  : ''}
             </span>
             <div
               role="toolbar"
@@ -705,17 +712,42 @@ export function CopilotPage() {
                     <span>{pendingActionNotice}</span>
                   </StatusSurface>
                 )}
+              {/* The status above announces it; this line is for the eyes. */}
+              {isTurnRunning && (
+                <p
+                  aria-hidden="true"
+                  className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"
+                >
+                  <LoaderCircle className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
+                  Đang xử lý…
+                </p>
+              )}
               {turnFailure && (
                 <StatusSurface
                   tone="danger"
                   role="alert"
-                  className="flex items-center gap-2 text-xs"
+                  className="flex shrink-0 flex-wrap items-center gap-2 text-xs"
                 >
                   <CircleAlert
                     aria-hidden="true"
                     className="size-3.5 shrink-0"
                   />
-                  <span>{turnFailure.message}</span>
+                  {/* The basis makes the button wrap under the text on a
+                      phone instead of squeezing it into a column. */}
+                  <span className="min-w-0 flex-1 basis-52">
+                    {turnFailure.message}
+                  </span>
+                  {turnAction && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={continueTurn}
+                      className="ml-auto min-h-11 text-foreground sm:min-h-9"
+                    >
+                      {turnAction === 'rerun' ? 'Chạy lại' : 'Tiếp tục'}
+                    </Button>
+                  )}
                 </StatusSurface>
               )}
               {batchPendingActions.length > 0 && canSendManual && (

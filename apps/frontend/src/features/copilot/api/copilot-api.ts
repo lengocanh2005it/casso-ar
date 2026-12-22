@@ -7,6 +7,7 @@ import type {
   CopilotDraftChoiceInput,
   CopilotMessage,
   CopilotPendingAction,
+  CopilotTurnState,
 } from '../types';
 
 export interface CopilotTurnResult {
@@ -193,12 +194,20 @@ export type CopilotStreamEvent =
 export class CopilotStreamRequestError extends Error {
   errorCode?: string;
   status: number;
+  /** `details.reason` of a 409 about a turn (#582). */
+  reason?: string;
 
-  constructor(message: string, status: number, errorCode?: string) {
+  constructor(
+    message: string,
+    status: number,
+    errorCode?: string,
+    reason?: string,
+  ) {
     super(message);
     this.name = 'CopilotStreamRequestError';
     this.status = status;
     this.errorCode = errorCode;
+    this.reason = reason;
   }
 }
 
@@ -209,7 +218,7 @@ export class CopilotStreamRequestError extends Error {
 // such a failure against the conversation history.
 type OnAccepted = () => void;
 
-export async function streamCopilotMessage(
+export function streamCopilotMessage(
   conversationId: string,
   content: string,
   onEvent: (event: CopilotStreamEvent) => void,
@@ -218,28 +227,75 @@ export async function streamCopilotMessage(
   draftChoice?: CopilotDraftChoiceInput,
   turnKey: string = crypto.randomUUID(),
 ): Promise<void> {
-  const token = await authTokenManager.getValidAccessToken();
-  const response = await fetch(
-    `${API_BASE_URL}/api/v1/copilot/conversations/${conversationId}/messages/stream`,
+  return readCopilotStream(
+    `/api/v1/copilot/conversations/${conversationId}/messages/stream`,
     {
-      method: 'POST',
-      credentials: 'include',
-      signal,
-      headers: {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': turnKey,
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({
-        content,
-        ...(draftChoice?.tone ? { tone: draftChoice.tone } : {}),
-        ...(draftChoice?.language ? { language: draftChoice.language } : {}),
-        ...(draftChoice?.organizationDefaultFields?.length
-          ? { organizationDefaultFields: draftChoice.organizationDefaultFields }
-          : {}),
-      }),
+      content,
+      ...(draftChoice?.tone ? { tone: draftChoice.tone } : {}),
+      ...(draftChoice?.language ? { language: draftChoice.language } : {}),
+      ...(draftChoice?.organizationDefaultFields?.length
+        ? { organizationDefaultFields: draftChoice.organizationDefaultFields }
+        : {}),
     },
+    { 'Idempotency-Key': turnKey },
+    onEvent,
+    signal,
+    onAccepted,
   );
+}
+
+/** "Tiếp tục" (resume) or "Chạy lại" (rerun) an unfinished turn (#582). */
+export type CopilotTurnContinuation =
+  | { kind: 'resume'; manual: boolean }
+  | { kind: 'rerun' };
+
+export function streamCopilotTurn(
+  conversationId: string,
+  turnKey: string,
+  action: CopilotTurnContinuation,
+  onEvent: (event: CopilotStreamEvent) => void,
+  signal: AbortSignal,
+  onAccepted?: OnAccepted,
+): Promise<void> {
+  return readCopilotStream(
+    `/api/v1/copilot/conversations/${conversationId}/turns/${turnKey}/${action.kind}`,
+    action.kind === 'resume' ? { manual: action.manual } : {},
+    {},
+    onEvent,
+    signal,
+    onAccepted,
+  );
+}
+
+export function getCopilotTurn(
+  conversationId: string,
+): Promise<CopilotTurnState | null> {
+  return apiRequest<CopilotTurnState | null>({
+    url: `/api/v1/copilot/conversations/${conversationId}/turn`,
+    method: 'GET',
+  });
+}
+
+async function readCopilotStream(
+  path: string,
+  payload: object,
+  headers: Record<string, string>,
+  onEvent: (event: CopilotStreamEvent) => void,
+  signal: AbortSignal,
+  onAccepted?: OnAccepted,
+): Promise<void> {
+  const token = await authTokenManager.getValidAccessToken();
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
   if (!response.ok || !response.body) {
     const body: unknown = await response.json().catch(() => null);
     const errorCode =
@@ -250,7 +306,18 @@ export async function streamCopilotMessage(
       isRecord(body) && typeof body.message === 'string'
         ? body.message
         : `Copilot stream failed with status ${response.status}`;
-    throw new CopilotStreamRequestError(message, response.status, errorCode);
+    const reason =
+      isRecord(body) &&
+      isRecord(body.details) &&
+      typeof body.details.reason === 'string'
+        ? body.details.reason
+        : undefined;
+    throw new CopilotStreamRequestError(
+      message,
+      response.status,
+      errorCode,
+      reason,
+    );
   }
 
   onAccepted?.();

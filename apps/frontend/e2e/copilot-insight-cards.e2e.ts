@@ -139,6 +139,7 @@ for (const theme of ['light', 'dark'] as const) {
             ],
           },
         },
+        [`v1/copilot/conversations/${CONVERSATION_ID}/turn`]: { body: null },
         'v1/copilot/drafts': { body: { items: [], total: 0 } },
       },
     });

@@ -19,7 +19,10 @@ interface TurnEntry {
 
 @Injectable()
 export class CopilotTurnRegistry {
-  // ponytail: in-process only, valid while one backend instance runs (see ADR-0014); #582 moves cancellation to the turn row.
+  // In-process only: aborts a turn running here at once. A turn running in
+  // another process is stopped through its turn row, which the heartbeat reads.
+  // ponytail: an early Stop (before the turn row exists) is remembered in this
+  // process only; with more than one instance (ADR-0014) it can be missed.
   private readonly turns = new Map<string, TurnEntry>();
   // Keys for which an early Stop was received but no turn is running yet.
   // The timer deletes the entry after EARLY_STOP_TTL_MS and is unref()ed so

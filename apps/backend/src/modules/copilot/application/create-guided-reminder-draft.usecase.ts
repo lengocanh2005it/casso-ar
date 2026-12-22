@@ -54,6 +54,7 @@ import {
   COPILOT_PENDING_ACTION_REPOSITORY,
   type ICopilotPendingActionRepository,
 } from './pending-action-repository.port';
+import type { RunWrite } from './run-write';
 import { DraftReminderEmailTool } from './tools/draft-reminder-email.tool';
 
 const GUIDED_TOOL = {
@@ -250,89 +251,94 @@ export class CreateGuidedReminderDraftUseCase {
       toolCall?.arguments ?? {},
       Boolean(memoryBlock),
     );
-    const result = await this.dataSource.transaction(async (manager) => {
-      const draft = await this.draftTool.execute(
-        {
-          receivableId: input.receivableId,
-          subject,
-          bodyHtml,
-          ...writtenStyle,
-        },
-        user.organizationId,
-        user.userId,
-        manager,
-      );
-      const created = await this.pendingRepo.create(
-        input.conversationId,
-        {
-          draftId: draft.draftId,
-          receivableId: input.receivableId,
-          flowId: input.flowId,
-          customerName: customer.name,
-          snapshot: {
-            organizationId: user.organizationId,
-            receivableId: input.receivableId,
-            customerEmail: customer.email,
-            invoiceNumber:
-              invoice?.organizationId === user.organizationId
-                ? invoice.invoiceNumber
-                : null,
-            dueDate: receivable.dueDate.toISOString(),
-            receivableStatus: receivable.status,
-            remainingAmount: receivable.remainingAmount,
-            hasOpenDispute: Boolean(dispute),
-          },
-        },
-        manager,
-      );
-      await this.conversationRepo.appendGuidedEvent(
-        {
-          conversationId: input.conversationId,
-          role: 'GUIDED',
-          content: '',
-          toolCalls: null,
-          guidedEvent: {
-            flowId: input.flowId,
-            step: 'DRAFT_CREATED',
-            status: 'ACTIVE',
-            customerName: customer.name,
-            remainingAmount: receivable.remainingAmount,
-            dueDate: receivable.dueDate.toISOString(),
-            ...writtenStyle,
+    let action:
+      | Awaited<ReturnType<ICopilotPendingActionRepository['create']>>
+      | undefined;
+    const runWrite: RunWrite = (write) =>
+      this.dataSource.transaction((manager) => write(manager));
+    const draft = await this.draftTool.execute(
+      {
+        receivableId: input.receivableId,
+        subject,
+        bodyHtml,
+        ...writtenStyle,
+      },
+      user.organizationId,
+      user.userId,
+      runWrite,
+      async (draft, manager) => {
+        action = await this.pendingRepo.create(
+          input.conversationId,
+          {
             draftId: draft.draftId,
             receivableId: input.receivableId,
-          },
-          createdAt: new Date(),
-        },
-        manager,
-      );
-      await this.conversationRepo.appendGuidedEvent(
-        {
-          conversationId: input.conversationId,
-          role: 'GUIDED',
-          content: '',
-          toolCalls: null,
-          guidedEvent: {
             flowId: input.flowId,
-            step: 'SEND_PROPOSED',
-            status: 'ACTIVE',
             customerName: customer.name,
-            invoiceNumber:
-              invoice?.organizationId === user.organizationId
-                ? invoice.invoiceNumber
-                : null,
-            remainingAmount: receivable.remainingAmount,
-            dueDate: receivable.dueDate.toISOString(),
-            ...writtenStyle,
-            draftId: draft.draftId,
-            receivableId: input.receivableId,
+            snapshot: {
+              organizationId: user.organizationId,
+              receivableId: input.receivableId,
+              customerEmail: customer.email,
+              invoiceNumber:
+                invoice?.organizationId === user.organizationId
+                  ? invoice.invoiceNumber
+                  : null,
+              dueDate: receivable.dueDate.toISOString(),
+              receivableStatus: receivable.status,
+              remainingAmount: receivable.remainingAmount,
+              hasOpenDispute: Boolean(dispute),
+            },
           },
-          createdAt: new Date(),
-        },
-        manager,
-      );
-      return { draft, action: created };
-    });
+          manager,
+        );
+        await this.conversationRepo.appendGuidedEvent(
+          {
+            conversationId: input.conversationId,
+            role: 'GUIDED',
+            content: '',
+            toolCalls: null,
+            guidedEvent: {
+              flowId: input.flowId,
+              step: 'DRAFT_CREATED',
+              status: 'ACTIVE',
+              customerName: customer.name,
+              remainingAmount: receivable.remainingAmount,
+              dueDate: receivable.dueDate.toISOString(),
+              ...writtenStyle,
+              draftId: draft.draftId,
+              receivableId: input.receivableId,
+            },
+            createdAt: new Date(),
+          },
+          manager,
+        );
+        await this.conversationRepo.appendGuidedEvent(
+          {
+            conversationId: input.conversationId,
+            role: 'GUIDED',
+            content: '',
+            toolCalls: null,
+            guidedEvent: {
+              flowId: input.flowId,
+              step: 'SEND_PROPOSED',
+              status: 'ACTIVE',
+              customerName: customer.name,
+              invoiceNumber:
+                invoice?.organizationId === user.organizationId
+                  ? invoice.invoiceNumber
+                  : null,
+              remainingAmount: receivable.remainingAmount,
+              dueDate: receivable.dueDate.toISOString(),
+              ...writtenStyle,
+              draftId: draft.draftId,
+              receivableId: input.receivableId,
+            },
+            createdAt: new Date(),
+          },
+          manager,
+        );
+      },
+    );
+    if (!action) throw new Error('The guided draft write runner did not run.');
     return {
       message: {
         id: randomUUID(),
@@ -345,12 +351,12 @@ export class CreateGuidedReminderDraftUseCase {
             id: randomUUID(),
             name: DraftReminderEmailTool.NAME,
             input: {},
-            output: result.draft,
+            output: draft,
           },
         ],
         createdAt: new Date(),
       },
-      pendingAction: result.action,
+      pendingAction: action,
     };
   }
 }

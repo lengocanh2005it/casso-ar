@@ -825,6 +825,7 @@ test('buttons keep their label off their own border on a 320px phone', async ({
     [`v1/copilot/conversations/${conversationId}/messages`]: {
       body: { items: [] },
     },
+    [`v1/copilot/conversations/${conversationId}/turn`]: { body: null },
     'v1/copilot/usage': {
       body: {
         turnsUsed: 2,

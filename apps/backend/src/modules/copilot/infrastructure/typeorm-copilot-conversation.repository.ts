@@ -218,6 +218,22 @@ export class TypeOrmCopilotConversationRepository
     return rows.reverse().map(toMessage);
   }
 
+  async findMessage(
+    conversationId: string,
+    messageId: string,
+  ): Promise<CopilotMessageRecord | null> {
+    if (!(await this.findOwnedConversation(conversationId))) return null;
+    const row = await this.messageRepo.findOne({
+      select: MESSAGE_SELECT,
+      where: {
+        id: messageId,
+        conversationId,
+        organizationId: this.tenantContext.getOrganizationId(),
+      },
+    });
+    return row ? toMessage(row) : null;
+  }
+
   private async findOwnedConversation(
     conversationId: string,
   ): Promise<boolean> {
