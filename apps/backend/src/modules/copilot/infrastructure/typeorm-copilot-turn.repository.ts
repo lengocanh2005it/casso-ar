@@ -106,7 +106,7 @@ export class TypeOrmCopilotTurnRepository
       (t) => t.status === 'RUNNING' || t.status === 'INTERRUPTED',
     );
     if (unfinished) {
-      if (await isLeaseAlive(manager, unfinished.id)) {
+      if (await isLeaseAlive(manager, unfinished.id, input.organizationId)) {
         throw new AppError(
           ErrorCode.CONFLICT,
           'Copilot vẫn đang trả lời câu hỏi trước. Vui lòng đợi một chút.',
@@ -179,7 +179,9 @@ export class TypeOrmCopilotTurnRepository
         return { kind: 'FINISHED', status: turn.status };
       }
 
-      if (await isLeaseAlive(manager, turn.id)) return { kind: 'RUNNING' };
+      if (await isLeaseAlive(manager, turn.id, owner.organizationId)) {
+        return { kind: 'RUNNING' };
+      }
 
       // An explicit Stop must win over a crash: if stopRequested is set,
       // finalize as STOPPED instead of claiming.
@@ -201,7 +203,7 @@ export class TypeOrmCopilotTurnRepository
         return { kind: 'ROLE_CHANGED' };
       }
 
-      if (await isTtlOver(manager, turn.id)) {
+      if (await isTtlOver(manager, turn.id, owner.organizationId)) {
         turn.checkpoint = null;
         turn.checkpointExpiresAt = null;
         await turnRepo.save(turn);
@@ -223,17 +225,24 @@ export class TypeOrmCopilotTurnRepository
         `UPDATE copilot_turns
          SET attempt = attempt + 1,
              status = 'RUNNING',
-             "leaseExpiresAt" = now() + make_interval(secs => $2),
+             "leaseExpiresAt" = now() + make_interval(secs => $3),
              "stopRequested" = false,
              "errorCode" = NULL,
-             "autoResumeCount" = "autoResumeCount" + $3,
+             "autoResumeCount" = "autoResumeCount" + $4,
              "updatedAt" = now()
-         WHERE id = $1
+         WHERE id = $1 AND "organizationId" = $2
          RETURNING id`,
-        [turn.id, COPILOT_TURN_LEASE_SECONDS, options.manual ? 0 : 1],
+        [
+          turn.id,
+          owner.organizationId,
+          COPILOT_TURN_LEASE_SECONDS,
+          options.manual ? 0 : 1,
+        ],
       );
       if (result.length === 0) return { kind: 'NOT_FOUND' };
-      const updated = await turnRepo.findOne({ where: { id: turn.id } });
+      const updated = await turnRepo.findOne({
+        where: { id: turn.id, organizationId: owner.organizationId },
+      });
       if (!updated) return { kind: 'NOT_FOUND' };
       return { kind: 'CLAIMED', turn: toDomain(updated) };
     });
@@ -262,7 +271,9 @@ export class TypeOrmCopilotTurnRepository
         return { kind: 'FINISHED', status: turn.status };
       }
 
-      if (await isLeaseAlive(manager, turn.id)) return { kind: 'RUNNING' };
+      if (await isLeaseAlive(manager, turn.id, owner.organizationId)) {
+        return { kind: 'RUNNING' };
+      }
 
       // An explicit Stop must win over a crash: if stopRequested is set,
       // finalize as STOPPED instead of restarting.
@@ -284,7 +295,7 @@ export class TypeOrmCopilotTurnRepository
         return { kind: 'ROLE_CHANGED' };
       }
 
-      const ttlOver = await isTtlOver(manager, turn.id);
+      const ttlOver = await isTtlOver(manager, turn.id, owner.organizationId);
       if (!ttlOver) {
         // Not expired: still resumable via claim, not restart.
         return { kind: 'NOT_EXPIRED' };
@@ -298,22 +309,25 @@ export class TypeOrmCopilotTurnRepository
          SET attempt = attempt + 1,
              status = 'RUNNING',
              checkpoint = NULL,
-             "checkpointExpiresAt" = now() + make_interval(mins => $2),
-             "leaseExpiresAt" = now() + make_interval(secs => $3),
+             "checkpointExpiresAt" = now() + make_interval(mins => $3),
+             "leaseExpiresAt" = now() + make_interval(secs => $4),
              "stopRequested" = false,
              "errorCode" = NULL,
              "autoResumeCount" = 0,
              "updatedAt" = now()
-         WHERE id = $1
+         WHERE id = $1 AND "organizationId" = $2
          RETURNING id`,
         [
           turn.id,
+          owner.organizationId,
           COPILOT_TURN_CHECKPOINT_TTL_MINUTES,
           COPILOT_TURN_LEASE_SECONDS,
         ],
       );
       if (result.length === 0) return { kind: 'NOT_FOUND' };
-      const updated = await turnRepo.findOne({ where: { id: turn.id } });
+      const updated = await turnRepo.findOne({
+        where: { id: turn.id, organizationId: owner.organizationId },
+      });
       if (!updated) return { kind: 'NOT_FOUND' };
       return { kind: 'CLAIMED', turn: toDomain(updated) };
     });
@@ -497,10 +511,11 @@ export class TypeOrmCopilotTurnRepository
 
       if (isFinished(turn.status)) return false;
 
-      if (await isLeaseAlive(manager, turn.id)) {
+      if (await isLeaseAlive(manager, turn.id, owner.organizationId)) {
         await manager.query(
-          `UPDATE copilot_turns SET "stopRequested" = true, "updatedAt" = now() WHERE id = $1`,
-          [turn.id],
+          `UPDATE copilot_turns SET "stopRequested" = true, "updatedAt" = now()
+           WHERE id = $1 AND "organizationId" = $2`,
+          [turn.id, owner.organizationId],
         );
         return true;
       }
@@ -510,8 +525,8 @@ export class TypeOrmCopilotTurnRepository
         `UPDATE copilot_turns
          SET status = 'STOPPED', checkpoint = NULL, "checkpointExpiresAt" = NULL,
              "leaseExpiresAt" = NULL, "updatedAt" = now()
-         WHERE id = $1`,
-        [turn.id],
+         WHERE id = $1 AND "organizationId" = $2`,
+        [turn.id, owner.organizationId],
       );
       return true;
     });
@@ -629,12 +644,13 @@ export class TypeOrmCopilotTurnRepository
       // Use a single UPDATE with database-computed timestamps.
       await db.query(
         `UPDATE copilot_turns
-         SET checkpoint = $2::jsonb,
-             "checkpointExpiresAt" = now() + make_interval(mins => $3),
+         SET checkpoint = $3::jsonb,
+             "checkpointExpiresAt" = now() + make_interval(mins => $4),
              "updatedAt" = now()
-         WHERE id = $1`,
+         WHERE id = $1 AND "organizationId" = $2`,
         [
           ref.id,
+          ref.organizationId,
           JSON.stringify(turn.checkpoint),
           COPILOT_TURN_CHECKPOINT_TTL_MINUTES,
         ],
@@ -662,11 +678,12 @@ export class TypeOrmCopilotTurnRepository
 async function isLeaseAlive(
   db: EntityManager | DataSource,
   turnId: string,
+  organizationId: string,
 ): Promise<boolean> {
   const rows = await db.query<Array<{ alive: boolean }>>(
     `SELECT ("leaseExpiresAt" IS NOT NULL AND "leaseExpiresAt" > now()) AS alive
-     FROM copilot_turns WHERE id = $1`,
-    [turnId],
+     FROM copilot_turns WHERE id = $1 AND "organizationId" = $2`,
+    [turnId, organizationId],
   );
   return rows[0]?.alive ?? false;
 }
@@ -675,11 +692,12 @@ async function isLeaseAlive(
 async function isTtlOver(
   db: EntityManager | DataSource,
   turnId: string,
+  organizationId: string,
 ): Promise<boolean> {
   const rows = await db.query<Array<{ over: boolean }>>(
     `SELECT ("checkpointExpiresAt" IS NULL OR "checkpointExpiresAt" <= now()) AS over
-     FROM copilot_turns WHERE id = $1`,
-    [turnId],
+     FROM copilot_turns WHERE id = $1 AND "organizationId" = $2`,
+    [turnId, organizationId],
   );
   return rows[0]?.over ?? false;
 }

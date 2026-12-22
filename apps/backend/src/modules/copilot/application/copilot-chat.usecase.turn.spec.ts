@@ -7,6 +7,7 @@ import {
   type CopilotTurnRound,
 } from '../domain/copilot-turn';
 import type { CopilotStreamEvent } from './copilot-chat.usecase';
+import type { RunWrite } from './run-write';
 import { PrepareBatchReminderDraftsTool } from './tools/prepare-batch-reminder-drafts.tool';
 
 const INPUT = { conversationId: 'conversation-1', userMessage: 'Nhớ giúp tôi' };
@@ -177,11 +178,24 @@ function setup(overrides: Record<string, unknown> = {}) {
     log.push('tool:getPaymentHistory');
     return { payments: [] };
   });
-  deps.draftTool.execute.mockImplementation(async () => {
-    log.push('tool:draftReminderEmail');
-    return { draftId: 'draft-1' };
-  });
-  deps.saveMemory.execute.mockResolvedValue(SAVED_MEMORY);
+  deps.draftTool.execute.mockImplementation(
+    async (
+      _input: unknown,
+      _organizationId: unknown,
+      _userId: unknown,
+      runWrite?: RunWrite,
+    ) => {
+      log.push('tool:draftReminderEmail');
+      const write = async () => ({ draftId: 'draft-1' });
+      return runWrite ? runWrite(write) : write();
+    },
+  );
+  deps.saveMemory.execute.mockImplementation(
+    async (_input: unknown, runWrite?: RunWrite) => {
+      const write = async () => SAVED_MEMORY;
+      return runWrite ? runWrite(write) : write();
+    },
+  );
 
   const seen: AIChatMessage[][] = [];
   const answer = (...chunks: unknown[]) => {
@@ -745,10 +759,60 @@ describe('CopilotChatUseCase turn checkpoint (#582)', () => {
 
     await collect(s.run());
 
-    const [, , , manager] = s.deps.draftTool.execute.mock.calls[0];
-    expect(manager).toBeDefined();
+    const [, , , runWrite] = s.deps.draftTool.execute.mock.calls[0];
+    expect(typeof runWrite).toBe('function');
     expect(s.turnRepo.saveToolResult).toHaveBeenCalledTimes(1);
-    expect(s.turnRepo.saveToolResult.mock.calls[0][4]).toBe(manager);
+    expect(s.turnRepo.saveToolResult.mock.calls[0][4]).toBeDefined();
+  });
+
+  it('opens the transaction after draft preflight reads and saves the checkpoint with the draft', async () => {
+    const s = setup();
+    const events: string[] = [];
+    const managers: Staged[] = [];
+    s.deps.dataSource.transaction.mockImplementation(
+      async (work: (manager: Staged) => Promise<unknown>) => {
+        events.push('transaction-open');
+        const manager: Staged = { staged: [] };
+        managers.push(manager);
+        const result = await work(manager);
+        for (const write of manager.staged) write();
+        events.push('transaction-close');
+        return result;
+      },
+    );
+    s.deps.draftTool.execute.mockImplementation(
+      async (
+        _input: unknown,
+        _organizationId: unknown,
+        _userId: unknown,
+        runner?: (
+          write: (manager: Staged) => Promise<unknown>,
+        ) => Promise<unknown>,
+      ) => {
+        events.push('read:receivable', 'read:customer');
+        if (!runner) throw new Error('write runner missing');
+        return runner(async () => {
+          events.push('write:draft');
+          return { draftId: 'draft-1' };
+        });
+      },
+    );
+    s.answer(chunk(null, [draftCall('d1')]));
+    s.answer(chunk('Xong'));
+
+    await collect(s.run());
+
+    expect(events.slice(0, events.indexOf('transaction-open'))).toEqual([
+      'read:receivable',
+      'read:customer',
+    ]);
+    expect(events.slice(0, 4)).toEqual([
+      'read:receivable',
+      'read:customer',
+      'transaction-open',
+      'write:draft',
+    ]);
+    expect(s.turnRepo.saveToolResult.mock.calls[0][4]).toBe(managers[0]);
   });
 
   it('stores a failed tool call as its error result', async () => {

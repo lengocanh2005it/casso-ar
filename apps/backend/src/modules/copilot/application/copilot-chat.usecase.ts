@@ -106,6 +106,7 @@ import {
   type ICopilotPendingActionRepository,
   type SendReminderEmailPayload
 } from './pending-action-repository.port';
+import type { RunWrite } from './run-write';
 import {
   SaveCopilotMemoryUseCase,
   type SavedCopilotMemory
@@ -693,8 +694,8 @@ export class CopilotChatUseCase {
     calls: AIToolCall[],
     context: CopilotToolRunContext
   ): Promise<Array<{ id: string; result: unknown }>> {
-    // With a turn, a writing tool holds one database connection and needs a
-    // second one for its reads, so writes run one after another.
+    // Writing tools run one at a time so their transactions do not compete
+    // for pool connections.
     let lastWrite: Promise<unknown> = Promise.resolve();
     // allSettled: no tool may still be running when the turn is reported over.
     const settled = await Promise.allSettled(
@@ -746,14 +747,16 @@ export class CopilotChatUseCase {
       save !== undefined &&
       (call.name === DraftReminderEmailTool.NAME ||
         call.name === SAVE_COPILOT_MEMORY_TOOL_NAME);
-    const outcome = await this.runToolWithPolicy(call, context, () =>
-      commitsWithData
-        ? this.dataSource.transaction(async (manager) => {
-            const result = await this.executeTool(call, context, manager);
-            await save(result, manager);
+    const runWrite: RunWrite | undefined = commitsWithData
+      ? async (write) =>
+          this.dataSource.transaction(async (manager) => {
+            const result = await write(manager);
+            await save?.(result, manager);
             return result;
           })
-        : this.executeTool(call, context)
+      : undefined;
+    const outcome = await this.runToolWithPolicy(call, context, () =>
+      this.executeTool(call, context, runWrite)
     );
     if (!outcome.ok) {
       this.logToolFailure(call, context, outcome.error, outcome.cause);
@@ -787,7 +790,7 @@ export class CopilotChatUseCase {
   private async executeTool(
     call: AIToolCall,
     context: CopilotToolRunContext,
-    manager?: EntityManager
+    runWrite?: RunWrite
   ): Promise<unknown> {
     const { name, arguments: input } = call;
     // A provider can echo a function name that was never advertised for this
@@ -937,12 +940,12 @@ export class CopilotChatUseCase {
           )
         };
         const { organizationId, userId } = context;
-        return manager
+        return runWrite
           ? this.draftReminderEmailTool.execute(
               draft,
               organizationId,
               userId,
-              manager
+              runWrite
             )
           : this.draftReminderEmailTool.execute(draft, organizationId, userId);
       }
@@ -1005,8 +1008,8 @@ export class CopilotChatUseCase {
           replacesMemoryId: input.replacesMemoryId,
           userMessage: context.userMessage
         };
-        return manager
-          ? this.saveCopilotMemory.execute(memory, manager)
+        return runWrite
+          ? this.saveCopilotMemory.execute(memory, runWrite)
           : this.saveCopilotMemory.execute(memory);
       }
       case SendReminderEmailTool.NAME:

@@ -232,13 +232,15 @@ describe('SaveCopilotMemoryUseCase', () => {
     expect(t.dataSource.transaction).toHaveBeenCalledTimes(1);
 
     const outer = { name: 'outer-transaction' };
+    const runWrite = async (write: (manager: never) => Promise<unknown>) =>
+      write(outer as never);
     await t.save.execute(
       {
         content: 'viết email lịch sự',
         quote: 'nhớ viết email lịch sự',
         userMessage: 'nhớ viết email lịch sự',
       },
-      outer as never,
+      runWrite as never,
     );
     expect(t.dataSource.transaction).toHaveBeenCalledTimes(1);
     expect(t.repo.lockOwner).toHaveBeenLastCalledWith(

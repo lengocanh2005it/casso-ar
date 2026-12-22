@@ -32,6 +32,7 @@ import {
   PENDING_ACTION_EXPIRY_MINUTES,
   type SendReminderEmailPayload,
 } from '../pending-action-repository.port';
+import type { RunWrite } from '../run-write';
 import { DraftReminderEmailTool } from './draft-reminder-email.tool';
 
 export const MAX_BATCH_DRAFTS = 10;
@@ -318,48 +319,50 @@ export class PrepareBatchReminderDraftsTool {
       hasOpenDispute: false,
     };
 
-    return this.dataSource.transaction(async (manager) => {
-      const draft = await this.draftReminderEmailTool.execute(
-        {
+    let item: PrepareBatchReminderDraftsItem | undefined;
+    const runWrite: RunWrite = (write) =>
+      this.dataSource.transaction((manager) => write(manager));
+    await this.draftReminderEmailTool.execute(
+      {
+        receivableId: receivable.id,
+        subject,
+        bodyHtml,
+        tone: draftChoice?.tone ?? null,
+        language: draftChoice?.language ?? null,
+      },
+      organizationId,
+      userId,
+      runWrite,
+      async (draft, manager) => {
+        const payload: SendReminderEmailPayload = {
+          draftId: draft.draftId,
           receivableId: receivable.id,
-          subject,
-          bodyHtml,
-          tone: draftChoice?.tone ?? null,
-          language: draftChoice?.language ?? null,
-        },
-        organizationId,
-        userId,
-        manager,
-      );
-      // Facts were already loaded above for validation/template; build the
-      // display payload from them instead of re-fetching inside the tx.
-      const payload: SendReminderEmailPayload = {
-        draftId: draft.draftId,
-        receivableId: receivable.id,
-        snapshot,
-        customerName: customer.name,
-        invoiceNumber,
-        remainingAmount: receivable.remainingAmount,
-        dueDate: receivable.dueDate.toISOString(),
-      };
-      const action = await this.pendingActionRepo.create(
-        conversationId,
-        payload,
-        manager,
-      );
-      const item: PrepareBatchReminderDraftsItem = {
-        status: 'created',
-        receivableId: receivable.id,
-        draftId: draft.draftId,
-        pendingActionId: action.id,
-        recipientEmail: draft.recipientEmail,
-        subject: draft.subject,
-        bodyHtml: draft.bodyHtml,
-        tone: draft.tone,
-        language: draft.language,
-      };
-      await progress?.save(receivableId, item, manager);
-      return item;
-    });
+          snapshot,
+          customerName: customer.name,
+          invoiceNumber,
+          remainingAmount: receivable.remainingAmount,
+          dueDate: receivable.dueDate.toISOString(),
+        };
+        const action = await this.pendingActionRepo.create(
+          conversationId,
+          payload,
+          manager,
+        );
+        item = {
+          status: 'created',
+          receivableId: receivable.id,
+          draftId: draft.draftId,
+          pendingActionId: action.id,
+          recipientEmail: draft.recipientEmail,
+          subject: draft.subject,
+          bodyHtml: draft.bodyHtml,
+          tone: draft.tone,
+          language: draft.language,
+        };
+        await progress?.save(receivableId, item, manager);
+      },
+    );
+    if (!item) throw new Error('The batch draft write runner did not run.');
+    return item;
   }
 }

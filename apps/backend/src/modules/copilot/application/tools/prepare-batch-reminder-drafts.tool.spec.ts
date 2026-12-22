@@ -49,8 +49,10 @@ function buildTool(
     receivables?: Map<string, Receivable | null>;
     customers?: Map<string, Record<string, unknown> | null>;
     disputedIds?: Set<string>;
+    events?: string[];
   } = {},
 ) {
+  const events = options.events;
   const receivables =
     options.receivables ??
     new Map([
@@ -76,46 +78,67 @@ function buildTool(
   const disputedIds = options.disputedIds ?? new Set<string>();
 
   const receivableRepo = {
-    findById: jest.fn(async (id: string) => receivables.get(id) ?? null),
+    findById: jest.fn(async (id: string) => {
+      events?.push('read:receivable');
+      return receivables.get(id) ?? null;
+    }),
   };
   const customerRepo = {
-    findById: jest.fn(async (id: string) => customers.get(id) ?? null),
+    findById: jest.fn(async (id: string) => {
+      events?.push('read:customer');
+      return customers.get(id) ?? null;
+    }),
   };
   const invoiceRepo = {
-    findById: jest.fn(async (id: string) =>
-      id === 'inv-2'
+    findById: jest.fn(async (id: string) => {
+      events?.push('read:invoice');
+      return id === 'inv-2'
         ? { id: 'inv-2', organizationId: 'org-1', invoiceNumber: 'HD-002' }
-        : { id: 'inv-1', organizationId: 'org-1', invoiceNumber: 'HD-001' },
-    ),
+        : { id: 'inv-1', organizationId: 'org-1', invoiceNumber: 'HD-001' };
+    }),
   };
   const disputeRepo = {
-    findOpenDispute: jest.fn(async (id: string) =>
-      disputedIds.has(id) ? { id: 'dispute-1' } : null,
-    ),
+    findOpenDispute: jest.fn(async (id: string) => {
+      events?.push('read:dispute');
+      return disputedIds.has(id) ? { id: 'dispute-1' } : null;
+    }),
   };
   const savedDrafts: Record<string, unknown>[] = [];
   const draftRepo = {
     save: jest.fn(async (record: Record<string, unknown>) => {
+      events?.push('write:draft');
       savedDrafts.push(record);
       return record;
     }),
   };
   const pendingActionRepo = {
     create: jest.fn(
-      async (conversationId: string, payload: Record<string, unknown>) => ({
-        id: `action-${String(payload.draftId)}`,
-        conversationId,
-        payload,
-        status: 'PENDING',
-      }),
+      async (conversationId: string, payload: Record<string, unknown>) => {
+        events?.push('write:pending-action');
+        return {
+          id: `action-${String(payload.draftId)}`,
+          conversationId,
+          payload,
+          status: 'PENDING',
+        };
+      },
     ),
-    findCurrentPendings: jest.fn().mockResolvedValue([]),
+    findCurrentPendings: jest.fn(async () => {
+      events?.push('read:current-pendings');
+      return [];
+    }),
   };
   const dataSource = {
     transaction: jest.fn(
       async (callback: (manager: object) => Promise<unknown>) => callback({}),
     ),
   };
+  dataSource.transaction.mockImplementation(
+    async (callback: (manager: object) => Promise<unknown>) => {
+      events?.push('transaction-open');
+      return callback({});
+    },
+  );
   const draftTool = new DraftReminderEmailTool(
     receivableRepo as never,
     customerRepo as never,
@@ -142,6 +165,39 @@ function buildTool(
 }
 
 describe('PrepareBatchReminderDraftsTool', () => {
+  it('opens the item transaction only after every external read has finished', async () => {
+    const events: string[] = [];
+    const { tool } = buildTool({ events });
+
+    const result = await tool.execute(
+      { receivableIds: ['rec-1'] },
+      'org-1',
+      'user-1',
+      'conversation-1',
+      undefined,
+      {
+        done: {},
+        save: async () => {
+          events.push('write:checkpoint');
+        },
+      },
+    );
+
+    const transactionIndex = events.indexOf('transaction-open');
+    expect(transactionIndex).toBeGreaterThan(0);
+    expect(
+      events
+        .slice(0, transactionIndex)
+        .every((event) => event.startsWith('read:')),
+    ).toBe(true);
+    expect(events.slice(transactionIndex + 1)).toEqual([
+      'write:draft',
+      'write:pending-action',
+      'write:checkpoint',
+    ]);
+    expect(result.items).toHaveLength(1);
+  });
+
   it('creates a draft and an independent pending action per eligible receivable', async () => {
     const { tool, pendingActionRepo, savedDrafts } = buildTool();
 
@@ -281,7 +337,7 @@ describe('PrepareBatchReminderDraftsTool', () => {
       Array.from({ length: 9 }, (_, index) => ({
         id: `existing-${index + 1}`,
         createdAt: new Date(),
-      })),
+      })) as never,
     );
 
     await expect(

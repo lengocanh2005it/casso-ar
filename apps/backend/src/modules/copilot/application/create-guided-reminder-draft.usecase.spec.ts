@@ -4,6 +4,7 @@ import {
   ReceivableStatus,
 } from '@casso-ar/shared-types';
 import { CreateGuidedReminderDraftUseCase } from './create-guided-reminder-draft.usecase';
+import type { RunWrite } from './run-write';
 
 const memory = (customerId: string | null, content: string) => ({
   id: `m-${content}`,
@@ -20,9 +21,41 @@ const memory = (customerId: string | null, content: string) => ({
 function setup(
   memories: unknown[] = [],
   reported: Record<string, unknown> = {},
+  events?: string[],
 ) {
   const appendGuidedEvent = jest.fn();
-  const draftTool = { execute: jest.fn(async () => ({ draftId: 'd-1' })) };
+  appendGuidedEvent.mockImplementation(async () => {
+    events?.push('write:guided-event');
+  });
+  const draftTool = {
+    execute: jest.fn(
+      async (
+        _input: unknown,
+        _organizationId: unknown,
+        _userId: unknown,
+        runner?: RunWrite,
+        afterWrite?: (
+          result: { draftId: string },
+          manager: never,
+        ) => Promise<void>,
+      ) => {
+        events?.push(
+          'read:draft-receivable',
+          'read:draft-customer',
+          'read:draft-invoice',
+          'read:draft-dispute',
+        );
+        if (typeof runner !== 'function') return { draftId: 'd-1' };
+        return runner(async (manager) => {
+          events?.push('write:draft');
+          const result = { draftId: 'd-1' };
+          await afterWrite?.(result, manager as never);
+          return result;
+        });
+      },
+    ),
+  };
+  let transactionCount = 0;
   const aiProvider = {
     createChatCompletion: jest.fn().mockResolvedValue({
       toolCalls: [
@@ -38,34 +71,59 @@ function setup(
   const usageLog = { log: jest.fn() };
   const useCase = new CreateGuidedReminderDraftUseCase(
     {
-      findById: async () => ({ userId: 'user-1' }),
+      findById: async () => {
+        events?.push('read:conversation');
+        return { userId: 'user-1' };
+      },
       appendGuidedEvent,
     } as never,
     {
-      findCurrentPending: async () => null,
-      create: jest.fn(async () => ({ id: 'pending-1' })),
-    } as never,
-    {
-      findById: async () => ({
-        id: 'r-1',
-        organizationId: 'org-1',
-        customerId: 'c-1',
-        invoiceId: null,
-        status: ReceivableStatus.OPEN,
-        remainingAmount: 5_000_000,
-        dueDate: new Date('2026-12-01'),
+      findCurrentPending: async () => {
+        events?.push('read:current-pending');
+        return null;
+      },
+      create: jest.fn(async () => {
+        events?.push('write:pending-action');
+        return { id: 'pending-1' };
       }),
     } as never,
     {
-      findById: async () => ({
-        id: 'c-1',
-        organizationId: 'org-1',
-        name: 'Tâm An',
-        email: 'ap@taman.vn',
-      }),
+      findById: async () => {
+        events?.push('read:receivable');
+        return {
+          id: 'r-1',
+          organizationId: 'org-1',
+          customerId: 'c-1',
+          invoiceId: null,
+          status: ReceivableStatus.OPEN,
+          remainingAmount: 5_000_000,
+          dueDate: new Date('2026-12-01'),
+        };
+      },
     } as never,
-    { findOpenDispute: async () => null } as never,
-    { findById: async () => null } as never,
+    {
+      findById: async () => {
+        events?.push('read:customer');
+        return {
+          id: 'c-1',
+          organizationId: 'org-1',
+          name: 'Tâm An',
+          email: 'ap@taman.vn',
+        };
+      },
+    } as never,
+    {
+      findOpenDispute: async () => {
+        events?.push('read:dispute');
+        return null;
+      },
+    } as never,
+    {
+      findById: async () => {
+        events?.push('read:invoice');
+        return null;
+      },
+    } as never,
     aiProvider as never,
     {
       getCurrentUser: () => ({
@@ -74,11 +132,24 @@ function setup(
         role: 'ACCOUNTANT',
       }),
     } as never,
-    { transaction: (run: (m: unknown) => unknown) => run({}) } as never,
+    {
+      transaction: async (run: (manager: unknown) => unknown) => {
+        transactionCount += 1;
+        if (transactionCount === 2) events?.push('draft-transaction-open');
+        const result = await run({});
+        if (transactionCount === 2) events?.push('draft-transaction-close');
+        return result;
+      },
+    } as never,
     draftTool as never,
     { enforceCopilotGuidedDraftLimit: jest.fn() } as never,
     usageLog as never,
-    { execute: async () => memories } as never,
+    {
+      execute: async () => {
+        events?.push('read:memories');
+        return memories;
+      },
+    } as never,
   );
   const run = async (extra: Record<string, unknown> = {}) => {
     await useCase.execute({
@@ -112,6 +183,27 @@ function setup(
 }
 
 describe('CreateGuidedReminderDraftUseCase memory', () => {
+  it('finishes guided reads before opening the draft transaction', async () => {
+    const events: string[] = [];
+    await setup([], {}, events).run();
+
+    const transactionIndex = events.indexOf('draft-transaction-open');
+    expect(transactionIndex).toBeGreaterThan(0);
+    expect(
+      events
+        .slice(transactionIndex + 1, -1)
+        .every((event) => event.startsWith('write:')),
+    ).toBe(true);
+    expect(events.at(-1)).toBe('draft-transaction-close');
+    expect(events.slice(transactionIndex + 1)).toEqual([
+      'write:draft',
+      'write:pending-action',
+      'write:guided-event',
+      'write:guided-event',
+      'draft-transaction-close',
+    ]);
+  });
+
   it('sends the same prompt as before when there is no memory or default info', async () => {
     const { system, facts } = await setup().run();
     expect(system).toHaveLength(1);

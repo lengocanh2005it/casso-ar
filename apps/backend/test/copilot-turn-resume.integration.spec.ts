@@ -133,6 +133,7 @@ describe('Copilot turn resume (integration)', () => {
           autoLoadEntities: true,
           synchronize: true,
           retryAttempts: 0,
+          extra: { max: 2, connectionTimeoutMillis: 5_000 },
         }),
       )
       .overrideProvider(AI_CHAT_PROVIDER)
@@ -161,7 +162,7 @@ describe('Copilot turn resume (integration)', () => {
     modelInputs.length = 0;
   });
 
-  async function setUp(receivableCount = 1) {
+  async function setUp(receivableCount = 1, userMessage = INPUT_TEXT) {
     const organizationId = randomUUID();
     const userId = randomUUID();
     const customerId = randomUUID();
@@ -216,7 +217,7 @@ describe('Copilot turn resume (integration)', () => {
       const question = await conversations.appendMessage({
         conversationId,
         role: 'USER',
-        content: INPUT_TEXT,
+        content: userMessage,
         toolCalls: null,
         createdAt: new Date(),
       });
@@ -236,7 +237,7 @@ describe('Copilot turn resume (integration)', () => {
 
     const start = (turn: CopilotTurn) =>
       chat.executeStreaming(
-        { conversationId, userMessage: INPUT_TEXT },
+        { conversationId, userMessage },
         () => false,
         undefined,
         turn,
@@ -373,6 +374,62 @@ describe('Copilot turn resume (integration)', () => {
     expect(events.at(-1)?.type).toBe('done');
     expect(await s.drafts()).toBe(0);
   });
+
+  it('finishes concurrent drafting turns when the pool has fewer connections than turns', async () => {
+    const turnsInFlight = await Promise.all(
+      Array.from({ length: 3 }, (_, index) =>
+        setUp(1, `${INPUT_TEXT} ${index + 1}`),
+      ),
+    );
+    const receivableByMessage = new Map(
+      turnsInFlight.map((turn, index) => [
+        `${INPUT_TEXT} ${index + 1}`,
+        turn.receivableIds[0],
+      ]),
+    );
+    const response: Script = (messages) => {
+      if (messages.some((message) => message.role === 'tool')) {
+        return [chunk('Đã soạn nháp.')];
+      }
+      const userMessage = messages
+        .filter((message) => message.role === 'user')
+        .at(-1)?.content;
+      const receivableId = receivableByMessage.get(userMessage ?? '');
+      if (!receivableId) throw new Error('The draft turn has no receivable.');
+      return [chunk(null, [draftCall(receivableId)])];
+    };
+    let resolveAllDraftCalls = () => {};
+    const allDraftCalls = new Promise<void>((resolve) => {
+      // Release the gate if pool starvation blocks the third call.
+      const fallback = setTimeout(resolve, 2_000);
+      resolveAllDraftCalls = () => {
+        clearTimeout(fallback);
+        resolve();
+      };
+    });
+    let draftCallCount = 0;
+    const original = draftTool.execute.bind(draftTool);
+    jest.spyOn(draftTool, 'execute').mockImplementation(async (...args) => {
+      draftCallCount += 1;
+      if (draftCallCount === turnsInFlight.length) resolveAllDraftCalls();
+      await allDraftCalls;
+      return original(...args);
+    });
+    script.push(
+      ...Array.from({ length: turnsInFlight.length * 2 }, () => response),
+    );
+
+    const results = await Promise.all(
+      turnsInFlight.map((turn) => turn.run(turn.turn)),
+    );
+
+    expect(results.every((events) => events.at(-1)?.type === 'done')).toBe(
+      true,
+    );
+    expect(
+      await Promise.all(turnsInFlight.map((turn) => turn.drafts())),
+    ).toEqual([1, 1, 1]);
+  }, 30_000);
 
   it('13. finishes a batch of 10 after 4 items without duplicates', async () => {
     const s = await setUp(10);

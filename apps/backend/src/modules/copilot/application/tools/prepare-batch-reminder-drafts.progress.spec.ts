@@ -1,9 +1,40 @@
+import type { EntityManager } from 'typeorm';
+import type { RunWrite } from '../run-write';
+import type { DraftReminderEmailResult } from './draft-reminder-email.tool';
 import { PrepareBatchReminderDraftsTool } from './prepare-batch-reminder-drafts.tool';
 
 const IDS = Array.from({ length: 10 }, (_, index) => `r${index}`);
 
 function setup(livePending: number) {
-  const draft = { execute: jest.fn().mockResolvedValue({ draftId: 'd' }) };
+  const draft = {
+    execute: jest.fn(
+      async (
+        _input: unknown,
+        _organizationId: string,
+        _userId: string,
+        runWrite?: RunWrite,
+        afterWrite?: (
+          result: DraftReminderEmailResult,
+          manager: EntityManager,
+        ) => Promise<void>,
+      ) => {
+        const result: DraftReminderEmailResult = {
+          draftId: 'd',
+          receivableId: 'r4',
+          recipientEmail: 'a@example.com',
+          subject: 'subject',
+          bodyHtml: '<p>body</p>',
+          tone: null,
+          language: null,
+        };
+        if (!runWrite) return result;
+        return runWrite(async (manager) => {
+          await afterWrite?.(result, manager);
+          return result;
+        });
+      },
+    ),
+  };
   const tool = new PrepareBatchReminderDraftsTool(
     {
       findById: async (id: string) =>
