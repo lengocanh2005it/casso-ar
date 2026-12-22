@@ -1,5 +1,6 @@
 import { DraftTone, Permission } from '@casso-ar/shared-types';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { REQUIRED_PERMISSION_KEY } from '../../../common/rbac/require-permission.decorator';
 import { Role } from '../../organizations/domain/membership';
@@ -1012,6 +1013,108 @@ describe('CopilotController', () => {
           CopilotController.prototype.stopStream,
         ),
       ).toBe(Permission.RECEIVABLE_READ);
+    });
+
+    it('Stop still reaches the running duplicate after the first request lost the turn to a conflict (#590 round 2)', async () => {
+      const { controller, copilotChatUseCase, idempotency } = buildController();
+      const turnKey = 'shared-key-1';
+      const signals: AbortSignal[] = [];
+
+      // The first request loses the turn operation; the second runs the loop.
+      let turnCalls = 0;
+      idempotency.execute.mockImplementation(
+        async (
+          endpoint: string,
+          _key: string,
+          _input: unknown,
+          op: () => Promise<unknown>,
+        ) => {
+          if (endpoint.endsWith(':turn')) {
+            turnCalls += 1;
+            if (turnCalls === 1) {
+              throw new AppError(ErrorCode.CONFLICT, 'Đang xử lý.');
+            }
+          }
+          return op();
+        },
+      );
+
+      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+      copilotChatUseCase.executeStreaming.mockImplementation(async function* (
+        _input: unknown,
+        _isAborted: () => boolean,
+        signal: AbortSignal,
+      ) {
+        signals.push(signal);
+        yield { type: 'status', text: 'Đang xử lý…' };
+        // Hang until aborted
+        while (!signal.aborted) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        yield {
+          type: 'done',
+          message: {
+            id: 'm1',
+            organizationId: 'org-1',
+            conversationId: 'c1',
+            role: 'ASSISTANT',
+            content: '',
+            toolCalls: null,
+            createdAt: new Date(),
+            isPartial: true,
+          },
+          pendingAction: null,
+        };
+      });
+
+      const buildRes = () => ({
+        setHeader: jest.fn(),
+        flushHeaders: jest.fn(),
+        write: jest.fn(),
+        end: jest.fn(),
+        on: jest.fn(),
+        destroyed: false,
+      });
+      const req = {
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      // Start two overlapping streams with the same key
+      const p1 = controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        turnKey,
+        req as any,
+        buildRes() as any,
+      );
+      const p2 = controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        turnKey,
+        req as any,
+        buildRes() as any,
+      );
+
+      // The first request ends and releases its hold while the second runs.
+      await p1;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(signals).toHaveLength(1);
+      expect(signals[0].aborted).toBe(false);
+
+      // POST stop — it should abort the shared signal
+      const stopResult = await controller.stopStream(
+        'c1',
+        { turnKey },
+        req as any,
+      );
+      expect(stopResult).toEqual({ stopped: true });
+
+      expect(signals[0].aborted).toBe(true);
+      await p2;
     });
   });
 });

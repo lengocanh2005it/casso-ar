@@ -75,18 +75,77 @@ describe('CopilotTurnRegistry', () => {
     expect(stopped).toBe(false);
   });
 
-  it('duplicate registration does not replace the running entry', () => {
+  it('duplicates share the signal: one Stop aborts both', () => {
     const first = registry.register(turn);
-    // A duplicate registration returns a fresh unregistered signal and
-    // must NOT overwrite the running entry.
     const second = registry.register(turn);
-    expect(second.signal.aborted).toBe(false);
 
-    // The original entry is still registered and stoppable.
+    // Both registrations share the SAME signal
+    expect(first.signal).toBe(second.signal);
+
     const stopped = registry.stop(turn);
     expect(stopped).toBe(true);
     expect(first.signal.aborted).toBe(true);
-    expect(second.signal.aborted).toBe(false);
+    expect(second.signal.aborted).toBe(true);
+  });
+
+  it('the FIRST registration releases while the second still runs: Stop returns true and aborts the second', () => {
+    const first = registry.register(turn);
+    const second = registry.register(turn);
+
+    // First releases, second still holds the entry
+    first.release();
+
+    const stopped = registry.stop(turn);
+    expect(stopped).toBe(true);
+    expect(second.signal.aborted).toBe(true);
+  });
+
+  it('the SECOND releases while the first still runs: Stop returns true and aborts the first', () => {
+    const first = registry.register(turn);
+    const second = registry.register(turn);
+
+    // Second releases, first still holds the entry
+    second.release();
+
+    const stopped = registry.stop(turn);
+    expect(stopped).toBe(true);
+    expect(first.signal.aborted).toBe(true);
+  });
+
+  it('after both release, registering again gives a live signal', () => {
+    const first = registry.register(turn);
+    const second = registry.register(turn);
+
+    first.release();
+    second.release();
+
+    const third = registry.register(turn);
+    expect(third.signal.aborted).toBe(false);
+  });
+
+  it('calling one release twice does not drop the other holder', () => {
+    const first = registry.register(turn);
+    const second = registry.register(turn);
+
+    // Call first's release twice — should only count once
+    first.release();
+    first.release();
+
+    // The entry should still exist because second still holds it
+    const stopped = registry.stop(turn);
+    expect(stopped).toBe(true);
+    expect(second.signal.aborted).toBe(true);
+  });
+
+  it('a duplicate that registers after a Stop, while the first still runs, gets an already aborted signal', () => {
+    const first = registry.register(turn);
+    registry.stop(turn); // Stop the running turn
+    expect(first.signal.aborted).toBe(true);
+
+    // A duplicate registers while the first (now aborted) is still in the map
+    const second = registry.register(turn);
+    expect(second.signal.aborted).toBe(true);
+    expect(second.signal).toBe(first.signal);
   });
 
   it('release removes only the entry held by the same controller', () => {
@@ -100,20 +159,6 @@ describe('CopilotTurnRegistry', () => {
     expect(second.signal.aborted).toBe(false);
     expect(registry.stop(turn)).toBe(true);
     expect(second.signal.aborted).toBe(true);
-  });
-
-  it('duplicate registration returns a fresh unregistered signal and no-op release', () => {
-    const first = registry.register(turn);
-    const second = registry.register(turn);
-
-    // The second signal is not registered — stopping must abort the first.
-    expect(second.signal.aborted).toBe(false);
-    second.release(); // no-op
-
-    const stopped = registry.stop(turn);
-    expect(stopped).toBe(true);
-    expect(first.signal.aborted).toBe(true);
-    expect(second.signal.aborted).toBe(false);
   });
 
   it('multiple turns can be registered independently', () => {

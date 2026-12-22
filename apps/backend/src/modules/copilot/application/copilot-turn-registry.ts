@@ -12,10 +12,15 @@ export interface CopilotTurnIdentity {
 // registry must not forget the intent immediately.
 export const EARLY_STOP_TTL_MS = 60_000;
 
+interface TurnEntry {
+  controller: AbortController;
+  holders: number;
+}
+
 @Injectable()
 export class CopilotTurnRegistry {
   // ponytail: in-process only, valid while one backend instance runs (see ADR-0014); #582 moves cancellation to the turn row.
-  private readonly turns = new Map<string, AbortController>();
+  private readonly turns = new Map<string, TurnEntry>();
   // Keys for which an early Stop was received but no turn is running yet.
   // The timer deletes the entry after EARLY_STOP_TTL_MS and is unref()ed so
   // it cannot keep the process alive.
@@ -37,16 +42,24 @@ export class CopilotTurnRegistry {
     const key = this.keyOf(turn);
     const existing = this.turns.get(key);
     if (existing) {
-      // Duplicate registration: the running turn keeps its controller.
-      // This request is answered by idempotency, so give it a fresh,
-      // unregistered signal and a no-op release.
-      const controller = new AbortController();
-      return { signal: controller.signal, release: () => {} };
+      // Duplicate registration: share the SAME controller and signal with
+      // the running turn. Increment the holder count so release() from
+      // either request decrements correctly.
+      existing.holders += 1;
+      let released = false;
+      return {
+        signal: existing.controller.signal,
+        release: () => {
+          // Calling the same release twice must count once.
+          if (released) return;
+          released = true;
+          this.releaseEntry(key);
+        },
+      };
     }
 
     // If an early Stop was remembered for this key, consume it: the new
-    // turn must start already aborted. Still register the controller so
-    // release() works the same.
+    // turn must start already aborted.
     const earlyTimer = this.earlyStops.get(key);
     const wasEarlyStopped = earlyTimer !== undefined;
     if (earlyTimer) {
@@ -56,24 +69,35 @@ export class CopilotTurnRegistry {
 
     const controller = new AbortController();
     if (wasEarlyStopped) controller.abort();
-    this.turns.set(key, controller);
+    const entry: TurnEntry = { controller, holders: 1 };
+    this.turns.set(key, entry);
+
+    let released = false;
     return {
       signal: controller.signal,
       release: () => {
-        // Only delete if the entry still holds THIS controller — a newer
-        // registration for the same key may have replaced it.
-        if (this.turns.get(key) === controller) {
-          this.turns.delete(key);
-        }
+        // Calling the same release twice must count once.
+        if (released) return;
+        released = true;
+        this.releaseEntry(key);
       },
     };
   }
 
+  private releaseEntry(key: string): void {
+    const entry = this.turns.get(key);
+    if (!entry) return;
+    entry.holders -= 1;
+    if (entry.holders <= 0) {
+      this.turns.delete(key);
+    }
+  }
+
   stop(turn: CopilotTurnIdentity): boolean {
     const key = this.keyOf(turn);
-    const controller = this.turns.get(key);
-    if (controller) {
-      controller.abort();
+    const entry = this.turns.get(key);
+    if (entry) {
+      entry.controller.abort();
       return true;
     }
 
