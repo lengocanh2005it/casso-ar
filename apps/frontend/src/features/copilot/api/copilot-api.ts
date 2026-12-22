@@ -187,7 +187,8 @@ export type CopilotStreamEvent =
         pendingActions?: CopilotPendingAction[];
       };
     }
-  | { type: 'error'; errorCode: string; message: string };
+  | { type: 'error'; errorCode: string; message: string }
+  | { type: 'stopped' };
 
 export class CopilotStreamRequestError extends Error {
   errorCode?: string;
@@ -343,6 +344,9 @@ function toCopilotStreamEvent(
       typeof data.message === 'string'
       ? { type: 'error', errorCode: data.errorCode, message: data.message }
       : null;
+  }
+  if (type === 'stopped') {
+    return { type: 'stopped' };
   }
   return null;
 }

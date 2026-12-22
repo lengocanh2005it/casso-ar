@@ -262,6 +262,26 @@ describe('copilot-api', () => {
     expect(error).toBeInstanceOf(Error);
   });
 
+  it('delivers a stopped event', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        sseResponse([
+          { event: 'delta', data: { text: 'Xin' } },
+          { event: 'stopped', data: {} },
+        ]),
+      ),
+    );
+    const onEvent = vi.fn();
+    const controller = new AbortController();
+
+    await streamCopilotMessage('c1', 'Xin chào', onEvent, controller.signal);
+
+    expect(onEvent).toHaveBeenNthCalledWith(1, { type: 'delta', text: 'Xin' });
+    expect(onEvent).toHaveBeenNthCalledWith(2, { type: 'stopped' });
+    vi.unstubAllGlobals();
+  });
+
   it('skips an unrecognized SSE event type', async () => {
     vi.stubGlobal(
       'fetch',

@@ -3170,4 +3170,708 @@ describe('useCopilotChat', () => {
       expect(toast.error).not.toHaveBeenCalled();
     });
   });
+
+  describe('turn failure tracking (#554)', () => {
+    it('error before the first token: turnFailure set, no assistant message, usage refreshed once', async () => {
+      let resolveStream: () => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream = resolve;
+          });
+        },
+      );
+      const onTurnComplete = vi.fn();
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1', { onTurnComplete }),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi');
+      });
+      act(() => {
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'SOME_ERROR',
+          message: 'Lỗi từ server',
+        });
+        resolveStream();
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+
+      expect(result.current.turnFailure).toEqual({
+        reason: 'error',
+        message: 'Lỗi từ server',
+      });
+      expect(
+        result.current.messages.filter((m) => m.role === 'ASSISTANT'),
+      ).toHaveLength(0);
+      expect(onTurnComplete).toHaveBeenCalledTimes(1);
+      expect(toast.error).toHaveBeenCalledWith('Lỗi từ server');
+    });
+
+    it('error in the middle: one partial with partialReason failed, full streamed text, turnFailure set, streamingContent empty', async () => {
+      let resolveStream: () => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream = resolve;
+          });
+        },
+      );
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi');
+      });
+      act(() => {
+        capturedOnEvent?.({ type: 'delta', text: 'Đang trả lời' });
+        capturedOnEvent?.({ type: 'delta', text: ' dở dang' });
+      });
+      expect(result.current.streamingContent).toBe('Đang trả lời dở dang');
+      act(() => {
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'SOME_ERROR',
+          message: 'Lỗi giữa chừng',
+        });
+        resolveStream();
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+
+      const assistantMessages = result.current.messages.filter(
+        (m) => m.role === 'ASSISTANT',
+      );
+      expect(assistantMessages).toHaveLength(1);
+      expect(assistantMessages[0]).toMatchObject({
+        content: 'Đang trả lời dở dang',
+        isPartial: true,
+        partialReason: 'failed',
+      });
+      expect(result.current.turnFailure).toEqual({
+        reason: 'error',
+        message: 'Lỗi giữa chừng',
+      });
+      expect(result.current.streamingContent).toBe('');
+      expect(toast.error).toHaveBeenCalledWith('Lỗi giữa chừng');
+    });
+
+    it('error after done: one complete message, no partial, no toast, turnFailure null', async () => {
+      let resolveStream: () => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream = resolve;
+          });
+        },
+      );
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi');
+      });
+      act(() => {
+        capturedOnEvent?.({
+          type: 'done',
+          data: {
+            message: {
+              id: 'm1',
+              role: 'ASSISTANT',
+              content: 'Câu trả lời đầy đủ',
+              createdAt: '2026-08-09T00:00:00Z',
+            },
+            pendingAction: null,
+          },
+        });
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'LATE_ERROR',
+          message: 'Lỗi sau khi xong',
+        });
+        resolveStream();
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+
+      const assistantMessages = result.current.messages.filter(
+        (m) => m.role === 'ASSISTANT',
+      );
+      expect(assistantMessages).toHaveLength(1);
+      expect(assistantMessages[0]).toMatchObject({
+        id: 'm1',
+        content: 'Câu trả lời đầy đủ',
+      });
+      expect(assistantMessages[0].isPartial).toBeUndefined();
+      expect(result.current.turnFailure).toBeNull();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('COPILOT_TIMEOUT gives reason timeout and our text; another code with "timeout" in message gives reason error and server text', async () => {
+      let resolveStream: () => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream = resolve;
+          });
+        },
+      );
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi');
+      });
+      act(() => {
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'COPILOT_TIMEOUT',
+          message: 'Server timeout message',
+        });
+        resolveStream();
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+
+      expect(result.current.turnFailure).toEqual({
+        reason: 'timeout',
+        message:
+          'Copilot phản hồi quá lâu nên câu trả lời chưa hoàn tất. Bạn có thể gửi lại câu hỏi.',
+      });
+      expect(toast.error).toHaveBeenCalledWith(
+        'Copilot phản hồi quá lâu nên câu trả lời chưa hoàn tất. Bạn có thể gửi lại câu hỏi.',
+      );
+
+      // Second send: error code that is NOT COPILOT_TIMEOUT but message contains "timeout"
+      vi.mocked(toast.error).mockClear();
+      let resolveStream2: () => void = () => {};
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream2 = resolve;
+          });
+        },
+      );
+      let sendPromise2: Promise<boolean>;
+      act(() => {
+        sendPromise2 = result.current.send('Câu hỏi 2');
+      });
+      act(() => {
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'SOME_OTHER_ERROR',
+          message: 'This is a timeout error from server',
+        });
+        resolveStream2();
+      });
+      await act(async () => {
+        await sendPromise2;
+      });
+
+      expect(result.current.turnFailure).toEqual({
+        reason: 'error',
+        message: 'This is a timeout error from server',
+      });
+      expect(toast.error).toHaveBeenCalledWith(
+        'This is a timeout error from server',
+      );
+    });
+
+    it('two error events: one partial, one toast, first message wins', async () => {
+      let resolveStream: () => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream = resolve;
+          });
+        },
+      );
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi');
+      });
+      act(() => {
+        capturedOnEvent?.({ type: 'delta', text: 'Một phần' });
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'FIRST_ERROR',
+          message: 'Lỗi đầu tiên',
+        });
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'SECOND_ERROR',
+          message: 'Lỗi thứ hai',
+        });
+        resolveStream();
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+
+      const assistantMessages = result.current.messages.filter(
+        (m) => m.role === 'ASSISTANT',
+      );
+      expect(assistantMessages).toHaveLength(1);
+      expect(assistantMessages[0]).toMatchObject({
+        content: 'Một phần',
+        isPartial: true,
+        partialReason: 'failed',
+      });
+      expect(result.current.turnFailure).toEqual({
+        reason: 'error',
+        message: 'Lỗi đầu tiên',
+      });
+      expect(vi.mocked(toast.error).mock.calls).toHaveLength(1);
+      expect(toast.error).toHaveBeenCalledWith('Lỗi đầu tiên');
+    });
+
+    it('clean close without a terminal event: interrupted', async () => {
+      streamCopilotMessage.mockImplementation(
+        async (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          onEvent({ type: 'delta', text: 'Một phần trả lời' });
+          // Clean close: resolve without any terminal event
+        },
+      );
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      await act(async () => {
+        await result.current.send('Câu hỏi');
+      });
+
+      const assistantMessages = result.current.messages.filter(
+        (m) => m.role === 'ASSISTANT',
+      );
+      expect(assistantMessages).toHaveLength(1);
+      expect(assistantMessages[0]).toMatchObject({
+        content: 'Một phần trả lời',
+        isPartial: true,
+        partialReason: 'failed',
+      });
+      expect(result.current.turnFailure).toEqual({
+        reason: 'interrupted',
+        message:
+          'Kết nối với Copilot bị gián đoạn. Câu trả lời đầy đủ có thể vẫn xuất hiện khi bạn mở lại cuộc trò chuyện.',
+      });
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('connection dropped after acceptance: interrupted', async () => {
+      let rejectStream: (reason: unknown) => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise((_resolve, reject) => {
+            rejectStream = reject;
+          });
+        },
+      );
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi');
+      });
+      act(() => {
+        capturedOnEvent?.({ type: 'delta', text: 'Đang trả lời' });
+      });
+      act(() => {
+        rejectStream(new TypeError('Failed to fetch'));
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+
+      const assistantMessages = result.current.messages.filter(
+        (m) => m.role === 'ASSISTANT',
+      );
+      expect(assistantMessages).toHaveLength(1);
+      expect(assistantMessages[0]).toMatchObject({
+        content: 'Đang trả lời',
+        isPartial: true,
+        partialReason: 'failed',
+      });
+      expect(result.current.turnFailure).toEqual({
+        reason: 'interrupted',
+        message:
+          'Kết nối với Copilot bị gián đoạn. Câu trả lời đầy đủ có thể vẫn xuất hiện khi bạn mở lại cuộc trò chuyện.',
+      });
+    });
+
+    it('stopped event: partialReason stopped, turnFailure null', async () => {
+      let resolveStream: () => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream = resolve;
+          });
+        },
+      );
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi');
+      });
+      act(() => {
+        capturedOnEvent?.({ type: 'delta', text: 'Đang trả lời' });
+        capturedOnEvent?.({ type: 'stopped' });
+        resolveStream();
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+
+      const assistantMessages = result.current.messages.filter(
+        (m) => m.role === 'ASSISTANT',
+      );
+      expect(assistantMessages).toHaveLength(1);
+      expect(assistantMessages[0]).toMatchObject({
+        content: 'Đang trả lời',
+        isPartial: true,
+        partialReason: 'stopped',
+      });
+      expect(result.current.turnFailure).toBeNull();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("user's Stop: partialReason stopped, turnFailure null", async () => {
+      let rejectStream: (reason: unknown) => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise((_resolve, reject) => {
+            rejectStream = reject;
+          });
+        },
+      );
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi');
+      });
+      act(() => {
+        capturedOnEvent?.({ type: 'delta', text: 'Đang trả lời' });
+      });
+      act(() => {
+        result.current.stop();
+        rejectStream(new DOMException('aborted', 'AbortError'));
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+
+      const assistantMessages = result.current.messages.filter(
+        (m) => m.role === 'ASSISTANT',
+      );
+      expect(assistantMessages).toHaveLength(1);
+      expect(assistantMessages[0]).toMatchObject({
+        content: 'Đang trả lời',
+        isPartial: true,
+        partialReason: 'stopped',
+      });
+      expect(result.current.turnFailure).toBeNull();
+    });
+
+    it('next send clears turnFailure', async () => {
+      let resolveStream: () => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream = resolve;
+          });
+        },
+      );
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      // First send: error sets turnFailure
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi 1');
+      });
+      act(() => {
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'ERR1',
+          message: 'Lỗi đầu',
+        });
+        resolveStream();
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+      expect(result.current.turnFailure).not.toBeNull();
+
+      // Next send clears turnFailure
+      let resolveStream2: () => void = () => {};
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream2 = resolve;
+          });
+        },
+      );
+      let sendPromise2: Promise<boolean>;
+      act(() => {
+        sendPromise2 = result.current.send('Câu hỏi 2');
+      });
+      expect(result.current.turnFailure).toBeNull();
+      act(() => {
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'ERR2',
+          message: 'Lỗi thứ hai',
+        });
+        resolveStream2();
+      });
+      await act(async () => {
+        await sendPromise2;
+      });
+      expect(result.current.turnFailure).not.toBeNull();
+    });
+
+    it('switching conversation clears turnFailure', async () => {
+      let resolveStream: () => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream = resolve;
+          });
+        },
+      );
+      const { result, rerender } = renderHook(
+        ({ conversationId }) => useCopilotChat(true, conversationId),
+        { initialProps: { conversationId: 'conversation-1' } },
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      // First send: error sets turnFailure
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi 1');
+      });
+      act(() => {
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'ERR1',
+          message: 'Lỗi đầu',
+        });
+        resolveStream();
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+      expect(result.current.turnFailure).not.toBeNull();
+
+      // Switch conversation clears turnFailure
+      getCopilotConversationMessages.mockResolvedValueOnce({ items: [] });
+      rerender({ conversationId: 'conversation-2' });
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+      expect(result.current.turnFailure).toBeNull();
+    });
+
+    it('a new send that is still running, then a switch, then its first error: turnFailure stays null and no toast', async () => {
+      let resolveStream: () => void = () => {};
+      let capturedOnEvent: ((event: unknown) => void) | null = null;
+      streamCopilotMessage.mockImplementation(
+        (
+          _id: string,
+          _content: string,
+          onEvent: (event: unknown) => void,
+          _signal: AbortSignal,
+          onAccepted?: () => void,
+        ) => {
+          onAccepted?.();
+          capturedOnEvent = onEvent;
+          return new Promise<void>((resolve) => {
+            resolveStream = resolve;
+          });
+        },
+      );
+      const { result, rerender } = renderHook(
+        ({ conversationId }) => useCopilotChat(true, conversationId),
+        { initialProps: { conversationId: 'conversation-1' } },
+      );
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+
+      // Start a send that stays open (no terminal event yet)
+      let sendPromise: Promise<boolean>;
+      act(() => {
+        sendPromise = result.current.send('Câu hỏi đang chạy');
+      });
+
+      // Switch conversation while the send is still running
+      getCopilotConversationMessages.mockResolvedValueOnce({ items: [] });
+      rerender({ conversationId: 'conversation-2' });
+      await waitFor(() => expect(result.current.isLoadingHistory).toBe(false));
+      expect(result.current.turnFailure).toBeNull();
+
+      // The first error event from the old conversation's stream arrives
+      const toastCalls = vi.mocked(toast.error).mock.calls.length;
+      act(() => {
+        capturedOnEvent?.({
+          type: 'error',
+          errorCode: 'ERR_AFTER_SWITCH',
+          message: 'Lỗi sau switch',
+        });
+        resolveStream();
+      });
+      await act(async () => {
+        await sendPromise;
+      });
+
+      // The old conversation's error must not surface in the new one
+      expect(result.current.turnFailure).toBeNull();
+      expect(vi.mocked(toast.error).mock.calls.length).toBe(toastCalls);
+    });
+  });
 });
