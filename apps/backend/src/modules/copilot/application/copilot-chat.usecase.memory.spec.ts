@@ -3,6 +3,7 @@ import { buildUseCase } from '../../../../test/helpers/copilot-chat';
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { Role } from '../../organizations/domain/membership';
+import { toCopilotMessageDto } from '../presentation/dto/copilot-response.dto';
 import { HARD_CONTEXT_MAX_CHARS } from './conversation-summary';
 import type { CopilotStreamEvent } from './copilot-chat.usecase';
 
@@ -296,6 +297,90 @@ describe('CopilotChatUseCase long-term memory', () => {
       });
     },
   );
+
+  describe('Stop while the tools of a round are running', () => {
+    const READ_CALL = {
+      id: 'call-read',
+      name: 'findOverdueReceivables',
+      arguments: { limit: 5 },
+    };
+
+    async function stopDuring(
+      call: { name: string },
+      text: string | null,
+      save: () => unknown,
+    ) {
+      let stopped = false;
+      const { useCase, deps } = setup([reply(text, [call])], {
+        saveMemory: {
+          execute: jest.fn(async () => {
+            stopped = true;
+            return save();
+          }),
+        },
+      });
+      deps.findOverdueReceivablesTool.execute.mockImplementation(async () => {
+        stopped = true;
+        return { items: [] };
+      });
+      const events: CopilotStreamEvent[] = [];
+      for await (const event of useCase.executeStreaming(
+        input,
+        () => stopped,
+      )) {
+        events.push(event);
+      }
+      return {
+        last: events.at(-1),
+        append: deps.conversationRepo.appendMessage,
+      };
+    }
+
+    it.each([
+      ['no text', null, 'Đã dừng trước khi trả lời.'],
+      ['text', 'Để tôi ghi nhớ.', 'Để tôi ghi nhớ.'],
+    ])(
+      'stores the saved memory of a turn stopped with %s',
+      async (_name, text, content) => {
+        const { last, append } = await stopDuring(SAVE_CALL, text, () => SAVED);
+
+        expect(append).toHaveBeenCalledTimes(1);
+        expect(append).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role: 'ASSISTANT',
+            content,
+            isPartial: true,
+            toolCalls: [
+              expect.objectContaining({
+                name: 'saveCopilotMemory',
+                output: SAVED,
+              }),
+            ],
+          }),
+        );
+        expect(last?.type).toBe('done');
+        if (last?.type !== 'done') return;
+        expect(
+          toCopilotMessageDto({
+            ...last.message,
+            createdAt: new Date(),
+          }).memoryChanges,
+        ).toEqual([expect.objectContaining({ memoryId: 'm-new' })]);
+      },
+    );
+
+    it.each([
+      ['a failed save', SAVE_CALL],
+      ['only a read tool', READ_CALL],
+    ])('stores nothing after %s without text', async (_name, call) => {
+      const { last, append } = await stopDuring(call, null, () => {
+        throw new AppError(ErrorCode.VALIDATION_ERROR, 'Không ghi nhớ được.');
+      });
+
+      expect(last).toEqual({ type: 'stopped' });
+      expect(append).not.toHaveBeenCalled();
+    });
+  });
 
   it('never exceeds the context budget because of memory', async () => {
     const memories = Array.from({ length: 30 }, (_, i) => ({

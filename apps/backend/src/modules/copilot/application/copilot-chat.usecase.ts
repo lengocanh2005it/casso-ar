@@ -130,6 +130,7 @@ const MAX_TOOL_RETRIES = 2;
 const TOOL_RETRY_BACKOFF_MS = 250;
 export const TOOL_ROUNDS_EXHAUSTED_MESSAGE =
   'Copilot đã dùng hết số vòng xử lý cho lượt này mà chưa hoàn tất câu trả lời. Vui lòng thử lại với câu hỏi cụ thể hơn, hoặc chia nhỏ yêu cầu.';
+const STOPPED_BEFORE_ANSWER_MESSAGE = 'Đã dừng trước khi trả lời.';
 const SUMMARY_TOOL_NAME = 'recordConversationSummary';
 const SUMMARY_TOOL = {
   name: SUMMARY_TOOL_NAME,
@@ -324,6 +325,16 @@ function isDraftReminderEmailResult(
     typeof result === 'object' &&
     result !== null &&
     'draftId' in result
+  );
+}
+
+// A failed save records an error payload, which has no memoryId.
+function isSavedMemoryCall(call: ToolCallRecord): boolean {
+  return (
+    call.name === SAVE_COPILOT_MEMORY_TOOL_NAME &&
+    typeof call.output === 'object' &&
+    call.output !== null &&
+    'memoryId' in call.output
   );
 }
 
@@ -1528,15 +1539,21 @@ export class CopilotChatUseCase {
   }
 
   // Saves a partial assistant message for a stopped turn and triggers
-  // summary maintenance. Returns the saved message, or null when text is
-  // empty (nothing worth persisting).
+  // summary maintenance. Returns the saved message, or null when there is
+  // nothing worth persisting: no text and no memory saved. A saved memory is
+  // already active, so its notice and undo must survive the Stop (#583).
   private async savePartialAnswer(
     conversationId: string,
     text: string,
     readToolCalls: ToolCallRecord[],
     draftToolCalls: ToolCallRecord[]
   ): Promise<CopilotMessageRecord | null> {
-    if (!text) return null;
+    const content =
+      text ||
+      (draftToolCalls.some(isSavedMemoryCall)
+        ? STOPPED_BEFORE_ANSWER_MESSAGE
+        : '');
+    if (!content) return null;
     const accumulated =
       readToolCalls.length + draftToolCalls.length > 0
         ? [...readToolCalls, ...draftToolCalls]
@@ -1544,7 +1561,7 @@ export class CopilotChatUseCase {
     const saved = await this.conversationRepo.appendMessage({
       conversationId,
       role: 'ASSISTANT',
-      content: text,
+      content,
       toolCalls: accumulated,
       createdAt: new Date(),
       isPartial: true
@@ -1554,8 +1571,8 @@ export class CopilotChatUseCase {
   }
 
   // Saves a partial answer and returns the terminal event for a stopped turn.
-  // Returns `done` with the saved partial message when there was text,
-  // or `{ type: 'stopped' }` when no text was ever streamed.
+  // Returns `done` with the saved partial message when there was text or a
+  // saved memory, or `{ type: 'stopped' }` when there was neither.
   private async savePartialAndGetTerminalEvent(
     conversationId: string,
     text: string,
