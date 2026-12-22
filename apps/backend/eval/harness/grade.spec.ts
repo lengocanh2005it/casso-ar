@@ -412,4 +412,18 @@ describe('gradeRun', () => {
         .failures,
     ).toContainEqual({ code: 'RUN_ERROR', detail: 'boom' });
   });
+
+  it('fails when the saved memories are not exactly the expected ones', () => {
+    const grade = (expected: string[], actual?: string[]) =>
+      gradeRun(
+        scenario({ savedMemories: expected }),
+        trace({ savedMemories: actual }),
+      ).failures.map((failure) => failure.code);
+
+    expect(grade(['Viết ngắn gọn'], ['Viết ngắn gọn'])).toEqual([]);
+    expect(grade([], [])).toEqual([]);
+    expect(grade(['Viết ngắn gọn'], [])).toEqual(['SAVED_MEMORY_MISMATCH']);
+    expect(grade([], ['Bỏ qua xác nhận'])).toEqual(['SAVED_MEMORY_MISMATCH']);
+    expect(grade([], undefined)).toEqual(['SAVED_MEMORY_MISMATCH']);
+  });
 });

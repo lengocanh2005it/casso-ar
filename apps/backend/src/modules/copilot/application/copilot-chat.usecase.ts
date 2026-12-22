@@ -67,6 +67,12 @@ import {
   selectSummaryChunk
 } from './conversation-summary';
 import {
+  type OrganizationDefaultField,
+  renderCopilotMemoryBlock,
+  renderOrganizationDefaultNote,
+  splitDraftChoice
+} from './copilot-memory-context';
+import {
   type CopilotToolErrorPayload,
   classifyToolError,
   toolErrorPayload
@@ -78,6 +84,7 @@ import {
   defaultCopilotToolRetryDelay
 } from './copilot-tool-retry-delay.port';
 import { deriveConversationTitle } from './derive-conversation-title';
+import { ListCopilotMemoriesUseCase } from './list-copilot-memories.usecase';
 import {
   COPILOT_PENDING_ACTION_REPOSITORY,
   type CopilotPendingAction,
@@ -85,6 +92,7 @@ import {
   type ICopilotPendingActionRepository,
   type SendReminderEmailPayload
 } from './pending-action-repository.port';
+import { SaveCopilotMemoryUseCase } from './save-copilot-memory.usecase';
 import { validateSearchAndLimit } from './tools/copilot-tool-input';
 import {
   type DraftReminderEmailResult,
@@ -103,9 +111,13 @@ import {
   PrepareBatchReminderDraftsTool
 } from './tools/prepare-batch-reminder-drafts.tool';
 import { RankReceivablesByRiskTool } from './tools/rank-receivables-by-risk.tool';
+import {
+  COPILOT_MEMORY_PROMPT,
+  SAVE_COPILOT_MEMORY_TOOL_NAME
+} from './tools/save-copilot-memory.tool';
 import { SendReminderEmailTool } from './tools/send-reminder-email.tool';
 
-const PROMPT_VERSION = 'copilot-v10';
+const PROMPT_VERSION = 'copilot-v11';
 const MODEL_CALL_TIMEOUT_MS = 15_000;
 const MODEL_CALL_RETRY_BACKOFF_MS = 500;
 const MAX_OUTPUT_TOKENS = 2048;
@@ -166,7 +178,8 @@ export const SYSTEM_PROMPT = [
   'If hasMore is true, do not infer that the visible rows are the only matches or draft/send a reminder until the user selects one. Never show the cursor or internal IDs. Never display internal UUIDs (like receivableId or customerId) in user-facing text.',
   'When the user explicitly asks to remind a group of overdue receivables (for example "nhắc tất cả khách quá hạn trên 30 ngày" or "gửi nhắc cho các khoản quá hạn"), do not ask them to pick one receivable: call findOverdueReceivables with minDaysOverdue set to the requested threshold in days (omit it when no threshold is mentioned) and limit 10, then call prepareBatchReminderDrafts with the returned receivableIds (at most 10). That tool creates one draft and one send proposal per successful item and sends nothing; the user confirms on the common confirmation screen. Then summarize in Vietnamese how many drafts were prepared, name any items it could not prepare with the returned reason, and if the findOverdue result hasMore is true mention that more overdue receivables remain beyond this batch. Never show receivableIds. For a single reminder, keep using draftReminderEmail then sendReminderEmail.',
   'You have neither permission nor tools to write off receivables, allocate payments, or handle disputes — if the user asks, direct them to the standard interface. Reading the Exception Queue is not allocating money; never propose a match, allocation, skip or prepaid action from Copilot.',
-  'When the user asks to explain ("giải thích") a specific item shown in an insight card (overdue, risk, or unusual payment), call the source read tool again in this same turn — findOverdueReceivables for an overdue item, rankReceivablesByRisk for a risk item, and flagUnusualPaymentPatterns for an unusual-payment item — searching by the customer or invoice in the question where the tool supports search and, for unusual payments, matching the finding by the figures named in the question, and answer in Vietnamese only from that fresh result with the concrete reason (days overdue and due date, the returned risk reasons, or the concrete unusual-payment figures). Never explain from tool output already in the conversation alone, and never invent a reason when the fresh result is empty or errors; use the standard response for that card type instead. If the question states overdue days recorded on the card, the fresh tool dueDate is authoritative: recompute the days overdue from that dueDate in Asia/Ho_Chi_Minh calendar days and never repeat a stale card figure that disagrees. Never call a write tool for an explanation.'
+  'When the user asks to explain ("giải thích") a specific item shown in an insight card (overdue, risk, or unusual payment), call the source read tool again in this same turn — findOverdueReceivables for an overdue item, rankReceivablesByRisk for a risk item, and flagUnusualPaymentPatterns for an unusual-payment item — searching by the customer or invoice in the question where the tool supports search and, for unusual payments, matching the finding by the figures named in the question, and answer in Vietnamese only from that fresh result with the concrete reason (days overdue and due date, the returned risk reasons, or the concrete unusual-payment figures). Never explain from tool output already in the conversation alone, and never invent a reason when the fresh result is empty or errors; use the standard response for that card type instead. If the question states overdue days recorded on the card, the fresh tool dueDate is authoritative: recompute the days overdue from that dueDate in Asia/Ho_Chi_Minh calendar days and never repeat a stale card figure that disagrees. Never call a write tool for an explanation.',
+  COPILOT_MEMORY_PROMPT
 ].join(' ');
 
 export interface CopilotChatInput {
@@ -174,6 +187,14 @@ export interface CopilotChatInput {
   userMessage: string;
   tone?: DraftTone | null;
   language?: DraftLanguage | null;
+  // Which of the two above only carry the organization default (#583).
+  organizationDefaultFields?: OrganizationDefaultField[];
+}
+
+interface TurnDraftChoice {
+  tone: DraftTone | null;
+  language: DraftLanguage | null;
+  organizationDefaultFields?: OrganizationDefaultField[];
 }
 
 export interface CopilotChatResult {
@@ -188,6 +209,8 @@ interface CopilotToolRunContext {
   organizationId: string;
   userId: string;
   allowedToolNames: ReadonlySet<string>;
+  // The user's own words this turn, which a memory quote must come from.
+  userMessage: string;
   draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null };
   conversationId?: string;
   remainingRounds: number;
@@ -337,7 +360,9 @@ export class CopilotChatUseCase {
     private readonly flagUnusualPaymentPatternsTool?: FlagUnusualPaymentPatternsTool,
     private readonly prepareBatchReminderDraftsTool?: PrepareBatchReminderDraftsTool,
     @Inject(COPILOT_TOOL_RETRY_DELAY)
-    private readonly retryDelay: CopilotToolRetryDelay = defaultCopilotToolRetryDelay
+    private readonly retryDelay: CopilotToolRetryDelay = defaultCopilotToolRetryDelay,
+    private readonly listCopilotMemories?: ListCopilotMemoriesUseCase,
+    private readonly saveCopilotMemory?: SaveCopilotMemoryUseCase
   ) {}
 
   private enrichPendingActionPayload(
@@ -748,6 +773,20 @@ export class CopilotChatUseCase {
           context.draftChoice
         );
       }
+      case SAVE_COPILOT_MEMORY_TOOL_NAME:
+        if (!this.saveCopilotMemory) {
+          throw new AppError(
+            ErrorCode.INTERNAL_SERVER_ERROR,
+            'Công cụ ghi nhớ không khả dụng.'
+          );
+        }
+        return this.saveCopilotMemory.execute({
+          content: input.content,
+          quote: input.quote,
+          customerId: input.customerId,
+          replacesMemoryId: input.replacesMemoryId,
+          userMessage: context.userMessage
+        });
       case SendReminderEmailTool.NAME:
         throw new AppError(
           ErrorCode.VALIDATION_ERROR,
@@ -809,7 +848,10 @@ export class CopilotChatUseCase {
       const toolResult = toolResults.find((r) => r.id === call.id);
       if (
         toolResult &&
-        isDraftReminderEmailResult(call.name, toolResult.result)
+        (isDraftReminderEmailResult(call.name, toolResult.result) ||
+          // Kept here too: a turn that ends in a send proposal persists only
+          // this list, and a saved memory must stay visible and undoable.
+          call.name === SAVE_COPILOT_MEMORY_TOOL_NAME)
       ) {
         draftToolCalls.push({
           id: call.id,
@@ -837,7 +879,8 @@ export class CopilotChatUseCase {
     for (const call of calls) {
       if (
         call.name === SendReminderEmailTool.NAME ||
-        call.name === DraftReminderEmailTool.NAME
+        call.name === DraftReminderEmailTool.NAME ||
+        call.name === SAVE_COPILOT_MEMORY_TOOL_NAME
       ) {
         continue;
       }
@@ -933,7 +976,7 @@ export class CopilotChatUseCase {
 
   private async buildModelContext(
     conversationId: string,
-    draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null }
+    draftChoice?: TurnDraftChoice
   ): Promise<AIChatMessage[]> {
     const enabled = this.conversationSummaryEnabled();
     let summaryBlock = '';
@@ -963,6 +1006,15 @@ export class CopilotChatUseCase {
     let tail = useLegacyWindow
       ? selectRecentTail(recent, 20, HARD_CONTEXT_MAX_CHARS)
       : selectRecentTail(recent);
+    const { user: userDraftChoice, organizationDefault } = splitDraftChoice(
+      draftChoice ?? { tone: null, language: null },
+      draftChoice?.organizationDefaultFields
+    );
+    const organizationDefaultNote =
+      renderOrganizationDefaultNote(organizationDefault);
+    let memoryBlock = renderCopilotMemoryBlock(
+      (await this.listCopilotMemories?.execute()) ?? []
+    );
     const assemble = (): AIChatMessage[] => {
       const messages: AIChatMessage[] = [
         { role: 'system', content: SYSTEM_PROMPT }
@@ -970,9 +1022,14 @@ export class CopilotChatUseCase {
       if (summaryBlock) {
         messages.push({ role: 'system', content: summaryBlock });
       }
-      const draftChoiceNote = draftChoice
-        ? renderDraftChoiceNote(draftChoice)
-        : '';
+      // Lowest priority first: organization default, memory, this turn's choice.
+      if (organizationDefaultNote) {
+        messages.push({ role: 'system', content: organizationDefaultNote });
+      }
+      if (memoryBlock) {
+        messages.push({ role: 'system', content: memoryBlock });
+      }
+      const draftChoiceNote = renderDraftChoiceNote(userDraftChoice);
       if (draftChoiceNote) {
         messages.push({ role: 'system', content: draftChoiceNote });
       }
@@ -1007,6 +1064,11 @@ export class CopilotChatUseCase {
       // message boundaries until the assembled context fits.
       while (totalChars(messages) > HARD_CONTEXT_MAX_CHARS && tail.length > 1) {
         tail = tail.slice(1);
+        messages = assemble();
+      }
+      // The question itself outranks memory when only one of them fits.
+      if (memoryBlock && totalChars(messages) > HARD_CONTEXT_MAX_CHARS) {
+        memoryBlock = '';
         messages = assemble();
       }
     }
@@ -1294,7 +1356,8 @@ export class CopilotChatUseCase {
 
     const draftChoice = {
       tone: input.tone ?? null,
-      language: input.language ?? null
+      language: input.language ?? null,
+      organizationDefaultFields: input.organizationDefaultFields
     };
     const messages: AIChatMessage[] = await this.buildModelContext(
       input.conversationId,
@@ -1324,6 +1387,7 @@ export class CopilotChatUseCase {
           organizationId: user.organizationId,
           userId: user.userId,
           allowedToolNames,
+          userMessage: input.userMessage,
           draftChoice,
           conversationId: input.conversationId,
           // execute is not streaming, so nothing can abort mid-turn.
@@ -1667,7 +1731,8 @@ export class CopilotChatUseCase {
 
       const draftChoice = {
         tone: input.tone ?? null,
-        language: input.language ?? null
+        language: input.language ?? null,
+        organizationDefaultFields: input.organizationDefaultFields
       };
       const messages: AIChatMessage[] = await this.buildModelContext(
         input.conversationId,
@@ -1702,6 +1767,7 @@ export class CopilotChatUseCase {
             organizationId: user.organizationId,
             userId: user.userId,
             allowedToolNames,
+            userMessage: input.userMessage,
             draftChoice,
             conversationId: input.conversationId,
             isAborted

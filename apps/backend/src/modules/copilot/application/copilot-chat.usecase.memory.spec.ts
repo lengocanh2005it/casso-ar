@@ -1,0 +1,271 @@
+import { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
+import { buildUseCase } from '../../../../test/helpers/copilot-chat';
+import { AppError } from '../../../common/errors/app-error';
+import { ErrorCode } from '../../../common/errors/error-code';
+import { Role } from '../../organizations/domain/membership';
+import { HARD_CONTEXT_MAX_CHARS } from './conversation-summary';
+import type { CopilotStreamEvent } from './copilot-chat.usecase';
+
+const SAVED = {
+  memoryId: 'm-new',
+  outcome: 'CREATED',
+  content: 'viết email ngắn gọn',
+  previousContent: null,
+  customerName: null,
+  expiresAt: new Date('2027-06-20T00:00:00Z'),
+};
+const SAVE_CALL = {
+  id: 'call-save',
+  name: 'saveCopilotMemory',
+  arguments: {
+    content: 'viết email ngắn gọn',
+    quote: 'nhớ giúp tôi viết email ngắn gọn',
+  },
+};
+const MEMORY = {
+  id: 'm-1',
+  organizationId: 'org-1',
+  userId: 'user-1',
+  customerId: null,
+  content: 'Luôn dùng giọng thân thiện',
+  createdAt: new Date('2026-12-01'),
+  expiresAt: new Date('2027-06-01'),
+  customerName: null,
+  customerAccessible: true,
+};
+
+const reply = (content: string | null, toolCalls: unknown[] = []) => ({
+  content,
+  toolCalls,
+  inputTokens: 1,
+  outputTokens: 1,
+});
+
+function setup(
+  responses: Array<ReturnType<typeof reply>>,
+  overrides: Record<string, unknown> = {},
+) {
+  // Copy each request: the use case keeps pushing into the same array.
+  const requests: Array<Array<{ role: string; content: string | null }>> = [];
+  const queue = [...responses];
+  const { useCase, deps } = buildUseCase({
+    aiProvider: {
+      createChatCompletion: jest.fn(async (messages) => {
+        requests.push([...messages]);
+        return queue.shift();
+      }),
+      streamChatCompletion: jest.fn(async function* (messages) {
+        requests.push([...messages]);
+        const next = queue.shift();
+        yield { contentDelta: next?.content ?? undefined };
+        yield { toolCalls: next?.toolCalls };
+      }),
+    },
+    ...overrides,
+  });
+  return { useCase, deps, requests };
+}
+
+const input = {
+  conversationId: 'conversation-1',
+  userMessage: 'Nhớ giúp tôi viết email ngắn gọn',
+};
+
+describe('CopilotChatUseCase long-term memory', () => {
+  it('loads memory into the context of a new conversation, after the system prompt', async () => {
+    const { useCase, requests } = setup([reply('Vâng.')], {
+      listMemories: { execute: jest.fn().mockResolvedValue([MEMORY]) },
+    });
+
+    await useCase.execute({ ...input, userMessage: 'Soạn nháp giúp tôi' });
+
+    const system = requests[0].filter((m) => m.role === 'system');
+    expect(system).toHaveLength(2);
+    expect(system[1].content).toContain('Luôn dùng giọng thân thiện');
+  });
+
+  it('leaves the context unchanged for a user without memory', async () => {
+    const { useCase, requests } = setup([reply('Vâng.')]);
+    await useCase.execute(input);
+    expect(requests[0].filter((m) => m.role === 'system')).toHaveLength(1);
+  });
+
+  it('orders organization default, memory, then the choice for this turn', async () => {
+    const { useCase, requests } = setup([reply('Vâng.')], {
+      listMemories: { execute: jest.fn().mockResolvedValue([MEMORY]) },
+    });
+
+    await useCase.execute({
+      ...input,
+      tone: DraftTone.FIRM,
+      language: DraftLanguage.EN,
+      organizationDefaultFields: ['tone'],
+    });
+
+    const [, organizationDefault, memory, userChoice] = requests[0].map(
+      (m) => m.content,
+    );
+    expect(organizationDefault).toContain('Mặc định của tổ chức');
+    expect(organizationDefault).toContain('giọng điệu=FIRM');
+    expect(memory).toContain('Luôn dùng giọng thân thiện');
+    expect(userChoice).toContain('Lựa chọn nháp của người dùng');
+    expect(userChoice).toContain('ngôn ngữ=EN');
+    expect(userChoice).not.toContain('FIRM');
+  });
+
+  it('keeps today behaviour when an older client omits the default fields', async () => {
+    const { useCase, requests } = setup([reply('Vâng.')]);
+    await useCase.execute({ ...input, tone: DraftTone.FIRM });
+    expect(requests[0][1].content).toContain('Lựa chọn nháp của người dùng');
+    expect(requests[0][1].content).toContain('giọng điệu=FIRM');
+  });
+
+  it('gives the save tool the real user message and lets every role use it', async () => {
+    const { useCase, deps, requests } = setup(
+      [reply(null, [SAVE_CALL]), reply('Đã ghi nhớ.')],
+      {
+        saveMemory: { execute: jest.fn().mockResolvedValue(SAVED) },
+        tenantContext: {
+          getCurrentUser: jest.fn().mockReturnValue({
+            userId: 'user-1',
+            organizationId: 'org-1',
+            role: Role.VIEWER,
+          }),
+        },
+      },
+    );
+
+    const result = await useCase.execute(input);
+
+    expect(deps.saveMemory.execute).toHaveBeenCalledWith({
+      ...SAVE_CALL.arguments,
+      customerId: undefined,
+      replacesMemoryId: undefined,
+      userMessage: input.userMessage,
+    });
+    expect(requests[1].at(-1)?.content).toContain('m-new');
+    expect(result.message.toolCalls).toEqual([
+      expect.objectContaining({ name: 'saveCopilotMemory', output: SAVED }),
+    ]);
+  });
+
+  it('streams with the same user message and records the save once', async () => {
+    const { useCase, deps } = setup(
+      [reply(null, [SAVE_CALL]), reply('Đã ghi nhớ.')],
+      { saveMemory: { execute: jest.fn().mockResolvedValue(SAVED) } },
+    );
+
+    const events: CopilotStreamEvent[] = [];
+    for await (const event of useCase.executeStreaming(input, () => false)) {
+      events.push(event);
+    }
+
+    expect(deps.saveMemory.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ userMessage: input.userMessage }),
+    );
+    expect(events.at(-1)).toMatchObject({
+      type: 'done',
+      message: {
+        toolCalls: [{ name: 'saveCopilotMemory', output: SAVED }],
+      },
+    });
+  });
+
+  it('keeps a memory saved earlier in the turn when the turn ends in a send proposal', async () => {
+    const { useCase } = setup(
+      [
+        reply(null, [SAVE_CALL]),
+        reply('Mời xác nhận.', [
+          {
+            id: 'call-send',
+            name: 'sendReminderEmail',
+            arguments: { draftId: 'd-1', receivableId: 'r-1' },
+          },
+        ]),
+      ],
+      {
+        saveMemory: { execute: jest.fn().mockResolvedValue(SAVED) },
+        pendingActionRepo: {
+          create: jest.fn().mockResolvedValue({ id: 'pending-1' }),
+        },
+      },
+    );
+
+    const { message } = await useCase.execute(input);
+
+    expect(message.toolCalls?.map((call) => call.name)).toEqual([
+      'saveCopilotMemory',
+      'sendReminderEmail',
+    ]);
+  });
+
+  it('returns a rejected save to the model once, without retrying the write', async () => {
+    const execute = jest
+      .fn()
+      .mockRejectedValue(
+        new AppError(
+          ErrorCode.VALIDATION_ERROR,
+          'Chỉ ghi nhớ khi chính người dùng yêu cầu trong tin nhắn hiện tại.',
+        ),
+      );
+    const { useCase, requests } = setup(
+      [reply(null, [SAVE_CALL]), reply('Không ghi nhớ.')],
+      { saveMemory: { execute } },
+    );
+
+    await useCase.execute(input);
+
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(requests[1].at(-1)?.content).toContain('chính người dùng yêu cầu');
+  });
+
+  it('never exceeds the context budget because of memory', async () => {
+    const memories = Array.from({ length: 30 }, (_, i) => ({
+      ...MEMORY,
+      id: `6f1f3a52-0b0f-4c39-9a0b-2f8f5f8f1a${i + 10}`,
+      customerId: `7f1f3a52-0b0f-4c39-9a0b-2f8f5f8f1a${i + 10}`,
+      customerName: 'K'.repeat(200),
+      content: 'g'.repeat(200),
+    }));
+    const contextFor = async (userMessage: string) => {
+      const { useCase, requests } = setup([reply('Vâng.')], {
+        listMemories: { execute: jest.fn().mockResolvedValue(memories) },
+        conversationRepo: {
+          listMessages: jest.fn().mockResolvedValue([
+            {
+              id: 'old',
+              role: 'ASSISTANT',
+              content: 'c'.repeat(9_000),
+              toolCalls: null,
+              createdAt: new Date(1),
+            },
+            {
+              id: 'current',
+              role: 'USER',
+              content: userMessage,
+              toolCalls: null,
+              createdAt: new Date(2),
+            },
+          ]),
+        },
+      });
+      await useCase.execute({ ...input, userMessage });
+      const text = requests[0].map((m) => m.content ?? '');
+      return {
+        chars: text.reduce((sum, content) => sum + content.length, 0),
+        hasMemory: text.some((content) => content.includes('g'.repeat(200))),
+        hasQuestion: text.includes(userMessage),
+      };
+    };
+
+    // Lịch sử cũ nhường chỗ trước, ghi nhớ vẫn được dùng.
+    const usual = await contextFor('u'.repeat(10_000));
+    expect(usual.chars).toBeLessThanOrEqual(HARD_CONTEXT_MAX_CHARS);
+    expect(usual).toMatchObject({ hasMemory: true, hasQuestion: true });
+
+    // Câu hỏi quá dài: bỏ ghi nhớ chứ không bỏ câu hỏi hay vượt ngân sách.
+    const huge = await contextFor('u'.repeat(26_000));
+    expect(huge.chars).toBeLessThanOrEqual(HARD_CONTEXT_MAX_CHARS);
+    expect(huge).toMatchObject({ hasMemory: false, hasQuestion: true });
+  });
+});

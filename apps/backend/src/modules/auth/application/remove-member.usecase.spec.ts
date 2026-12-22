@@ -26,7 +26,11 @@ const dataSource = {
   ),
 };
 
+const copilotMemoryRepo = { deleteAll: jest.fn() };
+
 describe('RemoveMemberUseCase', () => {
+  beforeEach(() => copilotMemoryRepo.deleteAll.mockClear());
+
   it('removes the membership and revokes the user refresh tokens in one transaction', async () => {
     const membership = buildMembership();
     const membershipRepo = {
@@ -43,6 +47,7 @@ describe('RemoveMemberUseCase', () => {
       refreshTokenRepo as never,
       dataSource as never,
       tenantContext as never,
+      copilotMemoryRepo as never,
     );
 
     await useCase.execute({ userId: 'user-1' });
@@ -54,6 +59,10 @@ describe('RemoveMemberUseCase', () => {
     );
     expect(refreshTokenRepo.revokeAllForUser).toHaveBeenCalledWith(
       'user-1',
+      manager,
+    );
+    expect(copilotMemoryRepo.deleteAll).toHaveBeenCalledWith(
+      { organizationId: 'org-1', userId: 'user-1' },
       manager,
     );
   });
@@ -73,6 +82,7 @@ describe('RemoveMemberUseCase', () => {
       refreshTokenRepo as never,
       dataSource as never,
       tenantContext as never,
+      copilotMemoryRepo as never,
     );
 
     await expect(useCase.execute({ userId: 'user-9' })).rejects.toMatchObject({
@@ -80,6 +90,7 @@ describe('RemoveMemberUseCase', () => {
     });
     expect(membershipRepo.deleteByUserAndOrganization).not.toHaveBeenCalled();
     expect(refreshTokenRepo.revokeAllForUser).not.toHaveBeenCalled();
+    expect(copilotMemoryRepo.deleteAll).not.toHaveBeenCalled();
   });
 
   it('rejects removing the last active OWNER', async () => {
@@ -98,6 +109,7 @@ describe('RemoveMemberUseCase', () => {
       refreshTokenRepo as never,
       dataSource as never,
       tenantContext as never,
+      copilotMemoryRepo as never,
     );
 
     await expect(useCase.execute({ userId: 'user-1' })).rejects.toMatchObject({
@@ -122,6 +134,7 @@ describe('RemoveMemberUseCase', () => {
       refreshTokenRepo as never,
       dataSource as never,
       tenantContext as never,
+      copilotMemoryRepo as never,
     );
 
     await useCase.execute({ userId: 'user-1' });

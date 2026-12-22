@@ -42,6 +42,13 @@ import {
   type ICopilotConversationRepository,
 } from './conversation-repository.port';
 import {
+  type OrganizationDefaultField,
+  renderCopilotMemoryBlock,
+  renderOrganizationDefaultNote,
+  splitDraftChoice,
+} from './copilot-memory-context';
+import { ListCopilotMemoriesUseCase } from './list-copilot-memories.usecase';
+import {
   COPILOT_PENDING_ACTION_REPOSITORY,
   type ICopilotPendingActionRepository,
 } from './pending-action-repository.port';
@@ -65,6 +72,8 @@ export interface CreateGuidedReminderDraftInput {
   receivableId: string;
   tone?: DraftTone | null;
   language?: DraftLanguage | null;
+  /** Trường nào ở trên chỉ là mặc định của tổ chức, không phải người dùng chọn. */
+  organizationDefaultFields?: OrganizationDefaultField[];
 }
 
 @Injectable()
@@ -89,6 +98,7 @@ export class CreateGuidedReminderDraftUseCase {
     private readonly planLimitService: PlanLimitService,
     @Inject(AI_USAGE_LOG_REPOSITORY)
     private readonly usageLogRepo: IAIUsageLogRepository,
+    private readonly listCopilotMemories: ListCopilotMemoriesUseCase,
   ) {}
 
   async execute(input: CreateGuidedReminderDraftInput) {
@@ -147,6 +157,18 @@ export class CreateGuidedReminderDraftUseCase {
     await this.dataSource.transaction((manager) =>
       this.planLimitService.enforceCopilotGuidedDraftLimit(manager),
     );
+    const draftChoice = splitDraftChoice(
+      { tone: input.tone ?? null, language: input.language ?? null },
+      input.organizationDefaultFields,
+    );
+    // Ưu tiên thấp đứng trước: mặc định tổ chức, rồi ghi nhớ của người dùng.
+    const referenceNotes = [
+      renderOrganizationDefaultNote(draftChoice.organizationDefault),
+      renderCopilotMemoryBlock(
+        await this.listCopilotMemories.execute(),
+        receivable.customerId,
+      ),
+    ].filter(Boolean);
     const startedAt = Date.now();
     const response = await this.aiProvider.createChatCompletion(
       [
@@ -155,6 +177,10 @@ export class CreateGuidedReminderDraftUseCase {
           content:
             'Write a payment reminder email using only the supplied facts. Return the required recordGuidedDraft tool call.',
         },
+        ...referenceNotes.map((content) => ({
+          role: 'system' as const,
+          content,
+        })),
         {
           role: 'user',
           content: JSON.stringify({
@@ -166,8 +192,8 @@ export class CreateGuidedReminderDraftUseCase {
                 : null,
             remainingAmount: receivable.remainingAmount,
             dueDate: receivable.dueDate.toISOString().slice(0, 10),
-            tone: input.tone ?? null,
-            language: input.language ?? null,
+            tone: draftChoice.user.tone,
+            language: draftChoice.user.language,
           }),
         },
       ],

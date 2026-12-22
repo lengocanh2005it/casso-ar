@@ -13,6 +13,8 @@ import {
   CopilotChatUseCase,
   type CopilotStreamEvent,
 } from '../../src/modules/copilot/application/copilot-chat.usecase';
+import { ListCopilotMemoriesUseCase } from '../../src/modules/copilot/application/list-copilot-memories.usecase';
+import { SaveCopilotMemoryUseCase } from '../../src/modules/copilot/application/save-copilot-memory.usecase';
 import { DraftReminderEmailTool } from '../../src/modules/copilot/application/tools/draft-reminder-email.tool';
 import { FindOverdueReceivablesTool } from '../../src/modules/copilot/application/tools/find-overdue-receivables.tool';
 import { FlagUnusualPaymentPatternsTool } from '../../src/modules/copilot/application/tools/flag-unusual-payment-patterns.tool';
@@ -24,6 +26,7 @@ import { GetReceivableCombinationSuggestionsTool } from '../../src/modules/copil
 import { GetReceivableSummaryTool } from '../../src/modules/copilot/application/tools/get-receivable-summary.tool';
 import { PrepareBatchReminderDraftsTool } from '../../src/modules/copilot/application/tools/prepare-batch-reminder-drafts.tool';
 import { RankReceivablesByRiskTool } from '../../src/modules/copilot/application/tools/rank-receivables-by-risk.tool';
+import { SAVE_COPILOT_MEMORY_TOOL_NAME } from '../../src/modules/copilot/application/tools/save-copilot-memory.tool';
 import { copilotToolRegistryFactory } from '../../src/modules/copilot/copilot.module';
 import type { ICustomerRepository } from '../../src/modules/customers/application/customer-repository.port';
 import type { IDisputeRepository } from '../../src/modules/disputes/application/dispute-repository.port';
@@ -33,6 +36,7 @@ import type { EmailService } from '../../src/modules/notifications/application/e
 import type { ReminderEmailJob } from '../../src/modules/notifications/application/email-queue.port';
 import type { IReceivableRepository } from '../../src/modules/receivables/application/receivable-repository.port';
 import type { IReminderExecutionRepository } from '../../src/modules/reminders/application/reminder-execution-repository.port';
+import { InMemoryCopilotMemoryRepository } from '../../test/helpers/in-memory-copilot-memory-repository';
 import { gradeRun } from './grade';
 import {
   EVAL_IDENTITY,
@@ -282,6 +286,33 @@ export async function runScenario(
 
   const tool = (name: EvalToolName) =>
     fakeTool(name, scenario, events, lastCallIdByTool);
+  // The real save use case: whether a quote really comes from the user's
+  // message is production's decision, not the scripted model's.
+  const memoryRepo = new InMemoryCopilotMemoryRepository();
+  const saveMemory = new SaveCopilotMemoryUseCase(
+    memoryRepo,
+    port<ICustomerRepository>(customerRepo),
+    evalDataSource,
+    tenantContext,
+  );
+  const savingTool: Pick<SaveCopilotMemoryUseCase, 'execute'> = {
+    execute: async (input) => {
+      const result = {
+        type: 'tool_result' as const,
+        id: lastCallIdByTool.get(SAVE_COPILOT_MEMORY_TOOL_NAME) ?? '',
+        tool: SAVE_COPILOT_MEMORY_TOOL_NAME,
+        args: { ...input },
+      };
+      try {
+        const output = await saveMemory.execute(input);
+        events.push({ ...result, ok: true, output });
+        return output;
+      } catch (error) {
+        events.push({ ...result, ok: false, error: String(error) });
+        throw error;
+      }
+    },
+  };
   const registry = copilotToolRegistryFactory();
   const useCase = new CopilotChatUseCase(
     provider,
@@ -323,6 +354,8 @@ export async function runScenario(
     ),
     // No real backoff in evals: retries must be fast and deterministic.
     async () => undefined,
+    new ListCopilotMemoriesUseCase(memoryRepo, tenantContext),
+    port<SaveCopilotMemoryUseCase>(savingTool),
   );
 
   // The real confirmation use case; only the email queue is a recording fake,
@@ -460,6 +493,7 @@ export async function runScenario(
     events,
     finalAnswer,
     modelCalls: provider.calls.length,
+    savedMemories: memoryRepo.rows.map((memory) => memory.content),
     error,
     toolMessages: provider.calls.flatMap((call) =>
       call.messages.flatMap((message) =>

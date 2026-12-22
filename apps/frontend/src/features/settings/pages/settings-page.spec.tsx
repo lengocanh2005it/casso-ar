@@ -77,6 +77,15 @@ describe('SettingsPage mobile navigation', () => {
     ).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it.each(['OWNER', 'FINANCE_MANAGER', 'ACCOUNTANT', 'SALES_REP', 'VIEWER'])(
+    'opens the Copilot tab for %s, who can manage their own memory',
+    (role) => {
+      useAuth.mockReturnValue({ user: { role } });
+      render(<SettingsPage />);
+      expect(screen.getByRole('tab', { name: 'Copilot' })).toBeEnabled();
+    },
+  );
+
   it('blocks Billing for users without SUBSCRIPTION_MANAGE', () => {
     useAuth.mockReturnValue({ user: { role: 'VIEWER' } });
     useUrlQueryParams.mockReturnValue({

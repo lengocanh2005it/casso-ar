@@ -86,6 +86,10 @@ _Avoid_: Task, request, stream
 The saved progress of an unfinished Copilot turn, from which the turn can continue without repeating completed work. It is discarded once the turn ends or the checkpoint expires.
 _Avoid_: Task state, conversation summary
 
+**Copilot memory**:
+Something a user explicitly asked Copilot to remember and apply in their later conversations, such as a preference, a naming habit or a way of working with one customer. It belongs to one user in one organization and never records amounts, balances or debt status.
+_Avoid_: Conversation summary, turn checkpoint, organization default
+
 **Reminder minimum interval**:
 The minimum elapsed time between successful reminder emails for one receivable. Every successful reminder for that receivable, including manual or Copilot reminders, starts the interval; an automated reminder uses the value configured on its matched rule.
 

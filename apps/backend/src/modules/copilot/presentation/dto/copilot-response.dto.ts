@@ -12,8 +12,10 @@ import type {
 } from '../../application/conversation-repository.port';
 import type { CopilotDraftListItem } from '../../application/list-copilot-drafts.usecase';
 import type { CopilotPendingAction } from '../../application/pending-action-repository.port';
+import type { SavedCopilotMemory } from '../../application/save-copilot-memory.usecase';
 import { DraftReminderEmailTool } from '../../application/tools/draft-reminder-email.tool';
 import { PrepareBatchReminderDraftsTool } from '../../application/tools/prepare-batch-reminder-drafts.tool';
+import { SAVE_COPILOT_MEMORY_TOOL_NAME } from '../../application/tools/save-copilot-memory.tool';
 import { toCopilotInsightCards } from '../copilot-insight-card.mapper';
 import {
   type CopilotEntityReference,
@@ -49,6 +51,32 @@ function isDraftReminderEmailOutput(
     'subject' in output &&
     'bodyHtml' in output
   );
+}
+
+export class CopilotMemoryChangeDto {
+  memoryId: string;
+  @ApiProperty({ enum: ['CREATED', 'RENEWED', 'REPLACED'] })
+  outcome: SavedCopilotMemory['outcome'];
+  content: string;
+  /** Nội dung cũ khi ghi nhớ này thay một ghi nhớ khác. */
+  previousContent: string | null;
+  customerName: string | null;
+}
+
+function toMemoryChange(output: unknown): CopilotMemoryChangeDto[] {
+  // A failed save persists an error payload, which has no memoryId.
+  if (typeof output !== 'object' || output === null || !('memoryId' in output))
+    return [];
+  const saved = output as SavedCopilotMemory;
+  return [
+    {
+      memoryId: saved.memoryId,
+      outcome: saved.outcome,
+      content: saved.content,
+      previousContent: saved.previousContent,
+      customerName: saved.customerName,
+    },
+  ];
 }
 
 @ApiExtraModels(
@@ -87,6 +115,8 @@ export class CopilotMessageDto {
   })
   insightCards?: CopilotInsightCardDto[];
   guidedEvent?: CopilotGuidedEventDto;
+  @ApiPropertyOptional({ type: [CopilotMemoryChangeDto] })
+  memoryChanges?: CopilotMemoryChangeDto[];
 }
 
 export class CopilotGuidedEventDto {
@@ -166,6 +196,11 @@ export const toCopilotMessageDto = (
   canSendReminders = true,
 ): CopilotMessageDto => {
   const guidedEvent = message.guidedEvent;
+  const memoryChanges = (message.toolCalls ?? []).flatMap((call) =>
+    call?.name === SAVE_COPILOT_MEMORY_TOOL_NAME
+      ? toMemoryChange(call.output)
+      : [],
+  );
   return {
     id: message.id,
     role: message.role === 'TOOL' ? 'ASSISTANT' : message.role,
@@ -187,6 +222,7 @@ export const toCopilotMessageDto = (
         return [];
       })
       .filter(isDraftReminderEmailOutput),
+    ...(memoryChanges.length > 0 ? { memoryChanges } : {}),
     ...(guidedEvent
       ? {
           guidedEvent: {

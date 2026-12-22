@@ -48,6 +48,9 @@ export function sendCopilotMessage(
       content,
       ...(draftChoice?.tone ? { tone: draftChoice.tone } : {}),
       ...(draftChoice?.language ? { language: draftChoice.language } : {}),
+      ...(draftChoice?.organizationDefaultFields?.length
+        ? { organizationDefaultFields: draftChoice.organizationDefaultFields }
+        : {}),
     },
     headers: { 'Idempotency-Key': crypto.randomUUID() },
   });
@@ -230,6 +233,9 @@ export async function streamCopilotMessage(
         content,
         ...(draftChoice?.tone ? { tone: draftChoice.tone } : {}),
         ...(draftChoice?.language ? { language: draftChoice.language } : {}),
+        ...(draftChoice?.organizationDefaultFields?.length
+          ? { organizationDefaultFields: draftChoice.organizationDefaultFields }
+          : {}),
       }),
     },
   );

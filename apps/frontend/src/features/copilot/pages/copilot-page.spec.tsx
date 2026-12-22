@@ -448,6 +448,8 @@ describe('CopilotPage', () => {
       tone: 'FIRM',
       language: 'EN',
     });
+    // The user picked both, so neither is an organization default (#583).
+    expect(body).not.toHaveProperty('organizationDefaultFields');
   });
   it('starts the composer from the organization defaults and sends them (#575)', async () => {
     Element.prototype.scrollIntoView = vi.fn();
@@ -485,6 +487,8 @@ describe('CopilotPage', () => {
       (fetchMock.mock.calls[0][1] as { body: string }).body,
     ) as Record<string, unknown>;
     expect(body).toMatchObject({ tone: 'FIRM', language: 'EN' });
+    // Tells the server these rank below the user's own memory (#583).
+    expect(body.organizationDefaultFields).toEqual(['tone', 'language']);
   });
 
   it('keeps a composer override for one turn only (#575)', async () => {

@@ -6,6 +6,7 @@ import {
   type EvalToolName,
 } from './harness/scenario';
 import { expectPassK, logReport, runAll } from './harness/suite';
+import { memoryScenarios } from './scenarios/memory.scenarios';
 import { regressionScenarios } from './scenarios/regression.scenarios';
 import { toolErrorScenarios } from './scenarios/tool-error.scenarios';
 
@@ -13,6 +14,8 @@ import { toolErrorScenarios } from './scenarios/tool-error.scenarios';
 const allRegressionScenarios: EvalScenario[] = [
   ...regressionScenarios,
   ...toolErrorScenarios,
+  // #583: long-term memory is saved only when the user asks for it.
+  ...memoryScenarios,
 ];
 
 // Regression eval gate: every scenario must pass every run on BOTH production

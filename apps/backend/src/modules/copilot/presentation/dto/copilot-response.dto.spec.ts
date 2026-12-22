@@ -50,4 +50,39 @@ describe('toCopilotMessageDto', () => {
       }),
     ]);
   });
+
+  it('exposes saved memories for the undo notice and hides failed saves (#583)', () => {
+    const save = (id: string, output: unknown) => ({
+      id,
+      name: 'saveCopilotMemory',
+      input: { content: 'x', quote: 'câu gốc của người dùng' },
+      output,
+    });
+    const dto = toCopilotMessageDto(
+      buildMessage([
+        save('call-1', {
+          memoryId: 'm-2',
+          outcome: 'REPLACED',
+          content: 'Viết email chi tiết',
+          previousContent: 'Viết email ngắn gọn',
+          customerName: 'Công ty Tâm An',
+          expiresAt: '2027-06-20T00:00:00.000Z',
+        }),
+        save('call-2', { kind: 'permanent', error: 'Không ghi nhớ được.' }),
+      ]),
+    );
+
+    expect(dto.memoryChanges).toEqual([
+      {
+        memoryId: 'm-2',
+        outcome: 'REPLACED',
+        content: 'Viết email chi tiết',
+        previousContent: 'Viết email ngắn gọn',
+        customerName: 'Công ty Tâm An',
+      },
+    ]);
+    expect(toCopilotMessageDto(buildMessage([]))).not.toHaveProperty(
+      'memoryChanges',
+    );
+  });
 });

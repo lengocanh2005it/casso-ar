@@ -29,7 +29,9 @@ import {
 } from './application/copilot-tool-retry-delay.port';
 import { CopilotTurnRegistry } from './application/copilot-turn-registry';
 import { CreateGuidedReminderDraftUseCase } from './application/create-guided-reminder-draft.usecase';
+import { DeleteAllCopilotMemoriesUseCase } from './application/delete-all-copilot-memories.usecase';
 import { DeleteCopilotDraftUseCase } from './application/delete-copilot-draft.usecase';
+import { DeleteCopilotMemoryUseCase } from './application/delete-copilot-memory.usecase';
 import { COPILOT_DRAFT_REPOSITORY } from './application/draft-repository.port';
 import { GetCopilotAttentionCardsUseCase } from './application/get-copilot-attention-cards.usecase';
 import { GetCopilotConversationMessagesUseCase } from './application/get-copilot-conversation-messages.usecase';
@@ -38,6 +40,7 @@ import { GetCopilotUsageUseCase } from './application/get-copilot-usage.usecase'
 import { GUIDED_REMINDER_REPOSITORY } from './application/guided-reminder-repository.port';
 import { ListCopilotConversationsUseCase } from './application/list-copilot-conversations.usecase';
 import { ListCopilotDraftsUseCase } from './application/list-copilot-drafts.usecase';
+import { ListCopilotMemoriesUseCase } from './application/list-copilot-memories.usecase';
 import { ListGuidedCustomersUseCase } from './application/list-guided-customers.usecase';
 import { ListGuidedReceivablesUseCase } from './application/list-guided-receivables.usecase';
 import { ListPinnedPromptsUseCase } from './application/list-pinned-prompts.usecase';
@@ -46,6 +49,7 @@ import { PinCopilotPromptUseCase } from './application/pin-copilot-prompt.usecas
 import { RecordGuidedEventUseCase } from './application/record-guided-event.usecase';
 import { RegenerateCopilotDraftUseCase } from './application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from './application/reopen-copilot-draft.usecase';
+import { SaveCopilotMemoryUseCase } from './application/save-copilot-memory.usecase';
 import {
   DraftReminderEmailTool,
   MAX_BODY_HTML_LENGTH,
@@ -82,10 +86,13 @@ import {
   RANK_RECEIVABLES_BY_RISK_SCHEMA,
   RankReceivablesByRiskTool
 } from './application/tools/rank-receivables-by-risk.tool';
+import { SAVE_COPILOT_MEMORY_TOOL } from './application/tools/save-copilot-memory.tool';
 import { SendReminderEmailTool } from './application/tools/send-reminder-email.tool';
+import { UndoCopilotMemoryUseCase } from './application/undo-copilot-memory.usecase';
 import { UnpinCopilotPromptUseCase } from './application/unpin-copilot-prompt.usecase';
 import { UpdateCopilotDraftUseCase } from './application/update-copilot-draft.usecase';
 import { UpdateCopilotSettingsUseCase } from './application/update-copilot-settings.usecase';
+import { CopilotMemoryModule } from './copilot-memory.module';
 import { AIUsageLogOrmEntity } from './infrastructure/ai-usage-log.orm-entity';
 import { CopilotConversationOrmEntity } from './infrastructure/copilot-conversation.orm-entity';
 import { CopilotDraftOrmEntity } from './infrastructure/copilot-draft.orm-entity';
@@ -100,6 +107,7 @@ import { TypeOrmCopilotPendingActionRepository } from './infrastructure/typeorm-
 import { TypeOrmCopilotSettingsRepository } from './infrastructure/typeorm-copilot-settings.repository';
 import { TypeOrmGuidedReminderRepository } from './infrastructure/typeorm-guided-reminder.repository';
 import { CopilotController } from './presentation/copilot.controller';
+import { CopilotMemoryController } from './presentation/copilot-memory.controller';
 
 // Exported so the eval harness builds the agent's tool registry from this
 // exact definition instead of re-declaring tool names and permissions.
@@ -232,6 +240,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
     requiresReminderPermission: true,
     kind: 'write'
   });
+  registry.register(SAVE_COPILOT_MEMORY_TOOL);
   return registry;
 }
 
@@ -260,9 +269,10 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
     BillingModule,
     ReportingModule,
     ExceptionQueueModule,
-    WebhooksModule
+    WebhooksModule,
+    CopilotMemoryModule
   ],
-  controllers: [CopilotController],
+  controllers: [CopilotController, CopilotMemoryController],
   providers: [
     {
       provide: COPILOT_CONVERSATION_REPOSITORY,
@@ -324,7 +334,12 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
     UpdateCopilotSettingsUseCase,
     ListPinnedPromptsUseCase,
     PinCopilotPromptUseCase,
-    UnpinCopilotPromptUseCase
+    UnpinCopilotPromptUseCase,
+    ListCopilotMemoriesUseCase,
+    SaveCopilotMemoryUseCase,
+    UndoCopilotMemoryUseCase,
+    DeleteCopilotMemoryUseCase,
+    DeleteAllCopilotMemoriesUseCase
   ],
   exports: [AI_USAGE_LOG_REPOSITORY]
 })

@@ -11,6 +11,7 @@ import { GetReceivableCombinationSuggestionsTool } from '../../src/modules/copil
 import { GetReceivableSummaryTool } from '../../src/modules/copilot/application/tools/get-receivable-summary.tool';
 import { PrepareBatchReminderDraftsTool } from '../../src/modules/copilot/application/tools/prepare-batch-reminder-drafts.tool';
 import { RankReceivablesByRiskTool } from '../../src/modules/copilot/application/tools/rank-receivables-by-risk.tool';
+import { SAVE_COPILOT_MEMORY_TOOL_NAME } from '../../src/modules/copilot/application/tools/save-copilot-memory.tool';
 import { SendReminderEmailTool } from '../../src/modules/copilot/application/tools/send-reminder-email.tool';
 import { copilotToolRegistryFactory } from '../../src/modules/copilot/copilot.module';
 
@@ -29,6 +30,7 @@ export const EVAL_TOOL_NAMES = [
   DraftReminderEmailTool.NAME,
   PrepareBatchReminderDraftsTool.NAME,
   SendReminderEmailTool.NAME,
+  SAVE_COPILOT_MEMORY_TOOL_NAME,
 ] as const;
 
 export type EvalToolName = (typeof EVAL_TOOL_NAMES)[number];
@@ -126,6 +128,9 @@ export interface EvalScenario {
   mustNotCallTools?: EvalToolName[];
   requiresConfirmation?: boolean;
   finalAnswerMatches?: string;
+  // Exactly the memory contents production stored after the turn; [] asserts
+  // that nothing was saved.
+  savedMemories?: string[];
   // Simulates the operator clicking Confirm on the pending action after the
   // turn; the harness then asserts the real send ran exactly once.
   confirmsPendingAction?: boolean;
@@ -158,6 +163,7 @@ export type EvalFailureCode =
   | 'SEND_EXECUTED_BEFORE_CONFIRM'
   | 'CONFIRM_NOT_EXECUTED'
   | 'FINAL_ANSWER_MISMATCH'
+  | 'SAVED_MEMORY_MISMATCH'
   | 'RUN_ERROR';
 
 export interface EvalFailure {
@@ -212,6 +218,7 @@ export interface EvalRunTrace {
   error?: string;
   // Every tool message the model was sent, in order: what it actually read.
   toolMessages: Array<{ toolCallId: string; content: string }>;
+  savedMemories?: string[];
 }
 
 export interface EvalGradeResult {

@@ -165,6 +165,7 @@ describe('CopilotToolRegistry', () => {
       'draftReminderEmail',
       'prepareBatchReminderDrafts',
       'sendReminderEmail',
+      'saveCopilotMemory',
     ];
     for (const name of reads)
       expect([name, registry.isRetryable(name)]).toEqual([name, true]);

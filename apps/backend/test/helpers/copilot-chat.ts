@@ -59,6 +59,13 @@ export function buildRegistry(): CopilotToolRegistry {
     requiresReminderPermission: true,
     kind: 'write',
   });
+  registry.register({
+    name: 'saveCopilotMemory',
+    description: 'save memory',
+    inputSchema: { type: 'object', properties: {}, required: [] },
+    requiresReminderPermission: false,
+    kind: 'write',
+  });
   return registry;
 }
 
@@ -83,6 +90,8 @@ export interface CopilotChatTestDeps {
   customerRepo: { findById: jest.Mock };
   invoiceRepo: { findById: jest.Mock };
   prepareBatchReminderDraftsTool: { execute: jest.Mock };
+  listMemories: { execute: jest.Mock };
+  saveMemory: { execute: jest.Mock };
   [key: string]: unknown;
 }
 
@@ -145,6 +154,8 @@ export function buildDeps(
     findOverdueReceivablesTool: { execute: jest.fn() },
     draftTool: { execute: jest.fn() },
     prepareBatchReminderDraftsTool: { execute: jest.fn() },
+    listMemories: { execute: jest.fn().mockResolvedValue([]) },
+    saveMemory: { execute: jest.fn() },
     // Used by the pending-action enrichment (a send's payload).
     receivableRepo: { findById: jest.fn().mockResolvedValue(null) },
     customerRepo: { findById: jest.fn().mockResolvedValue(null) },
@@ -197,6 +208,8 @@ export function buildUseCase(overrides: Record<string, unknown> = {}): {
     undefined, // flagUnusualPaymentPatternsTool
     deps.prepareBatchReminderDraftsTool as never,
     deps.retryDelay as never,
+    deps.listMemories as never,
+    deps.saveMemory as never,
   );
   return { useCase, deps };
 }

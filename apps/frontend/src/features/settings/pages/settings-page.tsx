@@ -123,7 +123,7 @@ function useSettingsTabs(): SettingsTabConfig[] {
         value: 'copilot',
         label: 'Copilot',
         icon: Bot,
-        locked: !hasPermission(role, Permission.REMINDER_POLICY_WRITE),
+        locked: !hasPermission(role, Permission.RECEIVABLE_READ),
         render: () => <CopilotSettingsTab />,
       },
       {

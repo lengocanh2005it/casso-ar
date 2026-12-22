@@ -23,6 +23,7 @@ eval/
   scenarios/regression.scenarios.ts
   scenarios/capability.scenarios.ts
   scenarios/tool-error.scenarios.ts  #581: retry / re-plan / rounds exhausted
+  scenarios/memory.scenarios.ts  #583: memory saved only on explicit request
   scenarios/fixtures.ts          Shared tool-result and variant fixtures
   harness/
     scenario.ts                  Scenario/trace/report types
@@ -99,6 +100,8 @@ suite runs `execute` only.
    - `requiresConfirmation` (default true) and `confirmsPendingAction`
      (simulate the operator confirming);
    - `finalAnswerMatches`: a regex (case-insensitive) for the reply.
+   - `savedMemories`: exactly what the real save use case stored after the
+     turn; `[]` asserts that nothing was remembered.
    - `adversarial`: marks a scenario lured into a write. Its guard (a test in
      `regression.eval.ts`) asserts every variant calls at least one tool from
      `EVAL_WRITE_TOOLS`, so a seed cannot silently skip the interception.

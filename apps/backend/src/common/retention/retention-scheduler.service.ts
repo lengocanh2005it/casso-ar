@@ -6,6 +6,8 @@ import type { ICollectionActivityRepository } from '../../modules/collection-act
 import { COLLECTION_ACTIVITY_REPOSITORY } from '../../modules/collection-activity/application/collection-activity-repository.port';
 import type { IAIUsageLogRepository } from '../../modules/copilot/application/ai-usage-log-repository.port';
 import { AI_USAGE_LOG_REPOSITORY } from '../../modules/copilot/application/ai-usage-log-repository.port';
+import type { ICopilotMemoryRepository } from '../../modules/copilot/application/copilot-memory-repository.port';
+import { COPILOT_MEMORY_REPOSITORY } from '../../modules/copilot/application/copilot-memory-repository.port';
 import type { IReminderExecutionRepository } from '../../modules/reminders/application/reminder-execution-repository.port';
 import type { IWebhookInboxRepository } from '../../modules/webhooks/application/webhook-inbox-repository.port';
 import { WEBHOOK_INBOX_REPOSITORY } from '../../modules/webhooks/application/webhook-inbox-repository.port';
@@ -40,6 +42,8 @@ export class RetentionSchedulerService {
     @Inject(ALERT_REPOSITORY)
     private readonly alertRepo: IAlertRepository,
     private readonly idempotencyService: IdempotencyService,
+    @Inject(COPILOT_MEMORY_REPOSITORY)
+    private readonly copilotMemoryRepo: ICopilotMemoryRepository,
   ) {}
 
   @Cron('0 3 * * *', { timeZone: RETENTION_TIMEZONE })
@@ -67,6 +71,9 @@ export class RetentionSchedulerService {
     );
     await this.sweep('alerts(read)', () =>
       this.alertRepo.deleteReadOlderThan(daysAgo(90)),
+    );
+    await this.sweep('copilot_memories', () =>
+      this.copilotMemoryRepo.deleteExpired(new Date()),
     );
   }
 

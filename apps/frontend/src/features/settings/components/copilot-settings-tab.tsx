@@ -27,6 +27,7 @@ import {
   DRAFT_TONE_OPTIONS,
 } from '@/features/copilot/types';
 import { hasPermission } from '@/lib/rbac';
+import { CopilotMemorySection } from './copilot-memory-section';
 
 function choiceValue(value: string | null): string {
   return value ?? DRAFT_CHOICE_DEFAULT_VALUE;
@@ -42,6 +43,15 @@ function fromChoiceValue<T extends string>(
 }
 
 export function CopilotSettingsTab() {
+  return (
+    <div className="space-y-8">
+      <OrganizationDefaults />
+      <CopilotMemorySection />
+    </div>
+  );
+}
+
+function OrganizationDefaults() {
   const { user } = useAuth();
   const canManage = hasPermission(
     user?.role ?? null,

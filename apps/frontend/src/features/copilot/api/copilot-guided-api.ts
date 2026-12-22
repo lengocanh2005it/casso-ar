@@ -7,6 +7,7 @@ import type {
   GuidedEventData,
   GuidedPage,
   GuidedReceivable,
+  OrganizationDefaultField,
 } from '../types';
 import type { CopilotTurnResult } from './copilot-api';
 
@@ -48,6 +49,7 @@ export function createGuidedDraft(
     receivableId: string;
     tone?: DraftTone | null;
     language?: DraftLanguage | null;
+    organizationDefaultFields?: OrganizationDefaultField[];
   },
 ) {
   return apiRequest<CopilotTurnResult>({

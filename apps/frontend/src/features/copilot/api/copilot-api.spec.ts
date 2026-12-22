@@ -19,6 +19,7 @@ import {
   getCopilotConversationMessages,
   listCopilotConversations,
   pinPrompt,
+  sendCopilotMessage,
   stopCopilotTurn,
   streamCopilotMessage,
   updateCopilotSettings,
@@ -516,5 +517,25 @@ describe('copilot-api', () => {
       expect(onEvent).toHaveBeenCalledWith({ type: 'delta', text });
       vi.unstubAllGlobals();
     });
+  });
+
+  it('sends which draft fields follow the organization default (#583)', async () => {
+    apiRequest.mockResolvedValue({});
+    await sendCopilotMessage('conversation-1', 'Soạn nháp', {
+      tone: DraftTone.FIRM,
+      organizationDefaultFields: ['tone'],
+    });
+    await sendCopilotMessage('conversation-1', 'Soạn nháp', {
+      tone: DraftTone.FIRM,
+      organizationDefaultFields: [],
+    });
+    expect(apiRequest.mock.calls.map(([config]) => config.data)).toEqual([
+      {
+        content: 'Soạn nháp',
+        tone: 'FIRM',
+        organizationDefaultFields: ['tone'],
+      },
+      { content: 'Soạn nháp', tone: 'FIRM' },
+    ]);
   });
 });

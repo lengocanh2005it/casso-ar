@@ -1,9 +1,14 @@
 import { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 
 export { DraftLanguage, DraftTone };
+// Draft fields that only carry the organization default, not a user's choice:
+// the server ranks those below the user's own memory.
+export type OrganizationDefaultField = 'tone' | 'language';
+
 export interface CopilotDraftChoiceInput {
   tone?: DraftTone | null;
   language?: DraftLanguage | null;
+  organizationDefaultFields?: OrganizationDefaultField[];
 }
 
 export const DRAFT_CHOICE_DEFAULT_VALUE = '__default__';
@@ -48,6 +53,14 @@ export interface CopilotEntityReference {
   label: string;
 }
 
+export interface CopilotMemoryChange {
+  memoryId: string;
+  outcome: 'CREATED' | 'RENEWED' | 'REPLACED';
+  content: string;
+  previousContent: string | null;
+  customerName: string | null;
+}
+
 export interface CopilotMessage {
   id: string;
   role: 'USER' | 'ASSISTANT' | 'GUIDED';
@@ -59,6 +72,7 @@ export interface CopilotMessage {
   insightCards?: CopilotInsightCard[];
   suggestions?: string[];
   references?: CopilotEntityReference[];
+  memoryChanges?: CopilotMemoryChange[];
 }
 
 export const COPILOT_INSIGHT_PROMPT_INTENTS = [

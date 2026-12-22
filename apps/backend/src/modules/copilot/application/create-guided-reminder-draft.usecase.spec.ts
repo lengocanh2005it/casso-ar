@@ -1,0 +1,139 @@
+import {
+  DraftLanguage,
+  DraftTone,
+  ReceivableStatus,
+} from '@casso-ar/shared-types';
+import { CreateGuidedReminderDraftUseCase } from './create-guided-reminder-draft.usecase';
+
+const memory = (customerId: string | null, content: string) => ({
+  id: `m-${content}`,
+  organizationId: 'org-1',
+  userId: 'user-1',
+  customerId,
+  content,
+  createdAt: new Date(),
+  expiresAt: new Date(),
+  customerName: customerId && 'Tâm An',
+  customerAccessible: true,
+});
+
+function setup(memories: unknown[] = []) {
+  const aiProvider = {
+    createChatCompletion: jest.fn().mockResolvedValue({
+      toolCalls: [
+        {
+          name: 'recordGuidedDraft',
+          arguments: { subject: 'Nhắc', bodyHtml: '<p>x</p>' },
+        },
+      ],
+      inputTokens: 1,
+      outputTokens: 1,
+    }),
+  };
+  const usageLog = { log: jest.fn() };
+  const useCase = new CreateGuidedReminderDraftUseCase(
+    {
+      findById: async () => ({ userId: 'user-1' }),
+      appendGuidedEvent: jest.fn(),
+    } as never,
+    {
+      findCurrentPending: async () => null,
+      create: jest.fn(async () => ({ id: 'pending-1' })),
+    } as never,
+    {
+      findById: async () => ({
+        id: 'r-1',
+        organizationId: 'org-1',
+        customerId: 'c-1',
+        invoiceId: null,
+        status: ReceivableStatus.OPEN,
+        remainingAmount: 5_000_000,
+        dueDate: new Date('2026-12-01'),
+      }),
+    } as never,
+    {
+      findById: async () => ({
+        id: 'c-1',
+        organizationId: 'org-1',
+        name: 'Tâm An',
+        email: 'ap@taman.vn',
+      }),
+    } as never,
+    { findOpenDispute: async () => null } as never,
+    { findById: async () => null } as never,
+    aiProvider as never,
+    {
+      getCurrentUser: () => ({
+        userId: 'user-1',
+        organizationId: 'org-1',
+        role: 'ACCOUNTANT',
+      }),
+    } as never,
+    { transaction: (run: (m: unknown) => unknown) => run({}) } as never,
+    { execute: jest.fn(async () => ({ draftId: 'd-1' })) } as never,
+    { enforceCopilotGuidedDraftLimit: jest.fn() } as never,
+    usageLog as never,
+    { execute: async () => memories } as never,
+  );
+  const run = async (extra: Record<string, unknown> = {}) => {
+    await useCase.execute({
+      conversationId: 'conversation-1',
+      flowId: 'f-1',
+      customerId: 'c-1',
+      receivableId: 'r-1',
+      tone: DraftTone.FIRM,
+      language: DraftLanguage.VI,
+      ...extra,
+    });
+    const messages = aiProvider.createChatCompletion.mock.calls[0][0] as Array<{
+      role: string;
+      content: string;
+    }>;
+    return {
+      system: messages.filter((m) => m.role === 'system').map((m) => m.content),
+      facts: JSON.parse(messages.at(-1)?.content ?? '{}'),
+    };
+  };
+  return { run, usageLog };
+}
+
+describe('CreateGuidedReminderDraftUseCase memory', () => {
+  it('sends the same prompt as before when there is no memory or default info', async () => {
+    const { system, facts } = await setup().run();
+    expect(system).toHaveLength(1);
+    expect(facts).toMatchObject({ tone: 'FIRM', language: 'VI' });
+  });
+
+  it('uses general memory and memory of the chosen customer only', async () => {
+    const { system } = await setup([
+      memory(null, 'Viết ngắn gọn'),
+      memory('c-1', 'Gọi là anh Tâm'),
+      memory('c-2', 'Gọi là Bình Minh'),
+    ]).run();
+
+    expect(system).toHaveLength(2);
+    expect(system[1]).toContain('Viết ngắn gọn');
+    expect(system[1]).toContain('Gọi là anh Tâm');
+    expect(system[1]).not.toContain('Bình Minh');
+  });
+
+  it('ranks the organization default below memory and the user choice above it', async () => {
+    const { system, facts } = await setup([
+      memory(null, 'Luôn dùng giọng thân thiện'),
+    ]).run({ organizationDefaultFields: ['tone'] });
+
+    expect(system[1]).toContain('Mặc định của tổ chức');
+    expect(system[1]).toContain('FIRM');
+    expect(system[2]).toContain('Luôn dùng giọng thân thiện');
+    // Phần facts chỉ còn lựa chọn thật của người dùng.
+    expect(facts).toMatchObject({ tone: null, language: 'VI' });
+  });
+
+  it('keeps the prompt version that the plan limit counts', async () => {
+    const t = setup();
+    await t.run();
+    expect(t.usageLog.log).toHaveBeenCalledWith(
+      expect.objectContaining({ promptVersion: 'copilot-guided-draft-v1' }),
+    );
+  });
+});
