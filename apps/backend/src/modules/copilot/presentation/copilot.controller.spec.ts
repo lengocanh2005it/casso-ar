@@ -5,13 +5,14 @@ import { ErrorCode } from '../../../common/errors/error-code';
 import { REQUIRED_PERMISSION_KEY } from '../../../common/rbac/require-permission.decorator';
 import { Role } from '../../organizations/domain/membership';
 import { CopilotTurnRegistry } from '../application/copilot-turn-registry';
+import { StopCopilotTurnUseCase } from '../application/stop-copilot-turn.usecase';
 import { CopilotController } from './copilot.controller';
 import { CopilotRateLimitGuard } from './copilot-rate-limit.guard';
 
 function buildController(role: Role = Role.FINANCE_MANAGER) {
   const copilotChatUseCase = {
     execute: jest.fn(),
-    persistUserMessage: jest.fn(),
+    persistUserMessage: jest.fn().mockResolvedValue({ id: 'turn-1' }),
     executeStreaming: jest.fn(),
   };
   const confirmPendingActionUseCase = { execute: jest.fn() };
@@ -35,8 +36,21 @@ function buildController(role: Role = Role.FINANCE_MANAGER) {
     execute: jest.fn((_endpoint, _key, _input, operation) => operation()),
   };
   const tenantContext = {
-    getCurrentUser: jest.fn(() => ({ role })),
+    getCurrentUser: jest.fn(() => ({
+      userId: 'user-1',
+      organizationId: 'org-1',
+      role,
+    })),
   };
+  const getCopilotTurnUseCase = { execute: jest.fn() };
+  const replayCopilotTurnUseCase = { execute: jest.fn() };
+  const continueCopilotTurnUseCase = { execute: jest.fn() };
+  const turns = { requestStop: jest.fn().mockResolvedValue(false) };
+  const stopCopilotTurnUseCase = new StopCopilotTurnUseCase(
+    turnRegistry,
+    turns as never,
+    tenantContext as never,
+  );
   return {
     controller: new CopilotController(
       copilotChatUseCase as any,
@@ -57,6 +71,10 @@ function buildController(role: Role = Role.FINANCE_MANAGER) {
       pinCopilotPromptUseCase as any,
       unpinCopilotPromptUseCase as any,
       turnRegistry,
+      getCopilotTurnUseCase as any,
+      replayCopilotTurnUseCase as any,
+      continueCopilotTurnUseCase as any,
+      stopCopilotTurnUseCase,
       undefined,
       undefined,
       undefined,
@@ -84,8 +102,28 @@ function buildController(role: Role = Role.FINANCE_MANAGER) {
     pinCopilotPromptUseCase,
     unpinCopilotPromptUseCase,
     turnRegistry,
+    tenantContext,
+    getCopilotTurnUseCase,
+    replayCopilotTurnUseCase,
+    continueCopilotTurnUseCase,
+    turns,
   };
 }
+
+const doneMessage = {
+  id: 'm1',
+  organizationId: 'org-1',
+  conversationId: 'c1',
+  role: 'ASSISTANT',
+  content: 'Xin chào',
+  toolCalls: null,
+  createdAt: new Date('2026-08-09T00:00:00Z'),
+};
+const storedResult = {
+  message: doneMessage,
+  pendingAction: null,
+  pendingActions: [],
+};
 
 describe('CopilotController', () => {
   it('rate-limits chat messages with the copilot guard', () => {
@@ -600,7 +638,6 @@ describe('CopilotController', () => {
 
     it('persists the user message once (via idempotency) then streams status/delta/done events', async () => {
       const { controller, copilotChatUseCase, idempotency } = buildController();
-      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
       idempotency.execute.mockImplementation(
         (
           _endpoint: string,
@@ -654,6 +691,7 @@ describe('CopilotController', () => {
           language: null,
         },
         { userId: 'user-1', organizationId: 'org-1' },
+        { turnKey: 'key-1', role: Role.FINANCE_MANAGER },
       );
       expect(res.setHeader).toHaveBeenCalledWith(
         'Content-Type',
@@ -677,7 +715,6 @@ describe('CopilotController', () => {
           operation: () => Promise<unknown>,
         ) => operation(),
       );
-      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
       let closeHandler: () => void = () => {};
       const res = buildRes();
       res.on = jest.fn((event: string, handler: () => void) => {
@@ -739,7 +776,6 @@ describe('CopilotController', () => {
           operation: () => Promise<unknown>,
         ) => operation(),
       );
-      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
       copilotChatUseCase.executeStreaming.mockReturnValue(
         (async function* () {
           yield { type: 'status', text: 'Đang xử lý…' };
@@ -823,11 +859,18 @@ describe('CopilotController', () => {
         expect.objectContaining({ organizationDefaultFields: ['tone'] }),
         expect.any(Function),
         expect.anything(),
+        { id: 'turn-1' },
       );
     });
 
     it('does not re-run the model or duplicate the assistant message on an idempotent retry with the same key', async () => {
-      const { controller, copilotChatUseCase, idempotency } = buildController();
+      const {
+        controller,
+        copilotChatUseCase,
+        idempotency,
+        replayCopilotTurnUseCase,
+      } = buildController();
+      replayCopilotTurnUseCase.execute.mockResolvedValue(storedResult);
       const store = new Map<string, unknown>();
       idempotency.execute.mockImplementation(
         async (
@@ -843,7 +886,6 @@ describe('CopilotController', () => {
           return result;
         },
       );
-      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
       copilotChatUseCase.executeStreaming.mockReturnValue(
         (async function* () {
           yield {
@@ -891,6 +933,10 @@ describe('CopilotController', () => {
       expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(1);
       expect(res2.writes.join('')).toContain('event: done');
       expect(res2.writes.join('')).toContain('"content":"Xin chào"');
+      expect(replayCopilotTurnUseCase.execute).toHaveBeenCalledWith(
+        'c1',
+        'retry-key',
+      );
     });
 
     it('turns a mid-stream error event into an SSE error event instead of throwing out of the handler', async () => {
@@ -903,7 +949,6 @@ describe('CopilotController', () => {
           operation: () => Promise<unknown>,
         ) => operation(),
       );
-      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
       copilotChatUseCase.executeStreaming.mockReturnValue(
         (async function* () {
           yield { type: 'status', text: 'Đang xử lý…' };
@@ -939,7 +984,7 @@ describe('CopilotController', () => {
       expect(res.end).toHaveBeenCalled();
     });
 
-    it('stopped event makes turn operation resolve { stopped: true } and SSE contains event: stopped (#590)', async () => {
+    it('ends a stopped turn with event: stopped (#590)', async () => {
       const { controller, copilotChatUseCase, idempotency } = buildController();
       idempotency.execute.mockImplementation(
         (
@@ -949,7 +994,6 @@ describe('CopilotController', () => {
           operation: () => Promise<unknown>,
         ) => operation(),
       );
-      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
       copilotChatUseCase.executeStreaming.mockReturnValue(
         (async function* () {
           yield { type: 'status', text: 'Đang xử lý…' };
@@ -982,8 +1026,14 @@ describe('CopilotController', () => {
       expect(res.end).toHaveBeenCalled();
     });
 
-    it('when idempotency returns stored { stopped: true }, response is event: stopped and executeStreaming is NOT called (#590)', async () => {
-      const { controller, copilotChatUseCase, idempotency } = buildController();
+    it('a repeat of a turn stopped before any answer gets event: stopped and runs nothing (#590)', async () => {
+      const {
+        controller,
+        copilotChatUseCase,
+        idempotency,
+        replayCopilotTurnUseCase,
+      } = buildController();
+      replayCopilotTurnUseCase.execute.mockResolvedValue(null);
       const store = new Map<string, unknown>();
       idempotency.execute.mockImplementation(
         async (
@@ -999,7 +1049,6 @@ describe('CopilotController', () => {
           return result;
         },
       );
-      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
       copilotChatUseCase.executeStreaming.mockReturnValue(
         (async function* () {
           yield { type: 'stopped' };
@@ -1014,7 +1063,7 @@ describe('CopilotController', () => {
         },
       };
 
-      // First call: executeStreaming runs, yields stopped, stores { stopped: true }
+      // First call: executeStreaming runs and yields stopped
       await controller.streamMessage(
         'c1',
         { content: 'Xin chào' },
@@ -1024,8 +1073,7 @@ describe('CopilotController', () => {
       );
       expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(1);
 
-      // Second call with same key: idempotency returns stored { stopped: true }
-      // executeStreaming is NOT called again
+      // Second call with same key: the stored result comes from the turn row
       const res2 = buildRes();
       await controller.streamMessage(
         'c1',
@@ -1039,67 +1087,34 @@ describe('CopilotController', () => {
       expect(res2.writes.join('')).not.toContain('event: error');
     });
 
-    it('error event causes idempotency to forget, so retry re-runs executeStreaming (#590)', async () => {
-      const { controller, copilotChatUseCase, idempotency } = buildController();
-      const store = new Map<string, unknown>();
-      idempotency.execute.mockImplementation(
-        async (
-          endpoint: string,
-          key: string,
-          _input: unknown,
-          operation: () => Promise<unknown>,
-        ) => {
-          const cacheKey = `${endpoint}:${key}`;
-          if (store.has(cacheKey)) return store.get(cacheKey);
-          try {
-            const result = await operation();
-            store.set(cacheKey, result);
-            return result;
-          } catch (error) {
-            // Real service deletes the row on error; the fake does the same
-            store.delete(cacheKey);
-            throw error;
-          }
-        },
-      );
-      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
-      copilotChatUseCase.executeStreaming.mockReturnValue(
-        (async function* () {
-          yield {
-            type: 'error',
-            errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
-            message: 'Copilot gặp lỗi không xác định.',
-          };
-        })(),
-      );
-      const req = {
-        on: jest.fn(),
-        user: {
-          userId: 'user-1',
-          organizationId: 'org-1',
-          role: Role.FINANCE_MANAGER,
-        },
-      };
+    it('a repeat of an unfinished turn is refused before any header and runs nothing (#582)', async () => {
+      const {
+        controller,
+        copilotChatUseCase,
+        idempotency,
+        replayCopilotTurnUseCase,
+      } = buildController();
+      const conflict = new AppError(ErrorCode.CONFLICT, 'Bị gián đoạn.', {
+        reason: 'TURN_NEEDS_USER',
+      });
+      replayCopilotTurnUseCase.execute.mockRejectedValue(conflict);
+      // Tier 1 already completed for this key, so the callback is not run.
+      idempotency.execute.mockResolvedValue(undefined);
+      const res = buildRes();
+      const req = { user: { userId: 'user-1', organizationId: 'org-1' } };
 
-      // First call: executeStreaming yields error, operation throws, row is forgotten
-      await controller.streamMessage(
-        'c1',
-        { content: 'Xin chào' },
-        'retry-error-key',
-        req as any,
-        buildRes() as any,
-      );
-      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(1);
+      await expect(
+        controller.streamMessage(
+          'c1',
+          { content: 'Xin chào' },
+          'retry-error-key',
+          req as any,
+          res as any,
+        ),
+      ).rejects.toBe(conflict);
 
-      // Second call with same key: row was deleted, so executeStreaming runs again
-      await controller.streamMessage(
-        'c1',
-        { content: 'Xin chào' },
-        'retry-error-key',
-        req as any,
-        buildRes() as any,
-      );
-      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(2);
+      expect(copilotChatUseCase.executeStreaming).not.toHaveBeenCalled();
+      expect(res.setHeader).not.toHaveBeenCalled();
     });
   });
 
@@ -1115,45 +1130,36 @@ describe('CopilotController', () => {
       const { signal } = turnRegistry.register(turn);
       expect(signal.aborted).toBe(false);
 
-      const req = {
-        user: {
-          userId: 'user-1',
-          organizationId: 'org-1',
-          role: Role.FINANCE_MANAGER,
-        },
-      };
-
-      const result = await controller.stopStream(
-        'c1',
-        { turnKey: 'key-1' },
-        req as any,
-      );
+      const result = await controller.stopStream('c1', { turnKey: 'key-1' });
 
       expect(result).toEqual({ stopped: true });
       expect(signal.aborted).toBe(true);
     });
 
+    it('returns stopped: true for a turn known only through its row (#582)', async () => {
+      const { controller, turns } = buildController();
+      turns.requestStop.mockResolvedValue(true);
+
+      await expect(
+        controller.stopStream('c1', { turnKey: 'elsewhere' }),
+      ).resolves.toEqual({ stopped: true });
+      expect(turns.requestStop).toHaveBeenCalledWith(
+        { organizationId: 'org-1', userId: 'user-1', conversationId: 'c1' },
+        'elsewhere',
+      );
+    });
+
     it('returns stopped: false when no turn is registered', async () => {
       const { controller } = buildController();
-      const req = {
-        user: {
-          userId: 'user-1',
-          organizationId: 'org-1',
-          role: Role.FINANCE_MANAGER,
-        },
-      };
-
-      const result = await controller.stopStream(
-        'c1',
-        { turnKey: 'nonexistent' },
-        req as any,
-      );
+      const result = await controller.stopStream('c1', {
+        turnKey: 'nonexistent',
+      });
 
       expect(result).toEqual({ stopped: false });
     });
 
     it('does not stop a turn belonging to another user', async () => {
-      const { controller, turnRegistry } = buildController();
+      const { controller, turnRegistry, tenantContext } = buildController();
       const turn = {
         organizationId: 'org-1',
         userId: 'user-1',
@@ -1162,26 +1168,20 @@ describe('CopilotController', () => {
       };
       const { signal } = turnRegistry.register(turn);
 
-      const req = {
-        user: {
-          userId: 'user-2',
-          organizationId: 'org-1',
-          role: Role.FINANCE_MANAGER,
-        },
-      };
+      tenantContext.getCurrentUser.mockReturnValue({
+        userId: 'user-2',
+        organizationId: 'org-1',
+        role: Role.FINANCE_MANAGER,
+      });
 
-      const result = await controller.stopStream(
-        'c1',
-        { turnKey: 'key-1' },
-        req as any,
-      );
+      const result = await controller.stopStream('c1', { turnKey: 'key-1' });
 
       expect(result).toEqual({ stopped: false });
       expect(signal.aborted).toBe(false);
     });
 
     it('does not stop a turn belonging to another organization', async () => {
-      const { controller, turnRegistry } = buildController();
+      const { controller, turnRegistry, tenantContext } = buildController();
       const turn = {
         organizationId: 'org-1',
         userId: 'user-1',
@@ -1190,19 +1190,13 @@ describe('CopilotController', () => {
       };
       const { signal } = turnRegistry.register(turn);
 
-      const req = {
-        user: {
-          userId: 'user-1',
-          organizationId: 'org-2',
-          role: Role.FINANCE_MANAGER,
-        },
-      };
+      tenantContext.getCurrentUser.mockReturnValue({
+        userId: 'user-1',
+        organizationId: 'org-2',
+        role: Role.FINANCE_MANAGER,
+      });
 
-      const result = await controller.stopStream(
-        'c1',
-        { turnKey: 'key-1' },
-        req as any,
-      );
+      const result = await controller.stopStream('c1', { turnKey: 'key-1' });
 
       expect(result).toEqual({ stopped: false });
       expect(signal.aborted).toBe(false);
@@ -1217,31 +1211,28 @@ describe('CopilotController', () => {
       ).toBe(Permission.RECEIVABLE_READ);
     });
 
-    it('Stop still reaches the running duplicate after the first request lost the turn to a conflict (#590 round 2)', async () => {
-      const { controller, copilotChatUseCase, idempotency } = buildController();
+    it('Stop still reaches the running turn after a duplicate request was refused (#590 round 2)', async () => {
+      const {
+        controller,
+        copilotChatUseCase,
+        idempotency,
+        replayCopilotTurnUseCase,
+      } = buildController();
       const turnKey = 'shared-key-1';
       const signals: AbortSignal[] = [];
-
-      // The first request loses the turn operation; the second runs the loop.
-      let turnCalls = 0;
+      // Only the first request runs tier 1; the duplicate finds it completed.
+      let calls = 0;
       idempotency.execute.mockImplementation(
-        async (
-          endpoint: string,
-          _key: string,
-          _input: unknown,
-          op: () => Promise<unknown>,
-        ) => {
-          if (endpoint.endsWith(':turn')) {
-            turnCalls += 1;
-            if (turnCalls === 1) {
-              throw new AppError(ErrorCode.CONFLICT, 'Đang xử lý.');
-            }
-          }
-          return op();
+        async (_endpoint, _key, _input, op: () => Promise<unknown>) => {
+          calls += 1;
+          return calls === 1 ? op() : undefined;
         },
       );
-
-      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+      replayCopilotTurnUseCase.execute.mockRejectedValue(
+        new AppError(ErrorCode.CONFLICT, 'Đang xử lý.', {
+          reason: 'TURN_RUNNING',
+        }),
+      );
       copilotChatUseCase.executeStreaming.mockImplementation(async function* (
         _input: unknown,
         _isAborted: () => boolean,
@@ -1253,22 +1244,8 @@ describe('CopilotController', () => {
         while (!signal.aborted) {
           await new Promise((resolve) => setTimeout(resolve, 10));
         }
-        yield {
-          type: 'done',
-          message: {
-            id: 'm1',
-            organizationId: 'org-1',
-            conversationId: 'c1',
-            role: 'ASSISTANT',
-            content: '',
-            toolCalls: null,
-            createdAt: new Date(),
-            isPartial: true,
-          },
-          pendingAction: null,
-        };
+        yield { type: 'stopped' };
       });
-
       const buildRes = () => ({
         setHeader: jest.fn(),
         flushHeaders: jest.fn(),
@@ -1277,47 +1254,174 @@ describe('CopilotController', () => {
         on: jest.fn(),
         destroyed: false,
       });
-      const req = {
-        user: {
-          userId: 'user-1',
-          organizationId: 'org-1',
-          role: Role.FINANCE_MANAGER,
-        },
-      };
+      const req = { user: { userId: 'user-1', organizationId: 'org-1' } };
+      const stream = () =>
+        controller.streamMessage(
+          'c1',
+          { content: 'Xin chào' },
+          turnKey,
+          req as any,
+          buildRes() as any,
+        );
 
-      // Start two overlapping streams with the same key
-      const p1 = controller.streamMessage(
-        'c1',
-        { content: 'Xin chào' },
-        turnKey,
-        req as any,
-        buildRes() as any,
-      );
-      const p2 = controller.streamMessage(
-        'c1',
-        { content: 'Xin chào' },
-        turnKey,
-        req as any,
-        buildRes() as any,
-      );
-
-      // The first request ends and releases its hold while the second runs.
-      await p1;
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      const running = stream();
+      await expect(stream()).rejects.toMatchObject({
+        errorCode: ErrorCode.CONFLICT,
+      });
       expect(signals).toHaveLength(1);
       expect(signals[0].aborted).toBe(false);
 
-      // POST stop — it should abort the shared signal
-      const stopResult = await controller.stopStream(
-        'c1',
-        { turnKey },
-        req as any,
-      );
-      expect(stopResult).toEqual({ stopped: true });
+      await expect(controller.stopStream('c1', { turnKey })).resolves.toEqual({
+        stopped: true,
+      });
 
       expect(signals[0].aborted).toBe(true);
-      await p2;
+      await running;
     });
+  });
+
+  describe('turn endpoints (#582)', () => {
+    const req = {
+      user: {
+        userId: 'user-1',
+        organizationId: 'org-1',
+        role: Role.FINANCE_MANAGER,
+      },
+    };
+    const buildRes = () => {
+      const writes: string[] = [];
+      return {
+        setHeader: jest.fn(),
+        flushHeaders: jest.fn(),
+        write: jest.fn((chunk: string) => writes.push(chunk)),
+        end: jest.fn(),
+        json: jest.fn(),
+        on: jest.fn(),
+        destroyed: false,
+        writes,
+      };
+    };
+    const run = {
+      kind: 'run',
+      turn: { id: 'turn-1' },
+      input: { conversationId: 'c1', userMessage: 'Xin chào' },
+    };
+
+    it('answers the state as JSON, null included', async () => {
+      const { controller, getCopilotTurnUseCase } = buildController();
+      getCopilotTurnUseCase.execute.mockResolvedValue(null);
+      const res = buildRes();
+
+      await controller.getTurn('c1', res as any);
+
+      expect(res.json).toHaveBeenCalledWith(null);
+      expect(getCopilotTurnUseCase.execute).toHaveBeenCalledWith('c1');
+    });
+
+    it('resume streams the claimed turn and Stop reaches it', async () => {
+      const deps = buildController();
+      deps.continueCopilotTurnUseCase.execute.mockResolvedValue(run);
+      deps.copilotChatUseCase.executeStreaming.mockImplementation(
+        async function* (
+          _input: unknown,
+          _isAborted: () => boolean,
+          signal: AbortSignal,
+        ) {
+          yield { type: 'delta', text: 'Xin' };
+          await deps.controller.stopStream('c1', { turnKey: 'key-1' });
+          expect(signal.aborted).toBe(true);
+          yield { type: 'stopped' };
+        },
+      );
+      const res = buildRes();
+
+      await deps.controller.resumeTurn(
+        'c1',
+        'key-1',
+        { manual: false },
+        req as any,
+        res as any,
+      );
+
+      expect(deps.continueCopilotTurnUseCase.execute).toHaveBeenCalledWith({
+        conversationId: 'c1',
+        turnKey: 'key-1',
+        rerun: false,
+        manual: false,
+      });
+      expect(deps.copilotChatUseCase.executeStreaming).toHaveBeenCalledWith(
+        run.input,
+        expect.any(Function),
+        expect.anything(),
+        run.turn,
+      );
+      expect(res.writes.join('')).toContain('event: delta');
+      expect(res.writes.join('')).toContain('event: stopped');
+      expect(res.end).toHaveBeenCalled();
+      expect(deps.copilotChatUseCase.persistUserMessage).not.toHaveBeenCalled();
+    });
+
+    it('rerun sends the stored result of a finished turn without running it', async () => {
+      const deps = buildController();
+      deps.continueCopilotTurnUseCase.execute.mockResolvedValue({
+        kind: 'finished',
+        result: storedResult,
+      });
+      const res = buildRes();
+
+      await deps.controller.rerunTurn('c1', 'key-1', req as any, res as any);
+
+      expect(deps.continueCopilotTurnUseCase.execute).toHaveBeenCalledWith({
+        conversationId: 'c1',
+        turnKey: 'key-1',
+        rerun: true,
+        manual: true,
+      });
+      expect(res.writes.join('')).toContain('event: done');
+      expect(res.writes.join('')).not.toContain('organizationId');
+      expect(deps.copilotChatUseCase.executeStreaming).not.toHaveBeenCalled();
+    });
+
+    it('a refused claim writes no header', async () => {
+      const deps = buildController();
+      const conflict = new AppError(ErrorCode.CONFLICT, 'Đang chạy.', {
+        reason: 'TURN_RUNNING',
+      });
+      deps.continueCopilotTurnUseCase.execute.mockRejectedValue(conflict);
+      const res = buildRes();
+
+      await expect(
+        deps.controller.resumeTurn(
+          'c1',
+          'key-1',
+          { manual: true },
+          req as any,
+          res as any,
+        ),
+      ).rejects.toBe(conflict);
+
+      expect(res.setHeader).not.toHaveBeenCalled();
+      expect(res.flushHeaders).not.toHaveBeenCalled();
+    });
+
+    it.each(['resumeTurn', 'rerunTurn'] as const)(
+      '%s has the guards, throttle and permission of the message stream',
+      (method) => {
+        const handler = CopilotController.prototype[method];
+        const stream = CopilotController.prototype.streamMessage;
+        for (const key of [
+          GUARDS_METADATA,
+          REQUIRED_PERMISSION_KEY,
+          'THROTTLER:LIMITdefault',
+          'THROTTLER:TTLdefault',
+        ]) {
+          expect(Reflect.getMetadata(key, handler)).toBeDefined();
+          expect(Reflect.getMetadata(key, handler)).toEqual(
+            Reflect.getMetadata(key, stream),
+          );
+        }
+      },
+    );
   });
 });
 
@@ -1359,7 +1463,6 @@ it('projects identical cards for regular, SSE completion and persisted history r
   deps.getCopilotConversationMessagesUseCase.execute.mockResolvedValue([
     record,
   ]);
-  deps.copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
   deps.copilotChatUseCase.executeStreaming.mockReturnValue(
     (async function* () {
       yield { type: 'delta', text: 'Kết quả.' };

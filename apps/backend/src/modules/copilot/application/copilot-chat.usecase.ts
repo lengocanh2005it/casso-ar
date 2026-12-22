@@ -4,7 +4,8 @@ import {
   type DraftLanguage,
   type DraftTone,
   Permission,
-  ROLE_PERMISSIONS
+  ROLE_PERMISSIONS,
+  type Role
 } from '@casso-ar/shared-types';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -498,9 +499,13 @@ export class CopilotChatUseCase {
 
   async persistUserMessage(
     input: CopilotChatInput,
-    user: { userId: string; organizationId: string }
-  ): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    user: { userId: string; organizationId: string },
+    turn?: { turnKey: string; role: Role }
+  ): Promise<CopilotTurn | undefined> {
+    let begun: CopilotTurn | undefined;
+    // Turn cùng key đã có: huỷ cả câu hỏi vừa ghi, request này không chạy gì.
+    const repeated = new Error('Copilot turn already exists.');
+    const persist = async (manager: EntityManager) => {
       await this.planLimitService.enforceCopilotChatLimit(manager);
       const title = deriveConversationTitle(input.userMessage);
       const conversation = await this.conversationRepo.findOrCreate(
@@ -515,7 +520,7 @@ export class CopilotChatUseCase {
           'Bạn không có quyền truy cập cuộc hội thoại này.'
         );
       }
-      await this.conversationRepo.appendMessage(
+      const question = await this.conversationRepo.appendMessage(
         {
           conversationId: input.conversationId,
           role: 'USER',
@@ -525,7 +530,35 @@ export class CopilotChatUseCase {
         },
         manager
       );
-    });
+      if (!turn) return;
+      if (!this.turnRepo) throw new Error('Copilot turn store is not wired.');
+      // Cùng transaction với câu hỏi: 409 TURN_RUNNING thì không lưu gì và
+      // không tính quota.
+      const result = await this.turnRepo.begin(
+        {
+          organizationId: user.organizationId,
+          userId: user.userId,
+          conversationId: input.conversationId,
+          turnKey: turn.turnKey,
+          userMessageId: question.id,
+          role: turn.role,
+          draftChoice: {
+            tone: input.tone ?? null,
+            language: input.language ?? null,
+            organizationDefaultFields: input.organizationDefaultFields ?? []
+          }
+        },
+        manager
+      );
+      if (result.existing) throw repeated;
+      begun = result.turn;
+    };
+    try {
+      await this.dataSource.transaction(persist);
+    } catch (error) {
+      if (error !== repeated) throw error;
+    }
+    return begun;
   }
 
   private async callModel(

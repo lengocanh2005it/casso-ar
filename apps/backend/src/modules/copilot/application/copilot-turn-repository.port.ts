@@ -43,6 +43,12 @@ export interface BeginTurnResult {
   existing: boolean;
 }
 
+/** Turn kèm now() của database: mọi so sánh lease/TTL dùng cùng một đồng hồ. */
+export interface CopilotTurnReading {
+  turn: CopilotTurn;
+  now: Date;
+}
+
 export interface ICopilotTurnRepository {
   /**
    * Bắt đầu một turn mới. manager là BẮT BUỘC vì part 3 chạy trong transaction
@@ -137,10 +143,10 @@ export interface ICopilotTurnRepository {
   findByKey(
     owner: CopilotTurnOwner,
     turnKey: string,
-  ): Promise<CopilotTurn | null>;
+  ): Promise<CopilotTurnReading | null>;
 
   /** Turn mới nhất trong hội thoại, không bao gồm nội dung checkpoint. */
-  findLatest(owner: CopilotTurnOwner): Promise<CopilotTurn | null>;
+  findLatest(owner: CopilotTurnOwner): Promise<CopilotTurnReading | null>;
 
   /**
    * Tác vụ hệ thống, chạy trên mọi tổ chức (không có tenant context).

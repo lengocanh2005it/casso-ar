@@ -125,6 +125,11 @@ export interface ICopilotConversationRepository {
     conversationId: string,
     limit: number,
   ): Promise<CopilotMessageRecord[]>;
+  /** null khi tin nhắn không thuộc hội thoại của người dùng hiện tại. */
+  findMessage(
+    conversationId: string,
+    messageId: string,
+  ): Promise<CopilotMessageRecord | null>;
   listMessagesAfterCursor(
     conversationId: string,
     cursor: CopilotContextCursor | null,

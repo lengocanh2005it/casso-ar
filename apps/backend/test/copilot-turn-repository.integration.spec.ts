@@ -735,7 +735,8 @@ describe('Copilot turn repository on real Postgres', () => {
     const owner2 = user.owner(convId2);
     const found = await user.as(() => repo.findByKey(owner2, 'key-same'));
     expect(found).not.toBeNull();
-    expect(found?.status).toBe('RUNNING');
+    expect(found?.turn.status).toBe('RUNNING');
+    expect(found?.now).toBeInstanceOf(Date);
   });
 
   it('15. renew on COMPLETED and INTERRUPTED is not owned; renew returns stopRequested after requestStop', async () => {

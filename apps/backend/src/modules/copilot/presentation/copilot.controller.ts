@@ -38,13 +38,18 @@ import { TenantContextService } from '../../../common/tenancy/tenant-context';
 import { BatchConfirmPendingActionsUseCase } from '../application/batch-confirm-pending-actions.usecase';
 import { CancelPendingActionUseCase } from '../application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from '../application/confirm-pending-action.usecase';
-import { CopilotChatUseCase } from '../application/copilot-chat.usecase';
+import { ContinueCopilotTurnUseCase } from '../application/continue-copilot-turn.usecase';
+import {
+  type CopilotChatInput,
+  CopilotChatUseCase,
+} from '../application/copilot-chat.usecase';
 import { CopilotTurnRegistry } from '../application/copilot-turn-registry';
 import { CreateGuidedReminderDraftUseCase } from '../application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from '../application/delete-copilot-draft.usecase';
 import { GetCopilotAttentionCardsUseCase } from '../application/get-copilot-attention-cards.usecase';
 import { GetCopilotConversationMessagesUseCase } from '../application/get-copilot-conversation-messages.usecase';
 import { GetCopilotSettingsUseCase } from '../application/get-copilot-settings.usecase';
+import { GetCopilotTurnUseCase } from '../application/get-copilot-turn.usecase';
 import { GetCopilotUsageUseCase } from '../application/get-copilot-usage.usecase';
 import { ListCopilotConversationsUseCase } from '../application/list-copilot-conversations.usecase';
 import { ListCopilotDraftsUseCase } from '../application/list-copilot-drafts.usecase';
@@ -55,9 +60,15 @@ import { PinCopilotPromptUseCase } from '../application/pin-copilot-prompt.useca
 import { RecordGuidedEventUseCase } from '../application/record-guided-event.usecase';
 import { RegenerateCopilotDraftUseCase } from '../application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from '../application/reopen-copilot-draft.usecase';
+import {
+  ReplayCopilotTurnUseCase,
+  type StoredCopilotTurnResult,
+} from '../application/replay-copilot-turn.usecase';
+import { StopCopilotTurnUseCase } from '../application/stop-copilot-turn.usecase';
 import { UnpinCopilotPromptUseCase } from '../application/unpin-copilot-prompt.usecase';
 import { UpdateCopilotDraftUseCase } from '../application/update-copilot-draft.usecase';
 import { UpdateCopilotSettingsUseCase } from '../application/update-copilot-settings.usecase';
+import type { CopilotTurn } from '../domain/copilot-turn';
 import { CopilotRateLimitGuard } from './copilot-rate-limit.guard';
 import {
   BatchConfirmActionsDto,
@@ -92,6 +103,10 @@ import {
   UpdateCopilotSettingsDto,
 } from './dto/copilot-settings.dto';
 import {
+  CopilotTurnStateDto,
+  ResumeCopilotTurnDto,
+} from './dto/copilot-turn.dto';
+import {
   CreateGuidedDraftDto,
   GuidedReminderPageDto,
   RecordGuidedEventDto,
@@ -109,6 +124,11 @@ import {
   StopCopilotTurnResponseDto,
 } from './dto/stop-copilot-turn.dto';
 import { UpdateCopilotDraftDto } from './dto/update-copilot-draft.dto';
+
+interface CopilotEventStream {
+  write(type: string, data: unknown): void;
+  end(): void;
+}
 
 @ApiTags('copilot')
 @Controller('copilot')
@@ -133,6 +153,10 @@ export class CopilotController {
     private readonly pinCopilotPromptUseCase: PinCopilotPromptUseCase,
     private readonly unpinCopilotPromptUseCase: UnpinCopilotPromptUseCase,
     private readonly turnRegistry: CopilotTurnRegistry,
+    private readonly getCopilotTurnUseCase: GetCopilotTurnUseCase,
+    private readonly replayCopilotTurnUseCase: ReplayCopilotTurnUseCase,
+    private readonly continueCopilotTurnUseCase: ContinueCopilotTurnUseCase,
+    private readonly stopCopilotTurnUseCase: StopCopilotTurnUseCase,
     @Optional()
     private readonly listGuidedCustomersUseCase?: ListGuidedCustomersUseCase,
     @Optional()
@@ -732,8 +756,8 @@ export class CopilotController {
   ): Promise<void> {
     const user = req.user as AuthenticatedUser;
 
-    // Register the turn BEFORE the first idempotency.execute so an early
-    // Stop is not lost. The release in `finally` cleans up on every exit.
+    // Register the turn BEFORE the idempotency.execute so an early Stop is not
+    // lost. The release in `finally` cleans up on every exit.
     const turnKey = idempotencyKey ?? '';
     const { signal, release } = this.turnRegistry.register({
       organizationId: user.organizationId,
@@ -743,134 +767,263 @@ export class CopilotController {
     });
 
     try {
-      // Tier 1: persist the user's message. Thrown here (validation, plan
-      // limit, forbidden) happens before any header is written, so it still
-      // goes through the normal HttpExceptionFilter → JSON error response.
+      const input: CopilotChatInput = {
+        conversationId,
+        userMessage: dto.content,
+        tone: dto.tone ?? null,
+        language: dto.language ?? null,
+        organizationDefaultFields: dto.organizationDefaultFields,
+      };
+      // Stores the question and begins its turn in one transaction. Thrown
+      // here (validation, plan limit, forbidden, another turn running) happens
+      // before any header is written, so it still goes through the normal
+      // HttpExceptionFilter → JSON error response. Only the request that runs
+      // the callback owns a turn; if it dies before executeStreaming starts,
+      // the turn's lease lapses and the client can resume it.
+      let turn: CopilotTurn | undefined;
       await this.idempotency.execute(
         `POST /copilot/conversations/${conversationId}/messages/stream`,
         idempotencyKey,
         dto,
-        () =>
-          this.copilotChatUseCase.persistUserMessage(
-            {
-              conversationId,
-              userMessage: dto.content,
-              tone: dto.tone ?? null,
-              language: dto.language ?? null,
-            },
+        async () => {
+          turn = await this.copilotChatUseCase.persistUserMessage(
+            input,
             { userId: user.userId, organizationId: user.organizationId },
-          ),
+            { turnKey, role: user.role },
+          );
+        },
       );
 
-      // On Node 22 `req` is already closed once the JSON body is read, so
-      // `req.on('close')` never fires on disconnect. `response.on('close')`
-      // does. Disconnect only stops writing — it must NOT cancel the turn.
-      // Initialise from `response.destroyed` because `close` may have fired
-      // before we attached the listener (e.g. client left during the first
-      // idempotency.execute).
-      let disconnected = response.destroyed;
-      if (!disconnected) {
-        response.setHeader('Content-Type', 'text/event-stream');
-        response.setHeader('Cache-Control', 'no-cache');
-        response.setHeader('Connection', 'keep-alive');
-        response.flushHeaders();
-      }
-      response.on('close', () => {
-        disconnected = true;
-      });
-
-      const writeEvent = (type: string, data: unknown) => {
-        if (disconnected) return;
-        response.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
-      };
-
-      let payload: CopilotChatResponseDto | { stopped: true };
-      try {
-        // Tier 2: consume the model/tool loop and cache its final result under
-        // the SAME idempotency key. A retry with that key skips this operation
-        // entirely — no duplicate model call, no duplicate assistant message or
-        // pending action — instead of re-running the whole turn like a bare
-        // `for await` here would. AppError can't become an HTTP status anymore
-        // once headers are flushed above, so it's caught below and turned into
-        // an SSE `error` event instead of propagating out of the handler.
-        payload = await this.idempotency.execute(
-          `POST /copilot/conversations/${conversationId}/messages/stream:turn`,
-          idempotencyKey,
-          dto,
-          async () => {
-            for await (const event of this.copilotChatUseCase.executeStreaming(
-              {
-                conversationId,
-                userMessage: dto.content,
-                tone: dto.tone ?? null,
-                language: dto.language ?? null,
-                organizationDefaultFields: dto.organizationDefaultFields,
-              },
-              () => signal.aborted,
-              signal,
-            )) {
-              if (event.type === 'done') {
-                return {
-                  message: toCopilotMessageDto(
-                    event.message,
-                    this.canSendReminders(),
-                  ),
-                  pendingAction: event.pendingAction
-                    ? toCopilotPendingActionDto(event.pendingAction)
-                    : null,
-                  pendingActions: (event.pendingActions ?? []).map(
-                    toCopilotPendingActionDto,
-                  ),
-                };
-              }
-              if (event.type === 'stopped') {
-                // A stopped turn is a completed operation from the
-                // idempotency perspective: the turn was intentionally
-                // cancelled by the user, so store `{ stopped: true }` as
-                // the result. A retry with the same key will replay this
-                // stored result instead of re-running the model.
-                return { stopped: true as const };
-              }
-              if (event.type === 'error') {
-                throw new AppError(event.errorCode, event.message);
-              }
-              if (event.type === 'taken_over') {
-                throw new AppError(
-                  ErrorCode.CONFLICT,
-                  'Lượt trả lời này đang được xử lý ở nơi khác.',
-                );
-              }
-              writeEvent(event.type, { text: event.text });
-            }
-            throw new AppError(
-              ErrorCode.INTERNAL_SERVER_ERROR,
-              'Copilot stream kết thúc mà không có kết quả.',
-            );
-          },
+      if (!turn) {
+        // A repeated request: nothing runs and nothing is claimed.
+        const result = await this.replayCopilotTurnUseCase.execute(
+          conversationId,
+          turnKey,
         );
-      } catch (error) {
-        const errorCode =
-          error instanceof AppError
-            ? error.errorCode
-            : ErrorCode.INTERNAL_SERVER_ERROR;
-        const message =
-          error instanceof AppError
-            ? error.message
-            : 'Copilot gặp lỗi không xác định.';
-        writeEvent('error', { errorCode, message });
-        if (!disconnected) response.end();
+        const stream = this.openStream(response);
+        this.writeResult(stream, result);
+        stream.end();
         return;
       }
 
-      if ('stopped' in payload) {
-        writeEvent('stopped', {});
-      } else {
-        writeEvent('done', payload);
-      }
-      if (!disconnected) response.end();
+      await this.streamTurn(this.openStream(response), signal, input, turn);
     } finally {
       release();
     }
+  }
+
+  @Get('conversations/:id/turn')
+  @ApiOperation({
+    summary: 'Get the latest streaming turn of a conversation, or null',
+  })
+  @ApiOkResponse({ type: CopilotTurnStateDto })
+  @ApiErrorResponse(ErrorCode.UNAUTHORIZED, ErrorCode.FORBIDDEN)
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async getTurn(
+    @Param('id') conversationId: string,
+    @Res({ passthrough: false }) response: Response,
+  ): Promise<void> {
+    // response.json so that "no turn" is the JSON `null`, not an empty body.
+    const state: CopilotTurnStateDto | null =
+      await this.getCopilotTurnUseCase.execute(conversationId);
+    response.json(state);
+  }
+
+  @Post('conversations/:id/turns/:turnKey/resume')
+  @ApiOperation({
+    summary: 'Continue an unfinished turn over Server-Sent Events',
+  })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.NOT_FOUND,
+    ErrorCode.CONFLICT,
+    ErrorCode.RATE_LIMIT_EXCEEDED,
+    ErrorCode.COPILOT_TIMEOUT,
+  )
+  @UseGuards(CopilotRateLimitGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async resumeTurn(
+    @Param('id') conversationId: string,
+    @Param('turnKey') turnKey: string,
+    @Body() dto: ResumeCopilotTurnDto,
+    @Req() req: Request,
+    @Res({ passthrough: false }) response: Response,
+  ): Promise<void> {
+    await this.continueTurn(req, response, {
+      conversationId,
+      turnKey,
+      rerun: false,
+      manual: dto.manual,
+    });
+  }
+
+  @Post('conversations/:id/turns/:turnKey/rerun')
+  @ApiOperation({
+    summary: 'Run an expired turn again over Server-Sent Events',
+  })
+  @ApiErrorResponse(
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+    ErrorCode.NOT_FOUND,
+    ErrorCode.CONFLICT,
+    ErrorCode.RATE_LIMIT_EXCEEDED,
+    ErrorCode.COPILOT_TIMEOUT,
+  )
+  @UseGuards(CopilotRateLimitGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async rerunTurn(
+    @Param('id') conversationId: string,
+    @Param('turnKey') turnKey: string,
+    @Req() req: Request,
+    @Res({ passthrough: false }) response: Response,
+  ): Promise<void> {
+    await this.continueTurn(req, response, {
+      conversationId,
+      turnKey,
+      rerun: true,
+      manual: true,
+    });
+  }
+
+  // Resume and rerun take no Idempotency-Key: the claim on the turn row is the
+  // guard, so only one of two concurrent requests gets to run.
+  private async continueTurn(
+    req: Request,
+    response: Response,
+    request: {
+      conversationId: string;
+      turnKey: string;
+      rerun: boolean;
+      manual: boolean;
+    },
+  ): Promise<void> {
+    const user = req.user as AuthenticatedUser;
+    const { signal, release } = this.turnRegistry.register({
+      organizationId: user.organizationId,
+      userId: user.userId,
+      conversationId: request.conversationId,
+      turnKey: request.turnKey,
+    });
+    try {
+      // Claims before any header is written, so a refusal stays a 404/409.
+      const next = await this.continueCopilotTurnUseCase.execute(request);
+      const stream = this.openStream(response);
+      if (next.kind === 'run') {
+        await this.streamTurn(stream, signal, next.input, next.turn);
+        return;
+      }
+      this.writeResult(stream, next.result);
+      stream.end();
+    } finally {
+      release();
+    }
+  }
+
+  private openStream(response: Response): CopilotEventStream {
+    // On Node 22 `req` is already closed once the JSON body is read, so
+    // `req.on('close')` never fires on disconnect. `response.on('close')`
+    // does. Disconnect only stops writing — it must NOT cancel the turn.
+    // Initialise from `response.destroyed` because `close` may have fired
+    // before we attached the listener (e.g. client left during the first
+    // idempotency.execute).
+    let disconnected = response.destroyed;
+    if (!disconnected) {
+      response.setHeader('Content-Type', 'text/event-stream');
+      response.setHeader('Cache-Control', 'no-cache');
+      response.setHeader('Connection', 'keep-alive');
+      response.flushHeaders();
+    }
+    response.on('close', () => {
+      disconnected = true;
+    });
+    return {
+      write: (type, data) => {
+        if (disconnected) return;
+        response.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+      },
+      end: () => {
+        if (!disconnected) response.end();
+      },
+    };
+  }
+
+  private async streamTurn(
+    stream: CopilotEventStream,
+    signal: AbortSignal,
+    input: CopilotChatInput,
+    turn: CopilotTurn,
+  ): Promise<void> {
+    // AppError can't become an HTTP status anymore once headers are flushed,
+    // so it's turned into an SSE `error` event instead of propagating.
+    try {
+      for await (const event of this.copilotChatUseCase.executeStreaming(
+        input,
+        () => signal.aborted,
+        signal,
+        turn,
+      )) {
+        if (event.type === 'done') {
+          this.writeResult(stream, event);
+          return;
+        }
+        if (event.type === 'stopped') {
+          this.writeResult(stream, null);
+          return;
+        }
+        if (event.type === 'error') {
+          throw new AppError(event.errorCode, event.message);
+        }
+        if (event.type === 'taken_over') {
+          throw new AppError(
+            ErrorCode.CONFLICT,
+            'Lượt trả lời này đang được xử lý ở nơi khác.',
+          );
+        }
+        stream.write(event.type, { text: event.text });
+      }
+      throw new AppError(
+        ErrorCode.INTERNAL_SERVER_ERROR,
+        'Copilot stream kết thúc mà không có kết quả.',
+      );
+    } catch (error) {
+      stream.write('error', {
+        errorCode:
+          error instanceof AppError
+            ? error.errorCode
+            : ErrorCode.INTERNAL_SERVER_ERROR,
+        message:
+          error instanceof AppError
+            ? error.message
+            : 'Copilot gặp lỗi không xác định.',
+      });
+    } finally {
+      stream.end();
+    }
+  }
+
+  // null = the turn was stopped before there was any answer to show.
+  private writeResult(
+    stream: CopilotEventStream,
+    result: StoredCopilotTurnResult | null,
+  ): void {
+    if (!result) {
+      stream.write('stopped', {});
+      return;
+    }
+    const payload: CopilotChatResponseDto = {
+      message: toCopilotMessageDto(result.message, this.canSendReminders()),
+      pendingAction: result.pendingAction
+        ? toCopilotPendingActionDto(result.pendingAction)
+        : null,
+      pendingActions: (result.pendingActions ?? []).map(
+        toCopilotPendingActionDto,
+      ),
+    };
+    stream.write('done', payload);
   }
 
   @Post('conversations/:id/messages/stream/stop')
@@ -886,16 +1039,13 @@ export class CopilotController {
   async stopStream(
     @Param('id') conversationId: string,
     @Body() dto: StopCopilotTurnDto,
-    @Req() req: Request,
   ): Promise<StopCopilotTurnResponseDto> {
-    const user = req.user as AuthenticatedUser;
-    const stopped = this.turnRegistry.stop({
-      organizationId: user.organizationId,
-      userId: user.userId,
-      conversationId,
-      turnKey: dto.turnKey,
-    });
-    return { stopped };
+    return {
+      stopped: await this.stopCopilotTurnUseCase.execute(
+        conversationId,
+        dto.turnKey,
+      ),
+    };
   }
 
   @Post('actions/batch-confirm')

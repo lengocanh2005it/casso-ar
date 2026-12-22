@@ -12,6 +12,7 @@ import type {
   BeginTurnResult,
   CopilotTurnClaimResult,
   CopilotTurnOwner,
+  CopilotTurnReading,
   CopilotTurnRef,
   ICopilotTurnRepository,
 } from '../application/copilot-turn-repository.port';
@@ -519,7 +520,7 @@ export class TypeOrmCopilotTurnRepository
   async findByKey(
     owner: CopilotTurnOwner,
     turnKey: string,
-  ): Promise<CopilotTurn | null> {
+  ): Promise<CopilotTurnReading | null> {
     this.assertTenant(owner);
     const turn = await this.ormRepo.findOne({
       where: {
@@ -530,11 +531,12 @@ export class TypeOrmCopilotTurnRepository
       },
       select: TURN_SELECT_NO_CHECKPOINT,
     });
-    if (!turn) return null;
-    return toDomainWithoutCheckpoint(turn);
+    return this.withDatabaseNow(turn);
   }
 
-  async findLatest(owner: CopilotTurnOwner): Promise<CopilotTurn | null> {
+  async findLatest(
+    owner: CopilotTurnOwner,
+  ): Promise<CopilotTurnReading | null> {
     this.assertTenant(owner);
     const turn = await this.ormRepo.findOne({
       where: {
@@ -545,8 +547,17 @@ export class TypeOrmCopilotTurnRepository
       order: { createdAt: 'DESC' },
       select: TURN_SELECT_NO_CHECKPOINT,
     });
+    return this.withDatabaseNow(turn);
+  }
+
+  private async withDatabaseNow(
+    turn: CopilotTurnOrmEntity | null,
+  ): Promise<CopilotTurnReading | null> {
     if (!turn) return null;
-    return toDomainWithoutCheckpoint(turn);
+    const [{ now }] = await this.dataSource.query<[{ now: Date }]>(
+      'SELECT now() AS now',
+    );
+    return { turn: toDomainWithoutCheckpoint(turn), now };
   }
 
   // Tác vụ dọn dữ liệu hằng ngày trên mọi tổ chức, không có ngữ cảnh tenant.

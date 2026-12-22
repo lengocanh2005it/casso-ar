@@ -19,6 +19,7 @@ import { AI_USAGE_LOG_REPOSITORY } from './application/ai-usage-log-repository.p
 import { BatchConfirmPendingActionsUseCase } from './application/batch-confirm-pending-actions.usecase';
 import { CancelPendingActionUseCase } from './application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from './application/confirm-pending-action.usecase';
+import { ContinueCopilotTurnUseCase } from './application/continue-copilot-turn.usecase';
 import { COPILOT_CONVERSATION_REPOSITORY } from './application/conversation-repository.port';
 import { CopilotChatUseCase } from './application/copilot-chat.usecase';
 import { COPILOT_SETTINGS_REPOSITORY } from './application/copilot-settings-repository.port';
@@ -36,6 +37,7 @@ import { COPILOT_DRAFT_REPOSITORY } from './application/draft-repository.port';
 import { GetCopilotAttentionCardsUseCase } from './application/get-copilot-attention-cards.usecase';
 import { GetCopilotConversationMessagesUseCase } from './application/get-copilot-conversation-messages.usecase';
 import { GetCopilotSettingsUseCase } from './application/get-copilot-settings.usecase';
+import { GetCopilotTurnUseCase } from './application/get-copilot-turn.usecase';
 import { GetCopilotUsageUseCase } from './application/get-copilot-usage.usecase';
 import { GUIDED_REMINDER_REPOSITORY } from './application/guided-reminder-repository.port';
 import { ListCopilotConversationsUseCase } from './application/list-copilot-conversations.usecase';
@@ -49,7 +51,9 @@ import { PinCopilotPromptUseCase } from './application/pin-copilot-prompt.usecas
 import { RecordGuidedEventUseCase } from './application/record-guided-event.usecase';
 import { RegenerateCopilotDraftUseCase } from './application/regenerate-copilot-draft.usecase';
 import { ReopenCopilotDraftUseCase } from './application/reopen-copilot-draft.usecase';
+import { ReplayCopilotTurnUseCase } from './application/replay-copilot-turn.usecase';
 import { SaveCopilotMemoryUseCase } from './application/save-copilot-memory.usecase';
+import { StopCopilotTurnUseCase } from './application/stop-copilot-turn.usecase';
 import {
   DraftReminderEmailTool,
   MAX_BODY_HTML_LENGTH,
@@ -320,6 +324,10 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
     SendReminderEmailTool,
     CopilotChatUseCase,
     CopilotTurnRegistry,
+    GetCopilotTurnUseCase,
+    ReplayCopilotTurnUseCase,
+    ContinueCopilotTurnUseCase,
+    StopCopilotTurnUseCase,
     GetCopilotAttentionCardsUseCase,
     ListCopilotConversationsUseCase,
     GetCopilotConversationMessagesUseCase,
