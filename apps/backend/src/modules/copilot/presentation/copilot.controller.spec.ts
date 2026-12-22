@@ -1,8 +1,10 @@
 import { DraftTone, Permission } from '@casso-ar/shared-types';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { REQUIRED_PERMISSION_KEY } from '../../../common/rbac/require-permission.decorator';
 import { Role } from '../../organizations/domain/membership';
+import { CopilotTurnRegistry } from '../application/copilot-turn-registry';
 import { CopilotController } from './copilot.controller';
 import { CopilotRateLimitGuard } from './copilot-rate-limit.guard';
 
@@ -28,6 +30,7 @@ function buildController(role: Role = Role.FINANCE_MANAGER) {
   const listPinnedPromptsUseCase = { execute: jest.fn() };
   const pinCopilotPromptUseCase = { execute: jest.fn() };
   const unpinCopilotPromptUseCase = { execute: jest.fn() };
+  const turnRegistry = new CopilotTurnRegistry();
   const idempotency = {
     execute: jest.fn((_endpoint, _key, _input, operation) => operation()),
   };
@@ -53,11 +56,13 @@ function buildController(role: Role = Role.FINANCE_MANAGER) {
       listPinnedPromptsUseCase as any,
       pinCopilotPromptUseCase as any,
       unpinCopilotPromptUseCase as any,
+      turnRegistry,
       undefined,
       undefined,
       undefined,
       undefined,
       batchConfirmPendingActionsUseCase as any,
+      undefined,
       tenantContext as any,
     ),
     copilotChatUseCase,
@@ -78,6 +83,7 @@ function buildController(role: Role = Role.FINANCE_MANAGER) {
     listPinnedPromptsUseCase,
     pinCopilotPromptUseCase,
     unpinCopilotPromptUseCase,
+    turnRegistry,
   };
 }
 
@@ -586,6 +592,8 @@ describe('CopilotController', () => {
         flushHeaders: jest.fn(),
         write: jest.fn((chunk: string) => writes.push(chunk)),
         end: jest.fn(),
+        on: jest.fn(),
+        destroyed: false,
         writes,
       };
     }
@@ -659,7 +667,7 @@ describe('CopilotController', () => {
       expect(res.end).toHaveBeenCalled();
     });
 
-    it('stops writing once the client disconnects', async () => {
+    it('response close does NOT abort the turn and nothing more is written', async () => {
       const { controller, copilotChatUseCase, idempotency } = buildController();
       idempotency.execute.mockImplementation(
         (
@@ -671,23 +679,40 @@ describe('CopilotController', () => {
       );
       copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
       let closeHandler: () => void = () => {};
+      const res = buildRes();
+      res.on = jest.fn((event: string, handler: () => void) => {
+        if (event === 'close') closeHandler = handler;
+      });
       const req = {
-        on: jest.fn((event: string, handler: () => void) => {
-          if (event === 'close') closeHandler = handler;
-        }),
         user: {
           userId: 'user-1',
           organizationId: 'org-1',
           role: Role.FINANCE_MANAGER,
         },
       };
-      copilotChatUseCase.executeStreaming.mockImplementation(
-        // biome-ignore lint/correctness/useYield: test double simulating an abort mid-stream
-        async function* () {
-          closeHandler();
-        },
-      );
-      const res = buildRes();
+      copilotChatUseCase.executeStreaming.mockImplementation(async function* (
+        _input: unknown,
+        isAborted: () => boolean,
+      ) {
+        // Simulate the client disconnecting mid-stream.
+        closeHandler();
+        // The turn must NOT be aborted by the disconnect.
+        expect(isAborted()).toBe(false);
+        yield { type: 'delta', text: 'Xin chào' };
+        yield {
+          type: 'done',
+          message: {
+            id: 'm1',
+            organizationId: 'org-1',
+            conversationId: 'c1',
+            role: 'ASSISTANT',
+            content: 'Xin chào',
+            toolCalls: null,
+            createdAt: new Date('2026-08-09T00:00:00Z'),
+          },
+          pendingAction: null,
+        };
+      });
 
       await controller.streamMessage(
         'c1',
@@ -697,17 +722,69 @@ describe('CopilotController', () => {
         res as any,
       );
 
-      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledWith(
-        {
-          conversationId: 'c1',
-          userMessage: 'Xin chào',
-          tone: null,
-          language: null,
-        },
-        expect.any(Function),
+      // After disconnect, no more events are written and response.end()
+      // is skipped.
+      const writesAfterClose = res.writes.length;
+      expect(writesAfterClose).toBe(0);
+      expect(res.end).not.toHaveBeenCalled();
+    });
+
+    it('skips headers and writes when response is already destroyed (#551)', async () => {
+      const { controller, copilotChatUseCase, idempotency } = buildController();
+      idempotency.execute.mockImplementation(
+        (
+          _endpoint: string,
+          _key: string,
+          _input: unknown,
+          operation: () => Promise<unknown>,
+        ) => operation(),
       );
-      const isAborted = copilotChatUseCase.executeStreaming.mock.calls[0][1];
-      expect(isAborted()).toBe(true);
+      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+      copilotChatUseCase.executeStreaming.mockReturnValue(
+        (async function* () {
+          yield { type: 'status', text: 'Đang xử lý…' };
+          yield {
+            type: 'done',
+            message: {
+              id: 'm1',
+              organizationId: 'org-1',
+              conversationId: 'c1',
+              role: 'ASSISTANT',
+              content: 'Xin chào',
+              toolCalls: null,
+              createdAt: new Date('2026-08-09T00:00:00Z'),
+            },
+            pendingAction: null,
+          };
+        })(),
+      );
+      const res = buildRes();
+      // Simulate the client having already disconnected before the
+      // first idempotency.execute completed (close fired early on Node 22).
+      res.destroyed = true;
+      const req = {
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      await controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        'key-1',
+        req as any,
+        res as any,
+      );
+
+      // The turn still runs
+      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalled();
+      // But no headers, writes, or end()
+      expect(res.setHeader).not.toHaveBeenCalled();
+      expect(res.flushHeaders).not.toHaveBeenCalled();
+      expect(res.write).not.toHaveBeenCalled();
+      expect(res.end).not.toHaveBeenCalled();
     });
 
     it('does not re-run the model or duplicate the assistant message on an idempotent retry with the same key', async () => {
@@ -822,6 +899,386 @@ describe('CopilotController', () => {
       expect(res.writes.join('')).toContain('INTERNAL_SERVER_ERROR');
       expect(res.end).toHaveBeenCalled();
     });
+
+    it('stopped event makes turn operation resolve { stopped: true } and SSE contains event: stopped (#590)', async () => {
+      const { controller, copilotChatUseCase, idempotency } = buildController();
+      idempotency.execute.mockImplementation(
+        (
+          _endpoint: string,
+          _key: string,
+          _input: unknown,
+          operation: () => Promise<unknown>,
+        ) => operation(),
+      );
+      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+      copilotChatUseCase.executeStreaming.mockReturnValue(
+        (async function* () {
+          yield { type: 'status', text: 'Đang xử lý…' };
+          yield { type: 'stopped' };
+        })(),
+      );
+      const res = buildRes();
+      const req = {
+        on: jest.fn(),
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      await expect(
+        controller.streamMessage(
+          'c1',
+          { content: 'Xin chào' },
+          'key-stopped',
+          req as any,
+          res as any,
+        ),
+      ).resolves.toBeUndefined();
+
+      // SSE contains `event: stopped` and NOT `event: error`
+      expect(res.writes.join('')).toContain('event: stopped');
+      expect(res.writes.join('')).not.toContain('event: error');
+      expect(res.end).toHaveBeenCalled();
+    });
+
+    it('when idempotency returns stored { stopped: true }, response is event: stopped and executeStreaming is NOT called (#590)', async () => {
+      const { controller, copilotChatUseCase, idempotency } = buildController();
+      const store = new Map<string, unknown>();
+      idempotency.execute.mockImplementation(
+        async (
+          endpoint: string,
+          key: string,
+          _input: unknown,
+          operation: () => Promise<unknown>,
+        ) => {
+          const cacheKey = `${endpoint}:${key}`;
+          if (store.has(cacheKey)) return store.get(cacheKey);
+          const result = await operation();
+          store.set(cacheKey, result);
+          return result;
+        },
+      );
+      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+      copilotChatUseCase.executeStreaming.mockReturnValue(
+        (async function* () {
+          yield { type: 'stopped' };
+        })(),
+      );
+      const req = {
+        on: jest.fn(),
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      // First call: executeStreaming runs, yields stopped, stores { stopped: true }
+      await controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        'retry-stopped-key',
+        req as any,
+        buildRes() as any,
+      );
+      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(1);
+
+      // Second call with same key: idempotency returns stored { stopped: true }
+      // executeStreaming is NOT called again
+      const res2 = buildRes();
+      await controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        'retry-stopped-key',
+        req as any,
+        res2 as any,
+      );
+      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(1);
+      expect(res2.writes.join('')).toContain('event: stopped');
+      expect(res2.writes.join('')).not.toContain('event: error');
+    });
+
+    it('error event causes idempotency to forget, so retry re-runs executeStreaming (#590)', async () => {
+      const { controller, copilotChatUseCase, idempotency } = buildController();
+      const store = new Map<string, unknown>();
+      idempotency.execute.mockImplementation(
+        async (
+          endpoint: string,
+          key: string,
+          _input: unknown,
+          operation: () => Promise<unknown>,
+        ) => {
+          const cacheKey = `${endpoint}:${key}`;
+          if (store.has(cacheKey)) return store.get(cacheKey);
+          try {
+            const result = await operation();
+            store.set(cacheKey, result);
+            return result;
+          } catch (error) {
+            // Real service deletes the row on error; the fake does the same
+            store.delete(cacheKey);
+            throw error;
+          }
+        },
+      );
+      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+      copilotChatUseCase.executeStreaming.mockReturnValue(
+        (async function* () {
+          yield {
+            type: 'error',
+            errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
+            message: 'Copilot gặp lỗi không xác định.',
+          };
+        })(),
+      );
+      const req = {
+        on: jest.fn(),
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      // First call: executeStreaming yields error, operation throws, row is forgotten
+      await controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        'retry-error-key',
+        req as any,
+        buildRes() as any,
+      );
+      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(1);
+
+      // Second call with same key: row was deleted, so executeStreaming runs again
+      await controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        'retry-error-key',
+        req as any,
+        buildRes() as any,
+      );
+      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('stopStream', () => {
+    it('returns stopped: true when a turn is registered and stopped', async () => {
+      const { controller, turnRegistry } = buildController();
+      const turn = {
+        organizationId: 'org-1',
+        userId: 'user-1',
+        conversationId: 'c1',
+        turnKey: 'key-1',
+      };
+      const { signal } = turnRegistry.register(turn);
+      expect(signal.aborted).toBe(false);
+
+      const req = {
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      const result = await controller.stopStream(
+        'c1',
+        { turnKey: 'key-1' },
+        req as any,
+      );
+
+      expect(result).toEqual({ stopped: true });
+      expect(signal.aborted).toBe(true);
+    });
+
+    it('returns stopped: false when no turn is registered', async () => {
+      const { controller } = buildController();
+      const req = {
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      const result = await controller.stopStream(
+        'c1',
+        { turnKey: 'nonexistent' },
+        req as any,
+      );
+
+      expect(result).toEqual({ stopped: false });
+    });
+
+    it('does not stop a turn belonging to another user', async () => {
+      const { controller, turnRegistry } = buildController();
+      const turn = {
+        organizationId: 'org-1',
+        userId: 'user-1',
+        conversationId: 'c1',
+        turnKey: 'key-1',
+      };
+      const { signal } = turnRegistry.register(turn);
+
+      const req = {
+        user: {
+          userId: 'user-2',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      const result = await controller.stopStream(
+        'c1',
+        { turnKey: 'key-1' },
+        req as any,
+      );
+
+      expect(result).toEqual({ stopped: false });
+      expect(signal.aborted).toBe(false);
+    });
+
+    it('does not stop a turn belonging to another organization', async () => {
+      const { controller, turnRegistry } = buildController();
+      const turn = {
+        organizationId: 'org-1',
+        userId: 'user-1',
+        conversationId: 'c1',
+        turnKey: 'key-1',
+      };
+      const { signal } = turnRegistry.register(turn);
+
+      const req = {
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-2',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      const result = await controller.stopStream(
+        'c1',
+        { turnKey: 'key-1' },
+        req as any,
+      );
+
+      expect(result).toEqual({ stopped: false });
+      expect(signal.aborted).toBe(false);
+    });
+
+    it('requires RECEIVABLE_READ permission', () => {
+      expect(
+        Reflect.getMetadata(
+          REQUIRED_PERMISSION_KEY,
+          CopilotController.prototype.stopStream,
+        ),
+      ).toBe(Permission.RECEIVABLE_READ);
+    });
+
+    it('Stop still reaches the running duplicate after the first request lost the turn to a conflict (#590 round 2)', async () => {
+      const { controller, copilotChatUseCase, idempotency } = buildController();
+      const turnKey = 'shared-key-1';
+      const signals: AbortSignal[] = [];
+
+      // The first request loses the turn operation; the second runs the loop.
+      let turnCalls = 0;
+      idempotency.execute.mockImplementation(
+        async (
+          endpoint: string,
+          _key: string,
+          _input: unknown,
+          op: () => Promise<unknown>,
+        ) => {
+          if (endpoint.endsWith(':turn')) {
+            turnCalls += 1;
+            if (turnCalls === 1) {
+              throw new AppError(ErrorCode.CONFLICT, 'Đang xử lý.');
+            }
+          }
+          return op();
+        },
+      );
+
+      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+      copilotChatUseCase.executeStreaming.mockImplementation(async function* (
+        _input: unknown,
+        _isAborted: () => boolean,
+        signal: AbortSignal,
+      ) {
+        signals.push(signal);
+        yield { type: 'status', text: 'Đang xử lý…' };
+        // Hang until aborted
+        while (!signal.aborted) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        yield {
+          type: 'done',
+          message: {
+            id: 'm1',
+            organizationId: 'org-1',
+            conversationId: 'c1',
+            role: 'ASSISTANT',
+            content: '',
+            toolCalls: null,
+            createdAt: new Date(),
+            isPartial: true,
+          },
+          pendingAction: null,
+        };
+      });
+
+      const buildRes = () => ({
+        setHeader: jest.fn(),
+        flushHeaders: jest.fn(),
+        write: jest.fn(),
+        end: jest.fn(),
+        on: jest.fn(),
+        destroyed: false,
+      });
+      const req = {
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      // Start two overlapping streams with the same key
+      const p1 = controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        turnKey,
+        req as any,
+        buildRes() as any,
+      );
+      const p2 = controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        turnKey,
+        req as any,
+        buildRes() as any,
+      );
+
+      // The first request ends and releases its hold while the second runs.
+      await p1;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(signals).toHaveLength(1);
+      expect(signals[0].aborted).toBe(false);
+
+      // POST stop — it should abort the shared signal
+      const stopResult = await controller.stopStream(
+        'c1',
+        { turnKey },
+        req as any,
+      );
+      expect(stopResult).toEqual({ stopped: true });
+
+      expect(signals[0].aborted).toBe(true);
+      await p2;
+    });
   });
 });
 
@@ -894,6 +1351,7 @@ it('projects identical cards for regular, SSE completion and persisted history r
       flushHeaders: jest.fn(),
       write: (chunk: string) => writes.push(chunk),
       end: jest.fn(),
+      on: jest.fn(),
     } as any,
   );
   const done = writes

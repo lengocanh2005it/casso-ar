@@ -212,6 +212,7 @@ export async function streamCopilotMessage(
   signal: AbortSignal,
   onAccepted?: OnAccepted,
   draftChoice?: CopilotDraftChoiceInput,
+  turnKey: string = crypto.randomUUID(),
 ): Promise<void> {
   const token = await authTokenManager.getValidAccessToken();
   const response = await fetch(
@@ -222,7 +223,7 @@ export async function streamCopilotMessage(
       signal,
       headers: {
         'Content-Type': 'application/json',
-        'Idempotency-Key': crypto.randomUUID(),
+        'Idempotency-Key': turnKey,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({
@@ -251,6 +252,22 @@ export async function streamCopilotMessage(
   const decoder = new TextDecoder();
   let buffer = '';
 
+  // Parses one raw SSE event block into a CopilotStreamEvent. Returns null
+  // for malformed or truncated events — they are dropped, not thrown.
+  const parseRawEvent = (rawEvent: string): CopilotStreamEvent | null => {
+    const lines = rawEvent.split('\n');
+    const eventLine = lines.find((line) => line.startsWith('event: '));
+    const dataLine = lines.find((line) => line.startsWith('data: '));
+    if (!eventLine || !dataLine) return null;
+    const type = eventLine.slice('event: '.length);
+    try {
+      const rawData: unknown = JSON.parse(dataLine.slice('data: '.length));
+      return toCopilotStreamEvent(type, rawData);
+    } catch {
+      return null;
+    }
+  };
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -260,18 +277,31 @@ export async function streamCopilotMessage(
     while (separatorIndex !== -1) {
       const rawEvent = buffer.slice(0, separatorIndex);
       buffer = buffer.slice(separatorIndex + 2);
-      const lines = rawEvent.split('\n');
-      const eventLine = lines.find((line) => line.startsWith('event: '));
-      const dataLine = lines.find((line) => line.startsWith('data: '));
-      if (eventLine && dataLine) {
-        const type = eventLine.slice('event: '.length);
-        const rawData: unknown = JSON.parse(dataLine.slice('data: '.length));
-        const event = toCopilotStreamEvent(type, rawData);
-        if (event) onEvent(event);
-      }
+      const event = parseRawEvent(rawEvent);
+      if (event) onEvent(event);
       separatorIndex = buffer.indexOf('\n\n');
     }
   }
+
+  // Flush the decoder and handle any remaining buffered event. A last event
+  // without a trailing blank line is still delivered; a truncated one is
+  // ignored.
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    const event = parseRawEvent(buffer);
+    if (event) onEvent(event);
+  }
+}
+
+export function stopCopilotTurn(
+  conversationId: string,
+  turnKey: string,
+): Promise<{ stopped: boolean }> {
+  return apiRequest<{ stopped: boolean }>({
+    url: `/api/v1/copilot/conversations/${conversationId}/messages/stream/stop`,
+    method: 'POST',
+    data: { turnKey },
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -373,6 +373,7 @@ enum ErrorCode {
   EMAIL_SEND_FAILED = 'EMAIL_SEND_FAILED',
   IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED',
   INVALID_PLAN_TRANSITION = 'INVALID_PLAN_TRANSITION',
+  COPILOT_TIMEOUT = 'COPILOT_TIMEOUT',
 }
 ```
 
@@ -566,6 +567,7 @@ REDIS_PORT=6379
 | `EMAIL_SEND_FAILED` | 500 | Email provider error |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | Duplicate idempotency key |
 | `INVALID_PLAN_TRANSITION` | 400 | Target plan tier is not strictly higher than the current plan |
+| `COPILOT_TIMEOUT` | 504 | Copilot model call timed out |
 
 ### Usage rules
 

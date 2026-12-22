@@ -88,6 +88,8 @@ export const TOOL_ERROR_HINTS: Record<ErrorCode, string> = {
     'Email chưa được xác thực. Hướng dẫn người dùng xác thực email trước.',
   [ErrorCode.ATTACHMENT_NOT_FOUND]:
     'Không tìm thấy tệp đính kèm. Hỏi người dùng tệp khác hoặc bỏ đính kèm.',
+  [ErrorCode.COPILOT_TIMEOUT]:
+    'Copilot phản hồi quá lâu. Vui lòng thử lại với câu hỏi cụ thể hơn.',
 };
 
 const TRANSIENT_NETWORK_CODES = new Set([

@@ -13,6 +13,7 @@ import {
   confirmCopilotAction,
   confirmCopilotActionsBatch,
   getCopilotConversationMessages,
+  stopCopilotTurn,
   streamCopilotMessage,
 } from './copilot-api';
 
@@ -70,6 +71,12 @@ export function useCopilotChat(
     string | null
   >(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  // The running turn's identity: { conversationId, turnKey }. Used by stop()
+  // to call the stop endpoint with the same key the stream used. Cleared in
+  // send's finally only when this send still owns it.
+  const turnRef = useRef<{ conversationId: string; turnKey: string } | null>(
+    null,
+  );
   // The history read needs a live signal even when the send was stopped: the
   // POST's controller is already aborted by then.
   const reconcileControllerRef = useRef<AbortController | null>(null);
@@ -140,6 +147,7 @@ export function useCopilotChat(
     // this one, and the composer must not stay locked on its behalf.
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
+    turnRef.current = null;
     reconcileControllerRef.current?.abort();
     reconcileControllerRef.current = null;
     pendingActionRequestRef.current += 1;
@@ -193,6 +201,7 @@ export function useCopilotChat(
       cancelled = true;
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
+      turnRef.current = null;
       reconcileControllerRef.current?.abort();
       reconcileControllerRef.current = null;
     };
@@ -312,6 +321,8 @@ export function useCopilotChat(
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const turnKey = crypto.randomUUID();
+    turnRef.current = { conversationId: sendConversationId, turnKey };
     let streamedText = '';
     // Once a done message (or a partial stand-in) is committed, a later error
     // event must not append the same answer a second time.
@@ -462,6 +473,7 @@ export function useCopilotChat(
         controller.signal,
         onAccepted,
         draftChoice,
+        turnKey,
       );
       // A clean close with no done event still leaves readable text on screen.
       if (isCurrentConversation()) appendPartialAnswer();
@@ -525,12 +537,36 @@ export function useCopilotChat(
         setIsWaitingForResponse(false);
         setIsSending(false);
         abortControllerRef.current = null;
+        // Clear the turn ref only if this send still owns it (same ownership
+        // check as abortControllerRef).
+        if (
+          turnRef.current?.conversationId === sendConversationId &&
+          turnRef.current?.turnKey === turnKey
+        ) {
+          turnRef.current = null;
+        }
       }
     }
     return accepted;
   }
 
   function stop() {
+    const turn = turnRef.current;
+    // Clear the ref first so a second click does not send the stop request
+    // twice.
+    turnRef.current = null;
+    if (turn) {
+      const conversationId = turn.conversationId;
+      // Fire-and-forget: do not wait for the stop response. On failure, show
+      // a toast only if the user is still in that conversation.
+      stopCopilotTurn(conversationId, turn.turnKey).catch(() => {
+        if (activeConversationIdRef.current === conversationId) {
+          toast.error(
+            'Chưa dừng được Copilot. Câu trả lời đầy đủ có thể vẫn xuất hiện trong lịch sử.',
+          );
+        }
+      });
+    }
     abortControllerRef.current?.abort();
     // A second Stop must also cut a history read that is still running.
     reconcileControllerRef.current?.abort();

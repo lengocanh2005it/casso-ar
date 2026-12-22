@@ -34,6 +34,7 @@ describe('STATUS_BY_ERROR_CODE', () => {
     expect(STATUS_BY_ERROR_CODE[ErrorCode.INVALID_PLAN_TRANSITION]).toBe(400);
     expect(STATUS_BY_ERROR_CODE[ErrorCode.FILE_TOO_LARGE]).toBe(413);
     expect(STATUS_BY_ERROR_CODE[ErrorCode.RATE_LIMIT_EXCEEDED]).toBe(429);
+    expect(STATUS_BY_ERROR_CODE[ErrorCode.COPILOT_TIMEOUT]).toBe(504);
   });
 
   it('falls back to undefined for codes without a documented status', () => {

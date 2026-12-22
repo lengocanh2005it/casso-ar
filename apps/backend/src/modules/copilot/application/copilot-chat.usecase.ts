@@ -13,6 +13,7 @@ import {
   AI_CHAT_PROVIDER,
   type AIChatCompletionResult,
   type AIChatMessage,
+  type AIStreamChunk,
   type AIToolCall,
   type IAIChatProvider
 } from '../../../common/ai/ai-chat-provider.port';
@@ -214,6 +215,7 @@ export type CopilotStreamEvent =
       pendingAction: CopilotPendingAction | null;
       pendingActions: CopilotPendingAction[];
     }
+  | { type: 'stopped' }
   | { type: 'error'; errorCode: ErrorCode; message: string };
 
 class CopilotModelTimeoutError extends Error {
@@ -1452,15 +1454,199 @@ export class CopilotChatUseCase {
     return saved;
   }
 
-  // ponytail: no timeout/retry wrapper and no per-iteration usage logging on
-  // the streaming path (unlike callModel/callModelWithRetry) — a silent retry
-  // after the user has already seen partial streamed text would be confusing
-  // UX, and usage logging can be layered in per-iteration later if cost
-  // tracking needs streaming granularity; today's usage limit is enforced by
-  // planLimitService inside persistUserMessage before this runs at all.
+  // Saves a partial assistant message for a stopped turn and triggers
+  // summary maintenance. Returns the saved message, or null when text is
+  // empty (nothing worth persisting).
+  private async savePartialAnswer(
+    conversationId: string,
+    text: string,
+    readToolCalls: ToolCallRecord[],
+    draftToolCalls: ToolCallRecord[]
+  ): Promise<CopilotMessageRecord | null> {
+    if (!text) return null;
+    const accumulated =
+      readToolCalls.length + draftToolCalls.length > 0
+        ? [...readToolCalls, ...draftToolCalls]
+        : null;
+    const saved = await this.conversationRepo.appendMessage({
+      conversationId,
+      role: 'ASSISTANT',
+      content: text,
+      toolCalls: accumulated,
+      createdAt: new Date(),
+      isPartial: true
+    });
+    this.triggerConversationSummaryMaintenance(conversationId);
+    return saved;
+  }
+
+  // Saves a partial answer and returns the terminal event for a stopped turn.
+  // Returns `done` with the saved partial message when there was text,
+  // or `{ type: 'stopped' }` when no text was ever streamed.
+  private async savePartialAndGetTerminalEvent(
+    conversationId: string,
+    text: string,
+    readToolCalls: ToolCallRecord[],
+    draftToolCalls: ToolCallRecord[],
+    batchPendingActions: CopilotPendingAction[]
+  ): Promise<CopilotStreamEvent> {
+    const saved = await this.savePartialAnswer(
+      conversationId,
+      text,
+      readToolCalls,
+      draftToolCalls
+    );
+    if (saved) {
+      return {
+        type: 'done',
+        message: saved,
+        ...batchPendingView(batchPendingActions)
+      };
+    }
+    return { type: 'stopped' };
+  }
+
+  // Wraps ONE provider streaming call with a hard timeout and usage logging.
+  // Yields the provider's chunks unchanged. Throws CopilotModelTimeoutError
+  // on timeout; simply ends on Stop. No retry on the streaming path.
+  private async *streamModel(
+    messages: AIChatMessage[],
+    toolSpecs: Array<{
+      name: string;
+      description: string;
+      parameters: Record<string, unknown>;
+    }>,
+    conversationId: string,
+    stopSignal?: AbortSignal
+  ): AsyncGenerator<AIStreamChunk> {
+    // If Stop was already set when the call starts, no call is made: do not
+    // call the provider and write no usage row.
+    if (stopSignal?.aborted) return;
+
+    const startedAt = Date.now();
+    const callController = new AbortController();
+    // Track the latest non-null token counts seen across chunks
+    let latestInputTokens: number | null = null;
+    let latestOutputTokens: number | null = null;
+    let toolCallsCount = 0;
+    let isError = false;
+
+    // ONE stop promise for the whole call — not per chunk. Resolves with a
+    // done marker when Stop fires, ending the generator cleanly.
+    let onStop: () => void = () => {};
+    const stopped = new Promise<{ done: true; value: undefined }>((resolve) => {
+      onStop = () => {
+        callController.abort();
+        resolve({ done: true, value: undefined });
+      };
+    });
+    if (stopSignal?.aborted) onStop();
+    else stopSignal?.addEventListener('abort', onStop, { once: true });
+
+    // Hard limit for the WHOLE call, counted from the start — not reset by
+    // each chunk. This single promise rejects when the deadline passes.
+    let deadlineTimerId: ReturnType<typeof setTimeout> | null = null;
+    const deadlinePromise = new Promise<never>((_, reject) => {
+      deadlineTimerId = setTimeout(() => {
+        callController.abort();
+        reject(new CopilotModelTimeoutError());
+      }, MODEL_CALL_TIMEOUT_MS);
+    });
+    // Prevent unhandled rejection if we leave before the deadline fires.
+    deadlinePromise.catch(() => {});
+
+    let iterator: AsyncIterator<AIStreamChunk> | null = null;
+    try {
+      const providerStream = this.aiProvider.streamChatCompletion(
+        messages,
+        toolSpecs,
+        { maxOutputTokens: MAX_OUTPUT_TOKENS, signal: callController.signal }
+      );
+      iterator = providerStream[Symbol.asyncIterator]();
+
+      for (;;) {
+        // Race the next() against the absolute deadline or Stop. The
+        // provider may ignore the signal and hang, so we cannot rely on
+        // it alone.
+        const nextPromise = iterator.next();
+        // Attach a no-op catch so a late rejection cannot become an
+        // unhandled rejection if we leave early.
+        nextPromise.catch(() => {});
+
+        const result = await Promise.race([
+          stopped,
+          nextPromise,
+          deadlinePromise
+        ]);
+
+        if (result.done) break;
+        const chunk = result.value;
+        if (chunk.inputTokens !== null) latestInputTokens = chunk.inputTokens;
+        if (chunk.outputTokens !== null)
+          latestOutputTokens = chunk.outputTokens;
+        if (chunk.toolCalls) toolCallsCount += chunk.toolCalls.length;
+        yield chunk;
+      }
+    } catch (error) {
+      // Stop wins over any error: if the stop signal fired, end cleanly
+      // with isError: false, even if the provider threw because of the abort.
+      if (stopSignal?.aborted) return;
+      isError = true;
+      throw error;
+    } finally {
+      // Clear the deadline timer
+      if (deadlineTimerId) clearTimeout(deadlineTimerId);
+      stopSignal?.removeEventListener('abort', onStop);
+      // Always cancel the per-call controller on every exit. After a
+      // completed call this does nothing; on Stop or timeout it ensures
+      // the provider request is really cancelled.
+      callController.abort();
+      // Leave the provider iterator early without awaiting return(): it can
+      // hang behind a pending next(). Attach a no-op catch so it cannot
+      // become an unhandled rejection.
+      if (iterator) {
+        const returnResult = iterator.return?.();
+        if (returnResult) {
+          Promise.resolve(returnResult).catch(() => {});
+        }
+      }
+      // Write exactly one usage log per provider call, even on error,
+      // timeout, or Stop. A failing log write must not break the answer.
+      try {
+        await this.usageLogRepo.log({
+          conversationId,
+          model: process.env.AI_PROVIDER_MODEL ?? 'gpt-4o-mini',
+          promptVersion: PROMPT_VERSION,
+          inputTokens: latestInputTokens,
+          outputTokens: latestOutputTokens,
+          latencyMs: Date.now() - startedAt,
+          toolCallsCount,
+          isError
+        });
+      } catch (logError) {
+        const user = this.tenantContext.getCurrentUser();
+        this.logger.warn({
+          message: 'Copilot usage log write failed on streaming path',
+          conversationId,
+          organizationId: user?.organizationId,
+          userId: user?.userId,
+          requestId: user?.requestId,
+          error: logError instanceof Error ? logError.stack : String(logError)
+        });
+      }
+    }
+  }
+
+  // ponytail: no silent retry on the streaming path (unlike
+  // callModel/callModelWithRetry) — a silent retry after the user has already
+  // seen partial streamed text would be confusing UX. A hard timeout and
+  // per-call usage logging are handled by streamModel above; today's usage
+  // limit is enforced by planLimitService inside persistUserMessage before
+  // this runs at all.
   async *executeStreaming(
     input: CopilotChatInput,
-    isAborted: () => boolean
+    isAborted: () => boolean,
+    signal?: AbortSignal
   ): AsyncGenerator<CopilotStreamEvent> {
     try {
       const user = this.tenantContext.getCurrentUser();
@@ -1500,6 +1686,10 @@ export class CopilotChatUseCase {
       const draftToolCalls: ToolCallRecord[] = [];
       const readToolCalls: ToolCallRecord[] = [];
       const batchPendingActions: CopilotPendingAction[] = [];
+      // Latest non-empty streamed text from any round so far. When Stop
+      // arrives between rounds (the current round has no text yet), the
+      // partial save falls back to this.
+      let lastNonEmptyText = '';
 
       for (
         let iteration = 0;
@@ -1522,37 +1712,43 @@ export class CopilotChatUseCase {
 
         let content = '';
         const toolCalls: AIToolCall[] = [];
-        for await (const chunk of this.aiProvider.streamChatCompletion(
-          messages,
-          toolSpecs,
-          { maxOutputTokens: MAX_OUTPUT_TOKENS }
-        )) {
-          if (isAborted()) break;
-          if (chunk.contentDelta) {
-            content += chunk.contentDelta;
-            yield { type: 'delta', text: chunk.contentDelta };
+        try {
+          for await (const chunk of this.streamModel(
+            messages,
+            toolSpecs,
+            input.conversationId,
+            signal
+          )) {
+            if (isAborted()) break;
+            if (chunk.contentDelta) {
+              content += chunk.contentDelta;
+              yield { type: 'delta', text: chunk.contentDelta };
+            }
+            if (chunk.toolCalls) toolCalls.push(...chunk.toolCalls);
           }
-          if (chunk.toolCalls) toolCalls.push(...chunk.toolCalls);
+        } catch (error) {
+          // Stop wins over any error: if the turn was aborted, swallow the
+          // error so the abort handling below saves the partial. Otherwise
+          // rethrow — CopilotModelTimeoutError propagates to the outer catch
+          // which turns it into a COPILOT_TIMEOUT error event.
+          if (!isAborted()) throw error;
         }
+        if (content) lastNonEmptyText = content;
         if (isAborted()) {
-          // The client disconnected mid-answer — persist whatever text was
-          // already produced so the conversation can be resumed later, but
-          // don't bother for an abort that happened before any text arrived.
-          if (content) {
-            const saved = await this.conversationRepo.appendMessage({
-              conversationId: input.conversationId,
-              role: 'ASSISTANT',
-              content,
-              toolCalls: null,
-              createdAt: new Date(),
-              isPartial: true
-            });
-            yield {
-              type: 'done',
-              message: saved,
-              ...batchPendingView(batchPendingActions)
-            };
-          }
+          // The turn was explicitly stopped via the Stop endpoint. A client
+          // disconnect never aborts the turn — it only stops writing on the
+          // controller side. Persist whatever text was already produced —
+          // the current round's text, or if empty, the latest earlier round
+          // that had any — so the conversation can be resumed later. If no
+          // text was ever streamed, save nothing and yield `stopped`.
+          const partialText = content || lastNonEmptyText;
+          yield await this.savePartialAndGetTerminalEvent(
+            input.conversationId,
+            partialText,
+            readToolCalls,
+            draftToolCalls,
+            batchPendingActions
+          );
           return;
         }
 
@@ -1573,6 +1769,29 @@ export class CopilotChatUseCase {
             draftId,
             receivableId
           );
+          // Stop may have arrived while the non-send tools were running.
+          // A stopped turn must not propose sending an email: skip the
+          // transaction, record the finished non-send tools, save the
+          // partial, and return.
+          if (isAborted()) {
+            const toolResults = toolCalls
+              .filter((call) => call.name !== SendReminderEmailTool.NAME)
+              .map((call) => ({
+                id: call.id,
+                result: outputByCallId.get(call.id) ?? null
+              }));
+            this.trackDraftToolCalls(toolCalls, toolResults, draftToolCalls);
+            this.trackReadToolCalls(toolCalls, toolResults, readToolCalls);
+            const partialText = content || lastNonEmptyText;
+            yield await this.savePartialAndGetTerminalEvent(
+              input.conversationId,
+              partialText,
+              readToolCalls,
+              draftToolCalls,
+              batchPendingActions
+            );
+            return;
+          }
           const { pendingAction, saved } = await this.dataSource.transaction(
             async (manager) => {
               const action = await this.pendingActionRepo.create(
@@ -1649,22 +1868,52 @@ export class CopilotChatUseCase {
         }
       }
 
-      if (!isAborted()) {
-        // Make the final streamed text match the persisted turn-ending
-        // message; clients replace streamed text with done.message.
-        yield { type: 'delta', text: TOOL_ROUNDS_EXHAUSTED_MESSAGE };
-        const saved = await this.persistRoundsExhausted(
+      if (isAborted()) {
+        // Stop arrived between rounds (during a tool run or after the last
+        // round's tools completed). Save the partial using the latest
+        // non-empty text from any round. If no text was ever streamed,
+        // yield `stopped`.
+        yield await this.savePartialAndGetTerminalEvent(
           input.conversationId,
+          lastNonEmptyText,
           readToolCalls,
-          draftToolCalls
+          draftToolCalls,
+          batchPendingActions
         );
-        yield {
-          type: 'done',
-          message: saved,
-          ...batchPendingView(batchPendingActions)
-        };
+        return;
       }
+
+      // Out of rounds without an abort: make the final streamed text match
+      // the persisted turn-ending message; clients replace streamed text
+      // with done.message.
+      yield { type: 'delta', text: TOOL_ROUNDS_EXHAUSTED_MESSAGE };
+      const saved = await this.persistRoundsExhausted(
+        input.conversationId,
+        readToolCalls,
+        draftToolCalls
+      );
+      yield {
+        type: 'done',
+        message: saved,
+        ...batchPendingView(batchPendingActions)
+      };
     } catch (error) {
+      // Stop wins over any error: if the turn was aborted, yield `stopped`
+      // instead of mapping the error. This ensures a cancelled turn always
+      // produces a terminal event, so the idempotency service stores it as
+      // COMPLETED rather than deleting the row.
+      if (isAborted()) {
+        yield { type: 'stopped' };
+        return;
+      }
+      if (error instanceof CopilotModelTimeoutError) {
+        yield {
+          type: 'error',
+          errorCode: ErrorCode.COPILOT_TIMEOUT,
+          message: 'Copilot phản hồi quá lâu. Vui lòng thử lại.'
+        };
+        return;
+      }
       if (error instanceof AppError) {
         yield {
           type: 'error',

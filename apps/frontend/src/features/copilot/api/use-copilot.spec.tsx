@@ -8,12 +8,14 @@ const {
   confirmCopilotActionsBatch,
   cancelCopilotAction,
   getCopilotConversationMessages,
+  stopCopilotTurn,
 } = vi.hoisted(() => ({
   streamCopilotMessage: vi.fn(),
   confirmCopilotAction: vi.fn(),
   confirmCopilotActionsBatch: vi.fn(),
   cancelCopilotAction: vi.fn(),
   getCopilotConversationMessages: vi.fn(),
+  stopCopilotTurn: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({
@@ -31,6 +33,7 @@ vi.mock('./copilot-api', async (importOriginal) => {
     cancelCopilotAction: (...args: unknown[]) => cancelCopilotAction(...args),
     getCopilotConversationMessages: (...args: unknown[]) =>
       getCopilotConversationMessages(...args),
+    stopCopilotTurn: (...args: unknown[]) => stopCopilotTurn(...args),
   };
 });
 
@@ -40,8 +43,11 @@ import { useCopilotChat } from './use-copilot';
 
 describe('useCopilotChat', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     streamCopilotMessage.mockReset();
     getCopilotConversationMessages.mockReset();
+    stopCopilotTurn.mockReset();
+    stopCopilotTurn.mockResolvedValue({ stopped: true });
     getCopilotConversationMessages.mockResolvedValue({ items: [] });
   });
 
@@ -2982,6 +2988,186 @@ describe('useCopilotChat', () => {
 
       expect(result.current.messages).toEqual([]);
       expect(result.current.pendingAction).toBeNull();
+    });
+  });
+
+  describe('stop turn endpoint (#551 part 3)', () => {
+    it('Stop calls the endpoint once with the SAME key the stream used', async () => {
+      let capturedTurnKey: string | undefined;
+      streamCopilotMessage.mockImplementation(
+        (
+          _convId: string,
+          _content: string,
+          _onEvent: unknown,
+          _signal: AbortSignal,
+          _onAccepted?: unknown,
+          _draftChoice?: unknown,
+          turnKey?: string,
+        ) => {
+          capturedTurnKey = turnKey;
+          return new Promise(() => {}); // hang forever
+        },
+      );
+
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() =>
+        expect(getCopilotConversationMessages).toHaveBeenCalled(),
+      );
+
+      act(() => {
+        result.current.send('Xin chào');
+      });
+      // Wait for the send to start
+      await waitFor(() => expect(streamCopilotMessage).toHaveBeenCalled());
+
+      act(() => {
+        result.current.stop();
+      });
+
+      expect(stopCopilotTurn).toHaveBeenCalledTimes(1);
+      expect(stopCopilotTurn).toHaveBeenCalledWith(
+        'conversation-1',
+        capturedTurnKey,
+      );
+    });
+
+    it('two Stop clicks call the endpoint only once', async () => {
+      streamCopilotMessage.mockImplementation(() => new Promise(() => {}));
+
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() =>
+        expect(getCopilotConversationMessages).toHaveBeenCalled(),
+      );
+
+      act(() => {
+        result.current.send('Xin chào');
+      });
+      await waitFor(() => expect(streamCopilotMessage).toHaveBeenCalled());
+
+      act(() => {
+        result.current.stop();
+        result.current.stop();
+      });
+
+      expect(stopCopilotTurn).toHaveBeenCalledTimes(1);
+    });
+
+    it('switching conversation does not call the stop endpoint', async () => {
+      streamCopilotMessage.mockImplementation(() => new Promise(() => {}));
+
+      const { result, rerender } = renderHook(
+        ({ convId }) => useCopilotChat(true, convId),
+        { initialProps: { convId: 'conversation-1' } },
+      );
+      await waitFor(() =>
+        expect(getCopilotConversationMessages).toHaveBeenCalled(),
+      );
+
+      act(() => {
+        result.current.send('Xin chào');
+      });
+      await waitFor(() => expect(streamCopilotMessage).toHaveBeenCalled());
+
+      // Switch conversation
+      rerender({ convId: 'conversation-2' });
+      await waitFor(() =>
+        expect(getCopilotConversationMessages).toHaveBeenCalledWith(
+          'conversation-2',
+        ),
+      );
+
+      expect(stopCopilotTurn).not.toHaveBeenCalled();
+    });
+
+    it('unmounting does not call the stop endpoint', async () => {
+      streamCopilotMessage.mockImplementation(() => new Promise(() => {}));
+
+      const { result, unmount } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() =>
+        expect(getCopilotConversationMessages).toHaveBeenCalled(),
+      );
+
+      act(() => {
+        result.current.send('Xin chào');
+      });
+      await waitFor(() => expect(streamCopilotMessage).toHaveBeenCalled());
+
+      unmount();
+
+      expect(stopCopilotTurn).not.toHaveBeenCalled();
+    });
+
+    it('Stop when nothing is running does not call the endpoint', async () => {
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() =>
+        expect(getCopilotConversationMessages).toHaveBeenCalled(),
+      );
+
+      act(() => {
+        result.current.stop();
+      });
+
+      expect(stopCopilotTurn).not.toHaveBeenCalled();
+    });
+
+    it('a rejected stop request shows the toast', async () => {
+      streamCopilotMessage.mockImplementation(() => new Promise(() => {}));
+      stopCopilotTurn.mockRejectedValue(new Error('network error'));
+
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() =>
+        expect(getCopilotConversationMessages).toHaveBeenCalled(),
+      );
+
+      act(() => {
+        result.current.send('Xin chào');
+      });
+      await waitFor(() => expect(streamCopilotMessage).toHaveBeenCalled());
+
+      act(() => {
+        result.current.stop();
+      });
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Chưa dừng được Copilot. Câu trả lời đầy đủ có thể vẫn xuất hiện trong lịch sử.',
+        ),
+      );
+    });
+
+    it('stopped: false shows no toast', async () => {
+      streamCopilotMessage.mockImplementation(() => new Promise(() => {}));
+      stopCopilotTurn.mockResolvedValue({ stopped: false });
+
+      const { result } = renderHook(() =>
+        useCopilotChat(true, 'conversation-1'),
+      );
+      await waitFor(() =>
+        expect(getCopilotConversationMessages).toHaveBeenCalled(),
+      );
+
+      act(() => {
+        result.current.send('Xin chào');
+      });
+      await waitFor(() => expect(streamCopilotMessage).toHaveBeenCalled());
+
+      act(() => {
+        result.current.stop();
+      });
+
+      // Wait a bit for any potential toast
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(toast.error).not.toHaveBeenCalled();
     });
   });
 });

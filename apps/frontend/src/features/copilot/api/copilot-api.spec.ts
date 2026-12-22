@@ -19,6 +19,7 @@ import {
   getCopilotConversationMessages,
   listCopilotConversations,
   pinPrompt,
+  stopCopilotTurn,
   streamCopilotMessage,
   updateCopilotSettings,
 } from './copilot-api';
@@ -357,5 +358,163 @@ describe('copilot-api', () => {
         headers: { 'Idempotency-Key': expect.any(String) },
       }),
     );
+  });
+
+  describe('streamCopilotMessage turnKey and stopCopilotTurn (#551 part 3)', () => {
+    it('sends the given turnKey as the Idempotency-Key header', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          sseResponse([
+            {
+              event: 'done',
+              data: { message: { id: 'm1' }, pendingAction: null },
+            },
+          ]),
+        ),
+      );
+      const controller = new AbortController();
+
+      await streamCopilotMessage(
+        'c1',
+        'Xin chào',
+        vi.fn(),
+        controller.signal,
+        undefined,
+        undefined,
+        'my-turn-key-123',
+      );
+
+      expect(fetch).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            'Idempotency-Key': 'my-turn-key-123',
+          }),
+        }),
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it('generates a random turnKey when none is given', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          sseResponse([
+            {
+              event: 'done',
+              data: { message: { id: 'm1' }, pendingAction: null },
+            },
+          ]),
+        ),
+      );
+      const controller = new AbortController();
+
+      await streamCopilotMessage('c1', 'Xin chào', vi.fn(), controller.signal);
+
+      expect(fetch).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            'Idempotency-Key': expect.any(String),
+          }),
+        }),
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it('stopCopilotTurn sends the right request', async () => {
+      apiRequest.mockResolvedValue({ stopped: true });
+
+      const result = await stopCopilotTurn('c1', 'turn-key-abc');
+
+      expect(result).toEqual({ stopped: true });
+      expect(apiRequest).toHaveBeenCalledWith({
+        url: '/api/v1/copilot/conversations/c1/messages/stream/stop',
+        method: 'POST',
+        data: { turnKey: 'turn-key-abc' },
+      });
+    });
+
+    it('delivers a last event without the trailing blank line', async () => {
+      // Build a response body with NO trailing \n\n after the last event
+      const body =
+        'event: delta\ndata: {"text":"Xin"}\n\n' +
+        'event: delta\ndata: {"text":" chào"}'; // no trailing \n\n
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response(body, { status: 200 })),
+      );
+      const onEvent = vi.fn();
+      const controller = new AbortController();
+
+      await streamCopilotMessage('c1', 'Xin chào', onEvent, controller.signal);
+
+      expect(onEvent).toHaveBeenCalledTimes(2);
+      expect(onEvent).toHaveBeenNthCalledWith(1, {
+        type: 'delta',
+        text: 'Xin',
+      });
+      expect(onEvent).toHaveBeenNthCalledWith(2, {
+        type: 'delta',
+        text: ' chào',
+      });
+      vi.unstubAllGlobals();
+    });
+
+    it('ignores a truncated last event without throwing', async () => {
+      // The last event has a data line but invalid JSON (truncated)
+      const body =
+        'event: delta\ndata: {"text":"Xin"}\n\n' +
+        'event: delta\ndata: {"text":'; // truncated JSON
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response(body, { status: 200 })),
+      );
+      const onEvent = vi.fn();
+      const controller = new AbortController();
+
+      await expect(
+        streamCopilotMessage('c1', 'Xin chào', onEvent, controller.signal),
+      ).resolves.toBeUndefined();
+
+      // Only the first (complete) event is delivered
+      expect(onEvent).toHaveBeenCalledTimes(1);
+      expect(onEvent).toHaveBeenCalledWith({ type: 'delta', text: 'Xin' });
+      vi.unstubAllGlobals();
+    });
+
+    it('handles Vietnamese multi-byte characters split across chunks', async () => {
+      // Encode Vietnamese text with multi-byte UTF-8 characters
+      const text = 'Xin chào — công nợ quá hạn';
+      const encoded = new TextEncoder().encode(
+        `event: delta\ndata: ${JSON.stringify({ text })}\n\n`,
+      );
+      // Split the encoded bytes into single-byte chunks to simulate
+      // multi-byte characters being split across network chunks
+      const chunks: Uint8Array[] = [];
+      for (let i = 0; i < encoded.length; i++) {
+        chunks.push(encoded.slice(i, i + 1));
+      }
+
+      const stream = new ReadableStream({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(chunk);
+          controller.close();
+        },
+      });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response(stream, { status: 200 })),
+      );
+      const onEvent = vi.fn();
+      const controller = new AbortController();
+
+      await streamCopilotMessage('c1', 'Xin chào', onEvent, controller.signal);
+
+      expect(onEvent).toHaveBeenCalledTimes(1);
+      expect(onEvent).toHaveBeenCalledWith({ type: 'delta', text });
+      vi.unstubAllGlobals();
+    });
   });
 });

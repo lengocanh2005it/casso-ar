@@ -78,6 +78,14 @@ _Avoid_: Reminder execution, sent reminder
 A structured Copilot interaction where a user selects one customer and one eligible receivable, reviews the reminder choices and draft, then approves or cancels sending it.
 _Avoid_: Automatic reminder, auto-send
 
+**Copilot turn**:
+The complete handling of one user question by Copilot, from accepting the question until it is answered, cancelled by the user, or failed. Losing the connection does not end a turn.
+_Avoid_: Task, request, stream
+
+**Turn checkpoint**:
+The saved progress of an unfinished Copilot turn, from which the turn can continue without repeating completed work. It is discarded once the turn ends or the checkpoint expires.
+_Avoid_: Task state, conversation summary
+
 **Reminder minimum interval**:
 The minimum elapsed time between successful reminder emails for one receivable. Every successful reminder for that receivable, including manual or Copilot reminders, starts the interval; an automated reminder uses the value configured on its matched rule.
 
