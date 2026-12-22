@@ -741,6 +741,7 @@ export class CopilotController {
     ErrorCode.UNAUTHORIZED,
     ErrorCode.FORBIDDEN,
     ErrorCode.RATE_LIMIT_EXCEEDED,
+    ErrorCode.CONFLICT,
     ErrorCode.IDEMPOTENCY_KEY_REUSED,
     ErrorCode.COPILOT_TIMEOUT,
   )

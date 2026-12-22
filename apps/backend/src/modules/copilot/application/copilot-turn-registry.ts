@@ -21,8 +21,8 @@ interface TurnEntry {
 export class CopilotTurnRegistry {
   // In-process only: aborts a turn running here at once. A turn running in
   // another process is stopped through its turn row, which the heartbeat reads.
-  // ponytail: an early Stop (before the turn row exists) is remembered in this
-  // process only; with more than one instance (ADR-0014) it can be missed.
+  // ponytail: this registry aborts local work immediately; the turn row carries
+  // Stop across processes once the turn exists.
   private readonly turns = new Map<string, TurnEntry>();
   // Keys for which an early Stop was received but no turn is running yet.
   // The timer deletes the entry after EARLY_STOP_TTL_MS and is unref()ed so
