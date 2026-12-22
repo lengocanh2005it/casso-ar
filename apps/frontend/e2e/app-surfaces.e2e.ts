@@ -1335,6 +1335,10 @@ test.describe('Copilot viewport layout', () => {
           });
         },
       );
+      await page.route(
+        '**/api/v1/copilot/conversations/*/messages/stream/stop',
+        (route) => route.fulfill({ json: { stopped: true } }),
+      );
 
       const composer = page.getByTestId('copilot-composer');
       try {
