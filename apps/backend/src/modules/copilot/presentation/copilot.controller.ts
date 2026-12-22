@@ -39,6 +39,7 @@ import { BatchConfirmPendingActionsUseCase } from '../application/batch-confirm-
 import { CancelPendingActionUseCase } from '../application/cancel-pending-action.usecase';
 import { ConfirmPendingActionUseCase } from '../application/confirm-pending-action.usecase';
 import { CopilotChatUseCase } from '../application/copilot-chat.usecase';
+import { CopilotTurnRegistry } from '../application/copilot-turn-registry';
 import { CreateGuidedReminderDraftUseCase } from '../application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from '../application/delete-copilot-draft.usecase';
 import { GetCopilotAttentionCardsUseCase } from '../application/get-copilot-attention-cards.usecase';
@@ -103,6 +104,10 @@ import {
 } from './dto/pinned-prompt.dto';
 import { PostCopilotMessageDto } from './dto/post-copilot-message.dto';
 import { RegenerateCopilotDraftDto } from './dto/regenerate-copilot-draft.dto';
+import {
+  StopCopilotTurnDto,
+  StopCopilotTurnResponseDto,
+} from './dto/stop-copilot-turn.dto';
 import { UpdateCopilotDraftDto } from './dto/update-copilot-draft.dto';
 
 @ApiTags('copilot')
@@ -127,6 +132,7 @@ export class CopilotController {
     private readonly listPinnedPromptsUseCase: ListPinnedPromptsUseCase,
     private readonly pinCopilotPromptUseCase: PinCopilotPromptUseCase,
     private readonly unpinCopilotPromptUseCase: UnpinCopilotPromptUseCase,
+    private readonly turnRegistry: CopilotTurnRegistry,
     @Optional()
     private readonly listGuidedCustomersUseCase?: ListGuidedCustomersUseCase,
     @Optional()
@@ -711,6 +717,7 @@ export class CopilotController {
     ErrorCode.FORBIDDEN,
     ErrorCode.RATE_LIMIT_EXCEEDED,
     ErrorCode.IDEMPOTENCY_KEY_REUSED,
+    ErrorCode.COPILOT_TIMEOUT,
   )
   @UseGuards(CopilotRateLimitGuard)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
@@ -724,104 +731,151 @@ export class CopilotController {
   ): Promise<void> {
     const user = req.user as AuthenticatedUser;
 
-    // Tier 1: persist the user's message. Thrown here (validation, plan
-    // limit, forbidden) happens before any header is written, so it still
-    // goes through the normal HttpExceptionFilter → JSON error response.
-    await this.idempotency.execute(
-      `POST /copilot/conversations/${conversationId}/messages/stream`,
-      idempotencyKey,
-      dto,
-      () =>
-        this.copilotChatUseCase.persistUserMessage(
-          {
-            conversationId,
-            userMessage: dto.content,
-            tone: dto.tone ?? null,
-            language: dto.language ?? null,
-          },
-          { userId: user.userId, organizationId: user.organizationId },
-        ),
-    );
-
-    response.setHeader('Content-Type', 'text/event-stream');
-    response.setHeader('Cache-Control', 'no-cache');
-    response.setHeader('Connection', 'keep-alive');
-    response.flushHeaders();
-
-    let aborted = false;
-    req.on('close', () => {
-      aborted = true;
+    // Register the turn BEFORE the first idempotency.execute so an early
+    // Stop is not lost. The release in `finally` cleans up on every exit.
+    const turnKey = idempotencyKey ?? '';
+    const { signal, release } = this.turnRegistry.register({
+      organizationId: user.organizationId,
+      userId: user.userId,
+      conversationId,
+      turnKey,
     });
 
-    const writeEvent = (type: string, data: unknown) => {
-      if (aborted) return;
-      response.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
-    };
-
-    let payload: CopilotChatResponseDto;
     try {
-      // Tier 2: consume the model/tool loop and cache its final result under
-      // the SAME idempotency key. A retry with that key skips this operation
-      // entirely — no duplicate model call, no duplicate assistant message or
-      // pending action — instead of re-running the whole turn like a bare
-      // `for await` here would. AppError can't become an HTTP status anymore
-      // once headers are flushed above, so it's caught below and turned into
-      // an SSE `error` event instead of propagating out of the handler.
-      payload = await this.idempotency.execute(
-        `POST /copilot/conversations/${conversationId}/messages/stream:turn`,
+      // Tier 1: persist the user's message. Thrown here (validation, plan
+      // limit, forbidden) happens before any header is written, so it still
+      // goes through the normal HttpExceptionFilter → JSON error response.
+      await this.idempotency.execute(
+        `POST /copilot/conversations/${conversationId}/messages/stream`,
         idempotencyKey,
         dto,
-        async () => {
-          for await (const event of this.copilotChatUseCase.executeStreaming(
+        () =>
+          this.copilotChatUseCase.persistUserMessage(
             {
               conversationId,
               userMessage: dto.content,
               tone: dto.tone ?? null,
               language: dto.language ?? null,
             },
-            () => aborted,
-          )) {
-            if (event.type === 'done') {
-              return {
-                message: toCopilotMessageDto(
-                  event.message,
-                  this.canSendReminders(),
-                ),
-                pendingAction: event.pendingAction
-                  ? toCopilotPendingActionDto(event.pendingAction)
-                  : null,
-                pendingActions: (event.pendingActions ?? []).map(
-                  toCopilotPendingActionDto,
-                ),
-              };
-            }
-            if (event.type === 'error') {
-              throw new AppError(event.errorCode, event.message);
-            }
-            writeEvent(event.type, { text: event.text });
-          }
-          throw new AppError(
-            ErrorCode.INTERNAL_SERVER_ERROR,
-            'Copilot stream kết thúc mà không có kết quả.',
-          );
-        },
+            { userId: user.userId, organizationId: user.organizationId },
+          ),
       );
-    } catch (error) {
-      const errorCode =
-        error instanceof AppError
-          ? error.errorCode
-          : ErrorCode.INTERNAL_SERVER_ERROR;
-      const message =
-        error instanceof AppError
-          ? error.message
-          : 'Copilot gặp lỗi không xác định.';
-      writeEvent('error', { errorCode, message });
-      response.end();
-      return;
-    }
 
-    writeEvent('done', payload);
-    response.end();
+      // On Node 22 `req` is already closed once the JSON body is read, so
+      // `req.on('close')` never fires on disconnect. `response.on('close')`
+      // does. Disconnect only stops writing — it must NOT cancel the turn.
+      // Initialise from `response.destroyed` because `close` may have fired
+      // before we attached the listener (e.g. client left during the first
+      // idempotency.execute).
+      let disconnected = response.destroyed;
+      if (!disconnected) {
+        response.setHeader('Content-Type', 'text/event-stream');
+        response.setHeader('Cache-Control', 'no-cache');
+        response.setHeader('Connection', 'keep-alive');
+        response.flushHeaders();
+      }
+      response.on('close', () => {
+        disconnected = true;
+      });
+
+      const writeEvent = (type: string, data: unknown) => {
+        if (disconnected) return;
+        response.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+      };
+
+      let payload: CopilotChatResponseDto;
+      try {
+        // Tier 2: consume the model/tool loop and cache its final result under
+        // the SAME idempotency key. A retry with that key skips this operation
+        // entirely — no duplicate model call, no duplicate assistant message or
+        // pending action — instead of re-running the whole turn like a bare
+        // `for await` here would. AppError can't become an HTTP status anymore
+        // once headers are flushed above, so it's caught below and turned into
+        // an SSE `error` event instead of propagating out of the handler.
+        payload = await this.idempotency.execute(
+          `POST /copilot/conversations/${conversationId}/messages/stream:turn`,
+          idempotencyKey,
+          dto,
+          async () => {
+            for await (const event of this.copilotChatUseCase.executeStreaming(
+              {
+                conversationId,
+                userMessage: dto.content,
+                tone: dto.tone ?? null,
+                language: dto.language ?? null,
+              },
+              () => signal.aborted,
+              signal,
+            )) {
+              if (event.type === 'done') {
+                return {
+                  message: toCopilotMessageDto(
+                    event.message,
+                    this.canSendReminders(),
+                  ),
+                  pendingAction: event.pendingAction
+                    ? toCopilotPendingActionDto(event.pendingAction)
+                    : null,
+                  pendingActions: (event.pendingActions ?? []).map(
+                    toCopilotPendingActionDto,
+                  ),
+                };
+              }
+              if (event.type === 'error') {
+                throw new AppError(event.errorCode, event.message);
+              }
+              writeEvent(event.type, { text: event.text });
+            }
+            throw new AppError(
+              ErrorCode.INTERNAL_SERVER_ERROR,
+              'Copilot stream kết thúc mà không có kết quả.',
+            );
+          },
+        );
+      } catch (error) {
+        const errorCode =
+          error instanceof AppError
+            ? error.errorCode
+            : ErrorCode.INTERNAL_SERVER_ERROR;
+        const message =
+          error instanceof AppError
+            ? error.message
+            : 'Copilot gặp lỗi không xác định.';
+        writeEvent('error', { errorCode, message });
+        if (!disconnected) response.end();
+        return;
+      }
+
+      writeEvent('done', payload);
+      if (!disconnected) response.end();
+    } finally {
+      release();
+    }
+  }
+
+  @Post('conversations/:id/messages/stream/stop')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Stop a running streaming turn' })
+  @ApiOkResponse({ type: StopCopilotTurnResponseDto })
+  @ApiErrorResponse(
+    ErrorCode.VALIDATION_ERROR,
+    ErrorCode.UNAUTHORIZED,
+    ErrorCode.FORBIDDEN,
+  )
+  @RequirePermission(Permission.RECEIVABLE_READ)
+  async stopStream(
+    @Param('id') conversationId: string,
+    @Body() dto: StopCopilotTurnDto,
+    @Req() req: Request,
+  ): Promise<StopCopilotTurnResponseDto> {
+    const user = req.user as AuthenticatedUser;
+    const stopped = this.turnRegistry.stop({
+      organizationId: user.organizationId,
+      userId: user.userId,
+      conversationId,
+      turnKey: dto.turnKey,
+    });
+    return { stopped };
   }
 
   @Post('actions/batch-confirm')

@@ -144,11 +144,18 @@ describe('HttpExceptionFilter', () => {
       ErrorCode.EMAIL_SEND_FAILED,
       ErrorCode.TOKEN_ENCRYPTION_FAILED,
     ]);
+    // Codes with a documented 5xx status other than 500 (e.g. 504)
+    const expectedOther5xxCodes = new Set<ErrorCode>([
+      ErrorCode.COPILOT_TIMEOUT,
+    ]);
 
     for (const code of Object.values(ErrorCode)) {
       const { response } = captureResponse(new AppError(code, 'x'));
       if (expectedFiveHundredCodes.has(code)) {
         expect(response.statusCode).toBe(500);
+      } else if (expectedOther5xxCodes.has(code)) {
+        expect(response.statusCode).toBeGreaterThanOrEqual(500);
+        expect(response.statusCode).toBeLessThan(600);
       } else {
         expect(response.statusCode).toBeLessThan(500);
       }

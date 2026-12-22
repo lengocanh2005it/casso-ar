@@ -27,6 +27,7 @@ import {
   COPILOT_TOOL_RETRY_DELAY,
   defaultCopilotToolRetryDelay
 } from './application/copilot-tool-retry-delay.port';
+import { CopilotTurnRegistry } from './application/copilot-turn-registry';
 import { CreateGuidedReminderDraftUseCase } from './application/create-guided-reminder-draft.usecase';
 import { DeleteCopilotDraftUseCase } from './application/delete-copilot-draft.usecase';
 import { COPILOT_DRAFT_REPOSITORY } from './application/draft-repository.port';
@@ -306,6 +307,7 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
     PrepareBatchReminderDraftsTool,
     SendReminderEmailTool,
     CopilotChatUseCase,
+    CopilotTurnRegistry,
     GetCopilotAttentionCardsUseCase,
     ListCopilotConversationsUseCase,
     GetCopilotConversationMessagesUseCase,

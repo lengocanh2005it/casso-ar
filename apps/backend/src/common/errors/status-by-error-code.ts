@@ -39,6 +39,7 @@ export const STATUS_BY_ERROR_CODE: Readonly<
   [ErrorCode.ORGANIZATION_REJECTED]: 403,
   [ErrorCode.EMAIL_NOT_VERIFIED]: 403,
   [ErrorCode.ATTACHMENT_NOT_FOUND]: 404,
+  [ErrorCode.COPILOT_TIMEOUT]: 504,
 };
 
 // IdempotencyService reports a missing key as VALIDATION_ERROR with HTTP 409.
