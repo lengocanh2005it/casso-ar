@@ -215,6 +215,7 @@ export type CopilotStreamEvent =
       pendingAction: CopilotPendingAction | null;
       pendingActions: CopilotPendingAction[];
     }
+  | { type: 'stopped' }
   | { type: 'error'; errorCode: ErrorCode; message: string };
 
 class CopilotModelTimeoutError extends Error {
@@ -1479,6 +1480,32 @@ export class CopilotChatUseCase {
     return saved;
   }
 
+  // Saves a partial answer and returns the terminal event for a stopped turn.
+  // Returns `done` with the saved partial message when there was text,
+  // or `{ type: 'stopped' }` when no text was ever streamed.
+  private async savePartialAndGetTerminalEvent(
+    conversationId: string,
+    text: string,
+    readToolCalls: ToolCallRecord[],
+    draftToolCalls: ToolCallRecord[],
+    batchPendingActions: CopilotPendingAction[]
+  ): Promise<CopilotStreamEvent> {
+    const saved = await this.savePartialAnswer(
+      conversationId,
+      text,
+      readToolCalls,
+      draftToolCalls
+    );
+    if (saved) {
+      return {
+        type: 'done',
+        message: saved,
+        ...batchPendingView(batchPendingActions)
+      };
+    }
+    return { type: 'stopped' };
+  }
+
   // Wraps ONE provider streaming call with a hard timeout and usage logging.
   // Yields the provider's chunks unchanged. Throws CopilotModelTimeoutError
   // on timeout; simply ends on Stop. No retry on the streaming path.
@@ -1713,21 +1740,15 @@ export class CopilotChatUseCase {
           // controller side. Persist whatever text was already produced —
           // the current round's text, or if empty, the latest earlier round
           // that had any — so the conversation can be resumed later. If no
-          // text was ever streamed, save nothing.
+          // text was ever streamed, save nothing and yield `stopped`.
           const partialText = content || lastNonEmptyText;
-          const saved = await this.savePartialAnswer(
+          yield await this.savePartialAndGetTerminalEvent(
             input.conversationId,
             partialText,
             readToolCalls,
-            draftToolCalls
+            draftToolCalls,
+            batchPendingActions
           );
-          if (saved) {
-            yield {
-              type: 'done',
-              message: saved,
-              ...batchPendingView(batchPendingActions)
-            };
-          }
           return;
         }
 
@@ -1762,19 +1783,13 @@ export class CopilotChatUseCase {
             this.trackDraftToolCalls(toolCalls, toolResults, draftToolCalls);
             this.trackReadToolCalls(toolCalls, toolResults, readToolCalls);
             const partialText = content || lastNonEmptyText;
-            const saved = await this.savePartialAnswer(
+            yield await this.savePartialAndGetTerminalEvent(
               input.conversationId,
               partialText,
               readToolCalls,
-              draftToolCalls
+              draftToolCalls,
+              batchPendingActions
             );
-            if (saved) {
-              yield {
-                type: 'done',
-                message: saved,
-                ...batchPendingView(batchPendingActions)
-              };
-            }
             return;
           }
           const { pendingAction, saved } = await this.dataSource.transaction(
@@ -1856,20 +1871,15 @@ export class CopilotChatUseCase {
       if (isAborted()) {
         // Stop arrived between rounds (during a tool run or after the last
         // round's tools completed). Save the partial using the latest
-        // non-empty text from any round.
-        const saved = await this.savePartialAnswer(
+        // non-empty text from any round. If no text was ever streamed,
+        // yield `stopped`.
+        yield await this.savePartialAndGetTerminalEvent(
           input.conversationId,
           lastNonEmptyText,
           readToolCalls,
-          draftToolCalls
+          draftToolCalls,
+          batchPendingActions
         );
-        if (saved) {
-          yield {
-            type: 'done',
-            message: saved,
-            ...batchPendingView(batchPendingActions)
-          };
-        }
         return;
       }
 
@@ -1888,6 +1898,14 @@ export class CopilotChatUseCase {
         ...batchPendingView(batchPendingActions)
       };
     } catch (error) {
+      // Stop wins over any error: if the turn was aborted, yield `stopped`
+      // instead of mapping the error. This ensures a cancelled turn always
+      // produces a terminal event, so the idempotency service stores it as
+      // COMPLETED rather than deleting the row.
+      if (isAborted()) {
+        yield { type: 'stopped' };
+        return;
+      }
       if (error instanceof CopilotModelTimeoutError) {
         yield {
           type: 'error',

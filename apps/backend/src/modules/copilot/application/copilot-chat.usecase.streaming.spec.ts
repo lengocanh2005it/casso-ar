@@ -12,7 +12,7 @@ async function* stream(chunks: unknown[]) {
 }
 
 describe('CopilotChatUseCase.executeStreaming', () => {
-  it('with an already-aborted signal makes no model call and saves nothing (#590)', async () => {
+  it('with an already-aborted signal makes no model call, saves nothing, and yields stopped (#590)', async () => {
     const { useCase, deps } = buildUseCase();
     const controller = new AbortController();
     controller.abort(); // Already aborted before executeStreaming starts
@@ -36,8 +36,8 @@ describe('CopilotChatUseCase.executeStreaming', () => {
     expect(deps.draftTool.execute).not.toHaveBeenCalled();
     // No tool was executed
     expect(deps.summaryTool.execute).not.toHaveBeenCalled();
-    // No events were yielded (the generator returns immediately)
-    expect(events).toEqual([]);
+    // Exactly one terminal event: stopped
+    expect(events).toEqual([{ type: 'stopped' }]);
   });
 
   it('streams content deltas then a done event when the model returns no tool calls', async () => {
@@ -205,7 +205,7 @@ describe('CopilotChatUseCase.executeStreaming', () => {
     );
   });
 
-  it('does not persist anything when aborted before any content was streamed', async () => {
+  it('yields stopped and does not persist anything when aborted before any content was streamed', async () => {
     const { useCase, deps } = buildUseCase();
     deps.aiProvider.streamChatCompletion.mockReturnValue(
       stream([
@@ -226,7 +226,85 @@ describe('CopilotChatUseCase.executeStreaming', () => {
       events.push(event);
     }
 
-    expect(events).toEqual([]);
+    expect(events).toEqual([{ type: 'stopped' }]);
+    expect(deps.conversationRepo.appendMessage).not.toHaveBeenCalled();
+  });
+
+  it('yields stopped when Stop arrives during a tool run with no text (#590)', async () => {
+    const { useCase, deps } = buildUseCase();
+    let aborted = false;
+    // First round: model returns a tool call (no text)
+    deps.aiProvider.streamChatCompletion
+      .mockReturnValueOnce(
+        stream([
+          {
+            contentDelta: null,
+            toolCalls: [
+              {
+                id: 'call-1',
+                name: 'findOverdueReceivables',
+                arguments: { limit: 5 },
+              },
+            ],
+            inputTokens: null,
+            outputTokens: null,
+          },
+        ]),
+      )
+      // Second round would return text, but we abort before it
+      .mockReturnValueOnce(
+        stream([
+          {
+            contentDelta: 'Some text',
+            toolCalls: null,
+            inputTokens: null,
+            outputTokens: null,
+          },
+        ]),
+      );
+    deps.findOverdueReceivablesTool.execute.mockImplementation(async () => {
+      aborted = true; // Stop arrives during the tool run
+      return { items: [] };
+    });
+
+    const events = [];
+    for await (const event of useCase.executeStreaming(
+      { conversationId: 'conversation-1', userMessage: 'Câu hỏi' },
+      () => aborted,
+    )) {
+      events.push(event);
+    }
+
+    // No text was ever streamed, so no message is saved
+    expect(deps.conversationRepo.appendMessage).not.toHaveBeenCalled();
+    // The terminal event is `stopped`, not `done` or `error`
+    const terminalEvents = events.filter(
+      (e) => e.type === 'done' || e.type === 'stopped' || e.type === 'error',
+    );
+    expect(terminalEvents).toEqual([{ type: 'stopped' }]);
+  });
+
+  it('yields stopped instead of error when an error occurs after Stop (#590)', async () => {
+    const { useCase, deps } = buildUseCase();
+    let aborted = false;
+    deps.aiProvider.streamChatCompletion.mockImplementation(() => {
+      aborted = true; // Stop arrives, then the provider throws
+      throw new Error('provider down');
+    });
+
+    const events = [];
+    for await (const event of useCase.executeStreaming(
+      { conversationId: 'conversation-1', userMessage: 'Câu hỏi' },
+      () => aborted,
+    )) {
+      events.push(event);
+    }
+
+    // The terminal event is `stopped`, not `error`
+    const terminalEvents = events.filter(
+      (e) => e.type === 'done' || e.type === 'stopped' || e.type === 'error',
+    );
+    expect(terminalEvents).toEqual([{ type: 'stopped' }]);
     expect(deps.conversationRepo.appendMessage).not.toHaveBeenCalled();
   });
 

@@ -899,6 +899,169 @@ describe('CopilotController', () => {
       expect(res.writes.join('')).toContain('INTERNAL_SERVER_ERROR');
       expect(res.end).toHaveBeenCalled();
     });
+
+    it('stopped event makes turn operation resolve { stopped: true } and SSE contains event: stopped (#590)', async () => {
+      const { controller, copilotChatUseCase, idempotency } = buildController();
+      idempotency.execute.mockImplementation(
+        (
+          _endpoint: string,
+          _key: string,
+          _input: unknown,
+          operation: () => Promise<unknown>,
+        ) => operation(),
+      );
+      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+      copilotChatUseCase.executeStreaming.mockReturnValue(
+        (async function* () {
+          yield { type: 'status', text: 'Đang xử lý…' };
+          yield { type: 'stopped' };
+        })(),
+      );
+      const res = buildRes();
+      const req = {
+        on: jest.fn(),
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      await expect(
+        controller.streamMessage(
+          'c1',
+          { content: 'Xin chào' },
+          'key-stopped',
+          req as any,
+          res as any,
+        ),
+      ).resolves.toBeUndefined();
+
+      // SSE contains `event: stopped` and NOT `event: error`
+      expect(res.writes.join('')).toContain('event: stopped');
+      expect(res.writes.join('')).not.toContain('event: error');
+      expect(res.end).toHaveBeenCalled();
+    });
+
+    it('when idempotency returns stored { stopped: true }, response is event: stopped and executeStreaming is NOT called (#590)', async () => {
+      const { controller, copilotChatUseCase, idempotency } = buildController();
+      const store = new Map<string, unknown>();
+      idempotency.execute.mockImplementation(
+        async (
+          endpoint: string,
+          key: string,
+          _input: unknown,
+          operation: () => Promise<unknown>,
+        ) => {
+          const cacheKey = `${endpoint}:${key}`;
+          if (store.has(cacheKey)) return store.get(cacheKey);
+          const result = await operation();
+          store.set(cacheKey, result);
+          return result;
+        },
+      );
+      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+      copilotChatUseCase.executeStreaming.mockReturnValue(
+        (async function* () {
+          yield { type: 'stopped' };
+        })(),
+      );
+      const req = {
+        on: jest.fn(),
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      // First call: executeStreaming runs, yields stopped, stores { stopped: true }
+      await controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        'retry-stopped-key',
+        req as any,
+        buildRes() as any,
+      );
+      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(1);
+
+      // Second call with same key: idempotency returns stored { stopped: true }
+      // executeStreaming is NOT called again
+      const res2 = buildRes();
+      await controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        'retry-stopped-key',
+        req as any,
+        res2 as any,
+      );
+      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(1);
+      expect(res2.writes.join('')).toContain('event: stopped');
+      expect(res2.writes.join('')).not.toContain('event: error');
+    });
+
+    it('error event causes idempotency to forget, so retry re-runs executeStreaming (#590)', async () => {
+      const { controller, copilotChatUseCase, idempotency } = buildController();
+      const store = new Map<string, unknown>();
+      idempotency.execute.mockImplementation(
+        async (
+          endpoint: string,
+          key: string,
+          _input: unknown,
+          operation: () => Promise<unknown>,
+        ) => {
+          const cacheKey = `${endpoint}:${key}`;
+          if (store.has(cacheKey)) return store.get(cacheKey);
+          try {
+            const result = await operation();
+            store.set(cacheKey, result);
+            return result;
+          } catch (error) {
+            // Real service deletes the row on error; the fake does the same
+            store.delete(cacheKey);
+            throw error;
+          }
+        },
+      );
+      copilotChatUseCase.persistUserMessage.mockResolvedValue(undefined);
+      copilotChatUseCase.executeStreaming.mockReturnValue(
+        (async function* () {
+          yield {
+            type: 'error',
+            errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
+            message: 'Copilot gặp lỗi không xác định.',
+          };
+        })(),
+      );
+      const req = {
+        on: jest.fn(),
+        user: {
+          userId: 'user-1',
+          organizationId: 'org-1',
+          role: Role.FINANCE_MANAGER,
+        },
+      };
+
+      // First call: executeStreaming yields error, operation throws, row is forgotten
+      await controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        'retry-error-key',
+        req as any,
+        buildRes() as any,
+      );
+      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(1);
+
+      // Second call with same key: row was deleted, so executeStreaming runs again
+      await controller.streamMessage(
+        'c1',
+        { content: 'Xin chào' },
+        'retry-error-key',
+        req as any,
+        buildRes() as any,
+      );
+      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('stopStream', () => {

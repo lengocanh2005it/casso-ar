@@ -783,7 +783,7 @@ export class CopilotController {
         response.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
       };
 
-      let payload: CopilotChatResponseDto;
+      let payload: CopilotChatResponseDto | { stopped: true };
       try {
         // Tier 2: consume the model/tool loop and cache its final result under
         // the SAME idempotency key. A retry with that key skips this operation
@@ -821,6 +821,14 @@ export class CopilotController {
                   ),
                 };
               }
+              if (event.type === 'stopped') {
+                // A stopped turn is a completed operation from the
+                // idempotency perspective: the turn was intentionally
+                // cancelled by the user, so store `{ stopped: true }` as
+                // the result. A retry with the same key will replay this
+                // stored result instead of re-running the model.
+                return { stopped: true as const };
+              }
               if (event.type === 'error') {
                 throw new AppError(event.errorCode, event.message);
               }
@@ -846,7 +854,11 @@ export class CopilotController {
         return;
       }
 
-      writeEvent('done', payload);
+      if ('stopped' in payload) {
+        writeEvent('stopped', {});
+      } else {
+        writeEvent('done', payload);
+      }
       if (!disconnected) response.end();
     } finally {
       release();
