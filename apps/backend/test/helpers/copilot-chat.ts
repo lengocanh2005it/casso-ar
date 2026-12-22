@@ -210,6 +210,8 @@ export function buildUseCase(overrides: Record<string, unknown> = {}): {
     deps.retryDelay as never,
     deps.listMemories as never,
     deps.saveMemory as never,
+    // Only the turn specs wire a turn store (#582).
+    deps.turnRepo as never,
   );
   return { useCase, deps };
 }

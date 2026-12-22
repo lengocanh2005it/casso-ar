@@ -834,6 +834,12 @@ export class CopilotController {
               if (event.type === 'error') {
                 throw new AppError(event.errorCode, event.message);
               }
+              if (event.type === 'taken_over') {
+                throw new AppError(
+                  ErrorCode.CONFLICT,
+                  'Lượt trả lời này đang được xử lý ở nơi khác.',
+                );
+              }
               writeEvent(event.type, { text: event.text });
             }
             throw new AppError(

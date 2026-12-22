@@ -6,9 +6,9 @@ import {
   Permission,
   ROLE_PERMISSIONS
 } from '@casso-ar/shared-types';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import {
   AI_CHAT_PROVIDER,
   type AIChatCompletionResult,
@@ -33,6 +33,12 @@ import {
   type IReceivableRepository,
   RECEIVABLE_REPOSITORY
 } from '../../receivables/application/receivable-repository.port';
+import {
+  COPILOT_TURN_RENEW_SECONDS,
+  type CopilotTurn,
+  CopilotTurnLeaseLostError,
+  type CopilotTurnRound
+} from '../domain/copilot-turn';
 import {
   AI_USAGE_LOG_REPOSITORY,
   type IAIUsageLogRepository
@@ -85,6 +91,11 @@ import {
   type CopilotToolRetryDelay,
   defaultCopilotToolRetryDelay
 } from './copilot-tool-retry-delay.port';
+import {
+  COPILOT_TURN_REPOSITORY,
+  type CopilotTurnRef,
+  type ICopilotTurnRepository
+} from './copilot-turn-repository.port';
 import { deriveConversationTitle } from './derive-conversation-title';
 import { ListCopilotMemoriesUseCase } from './list-copilot-memories.usecase';
 import {
@@ -226,6 +237,24 @@ interface CopilotToolRunContext {
   // Every memory saved this turn, recorded the moment the save succeeds.
   savedMemoryCalls: ToolCallRecord[];
   isAborted: () => boolean;
+  // Set while a stored turn runs this round (#582).
+  turn?: TurnRound;
+}
+
+// A turn this process owns, while it runs.
+interface TurnSession {
+  ref: CopilotTurnRef;
+  repo: ICopilotTurnRepository;
+  // Rounds an earlier attempt saved; they are replayed, not asked again.
+  rounds: CopilotTurnRound[];
+  // Saved memories a stored message already announces.
+  announcedMemories: Set<string>;
+}
+
+interface TurnRound {
+  session: TurnSession;
+  index: number;
+  replay: CopilotTurnRound | undefined;
 }
 
 // The turn's fixed context plus what changes per round, built once per
@@ -250,6 +279,8 @@ export type CopilotStreamEvent =
       pendingActions: CopilotPendingAction[];
     }
   | { type: 'stopped' }
+  // Another process took the turn over; this one wrote nothing more (#582).
+  | { type: 'taken_over' }
   | { type: 'error'; errorCode: ErrorCode; message: string };
 
 class CopilotModelTimeoutError extends Error {
@@ -260,6 +291,25 @@ class CopilotModelTimeoutError extends Error {
 }
 
 const NO_ABORT = () => false;
+
+function streamFailure(error: unknown): {
+  errorCode: ErrorCode;
+  message: string;
+} {
+  if (error instanceof CopilotModelTimeoutError) {
+    return {
+      errorCode: ErrorCode.COPILOT_TIMEOUT,
+      message: 'Copilot phản hồi quá lâu. Vui lòng thử lại.'
+    };
+  }
+  if (error instanceof AppError) {
+    return { errorCode: error.errorCode, message: error.message };
+  }
+  return {
+    errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
+    message: 'Copilot gặp lỗi không xác định.'
+  };
+}
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -352,6 +402,17 @@ function savedMemoryKey(call: ToolCallRecord): string {
 }
 
 type ToolCallRecord = NonNullable<CopilotMessageRecord['toolCalls']>[number];
+type NewMessage = Omit<CopilotMessageRecord, 'id' | 'organizationId'>;
+
+function isAnnouncedMemory(
+  record: ToolCallRecord,
+  announced: ReadonlySet<string> | undefined
+): boolean {
+  return (
+    isSavedMemoryCall(record) &&
+    (announced?.has(savedMemoryKey(record)) ?? false)
+  );
+}
 
 @Injectable()
 export class CopilotChatUseCase {
@@ -390,7 +451,10 @@ export class CopilotChatUseCase {
     @Inject(COPILOT_TOOL_RETRY_DELAY)
     private readonly retryDelay: CopilotToolRetryDelay = defaultCopilotToolRetryDelay,
     private readonly listCopilotMemories?: ListCopilotMemoriesUseCase,
-    private readonly saveCopilotMemory?: SaveCopilotMemoryUseCase
+    private readonly saveCopilotMemory?: SaveCopilotMemoryUseCase,
+    @Optional()
+    @Inject(COPILOT_TURN_REPOSITORY)
+    private readonly turnRepo?: ICopilotTurnRepository
   ) {}
 
   private enrichPendingActionPayload(
@@ -556,6 +620,8 @@ export class CopilotChatUseCase {
         if (isSavedMemoryCall(record)) context.savedMemoryCalls.push(record);
         return { ok: true, result };
       } catch (error) {
+        // Not a tool failure: this process no longer owns the turn (#582).
+        if (error instanceof CopilotTurnLeaseLostError) throw error;
         const kind = classifyToolError(error);
         // One failure shape for both exits (no retry left, or aborted during
         // backoff): what actually happened, so the model can re-plan.
@@ -594,16 +660,74 @@ export class CopilotChatUseCase {
     calls: AIToolCall[],
     context: CopilotToolRunContext
   ): Promise<Array<{ id: string; result: unknown }>> {
-    return Promise.all(
-      calls.map(async (call) => {
-        const outcome = await this.runToolWithPolicy(call, context, () =>
-          this.executeTool(call.name, call.arguments, context)
-        );
-        if (outcome.ok) return { id: call.id, result: outcome.result };
-        this.logToolFailure(call, context, outcome.error, outcome.cause);
-        return { id: call.id, result: outcome.error };
+    // With a turn, a writing tool holds one database connection and needs a
+    // second one for its reads, so writes run one after another.
+    let lastWrite: Promise<unknown> = Promise.resolve();
+    // allSettled: no tool may still be running when the turn is reported over.
+    const settled = await Promise.allSettled(
+      calls.map((call) => {
+        if (!context.turn || !this.toolRegistry.isWriteTool(call.name)) {
+          return this.runToolCall(call, context);
+        }
+        const write = lastWrite.then(() => this.runToolCall(call, context));
+        lastWrite = write;
+        return write;
       })
     );
+    return settled.map((outcome) => {
+      if (outcome.status === 'rejected') throw outcome.reason;
+      return outcome.value;
+    });
+  }
+
+  private async runToolCall(
+    call: AIToolCall,
+    context: CopilotToolRunContext
+  ): Promise<{ id: string; result: unknown }> {
+    const turn = context.turn;
+    if (turn?.replay && Object.hasOwn(turn.replay.results, call.id)) {
+      const result = turn.replay.results[call.id];
+      const record = {
+        id: call.id,
+        name: call.name,
+        input: call.arguments,
+        output: result
+      };
+      if (isSavedMemoryCall(record)) context.savedMemoryCalls.push(record);
+      return { id: call.id, result };
+    }
+
+    const save = turn
+      ? (result: unknown, manager?: EntityManager) =>
+          turn.session.repo.saveToolResult(
+            turn.session.ref,
+            turn.index,
+            call.id,
+            result ?? null,
+            manager
+          )
+      : undefined;
+    // A draft or memory commits together with its saved result, so a
+    // continued turn never writes it twice (#582).
+    const commitsWithData =
+      save !== undefined &&
+      (call.name === DraftReminderEmailTool.NAME ||
+        call.name === SAVE_COPILOT_MEMORY_TOOL_NAME);
+    const outcome = await this.runToolWithPolicy(call, context, () =>
+      commitsWithData
+        ? this.dataSource.transaction(async (manager) => {
+            const result = await this.executeTool(call, context, manager);
+            await save(result, manager);
+            return result;
+          })
+        : this.executeTool(call, context)
+    );
+    if (!outcome.ok) {
+      this.logToolFailure(call, context, outcome.error, outcome.cause);
+    }
+    const result = outcome.ok ? outcome.result : outcome.error;
+    if (!(commitsWithData && outcome.ok)) await save?.(result);
+    return { id: call.id, result };
   }
 
   private logToolFailure(
@@ -628,10 +752,11 @@ export class CopilotChatUseCase {
   }
 
   private async executeTool(
-    name: string,
-    input: Record<string, unknown>,
-    context: CopilotToolRunContext
+    call: AIToolCall,
+    context: CopilotToolRunContext,
+    manager?: EntityManager
   ): Promise<unknown> {
+    const { name, arguments: input } = call;
     // A provider can echo a function name that was never advertised for this
     // role; refusing here keeps the gate in getTools authoritative.
     if (!context.allowedToolNames.has(name)) {
@@ -766,22 +891,28 @@ export class CopilotChatUseCase {
         }
         return this.flagUnusualPaymentPatternsTool.execute({ limit });
       }
-      case DraftReminderEmailTool.NAME:
-        return this.draftReminderEmailTool.execute(
-          {
-            receivableId: requiredString(input, 'receivableId'),
-            subject: requiredString(input, 'subject'),
-            bodyHtml: requiredString(input, 'bodyHtml'),
-            ...resolveWrittenStyle(
-              context.draftChoice ?? { tone: null, language: null },
-              context.draftChoice?.organizationDefaultFields,
-              input,
-              context.hasMemory
+      case DraftReminderEmailTool.NAME: {
+        const draft = {
+          receivableId: requiredString(input, 'receivableId'),
+          subject: requiredString(input, 'subject'),
+          bodyHtml: requiredString(input, 'bodyHtml'),
+          ...resolveWrittenStyle(
+            context.draftChoice ?? { tone: null, language: null },
+            context.draftChoice?.organizationDefaultFields,
+            input,
+            context.hasMemory
+          )
+        };
+        const { organizationId, userId } = context;
+        return manager
+          ? this.draftReminderEmailTool.execute(
+              draft,
+              organizationId,
+              userId,
+              manager
             )
-          },
-          context.organizationId,
-          context.userId
-        );
+          : this.draftReminderEmailTool.execute(draft, organizationId, userId);
+      }
       case PrepareBatchReminderDraftsTool.NAME: {
         if (!this.prepareBatchReminderDraftsTool) {
           throw new AppError(
@@ -805,28 +936,46 @@ export class CopilotChatUseCase {
             'receivableIds phải là mảng các khoản phải thu.'
           );
         }
-        return this.prepareBatchReminderDraftsTool.execute(
+        const batch = [
           { receivableIds: receivableIds as string[] },
           context.organizationId,
           context.userId,
           context.conversationId,
           context.draftChoice
-        );
+        ] as const;
+        const turn = context.turn;
+        if (!turn) return this.prepareBatchReminderDraftsTool.execute(...batch);
+        return this.prepareBatchReminderDraftsTool.execute(...batch, {
+          done: turn.replay?.batchItems[call.id] ?? {},
+          save: (receivableId, item, tx) =>
+            turn.session.repo.saveBatchItem(
+              turn.session.ref,
+              turn.index,
+              call.id,
+              receivableId,
+              item,
+              tx
+            )
+        });
       }
-      case SAVE_COPILOT_MEMORY_TOOL_NAME:
+      case SAVE_COPILOT_MEMORY_TOOL_NAME: {
         if (!this.saveCopilotMemory) {
           throw new AppError(
             ErrorCode.INTERNAL_SERVER_ERROR,
             'Công cụ ghi nhớ không khả dụng.'
           );
         }
-        return this.saveCopilotMemory.execute({
+        const memory = {
           content: input.content,
           quote: input.quote,
           customerId: input.customerId,
           replacesMemoryId: input.replacesMemoryId,
           userMessage: context.userMessage
-        });
+        };
+        return manager
+          ? this.saveCopilotMemory.execute(memory, manager)
+          : this.saveCopilotMemory.execute(memory);
+      }
       case SendReminderEmailTool.NAME:
         throw new AppError(
           ErrorCode.VALIDATION_ERROR,
@@ -863,16 +1012,18 @@ export class CopilotChatUseCase {
   private buildToolCallRecords(
     draftToolCalls: ToolCallRecord[],
     calls: AIToolCall[],
-    outputByCallId: Map<string, unknown>
+    outputByCallId: Map<string, unknown>,
+    announced?: ReadonlySet<string>
   ): ToolCallRecord[] {
+    const current = calls.map((call) => ({
+      id: call.id,
+      name: call.name,
+      input: call.arguments,
+      output: outputByCallId.get(call.id) ?? null
+    }));
     return [
       ...draftToolCalls,
-      ...calls.map((call) => ({
-        id: call.id,
-        name: call.name,
-        input: call.arguments,
-        output: outputByCallId.get(call.id) ?? null
-      }))
+      ...current.filter((record) => !isAnnouncedMemory(record, announced))
     ];
   }
 
@@ -882,7 +1033,8 @@ export class CopilotChatUseCase {
   private trackDraftToolCalls(
     calls: AIToolCall[],
     toolResults: Array<{ id: string; result: unknown }>,
-    draftToolCalls: ToolCallRecord[]
+    draftToolCalls: ToolCallRecord[],
+    announced?: ReadonlySet<string>
   ): void {
     for (const call of calls) {
       const toolResult = toolResults.find((r) => r.id === call.id);
@@ -893,12 +1045,13 @@ export class CopilotChatUseCase {
           // this list, and a saved memory must stay visible and undoable.
           call.name === SAVE_COPILOT_MEMORY_TOOL_NAME)
       ) {
-        draftToolCalls.push({
+        const record = {
           id: call.id,
           name: call.name,
           input: call.arguments,
           output: toolResult.result
-        });
+        };
+        if (!isAnnouncedMemory(record, announced)) draftToolCalls.push(record);
       }
     }
   }
@@ -1016,7 +1169,9 @@ export class CopilotChatUseCase {
 
   private async buildModelContext(
     conversationId: string,
-    draftChoice?: TurnDraftChoice
+    draftChoice?: TurnDraftChoice,
+    // The question a stored turn answers (#582).
+    questionMessageId?: string
   ): Promise<AIChatMessage[]> {
     const enabled = this.conversationSummaryEnabled();
     let summaryBlock = '';
@@ -1039,10 +1194,19 @@ export class CopilotChatUseCase {
     // Before any history is covered by a summary, keep the pre-feature window
     // (newest 20) so short conversations behave exactly as they did before.
     const useLegacyWindow = !summaryBlock && !hasCoveredHistory;
-    const recent = await this.conversationRepo.listRecentMessages(
+    const windowSize = useLegacyWindow ? 20 : RECENT_TAIL_MAX_MESSAGES;
+    // A failed attempt may have stored a memory notice after the question; a
+    // continued turn must not see it, so load a few more and cut there.
+    const loaded = await this.conversationRepo.listRecentMessages(
       conversationId,
-      useLegacyWindow ? 20 : RECENT_TAIL_MAX_MESSAGES
+      questionMessageId ? windowSize + MAX_COPILOT_TOOL_ITERATIONS : windowSize
     );
+    const question = loaded.findIndex(
+      (message) => message.id === questionMessageId
+    );
+    const recent = (
+      question < 0 ? loaded : loaded.slice(0, question + 1)
+    ).slice(-windowSize);
     let tail = useLegacyWindow
       ? selectRecentTail(recent, 20, HARD_CONTEXT_MAX_CHARS)
       : selectRecentTail(recent);
@@ -1380,6 +1544,19 @@ export class CopilotChatUseCase {
       : undefined;
   }
 
+  private async storedMemoryKeys(conversationId: string): Promise<Set<string>> {
+    const recent = await this.conversationRepo.listRecentMessages(
+      conversationId,
+      RECENT_TAIL_MAX_MESSAGES
+    );
+    return new Set(
+      recent
+        .flatMap((message) => message.toolCalls ?? [])
+        .filter(isSavedMemoryCall)
+        .map(savedMemoryKey)
+    );
+  }
+
   // A saved memory is active whatever happens to the rest of the turn, so its
   // notice and undo must survive a turn that ends without an answer (#583).
   // The stored messages decide what is missing: a transaction can roll an
@@ -1391,16 +1568,7 @@ export class CopilotChatUseCase {
   ): Promise<void> {
     if (savedMemoryCalls.length === 0) return;
     try {
-      const recent = await this.conversationRepo.listRecentMessages(
-        conversationId,
-        RECENT_TAIL_MAX_MESSAGES
-      );
-      const stored = new Set(
-        recent
-          .flatMap((message) => message.toolCalls ?? [])
-          .filter(isSavedMemoryCall)
-          .map(savedMemoryKey)
-      );
+      const stored = await this.storedMemoryKeys(conversationId);
       const missing = savedMemoryCalls.filter(
         (call) => !stored.has(savedMemoryKey(call))
       );
@@ -1604,23 +1772,65 @@ export class CopilotChatUseCase {
     return { message: saved, ...batchPendingView(batchPendingActions) };
   }
 
+  private appendAnswer(
+    message: NewMessage,
+    manager?: EntityManager
+  ): Promise<CopilotMessageRecord> {
+    return manager
+      ? this.conversationRepo.appendMessage(message, manager)
+      : this.conversationRepo.appendMessage(message);
+  }
+
+  private async finishTurn(
+    session: TurnSession | undefined,
+    status: 'COMPLETED' | 'STOPPED',
+    assistantMessageId: string | null,
+    manager?: EntityManager
+  ): Promise<void> {
+    await session?.repo.finish(
+      session.ref,
+      { status, assistantMessageId },
+      manager
+    );
+  }
+
+  // The answer and the end of a stored turn commit together (#582).
+  private async commitAnswer<T extends CopilotMessageRecord | null>(
+    session: TurnSession | undefined,
+    status: 'COMPLETED' | 'STOPPED',
+    write: (manager?: EntityManager) => Promise<T>
+  ): Promise<T> {
+    if (!session) return write();
+    return this.dataSource.transaction(async (manager) => {
+      const saved = await write(manager);
+      await this.finishTurn(session, status, saved?.id ?? null, manager);
+      return saved;
+    });
+  }
+
   // One ending for both paths: the same Vietnamese answer is persisted and
   // (in streaming) displayed, so stored and shown text cannot disagree.
   private async persistRoundsExhausted(
     conversationId: string,
     readToolCalls: ToolCallRecord[],
-    draftToolCalls: ToolCallRecord[]
+    draftToolCalls: ToolCallRecord[],
+    session?: TurnSession
   ): Promise<CopilotMessageRecord> {
-    const saved = await this.conversationRepo.appendMessage({
-      conversationId,
-      role: 'ASSISTANT',
-      content: TOOL_ROUNDS_EXHAUSTED_MESSAGE,
-      toolCalls:
-        readToolCalls.length + draftToolCalls.length > 0
-          ? [...readToolCalls, ...draftToolCalls]
-          : null,
-      createdAt: new Date()
-    });
+    const saved = await this.commitAnswer(session, 'COMPLETED', (manager) =>
+      this.appendAnswer(
+        {
+          conversationId,
+          role: 'ASSISTANT',
+          content: TOOL_ROUNDS_EXHAUSTED_MESSAGE,
+          toolCalls:
+            readToolCalls.length + draftToolCalls.length > 0
+              ? [...readToolCalls, ...draftToolCalls]
+              : null,
+          createdAt: new Date()
+        },
+        manager
+      )
+    );
     this.triggerConversationSummaryMaintenance(conversationId);
     return saved;
   }
@@ -1633,26 +1843,35 @@ export class CopilotChatUseCase {
     conversationId: string,
     text: string,
     readToolCalls: ToolCallRecord[],
-    draftToolCalls: ToolCallRecord[]
+    draftToolCalls: ToolCallRecord[],
+    session?: TurnSession
   ): Promise<CopilotMessageRecord | null> {
     const content =
       text ||
       (draftToolCalls.some(isSavedMemoryCall)
         ? STOPPED_BEFORE_ANSWER_MESSAGE
         : '');
-    if (!content) return null;
+    if (!content) {
+      await this.finishTurn(session, 'STOPPED', null);
+      return null;
+    }
     const accumulated =
       readToolCalls.length + draftToolCalls.length > 0
         ? [...readToolCalls, ...draftToolCalls]
         : null;
-    const saved = await this.conversationRepo.appendMessage({
-      conversationId,
-      role: 'ASSISTANT',
-      content,
-      toolCalls: accumulated,
-      createdAt: new Date(),
-      isPartial: true
-    });
+    const saved = await this.commitAnswer(session, 'STOPPED', (manager) =>
+      this.appendAnswer(
+        {
+          conversationId,
+          role: 'ASSISTANT',
+          content,
+          toolCalls: accumulated,
+          createdAt: new Date(),
+          isPartial: true
+        },
+        manager
+      )
+    );
     this.triggerConversationSummaryMaintenance(conversationId);
     return saved;
   }
@@ -1665,13 +1884,15 @@ export class CopilotChatUseCase {
     text: string,
     readToolCalls: ToolCallRecord[],
     draftToolCalls: ToolCallRecord[],
-    batchPendingActions: CopilotPendingAction[]
+    batchPendingActions: CopilotPendingAction[],
+    session?: TurnSession
   ): Promise<CopilotStreamEvent> {
     const saved = await this.savePartialAnswer(
       conversationId,
       text,
       readToolCalls,
-      draftToolCalls
+      draftToolCalls,
+      session
     );
     if (saved) {
       return {
@@ -1681,6 +1902,38 @@ export class CopilotChatUseCase {
       };
     }
     return { type: 'stopped' };
+  }
+
+  // Keeps the lease of a stored turn alive and notices a Stop that another
+  // request wrote on the turn row (#582).
+  private startHeartbeat(
+    session: TurnSession,
+    stop: AbortController
+  ): NodeJS.Timeout {
+    let renewing = false;
+    const timer = setInterval(async () => {
+      if (renewing) return;
+      renewing = true;
+      try {
+        const { owned, stopRequested } = await session.repo.renew(session.ref);
+        // Without ownership the next write throws CopilotTurnLeaseLostError.
+        if (!owned || stopRequested) stop.abort();
+      } catch (error) {
+        const user = this.tenantContext.getCurrentUser();
+        this.logger.warn({
+          message: 'Copilot turn lease renewal failed',
+          turnId: session.ref.id,
+          organizationId: session.ref.organizationId,
+          userId: user?.userId,
+          requestId: user?.requestId,
+          error: error instanceof Error ? error.stack : String(error)
+        });
+      } finally {
+        renewing = false;
+      }
+    }, COPILOT_TURN_RENEW_SECONDS * 1000);
+    timer.unref();
+    return timer;
   }
 
   // Wraps ONE provider streaming call with a hard timeout and usage logging.
@@ -1823,18 +2076,41 @@ export class CopilotChatUseCase {
   async *executeStreaming(
     input: CopilotChatInput,
     isAborted: () => boolean,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    // A turn this process owns, from `begin` or `claim` (#582).
+    turn?: CopilotTurn
   ): AsyncGenerator<CopilotStreamEvent> {
     const savedMemoryCalls: ToolCallRecord[] = [];
+    let session: TurnSession | undefined;
+    if (turn) {
+      if (!this.turnRepo) throw new Error('Copilot turn store is not wired.');
+      session = {
+        ref: {
+          id: turn.id,
+          organizationId: turn.organizationId,
+          attempt: turn.attempt
+        },
+        repo: this.turnRepo,
+        rounds: turn.checkpoint?.rounds ?? [],
+        announcedMemories: new Set()
+      };
+    }
+    // Stop or lease loss seen by the heartbeat.
+    const turnStop = new AbortController();
+    const stopped = () => isAborted() || turnStop.signal.aborted;
+    const stopSignal = session
+      ? AbortSignal.any(signal ? [signal, turnStop.signal] : [turnStop.signal])
+      : signal;
+    const heartbeat = session && this.startHeartbeat(session, turnStop);
     try {
       const user = this.tenantContext.getCurrentUser();
       if (!user) {
-        yield {
-          type: 'error',
-          errorCode: ErrorCode.UNAUTHORIZED,
-          message: 'Yêu cầu đăng nhập.'
-        };
-        return;
+        throw new AppError(ErrorCode.UNAUTHORIZED, 'Yêu cầu đăng nhập.');
+      }
+      if (session && session.rounds.length > 0) {
+        session.announcedMemories = await this.storedMemoryKeys(
+          input.conversationId
+        );
       }
       const canSendReminders = ROLE_PERMISSIONS[user.role].includes(
         Permission.REMINDER_SEND_MANUAL
@@ -1850,7 +2126,8 @@ export class CopilotChatUseCase {
       };
       const messages: AIChatMessage[] = await this.buildModelContext(
         input.conversationId,
-        draftChoice
+        draftChoice,
+        turn?.userMessageId
       );
       const tools = this.toolRegistry.getTools(
         canSendReminders,
@@ -1872,9 +2149,13 @@ export class CopilotChatUseCase {
 
       for (
         let iteration = 0;
-        iteration < MAX_COPILOT_TOOL_ITERATIONS && !isAborted();
+        // Saved rounds are read back even after a Stop, so the partial answer
+        // still carries the drafts and memories they made.
+        iteration < MAX_COPILOT_TOOL_ITERATIONS &&
+        (!stopped() || session?.rounds[iteration]);
         iteration += 1
       ) {
+        const replay = session?.rounds[iteration];
         // Built once per round: the round budget is the only part that changes.
         const context = toolRunContext(
           {
@@ -1886,37 +2167,48 @@ export class CopilotChatUseCase {
             hasMemory: hasCopilotMemoryBlock(messages),
             conversationId: input.conversationId,
             savedMemoryCalls,
-            isAborted
+            isAborted: stopped,
+            turn: session && { session, index: iteration, replay }
           },
           iteration
         );
         yield { type: 'status', text: 'Đang xử lý…' };
 
         let content = '';
-        const toolCalls: AIToolCall[] = [];
-        try {
-          for await (const chunk of this.streamModel(
-            messages,
-            toolSpecs,
-            input.conversationId,
-            signal
-          )) {
-            if (isAborted()) break;
-            if (chunk.contentDelta) {
-              content += chunk.contentDelta;
-              yield { type: 'delta', text: chunk.contentDelta };
+        let toolCalls: AIToolCall[] = [];
+        if (replay) {
+          content = replay.content;
+          // After a Stop nothing new runs: report only the finished calls.
+          toolCalls = stopped()
+            ? replay.toolCalls.filter((call) =>
+                Object.hasOwn(replay.results, call.id)
+              )
+            : replay.toolCalls;
+        } else {
+          try {
+            for await (const chunk of this.streamModel(
+              messages,
+              toolSpecs,
+              input.conversationId,
+              stopSignal
+            )) {
+              if (stopped()) break;
+              if (chunk.contentDelta) {
+                content += chunk.contentDelta;
+                yield { type: 'delta', text: chunk.contentDelta };
+              }
+              if (chunk.toolCalls) toolCalls.push(...chunk.toolCalls);
             }
-            if (chunk.toolCalls) toolCalls.push(...chunk.toolCalls);
+          } catch (error) {
+            // Stop wins over any error: if the turn was aborted, swallow the
+            // error so the abort handling below saves the partial. Otherwise
+            // rethrow — CopilotModelTimeoutError propagates to the outer catch
+            // which turns it into a COPILOT_TIMEOUT error event.
+            if (!stopped()) throw error;
           }
-        } catch (error) {
-          // Stop wins over any error: if the turn was aborted, swallow the
-          // error so the abort handling below saves the partial. Otherwise
-          // rethrow — CopilotModelTimeoutError propagates to the outer catch
-          // which turns it into a COPILOT_TIMEOUT error event.
-          if (!isAborted()) throw error;
         }
         if (content) lastNonEmptyText = content;
-        if (isAborted()) {
+        if (stopped() && !replay) {
           // The turn was explicitly stopped via the Stop endpoint. A client
           // disconnect never aborts the turn — it only stops writing on the
           // controller side. Persist whatever text was already produced —
@@ -1929,12 +2221,30 @@ export class CopilotChatUseCase {
             partialText,
             readToolCalls,
             draftToolCalls,
-            batchPendingActions
+            batchPendingActions,
+            session
           );
           return;
         }
 
         const sendCall = this.findOfferedSendCall(toolCalls, allowedToolNames);
+        if (session && !replay && toolCalls.length > 0) {
+          // A proposal that fails the same way every time must not be saved,
+          // or continuing the turn could never succeed.
+          if (sendCall) {
+            await this.enrichSendCallOrThrow(
+              sendCall,
+              context,
+              requiredString(sendCall.arguments, 'draftId'),
+              requiredString(sendCall.arguments, 'receivableId')
+            );
+          }
+          // Saved before any tool runs, so a continued turn never asks again.
+          await session.repo.saveRound(session.ref, iteration, {
+            content,
+            toolCalls
+          });
+        }
         if (sendCall) {
           const draftId = requiredString(sendCall.arguments, 'draftId');
           const receivableId = requiredString(
@@ -1955,14 +2265,19 @@ export class CopilotChatUseCase {
           // A stopped turn must not propose sending an email: skip the
           // transaction, record the finished non-send tools, save the
           // partial, and return.
-          if (isAborted()) {
+          if (stopped()) {
             const toolResults = toolCalls
               .filter((call) => call.name !== SendReminderEmailTool.NAME)
               .map((call) => ({
                 id: call.id,
                 result: outputByCallId.get(call.id) ?? null
               }));
-            this.trackDraftToolCalls(toolCalls, toolResults, draftToolCalls);
+            this.trackDraftToolCalls(
+              toolCalls,
+              toolResults,
+              draftToolCalls,
+              session?.announcedMemories
+            );
             this.trackReadToolCalls(toolCalls, toolResults, readToolCalls);
             const partialText = content || lastNonEmptyText;
             yield await this.savePartialAndGetTerminalEvent(
@@ -1970,7 +2285,8 @@ export class CopilotChatUseCase {
               partialText,
               readToolCalls,
               draftToolCalls,
-              batchPendingActions
+              batchPendingActions,
+              session
             );
             return;
           }
@@ -1989,12 +2305,14 @@ export class CopilotChatUseCase {
                   toolCalls: this.buildToolCallRecords(
                     draftToolCalls,
                     toolCalls,
-                    outputByCallId
+                    outputByCallId,
+                    session?.announcedMemories
                   ),
                   createdAt: new Date()
                 },
                 manager
               );
+              await this.finishTurn(session, 'COMPLETED', message.id, manager);
               return { pendingAction: action, saved: message };
             }
           );
@@ -2008,17 +2326,25 @@ export class CopilotChatUseCase {
           return;
         }
 
-        if (toolCalls.length === 0) {
-          const saved = await this.conversationRepo.appendMessage({
-            conversationId: input.conversationId,
-            role: 'ASSISTANT',
-            content,
-            toolCalls:
-              draftToolCalls.length + readToolCalls.length > 0
-                ? [...readToolCalls, ...draftToolCalls]
-                : null,
-            createdAt: new Date()
-          });
+        if (toolCalls.length === 0 && !replay) {
+          const saved = await this.commitAnswer(
+            session,
+            'COMPLETED',
+            (manager) =>
+              this.appendAnswer(
+                {
+                  conversationId: input.conversationId,
+                  role: 'ASSISTANT',
+                  content,
+                  toolCalls:
+                    draftToolCalls.length + readToolCalls.length > 0
+                      ? [...readToolCalls, ...draftToolCalls]
+                      : null,
+                  createdAt: new Date()
+                },
+                manager
+              )
+          );
           this.triggerConversationSummaryMaintenance(input.conversationId);
           yield {
             type: 'done',
@@ -2029,7 +2355,12 @@ export class CopilotChatUseCase {
         }
 
         const toolResults = await this.runToolCalls(toolCalls, context);
-        this.trackDraftToolCalls(toolCalls, toolResults, draftToolCalls);
+        this.trackDraftToolCalls(
+          toolCalls,
+          toolResults,
+          draftToolCalls,
+          session?.announcedMemories
+        );
         this.trackReadToolCalls(toolCalls, toolResults, readToolCalls);
         await this.collectBatchPendingActions(
           toolCalls,
@@ -2050,7 +2381,7 @@ export class CopilotChatUseCase {
         }
       }
 
-      if (isAborted()) {
+      if (stopped()) {
         // Stop arrived between rounds (during a tool run or after the last
         // round's tools completed). Save the partial using the latest
         // non-empty text from any round. If no text was ever streamed,
@@ -2060,7 +2391,8 @@ export class CopilotChatUseCase {
           lastNonEmptyText,
           readToolCalls,
           draftToolCalls,
-          batchPendingActions
+          batchPendingActions,
+          session
         );
         return;
       }
@@ -2072,7 +2404,8 @@ export class CopilotChatUseCase {
       const saved = await this.persistRoundsExhausted(
         input.conversationId,
         readToolCalls,
-        draftToolCalls
+        draftToolCalls,
+        session
       );
       yield {
         type: 'done',
@@ -2080,10 +2413,37 @@ export class CopilotChatUseCase {
         ...batchPendingView(batchPendingActions)
       };
     } catch (error) {
+      // The new owner writes everything from here on, notices included.
+      if (error instanceof CopilotTurnLeaseLostError) {
+        yield { type: 'taken_over' };
+        return;
+      }
+      const wasStopped = stopped();
+      const failure = streamFailure(error);
+      if (session) {
+        try {
+          if (wasStopped) await this.finishTurn(session, 'STOPPED', null);
+          else await session.repo.interrupt(session.ref, failure.errorCode);
+        } catch (endError) {
+          if (endError instanceof CopilotTurnLeaseLostError) {
+            yield { type: 'taken_over' };
+            return;
+          }
+          const user = this.tenantContext.getCurrentUser();
+          this.logger.error({
+            message: 'Copilot turn could not be ended',
+            turnId: session.ref.id,
+            organizationId: session.ref.organizationId,
+            userId: user?.userId,
+            requestId: user?.requestId,
+            error: endError instanceof Error ? endError.stack : String(endError)
+          });
+        }
+      }
       await this.storeUnansweredMemories(
         input.conversationId,
         savedMemoryCalls,
-        isAborted()
+        wasStopped
           ? STOPPED_BEFORE_ANSWER_MESSAGE
           : FAILED_BEFORE_ANSWER_MESSAGE
       );
@@ -2091,31 +2451,13 @@ export class CopilotChatUseCase {
       // instead of mapping the error. This ensures a cancelled turn always
       // produces a terminal event, so the idempotency service stores it as
       // COMPLETED rather than deleting the row.
-      if (isAborted()) {
+      if (wasStopped) {
         yield { type: 'stopped' };
         return;
       }
-      if (error instanceof CopilotModelTimeoutError) {
-        yield {
-          type: 'error',
-          errorCode: ErrorCode.COPILOT_TIMEOUT,
-          message: 'Copilot phản hồi quá lâu. Vui lòng thử lại.'
-        };
-        return;
-      }
-      if (error instanceof AppError) {
-        yield {
-          type: 'error',
-          errorCode: error.errorCode,
-          message: error.message
-        };
-        return;
-      }
-      yield {
-        type: 'error',
-        errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
-        message: 'Copilot gặp lỗi không xác định.'
-      };
+      yield { type: 'error', ...failure };
+    } finally {
+      clearInterval(heartbeat);
     }
   }
 }

@@ -5,7 +5,7 @@ import {
 } from '@casso-ar/shared-types';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import type { DataSource } from 'typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
 import { escapeHtml } from '../../../../common/email/casso-email-template';
 import { AppError } from '../../../../common/errors/app-error';
 import { ErrorCode } from '../../../../common/errors/error-code';
@@ -23,6 +23,7 @@ import {
 } from '../../../invoices/application/invoice-repository.port';
 import type { IReceivableRepository } from '../../../receivables/application/receivable-repository.port';
 import { RECEIVABLE_REPOSITORY } from '../../../receivables/application/receivable-repository.port';
+import { CopilotTurnLeaseLostError } from '../../domain/copilot-turn';
 import type { CopilotJsonSchema } from '../copilot-tool-registry';
 import type { ReminderConfirmationSnapshot } from '../draft-repository.port';
 import {
@@ -75,6 +76,18 @@ export interface PrepareBatchReminderDraftsResult {
 
 export interface PrepareBatchReminderDraftsInput {
   receivableIds: string[];
+}
+
+// What a Copilot turn keeps of an unfinished batch (#582).
+export interface BatchDraftProgress {
+  // receivableId → item an earlier attempt already finished.
+  done: Record<string, unknown>;
+  // With a manager, the item commits together with its draft.
+  save(
+    receivableId: string,
+    item: PrepareBatchReminderDraftsItem,
+    manager?: EntityManager,
+  ): Promise<void>;
 }
 
 // Deterministic template from the receivable's real facts: preparing 10
@@ -134,6 +147,7 @@ export class PrepareBatchReminderDraftsTool {
     userId: string,
     conversationId: string,
     draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null },
+    progress?: BatchDraftProgress,
   ): Promise<PrepareBatchReminderDraftsResult> {
     if (
       !Array.isArray(input.receivableIds) ||
@@ -165,7 +179,10 @@ export class PrepareBatchReminderDraftsTool {
         Date.now() - action.createdAt.getTime() <=
         PENDING_ACTION_EXPIRY_MINUTES * 60_000,
     ).length;
-    if (uniqueIds.length + liveCount > MAX_BATCH_DRAFTS) {
+    // An unfinished batch already counts its own drafts among the pending ones.
+    const done = progress?.done ?? {};
+    const remaining = uniqueIds.filter((id) => !Object.hasOwn(done, id));
+    if (remaining.length + liveCount > MAX_BATCH_DRAFTS) {
       throw new AppError(
         ErrorCode.VALIDATION_ERROR,
         `Đã có ${liveCount} đề xuất gửi đang chờ xác nhận; mỗi lượt chỉ chuẩn bị tối đa ${MAX_BATCH_DRAFTS} bản nháp.`,
@@ -174,6 +191,10 @@ export class PrepareBatchReminderDraftsTool {
 
     const items: PrepareBatchReminderDraftsItem[] = [];
     for (const receivableId of uniqueIds) {
+      if (Object.hasOwn(done, receivableId)) {
+        items.push(done[receivableId] as PrepareBatchReminderDraftsItem);
+        continue;
+      }
       try {
         items.push(
           await this.prepareOne(
@@ -182,24 +203,28 @@ export class PrepareBatchReminderDraftsTool {
             userId,
             conversationId,
             draftChoice,
+            progress,
           ),
         );
       } catch (error) {
-        items.push(
+        // Another process owns the turn now: stop the whole batch (#582).
+        if (error instanceof CopilotTurnLeaseLostError) throw error;
+        const failed: PrepareBatchReminderDraftsItem =
           error instanceof AppError
             ? {
-                status: 'failed' as const,
+                status: 'failed',
                 receivableId,
                 errorCode: error.errorCode,
                 message: error.message,
               }
             : {
-                status: 'failed' as const,
+                status: 'failed',
                 receivableId,
                 errorCode: ErrorCode.INTERNAL_SERVER_ERROR,
                 message: 'Không chuẩn bị được bản nháp nhắc thanh toán.',
-              },
-        );
+              };
+        await progress?.save(receivableId, failed);
+        items.push(failed);
       }
     }
     const created = items.filter((item) => item.status === 'created').length;
@@ -212,6 +237,7 @@ export class PrepareBatchReminderDraftsTool {
     userId: string,
     conversationId: string,
     draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null },
+    progress?: BatchDraftProgress,
   ): Promise<PrepareBatchReminderDraftsItem> {
     const receivable = await this.receivableRepo.findById(receivableId);
     if (!receivable) {
@@ -321,8 +347,8 @@ export class PrepareBatchReminderDraftsTool {
         payload,
         manager,
       );
-      return {
-        status: 'created' as const,
+      const item: PrepareBatchReminderDraftsItem = {
+        status: 'created',
         receivableId: receivable.id,
         draftId: draft.draftId,
         pendingActionId: action.id,
@@ -332,6 +358,8 @@ export class PrepareBatchReminderDraftsTool {
         tone: draft.tone,
         language: draft.language,
       };
+      await progress?.save(receivableId, item, manager);
+      return item;
     });
   }
 }
