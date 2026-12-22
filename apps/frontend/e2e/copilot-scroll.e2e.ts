@@ -1,6 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 import { stubApi } from './fixtures/stub-api';
-import { openRoute } from './layout-invariants';
+import {
+  assertHitTestable,
+  assertInsideContainer,
+  assertMinTapTarget,
+  assertNoHorizontalScroll,
+  assertTextInsideContainer,
+  openRoute,
+} from './layout-invariants';
 
 const USER = {
   id: 'user-1',
@@ -61,7 +68,11 @@ function deferred() {
   return { promise, release: () => release() };
 }
 
-async function openCopilotHistory(page: Page, drafts: unknown[] = []) {
+async function openCopilotHistory(
+  page: Page,
+  drafts: unknown[] = [],
+  turn: unknown = null,
+) {
   await page.addInitScript((conversationId) => {
     localStorage.setItem('casso:has-session', '1');
     crypto.randomUUID = () =>
@@ -152,6 +163,7 @@ async function openCopilotHistory(page: Page, drafts: unknown[] = []) {
           ),
         },
       },
+      [`v1/copilot/conversations/${CONVERSATION_ID}/turn`]: { body: turn },
       'v1/copilot/drafts': {
         body: { items: drafts, total: drafts.length },
       },
@@ -358,3 +370,46 @@ test('rings the focused draft preview without cutting it off', async ({
     )
     .toBeGreaterThanOrEqual(2);
 });
+
+for (const { status, message, action } of [
+  {
+    status: 'FAILED',
+    message: 'Copilot gặp lỗi nên câu trả lời chưa hoàn tất.',
+    action: 'Tiếp tục',
+  },
+  {
+    status: 'EXPIRED',
+    message: 'Đã quá thời gian tiếp tục câu trả lời này.',
+    action: 'Chạy lại',
+  },
+]) {
+  test(`fits the failure line and its "${action}" button`, async ({
+    page,
+    viewport,
+  }) => {
+    await openCopilotHistory(page, [], {
+      turnKey: 'turn-1',
+      status,
+      errorCode: null,
+      canAutoResume: false,
+    });
+    const line = page.getByRole('alert');
+    const button = line.getByRole('button', { name: action });
+
+    // The line arrives after the history, so the list has to follow it down.
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await assertTextInsideContainer(line.getByText(message), '[role="alert"]');
+    await assertInsideContainer(
+      page,
+      '[role="alert"]',
+      '[role="alert"] button',
+    );
+    await assertMinTapTarget(
+      page,
+      '[role="alert"] button',
+      (viewport?.width ?? 0) < 640 ? 44 : 36,
+    );
+    await assertHitTestable(page, '[role="alert"] button');
+    await assertNoHorizontalScroll(page);
+  });
+}

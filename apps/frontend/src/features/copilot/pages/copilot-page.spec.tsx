@@ -98,6 +98,9 @@ function routeApiRequest(config: { url: string; method?: string }) {
   if (/\/api\/v1\/copilot\/conversations\/[^/]+\/messages$/.test(config.url)) {
     return Promise.resolve({ items: [] });
   }
+  if (/\/api\/v1\/copilot\/conversations\/[^/]+\/turn$/.test(config.url)) {
+    return Promise.resolve(null);
+  }
   return Promise.reject(
     new Error(
       `Unhandled apiRequest call: ${config.method ?? 'GET'} ${config.url}`,
@@ -2826,5 +2829,126 @@ data: ${JSON.stringify(typed.data)}\n\n`,
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       });
     });
+  });
+});
+
+describe('CopilotPage: an unfinished turn (#582)', () => {
+  const turn = (status: string) => ({
+    turnKey: 'server-key',
+    status,
+    errorCode: null,
+    canAutoResume: false,
+  });
+
+  function serverSays(status: string) {
+    apiRequest.mockImplementation((config) =>
+      config.url.endsWith('/turn')
+        ? Promise.resolve(turn(status))
+        : config.url.endsWith('/messages')
+          ? Promise.resolve({
+              items: [
+                {
+                  id: 'q1',
+                  role: 'USER',
+                  content: 'Ai còn nợ?',
+                  createdAt: INSIGHT_DATE,
+                },
+              ],
+            })
+          : routeApiRequest(config),
+    );
+  }
+
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      user: { role: 'FINANCE_MANAGER', subscriptionPlan: 'STARTER' },
+    });
+  });
+
+  it.each([
+    ['FAILED', 'Tiếp tục', 'resume', { manual: true }],
+    ['CRASHED', 'Tiếp tục', 'resume', { manual: true }],
+    ['EXPIRED', 'Chạy lại', 'rerun', {}],
+  ])(
+    '%s: the failure line offers "%s", which sends one request',
+    async (status, label, path, body) => {
+      serverSays(status);
+      const fetchMock = vi
+        .fn()
+        .mockImplementation(async () =>
+          sseResponse([{ event: 'stopped', data: {} }]),
+        );
+      vi.stubGlobal('fetch', fetchMock);
+      renderPage();
+
+      const button = await screen.findByRole('button', { name: label });
+      // A native button inside the alert: announced with the line, and
+      // reachable and pressable by keyboard.
+      expect(screen.getByRole('alert')).toContainElement(button);
+      expect(button.tagName).toBe('BUTTON');
+      button.focus();
+      expect(button).toHaveFocus();
+      expect(button.className).toContain('focus-visible:');
+
+      fireEvent.click(button);
+      fireEvent.click(button);
+
+      await waitFor(() =>
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toContain(`/turns/server-key/${path}`);
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual(body);
+    },
+  );
+
+  it('RUNNING: shows and announces "Đang xử lý…", offers Stop and cannot send', async () => {
+    serverSays('RUNNING');
+    renderPage();
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Đang xử lý…'),
+    );
+    expect(screen.getByRole('button', { name: 'Dừng' })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText(/nhập câu hỏi/i), {
+      target: { value: 'Câu khác' },
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Gửi' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps a question refused with TURN_RUNNING in the composer', async () => {
+    let running = false;
+    apiRequest.mockImplementation((config) =>
+      config.url.endsWith('/turn')
+        ? Promise.resolve(running ? turn('RUNNING') : null)
+        : routeApiRequest(config),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => {
+        running = true;
+        return new Response(
+          JSON.stringify({
+            errorCode: 'CONFLICT',
+            message: 'Đang trả lời câu khác.',
+            details: { reason: 'TURN_RUNNING' },
+          }),
+          { status: 409 },
+        );
+      }),
+    );
+    renderPage();
+    await screen.findByText(/bạn muốn xử lý công nợ nào/i);
+    fireEvent.change(screen.getByLabelText(/nhập câu hỏi/i), {
+      target: { value: 'Câu mới' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Đang xử lý…'),
+    );
+    expect(screen.getByLabelText(/nhập câu hỏi/i)).toHaveValue('Câu mới');
   });
 });

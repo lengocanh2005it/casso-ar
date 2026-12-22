@@ -9,7 +9,10 @@ const {
   cancelCopilotAction,
   getCopilotConversationMessages,
   stopCopilotTurn,
+  getCopilotTurn,
 } = vi.hoisted(() => ({
+  // No turn to follow: the specs of #582 are in use-copilot.turn.spec.tsx.
+  getCopilotTurn: vi.fn(async () => null),
   streamCopilotMessage: vi.fn(),
   confirmCopilotAction: vi.fn(),
   confirmCopilotActionsBatch: vi.fn(),
@@ -34,6 +37,8 @@ vi.mock('./copilot-api', async (importOriginal) => {
     getCopilotConversationMessages: (...args: unknown[]) =>
       getCopilotConversationMessages(...args),
     stopCopilotTurn: (...args: unknown[]) => stopCopilotTurn(...args),
+    getCopilotTurn: () => getCopilotTurn(),
+    streamCopilotTurn: vi.fn(),
   };
 });
 
@@ -3389,11 +3394,10 @@ describe('useCopilotChat', () => {
 
       expect(result.current.turnFailure).toEqual({
         reason: 'timeout',
-        message:
-          'Copilot phản hồi quá lâu nên câu trả lời chưa hoàn tất. Bạn có thể gửi lại câu hỏi.',
+        message: 'Copilot phản hồi quá lâu nên câu trả lời chưa hoàn tất.',
       });
       expect(toast.error).toHaveBeenCalledWith(
-        'Copilot phản hồi quá lâu nên câu trả lời chưa hoàn tất. Bạn có thể gửi lại câu hỏi.',
+        'Copilot phản hồi quá lâu nên câu trả lời chưa hoàn tất.',
       );
 
       // Second send: error code that is NOT COPILOT_TIMEOUT but message contains "timeout"
