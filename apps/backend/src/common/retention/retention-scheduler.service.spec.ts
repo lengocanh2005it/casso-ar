@@ -21,11 +21,15 @@ function buildDeps() {
     copilotMemoryRepo: {
       deleteExpired: jest.fn().mockResolvedValue(9),
     } as any,
+    copilotTurnRepo: {
+      clearExpiredCheckpoints: jest.fn().mockResolvedValue(10),
+      deleteOldFinished: jest.fn().mockResolvedValue(11),
+    } as any,
   };
 }
 
 describe('RetentionSchedulerService.prune', () => {
-  it('sweeps all 8 tables with their configured cutoffs', async () => {
+  it('sweeps all tables with their configured cutoffs', async () => {
     const deps = buildDeps();
     const service = new RetentionSchedulerService(
       deps.auditLogRepo,
@@ -36,6 +40,7 @@ describe('RetentionSchedulerService.prune', () => {
       deps.alertRepo,
       deps.idempotencyService,
       deps.copilotMemoryRepo,
+      deps.copilotTurnRepo,
     );
 
     await service.prune();
@@ -65,6 +70,10 @@ describe('RetentionSchedulerService.prune', () => {
     // Ghi nhớ tự mang ngày hết hạn, nên mốc quét là thời điểm hiện tại.
     const [now] = deps.copilotMemoryRepo.deleteExpired.mock.calls[0];
     expect(Math.abs(Date.now() - now.getTime())).toBeLessThan(5_000);
+    expect(deps.copilotTurnRepo.clearExpiredCheckpoints).toHaveBeenCalled();
+    expect(deps.copilotTurnRepo.deleteOldFinished).toHaveBeenCalledWith(
+      expect.any(Date),
+    );
   });
 
   it('continues sweeping remaining tables when one table throws', async () => {
@@ -79,6 +88,7 @@ describe('RetentionSchedulerService.prune', () => {
       deps.alertRepo,
       deps.idempotencyService,
       deps.copilotMemoryRepo,
+      deps.copilotTurnRepo,
     );
 
     await service.prune();
@@ -86,5 +96,6 @@ describe('RetentionSchedulerService.prune', () => {
     expect(deps.aiUsageLogRepo.deleteOlderThan).toHaveBeenCalled();
     expect(deps.webhookInboxRepo.deleteOlderThan).toHaveBeenCalled();
     expect(deps.idempotencyService.sweepStalePending).toHaveBeenCalled();
+    expect(deps.copilotTurnRepo.clearExpiredCheckpoints).toHaveBeenCalled();
   });
 });

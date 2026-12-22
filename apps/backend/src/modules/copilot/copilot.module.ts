@@ -93,6 +93,7 @@ import { UnpinCopilotPromptUseCase } from './application/unpin-copilot-prompt.us
 import { UpdateCopilotDraftUseCase } from './application/update-copilot-draft.usecase';
 import { UpdateCopilotSettingsUseCase } from './application/update-copilot-settings.usecase';
 import { CopilotMemoryModule } from './copilot-memory.module';
+import { CopilotTurnModule } from './copilot-turn.module';
 import { AIUsageLogOrmEntity } from './infrastructure/ai-usage-log.orm-entity';
 import { CopilotConversationOrmEntity } from './infrastructure/copilot-conversation.orm-entity';
 import { CopilotDraftOrmEntity } from './infrastructure/copilot-draft.orm-entity';
@@ -270,7 +271,8 @@ export function copilotToolRegistryFactory(): CopilotToolRegistry {
     ReportingModule,
     ExceptionQueueModule,
     WebhooksModule,
-    CopilotMemoryModule
+    CopilotMemoryModule,
+    CopilotTurnModule
   ],
   controllers: [CopilotController, CopilotMemoryController],
   providers: [
