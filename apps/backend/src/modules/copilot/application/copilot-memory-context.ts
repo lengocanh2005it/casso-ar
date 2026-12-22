@@ -1,3 +1,4 @@
+import { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
 import {
   DRAFT_TONE_GUIDANCE,
   type DraftChoiceNote,
@@ -40,6 +41,58 @@ export function splitDraftChoice(
     user.language = null;
   }
   return { user, organizationDefault };
+}
+
+/** Tham số tuỳ chọn để mô hình báo giọng điệu/ngôn ngữ thật của bản nháp. */
+export const WRITTEN_STYLE_PROPERTIES = {
+  tone: {
+    type: 'string',
+    enum: Object.values(DraftTone),
+    description:
+      'The tone subject and bodyHtml are actually written in. Set it when a <copilot_memory> block is present.',
+  },
+  language: {
+    type: 'string',
+    enum: Object.values(DraftLanguage),
+    description:
+      'The language subject and bodyHtml are actually written in. Set it when a <copilot_memory> block is present.',
+  },
+};
+
+/**
+ * Giá trị lưu cùng bản nháp. Chỉ khi có ghi nhớ thì bản nháp mới có thể khác
+ * mặc định tổ chức, nên chỉ khi đó mới dùng điều mô hình báo lại, và không bao
+ * giờ thay lựa chọn của người dùng cho lượt này.
+ */
+export function resolveWrittenStyle(
+  choice: DraftChoiceNote,
+  organizationDefaultFields: readonly OrganizationDefaultField[] | undefined,
+  reported: Record<string, unknown>,
+  hasMemory: boolean,
+): DraftChoiceNote {
+  if (!hasMemory) return { tone: choice.tone, language: choice.language };
+  const { user } = splitDraftChoice(choice, organizationDefaultFields);
+  return {
+    tone:
+      user.tone ??
+      Object.values(DraftTone).find((tone) => tone === reported.tone) ??
+      choice.tone,
+    language:
+      user.language ??
+      Object.values(DraftLanguage).find(
+        (language) => language === reported.language,
+      ) ??
+      choice.language,
+  };
+}
+
+export function hasCopilotMemoryBlock(
+  messages: ReadonlyArray<{ role: string; content?: string | null }>,
+): boolean {
+  return messages.some(
+    ({ role, content }) =>
+      role === 'system' && content?.startsWith(MEMORY_HEADER),
+  );
 }
 
 export function renderOrganizationDefaultNote(choice: DraftChoiceNote): string {

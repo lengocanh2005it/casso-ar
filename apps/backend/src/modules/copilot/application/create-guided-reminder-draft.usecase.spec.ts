@@ -17,13 +17,18 @@ const memory = (customerId: string | null, content: string) => ({
   customerAccessible: true,
 });
 
-function setup(memories: unknown[] = []) {
+function setup(
+  memories: unknown[] = [],
+  reported: Record<string, unknown> = {},
+) {
+  const appendGuidedEvent = jest.fn();
+  const draftTool = { execute: jest.fn(async () => ({ draftId: 'd-1' })) };
   const aiProvider = {
     createChatCompletion: jest.fn().mockResolvedValue({
       toolCalls: [
         {
           name: 'recordGuidedDraft',
-          arguments: { subject: 'Nhắc', bodyHtml: '<p>x</p>' },
+          arguments: { subject: 'Nhắc', bodyHtml: '<p>x</p>', ...reported },
         },
       ],
       inputTokens: 1,
@@ -34,7 +39,7 @@ function setup(memories: unknown[] = []) {
   const useCase = new CreateGuidedReminderDraftUseCase(
     {
       findById: async () => ({ userId: 'user-1' }),
-      appendGuidedEvent: jest.fn(),
+      appendGuidedEvent,
     } as never,
     {
       findCurrentPending: async () => null,
@@ -70,7 +75,7 @@ function setup(memories: unknown[] = []) {
       }),
     } as never,
     { transaction: (run: (m: unknown) => unknown) => run({}) } as never,
-    { execute: jest.fn(async () => ({ draftId: 'd-1' })) } as never,
+    draftTool as never,
     { enforceCopilotGuidedDraftLimit: jest.fn() } as never,
     usageLog as never,
     { execute: async () => memories } as never,
@@ -94,7 +99,16 @@ function setup(memories: unknown[] = []) {
       facts: JSON.parse(messages.at(-1)?.content ?? '{}'),
     };
   };
-  return { run, usageLog };
+  // Giọng điệu/ngôn ngữ đã lưu trong bản nháp và trong từng sự kiện dẫn dắt.
+  const stored = () =>
+    [
+      ...(draftTool.execute.mock.calls as unknown[][]).map(([draft]) => draft),
+      ...appendGuidedEvent.mock.calls.map(([event]) => event.guidedEvent),
+    ].map((record) => {
+      const { tone, language } = record as Record<string, unknown>;
+      return { tone, language };
+    });
+  return { run, usageLog, aiProvider, stored };
 }
 
 describe('CreateGuidedReminderDraftUseCase memory', () => {
@@ -127,6 +141,54 @@ describe('CreateGuidedReminderDraftUseCase memory', () => {
     expect(system[2]).toContain('Luôn dùng giọng thân thiện');
     // Phần facts chỉ còn lựa chọn thật của người dùng.
     expect(facts).toMatchObject({ tone: null, language: 'VI' });
+  });
+
+  describe('stored tone and language', () => {
+    const remembered = [memory(null, 'Luôn viết thân thiện bằng tiếng Anh')];
+    const bothDefaults = { organizationDefaultFields: ['tone', 'language'] };
+    const reported = { tone: 'FRIENDLY', language: 'EN' };
+    const three = (value: unknown) => [value, value, value];
+
+    it('stores what the model wrote when memory overrides the organization default', async () => {
+      const t = setup(remembered, reported);
+      await t.run(bothDefaults);
+      expect(t.stored()).toEqual(three(reported));
+      const [, [tool]] = t.aiProvider.createChatCompletion.mock.calls[0];
+      expect(tool.parameters.properties).toMatchObject({
+        tone: { enum: Object.values(DraftTone) },
+        language: { enum: Object.values(DraftLanguage) },
+      });
+      expect(tool.parameters.required).toEqual(['subject', 'bodyHtml']);
+    });
+
+    it('stores the user choice whatever the model reports', async () => {
+      const t = setup(remembered, reported);
+      await t.run({ organizationDefaultFields: ['language'] });
+      expect(t.stored()).toEqual(three({ tone: 'FIRM', language: 'EN' }));
+    });
+
+    it.each([
+      ['missing', {}],
+      ['invalid', { tone: 'ANGRY', language: 7 }],
+    ])(
+      'falls back to the organization default when the report is %s',
+      async (_name, report) => {
+        const t = setup(remembered, report);
+        await t.run(bothDefaults);
+        expect(t.stored()).toEqual(three({ tone: 'FIRM', language: 'VI' }));
+      },
+    );
+
+    it('changes nothing without memory', async () => {
+      const t = setup([], reported);
+      await t.run(bothDefaults);
+      expect(t.stored()).toEqual(three({ tone: 'FIRM', language: 'VI' }));
+      const [, [tool]] = t.aiProvider.createChatCompletion.mock.calls[0];
+      expect(Object.keys(tool.parameters.properties)).toEqual([
+        'subject',
+        'bodyHtml',
+      ]);
+    });
   });
 
   it('keeps the prompt version that the plan limit counts', async () => {

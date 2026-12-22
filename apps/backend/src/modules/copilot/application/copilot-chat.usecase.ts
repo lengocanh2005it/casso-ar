@@ -67,9 +67,11 @@ import {
   selectSummaryChunk
 } from './conversation-summary';
 import {
+  hasCopilotMemoryBlock,
   type OrganizationDefaultField,
   renderCopilotMemoryBlock,
   renderOrganizationDefaultNote,
+  resolveWrittenStyle,
   splitDraftChoice
 } from './copilot-memory-context';
 import {
@@ -211,7 +213,9 @@ interface CopilotToolRunContext {
   allowedToolNames: ReadonlySet<string>;
   // The user's own words this turn, which a memory quote must come from.
   userMessage: string;
-  draftChoice?: { tone: DraftTone | null; language: DraftLanguage | null };
+  draftChoice?: TurnDraftChoice;
+  // Only memory can make a draft differ from the organization default.
+  hasMemory: boolean;
   conversationId?: string;
   remainingRounds: number;
   isAborted: () => boolean;
@@ -736,8 +740,12 @@ export class CopilotChatUseCase {
             receivableId: requiredString(input, 'receivableId'),
             subject: requiredString(input, 'subject'),
             bodyHtml: requiredString(input, 'bodyHtml'),
-            tone: context.draftChoice?.tone ?? null,
-            language: context.draftChoice?.language ?? null
+            ...resolveWrittenStyle(
+              context.draftChoice ?? { tone: null, language: null },
+              context.draftChoice?.organizationDefaultFields,
+              input,
+              context.hasMemory
+            )
           },
           context.organizationId,
           context.userId
@@ -1389,6 +1397,7 @@ export class CopilotChatUseCase {
           allowedToolNames,
           userMessage: input.userMessage,
           draftChoice,
+          hasMemory: hasCopilotMemoryBlock(messages),
           conversationId: input.conversationId,
           // execute is not streaming, so nothing can abort mid-turn.
           isAborted: NO_ABORT
@@ -1769,6 +1778,7 @@ export class CopilotChatUseCase {
             allowedToolNames,
             userMessage: input.userMessage,
             draftChoice,
+            hasMemory: hasCopilotMemoryBlock(messages),
             conversationId: input.conversationId,
             isAborted
           },

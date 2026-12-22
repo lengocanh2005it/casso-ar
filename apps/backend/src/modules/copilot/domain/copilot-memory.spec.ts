@@ -83,6 +83,38 @@ describe('createCopilotMemory', () => {
   });
 });
 
+// Một quy tắc chung cho khách còn nợ được nhớ; tình trạng nợ của ai đó thì không.
+describe('debt status versus a working rule', () => {
+  it.each([
+    'Tâm An đã thanh toán các hoá đơn',
+    'Tâm An đang nợ với bên mình',
+    'Khi nhắc thì lịch sự, Tâm An đang nợ',
+    'Khi khách còn nợ thì nhắc Tâm An đang nợ',
+    'Các hoá đơn của Tâm An đã thanh toán',
+    'Tâm An đã thanh toán hết',
+    'Tâm An là một trong những khách đang nợ',
+    'Những khách còn nợ là Tâm An và Bình Minh',
+    'Những khách còn nợ: Tâm An, Bình Minh',
+    'Với khách còn nợ như Tâm An thì nhắc nhẹ',
+    'Khi khách Tâm An còn nợ thì nhắc nhẹ',
+  ])('rejects: %s', (content) => {
+    expect(() => create(content)).toThrow('trạng thái nợ');
+  });
+
+  it.each([
+    'Khi khách còn nợ, luôn dùng giọng lịch sự',
+    'Nếu khách chưa trả thì nhắc lại sau',
+    'Với khách đang quá hạn, xưng hô là anh/chị',
+    'Những khách còn nợ thì viết ngắn gọn',
+    'Mỗi khách chưa trả thì viết một email riêng',
+    'Khách nào còn nợ thì xưng hô là anh/chị',
+    'Dùng giọng lịch sự với những khách hàng vẫn còn nợ',
+    'Khi hoá đơn chưa thanh toán thì nhắc lại sau',
+  ])('accepts: %s', (content) => {
+    expect(create(content).content).toBe(content);
+  });
+});
+
 describe('isSameMemory', () => {
   it('ignores case, whitespace and Unicode form but not the customer', () => {
     const memory = create('Viết email ngắn gọn');

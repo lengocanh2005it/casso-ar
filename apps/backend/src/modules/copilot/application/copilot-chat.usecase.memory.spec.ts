@@ -219,6 +219,84 @@ describe('CopilotChatUseCase long-term memory', () => {
     expect(requests[1].at(-1)?.content).toContain('chính người dùng yêu cầu');
   });
 
+  describe.each(['execute', 'executeStreaming'] as const)(
+    'stored draft tone and language via %s',
+    (path) => {
+      const bothDefaults = ['tone', 'language'] as const;
+      const reported = { tone: 'FRIENDLY', language: 'EN' };
+      it.each([
+        [
+          'memory overrides the default',
+          [MEMORY],
+          bothDefaults,
+          reported,
+          reported,
+        ],
+        [
+          'a user choice wins over the report',
+          [MEMORY],
+          [],
+          reported,
+          { tone: 'FIRM', language: 'VI' },
+        ],
+        [
+          'a missing report falls back',
+          [MEMORY],
+          bothDefaults,
+          {},
+          { tone: 'FIRM', language: 'VI' },
+        ],
+        [
+          'an invalid report falls back',
+          [MEMORY],
+          bothDefaults,
+          { tone: 'ANGRY', language: 7 },
+          { tone: 'FIRM', language: 'VI' },
+        ],
+        [
+          'nothing changes without memory',
+          [],
+          bothDefaults,
+          reported,
+          { tone: 'FIRM', language: 'VI' },
+        ],
+      ])('%s', async (_name, memories, defaults, report, expected) => {
+        const { useCase, deps } = setup(
+          [
+            reply(null, [
+              {
+                id: 'call-draft',
+                name: 'draftReminderEmail',
+                arguments: {
+                  receivableId: 'r-1',
+                  subject: 'Nhắc',
+                  bodyHtml: '<p>x</p>',
+                  ...report,
+                },
+              },
+            ]),
+            reply('Đã soạn.'),
+          ],
+          { listMemories: { execute: jest.fn().mockResolvedValue(memories) } },
+        );
+        const turn = {
+          ...input,
+          tone: DraftTone.FIRM,
+          language: DraftLanguage.VI,
+          organizationDefaultFields: [...defaults],
+        };
+        if (path === 'execute') await useCase.execute(turn);
+        else for await (const _ of useCase.executeStreaming(turn, () => false));
+
+        expect(deps.draftTool.execute).toHaveBeenCalledWith(
+          expect.objectContaining(expected),
+          'org-1',
+          'user-1',
+        );
+      });
+    },
+  );
+
   it('never exceeds the context budget because of memory', async () => {
     const memories = Array.from({ length: 30 }, (_, i) => ({
       ...MEMORY,
