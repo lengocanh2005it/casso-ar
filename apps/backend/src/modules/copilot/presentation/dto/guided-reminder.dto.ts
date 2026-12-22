@@ -1,7 +1,18 @@
 import { DraftLanguage, DraftTone } from '@casso-ar/shared-types';
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsOptional, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ArrayUnique,
+  IsArray,
+  IsEnum,
+  IsIn,
+  IsOptional,
+  IsUUID,
+} from 'class-validator';
 import type { CopilotGuidedEventStep } from '../../application/conversation-repository.port';
+import {
+  ORGANIZATION_DEFAULT_FIELDS,
+  type OrganizationDefaultField,
+} from '../../application/copilot-memory-context';
 export class GuidedReminderCustomerDto {
   @ApiProperty() id: string;
   @ApiProperty() name: string;
@@ -48,4 +59,15 @@ export class CreateGuidedDraftDto {
   @IsUUID() receivableId!: string;
   @IsOptional() @IsEnum(DraftTone) tone?: DraftTone | null;
   @IsOptional() @IsEnum(DraftLanguage) language?: DraftLanguage | null;
+  @ApiPropertyOptional({
+    description:
+      'Which of tone/language only carry the organization default rather than a user choice.',
+    enum: ORGANIZATION_DEFAULT_FIELDS,
+    isArray: true,
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(ORGANIZATION_DEFAULT_FIELDS, { each: true })
+  organizationDefaultFields?: OrganizationDefaultField[];
 }

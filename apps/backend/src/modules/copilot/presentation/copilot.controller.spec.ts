@@ -787,6 +787,45 @@ describe('CopilotController', () => {
       expect(res.end).not.toHaveBeenCalled();
     });
 
+    it('tells the streamed turn which draft fields only carry the organization default (#583)', async () => {
+      const { controller, copilotChatUseCase, idempotency } = buildController();
+      idempotency.execute.mockImplementation(
+        async (
+          _operation: string,
+          _key: string,
+          _payload: unknown,
+          operation: () => Promise<unknown>,
+        ) => operation(),
+      );
+      copilotChatUseCase.executeStreaming.mockReturnValue(
+        (async function* () {
+          yield { type: 'stopped' };
+        })(),
+      );
+      const req = {
+        on: jest.fn(),
+        user: { userId: 'user-1', organizationId: 'org-1', role: Role.VIEWER },
+      };
+
+      await controller.streamMessage(
+        'c1',
+        {
+          content: 'Xin chào',
+          tone: 'FIRM' as any,
+          organizationDefaultFields: ['tone'],
+        },
+        'default-fields-key',
+        req as any,
+        buildRes() as any,
+      );
+
+      expect(copilotChatUseCase.executeStreaming).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationDefaultFields: ['tone'] }),
+        expect.any(Function),
+        expect.anything(),
+      );
+    });
+
     it('does not re-run the model or duplicate the assistant message on an idempotent retry with the same key', async () => {
       const { controller, copilotChatUseCase, idempotency } = buildController();
       const store = new Map<string, unknown>();

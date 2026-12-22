@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { getJwtModuleOptions } from '../../config/jwt.config';
 import { BankConnectionsModule } from '../bank-connections/bank-connections.module';
 import { BillingModule } from '../billing/billing.module';
+import { CopilotMemoryModule } from '../copilot/copilot-memory.module';
 import { EmailTemplatesModule } from '../email-templates/email-templates.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
@@ -87,6 +88,7 @@ import { OwnershipTransferController } from './presentation/ownership-transfer.c
     OwnershipTransferModule,
     BillingModule,
     BankConnectionsModule,
+    CopilotMemoryModule,
     ProfileModule,
     EmailTemplatesModule,
     NotificationsModule,

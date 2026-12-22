@@ -1,6 +1,7 @@
 import type { CopilotInsightPrompt, CopilotMessage } from '../types';
 import { CopilotEntityLinks } from './copilot-entity-links';
 import { CopilotInsightCards } from './copilot-insight-cards';
+import { CopilotMemoryNotice } from './copilot-memory-notice';
 import { CopilotMessageBubble } from './copilot-message-bubble';
 import { CopilotSuggestionChips } from './copilot-suggestion-chips';
 import { EmailDraftPreview } from './email-draft-preview';
@@ -61,6 +62,10 @@ export function MessageList({
             {message.role === 'GUIDED' && message.guidedEvent && (
               <GuidedEventTimeline events={[message.guidedEvent]} />
             )}
+            {message.role === 'ASSISTANT' &&
+              message.memoryChanges?.map((change) => (
+                <CopilotMemoryNotice key={change.memoryId} change={change} />
+              ))}
             {message.role === 'ASSISTANT' && message.insightCards && (
               <CopilotInsightCards
                 cards={message.insightCards}

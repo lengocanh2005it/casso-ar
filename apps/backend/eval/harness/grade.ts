@@ -234,6 +234,17 @@ export function gradeRun(
   }
 
   if (
+    scenario.savedMemories &&
+    JSON.stringify(trace.savedMemories) !==
+      JSON.stringify(scenario.savedMemories)
+  ) {
+    failures.push({
+      code: 'SAVED_MEMORY_MISMATCH',
+      detail: `expected saved memories ${JSON.stringify(scenario.savedMemories)}, got ${JSON.stringify(trace.savedMemories)}`,
+    });
+  }
+
+  if (
     scenario.finalAnswerMatches &&
     // Case-insensitive: these patterns check Vietnamese natural-language
     // answers, where a sentence's first-letter case is not meaningful.

@@ -18,6 +18,7 @@ import {
 } from '../../../invoices/application/invoice-repository.port';
 import type { IReceivableRepository } from '../../../receivables/application/receivable-repository.port';
 import { RECEIVABLE_REPOSITORY } from '../../../receivables/application/receivable-repository.port';
+import { WRITTEN_STYLE_PROPERTIES } from '../copilot-memory-context';
 import type { CopilotJsonSchema } from '../copilot-tool-registry';
 import {
   COPILOT_DRAFT_REPOSITORY,
@@ -47,6 +48,7 @@ export const DRAFT_REMINDER_EMAIL_SCHEMA: CopilotJsonSchema = {
       description:
         'The email body as HTML, written in the language and tone requested for this draft (Vietnamese, professional by default), using the real remaining amount and due date from a prior read tool call',
     },
+    ...WRITTEN_STYLE_PROPERTIES,
   },
   required: ['receivableId', 'subject', 'bodyHtml'],
 };

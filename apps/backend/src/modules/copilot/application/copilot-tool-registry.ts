@@ -44,6 +44,7 @@ export class CopilotToolRegistry {
     'draftReminderEmail',
     'prepareBatchReminderDrafts',
     'sendReminderEmail',
+    'saveCopilotMemory',
   ] as const;
 
   private readonly tools = new Map<string, CopilotToolDefinition>();

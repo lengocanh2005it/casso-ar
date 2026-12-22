@@ -691,6 +691,7 @@ export class CopilotController {
           userMessage: dto.content,
           tone: dto.tone ?? null,
           language: dto.language ?? null,
+          organizationDefaultFields: dto.organizationDefaultFields,
         });
         return {
           message: toCopilotMessageDto(result.message, this.canSendReminders()),
@@ -803,6 +804,7 @@ export class CopilotController {
                 userMessage: dto.content,
                 tone: dto.tone ?? null,
                 language: dto.language ?? null,
+                organizationDefaultFields: dto.organizationDefaultFields,
               },
               () => signal.aborted,
               signal,

@@ -42,6 +42,15 @@ import {
   type ICopilotConversationRepository,
 } from './conversation-repository.port';
 import {
+  type OrganizationDefaultField,
+  renderCopilotMemoryBlock,
+  renderOrganizationDefaultNote,
+  resolveWrittenStyle,
+  splitDraftChoice,
+  WRITTEN_STYLE_PROPERTIES,
+} from './copilot-memory-context';
+import { ListCopilotMemoriesUseCase } from './list-copilot-memories.usecase';
+import {
   COPILOT_PENDING_ACTION_REPOSITORY,
   type ICopilotPendingActionRepository,
 } from './pending-action-repository.port';
@@ -58,6 +67,17 @@ const GUIDED_TOOL = {
   },
 };
 
+const GUIDED_TOOL_WITH_STYLE = {
+  ...GUIDED_TOOL,
+  parameters: {
+    ...GUIDED_TOOL.parameters,
+    properties: {
+      ...GUIDED_TOOL.parameters.properties,
+      ...WRITTEN_STYLE_PROPERTIES,
+    },
+  },
+};
+
 export interface CreateGuidedReminderDraftInput {
   conversationId: string;
   flowId: string;
@@ -65,6 +85,8 @@ export interface CreateGuidedReminderDraftInput {
   receivableId: string;
   tone?: DraftTone | null;
   language?: DraftLanguage | null;
+  /** Trường nào ở trên chỉ là mặc định của tổ chức, không phải người dùng chọn. */
+  organizationDefaultFields?: OrganizationDefaultField[];
 }
 
 @Injectable()
@@ -89,6 +111,7 @@ export class CreateGuidedReminderDraftUseCase {
     private readonly planLimitService: PlanLimitService,
     @Inject(AI_USAGE_LOG_REPOSITORY)
     private readonly usageLogRepo: IAIUsageLogRepository,
+    private readonly listCopilotMemories: ListCopilotMemoriesUseCase,
   ) {}
 
   async execute(input: CreateGuidedReminderDraftInput) {
@@ -147,6 +170,23 @@ export class CreateGuidedReminderDraftUseCase {
     await this.dataSource.transaction((manager) =>
       this.planLimitService.enforceCopilotGuidedDraftLimit(manager),
     );
+    const requestedStyle = {
+      tone: input.tone ?? null,
+      language: input.language ?? null,
+    };
+    const draftChoice = splitDraftChoice(
+      requestedStyle,
+      input.organizationDefaultFields,
+    );
+    const memoryBlock = renderCopilotMemoryBlock(
+      await this.listCopilotMemories.execute(),
+      receivable.customerId,
+    );
+    // Ưu tiên thấp đứng trước: mặc định tổ chức, rồi ghi nhớ của người dùng.
+    const referenceNotes = [
+      renderOrganizationDefaultNote(draftChoice.organizationDefault),
+      memoryBlock,
+    ].filter(Boolean);
     const startedAt = Date.now();
     const response = await this.aiProvider.createChatCompletion(
       [
@@ -155,6 +195,10 @@ export class CreateGuidedReminderDraftUseCase {
           content:
             'Write a payment reminder email using only the supplied facts. Return the required recordGuidedDraft tool call.',
         },
+        ...referenceNotes.map((content) => ({
+          role: 'system' as const,
+          content,
+        })),
         {
           role: 'user',
           content: JSON.stringify({
@@ -166,12 +210,12 @@ export class CreateGuidedReminderDraftUseCase {
                 : null,
             remainingAmount: receivable.remainingAmount,
             dueDate: receivable.dueDate.toISOString().slice(0, 10),
-            tone: input.tone ?? null,
-            language: input.language ?? null,
+            tone: draftChoice.user.tone,
+            language: draftChoice.user.language,
           }),
         },
       ],
-      [GUIDED_TOOL],
+      [memoryBlock ? GUIDED_TOOL_WITH_STYLE : GUIDED_TOOL],
       { toolChoice: 'required', maxOutputTokens: 4096 },
     );
     await this.usageLogRepo.log({
@@ -200,14 +244,19 @@ export class CreateGuidedReminderDraftUseCase {
         ErrorCode.INTERNAL_SERVER_ERROR,
         'Copilot không tạo được bản nháp hợp lệ.',
       );
+    const writtenStyle = resolveWrittenStyle(
+      requestedStyle,
+      input.organizationDefaultFields,
+      toolCall?.arguments ?? {},
+      Boolean(memoryBlock),
+    );
     const result = await this.dataSource.transaction(async (manager) => {
       const draft = await this.draftTool.execute(
         {
           receivableId: input.receivableId,
           subject,
           bodyHtml,
-          tone: input.tone,
-          language: input.language,
+          ...writtenStyle,
         },
         user.organizationId,
         user.userId,
@@ -249,8 +298,7 @@ export class CreateGuidedReminderDraftUseCase {
             customerName: customer.name,
             remainingAmount: receivable.remainingAmount,
             dueDate: receivable.dueDate.toISOString(),
-            tone: input.tone ?? null,
-            language: input.language ?? null,
+            ...writtenStyle,
             draftId: draft.draftId,
             receivableId: input.receivableId,
           },
@@ -275,8 +323,7 @@ export class CreateGuidedReminderDraftUseCase {
                 : null,
             remainingAmount: receivable.remainingAmount,
             dueDate: receivable.dueDate.toISOString(),
-            tone: input.tone ?? null,
-            language: input.language ?? null,
+            ...writtenStyle,
             draftId: draft.draftId,
             receivableId: input.receivableId,
           },

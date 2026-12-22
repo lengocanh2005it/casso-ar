@@ -3,6 +3,10 @@ import { DataSource } from 'typeorm';
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { TenantContextService } from '../../../common/tenancy/tenant-context';
+import {
+  COPILOT_MEMORY_REPOSITORY,
+  type ICopilotMemoryRepository,
+} from '../../copilot/application/copilot-memory-repository.port';
 import { assertNotLastOwner } from '../../organizations/application/assert-not-last-owner';
 import {
   type IMembershipRepository,
@@ -26,6 +30,8 @@ export class RemoveMemberUseCase {
     private readonly refreshTokenRepo: IRefreshTokenRepository,
     private readonly dataSource: DataSource,
     private readonly tenantContext: TenantContextService,
+    @Inject(COPILOT_MEMORY_REPOSITORY)
+    private readonly copilotMemoryRepo: ICopilotMemoryRepository,
   ) {}
 
   async execute(input: RemoveMemberInput): Promise<void> {
@@ -54,6 +60,10 @@ export class RemoveMemberUseCase {
         manager,
       );
       await this.refreshTokenRepo.revokeAllForUser(input.userId, manager);
+      await this.copilotMemoryRepo.deleteAll(
+        { organizationId, userId: input.userId },
+        manager,
+      );
     });
   }
 }

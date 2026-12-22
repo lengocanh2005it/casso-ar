@@ -7,13 +7,18 @@ import {
   useGuidedCustomers,
   useGuidedReceivables,
 } from '../api/copilot-guided-api';
-import type { GuidedCustomer, GuidedReceivable } from '../types';
+import type {
+  GuidedCustomer,
+  GuidedReceivable,
+  OrganizationDefaultField,
+} from '../types';
 import { DRAFT_LANGUAGE_OPTIONS, DRAFT_TONE_OPTIONS } from '../types';
 
 export function GuidedReminderFlow({
   conversationId,
   defaultTone,
   defaultLanguage,
+  organizationDefaultFields = [],
   onCancel,
   onExit,
   onComplete,
@@ -21,6 +26,7 @@ export function GuidedReminderFlow({
   conversationId: string;
   defaultTone: DraftTone | null;
   defaultLanguage: DraftLanguage | null;
+  organizationDefaultFields?: OrganizationDefaultField[];
   onCancel?: () => void;
   onExit?: () => void;
   onComplete?: (result: CopilotTurnResult) => void;
@@ -35,6 +41,11 @@ export function GuidedReminderFlow({
   const [language, setLanguage] = useState<DraftLanguage | null>(
     defaultLanguage,
   );
+  const [orgDefaultFields, setOrgDefaultFields] = useState(
+    organizationDefaultFields,
+  );
+  const markChosen = (field: OrganizationDefaultField) =>
+    setOrgDefaultFields((fields) => fields.filter((item) => item !== field));
   const [customerSearch, setCustomerSearch] = useState('');
   const [receivableSearch, setReceivableSearch] = useState('');
   const [customerPage, setCustomerPage] = useState(1);
@@ -189,13 +200,14 @@ export function GuidedReminderFlow({
         <select
           aria-label="Giọng điệu"
           value={tone ?? '__default__'}
-          onChange={(e) =>
+          onChange={(e) => {
+            markChosen('tone');
             setTone(
               e.target.value === '__default__'
                 ? null
                 : (e.target.value as DraftTone),
-            )
-          }
+            );
+          }}
         >
           {DRAFT_TONE_OPTIONS.map((o) => (
             <option key={o.label} value={o.value ?? '__default__'}>
@@ -209,13 +221,14 @@ export function GuidedReminderFlow({
         <select
           aria-label="Ngôn ngữ"
           value={language ?? '__default__'}
-          onChange={(e) =>
+          onChange={(e) => {
+            markChosen('language');
             setLanguage(
               e.target.value === '__default__'
                 ? null
                 : (e.target.value as DraftLanguage),
-            )
-          }
+            );
+          }}
         >
           {DRAFT_LANGUAGE_OPTIONS.map((o) => (
             <option key={o.label} value={o.value ?? '__default__'}>
@@ -246,6 +259,7 @@ export function GuidedReminderFlow({
                 receivableId: receivable.id,
                 tone,
                 language,
+                organizationDefaultFields: orgDefaultFields,
               }),
             );
           } finally {

@@ -32,7 +32,10 @@ function renderTab() {
 describe('CopilotSettingsTab', () => {
   beforeEach(() => {
     apiRequest.mockReset();
-    apiRequest.mockResolvedValue(SETTINGS);
+    // The tab also loads the user's own Copilot memory (#583).
+    apiRequest.mockImplementation(async ({ url }: { url: string }) =>
+      url === '/api/v1/copilot/memories' ? { items: [], limit: 30 } : SETTINGS,
+    );
   });
 
   it('loads the organization defaults into the selects', async () => {

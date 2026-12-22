@@ -68,7 +68,7 @@ import { GuidedReminderFlow } from '../components/guided-reminder-flow';
 import { MessageList } from '../components/message-list';
 import { PendingActionCard } from '../components/pending-action-card';
 import { UsageIndicator } from '../components/usage-indicator';
-import type { CopilotInsightPrompt } from '../types';
+import type { CopilotInsightPrompt, OrganizationDefaultField } from '../types';
 import {
   DRAFT_CHOICE_DEFAULT_VALUE,
   DRAFT_LANGUAGE_OPTIONS,
@@ -243,6 +243,13 @@ export function CopilotPage() {
     languageOverride !== undefined
       ? languageOverride
       : (orgSettings?.defaultLanguage ?? null);
+  const organizationDefaultFields: OrganizationDefaultField[] = [];
+  if (toneOverride === undefined && draftTone) {
+    organizationDefaultFields.push('tone');
+  }
+  if (languageOverride === undefined && draftLanguage) {
+    organizationDefaultFields.push('language');
+  }
   const { sources: attentionSources } = useCopilotAttentionCards({
     enabled: hasCopilotAccess,
     canViewExceptions: user
@@ -262,12 +269,14 @@ export function CopilotPage() {
     // delta: follow it even when the reader had scrolled up.
     stickToBottomRef.current = true;
     const sendConversationId = activeConversationId;
-    void send(content, { tone: draftTone, language: draftLanguage }).then(
-      (accepted) => {
-        if (accepted || !isActiveConversation(sendConversationId)) return;
-        setDraft((current) => (current ? current : content));
-      },
-    );
+    void send(content, {
+      tone: draftTone,
+      language: draftLanguage,
+      organizationDefaultFields,
+    }).then((accepted) => {
+      if (accepted || !isActiveConversation(sendConversationId)) return;
+      setDraft((current) => (current ? current : content));
+    });
   }
 
   // Welcome attention cards only fill the composer: opening Copilot must
@@ -625,6 +634,7 @@ export function CopilotPage() {
                     conversationId={activeConversationId}
                     defaultTone={draftTone}
                     defaultLanguage={draftLanguage}
+                    organizationDefaultFields={organizationDefaultFields}
                     onCancel={() => setGuidedFlowOpen(false)}
                     onExit={() => setGuidedFlowOpen(false)}
                     onComplete={(result) => {
@@ -661,6 +671,7 @@ export function CopilotPage() {
                   conversationId={activeConversationId}
                   defaultTone={draftTone}
                   defaultLanguage={draftLanguage}
+                  organizationDefaultFields={organizationDefaultFields}
                   onCancel={() => setGuidedFlowOpen(false)}
                   onExit={() => setGuidedFlowOpen(false)}
                   onComplete={(result) => {
