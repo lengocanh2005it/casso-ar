@@ -317,4 +317,47 @@ describe('Copilot stream disconnect (real HTTP)', () => {
     expect(signalRef!.aborted).toBe(true);
     req.destroy();
   });
+
+  it('early Stop before stream registers: the signal given to executeStreaming is already aborted (#590)', async () => {
+    const turnKey = randomUUID();
+    let signalRef: AbortSignal | null = null;
+
+    // First: POST the stop endpoint BEFORE the stream request
+    const stopResult = await postStop(turnKey);
+    expect(stopResult.status).toBe(200);
+    expect(stopResult.body).toEqual({ stopped: false });
+
+    // Now: start the stream with the same key
+    copilotChatUseCase.executeStreaming.mockImplementation(async function* (
+      _input: unknown,
+      _isAborted: () => boolean,
+      signal: AbortSignal,
+    ) {
+      signalRef = signal;
+      // The signal should already be aborted because of the early Stop
+      expect(signal.aborted).toBe(true);
+      yield {
+        type: 'done',
+        message: {
+          id: 'm1',
+          organizationId: 'org-1',
+          conversationId: 'c1',
+          role: 'ASSISTANT',
+          content: '',
+          toolCalls: null,
+          createdAt: new Date(),
+          isPartial: true,
+        },
+        pendingAction: null,
+      };
+    });
+
+    const req = postStream(turnKey);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(signalRef).not.toBeNull();
+    // biome-ignore lint/style/noNonNullAssertion: signalRef is set by the generator
+    expect(signalRef!.aborted).toBe(true);
+    req.destroy();
+  });
 });

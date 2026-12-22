@@ -10,6 +10,9 @@ export class StopCopilotTurnDto {
 }
 
 export class StopCopilotTurnResponseDto {
-  @ApiProperty({ description: 'Whether a running turn was found and stopped' })
+  @ApiProperty({
+    description:
+      'Whether a running turn was found and stopped. False means no turn was running yet; a turn with this key that starts within 60 seconds is stopped immediately.',
+  })
   stopped: boolean;
 }

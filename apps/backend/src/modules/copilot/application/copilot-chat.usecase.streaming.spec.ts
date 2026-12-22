@@ -12,6 +12,34 @@ async function* stream(chunks: unknown[]) {
 }
 
 describe('CopilotChatUseCase.executeStreaming', () => {
+  it('with an already-aborted signal makes no model call and saves nothing (#590)', async () => {
+    const { useCase, deps } = buildUseCase();
+    const controller = new AbortController();
+    controller.abort(); // Already aborted before executeStreaming starts
+
+    const events = [];
+    for await (const event of useCase.executeStreaming(
+      { conversationId: 'conversation-1', userMessage: 'Xin chào' },
+      () => true,
+      controller.signal,
+    )) {
+      events.push(event);
+    }
+
+    // No model call was made
+    expect(deps.aiProvider.streamChatCompletion).not.toHaveBeenCalled();
+    // No message was saved
+    expect(deps.conversationRepo.appendMessage).not.toHaveBeenCalled();
+    // No pending action was created
+    expect(deps.pendingActionRepo.create).not.toHaveBeenCalled();
+    // No draft was created
+    expect(deps.draftTool.execute).not.toHaveBeenCalled();
+    // No tool was executed
+    expect(deps.summaryTool.execute).not.toHaveBeenCalled();
+    // No events were yielded (the generator returns immediately)
+    expect(events).toEqual([]);
+  });
+
   it('streams content deltas then a done event when the model returns no tool calls', async () => {
     const { useCase, deps } = buildUseCase();
     deps.aiProvider.streamChatCompletion.mockReturnValue(
