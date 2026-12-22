@@ -218,6 +218,7 @@ export function CopilotPage() {
     blockedByPendingAction,
     isLoadingHistory,
     quotaExceededMessage,
+    turnFailure,
   } = useCopilotChat(canSendManual, activeConversationId, {
     onTurnComplete: () => {
       void refreshConversations();
@@ -704,6 +705,19 @@ export function CopilotPage() {
                     <span>{pendingActionNotice}</span>
                   </StatusSurface>
                 )}
+              {turnFailure && (
+                <StatusSurface
+                  tone="danger"
+                  role="alert"
+                  className="flex items-center gap-2 text-xs"
+                >
+                  <CircleAlert
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0"
+                  />
+                  <span>{turnFailure.message}</span>
+                </StatusSurface>
+              )}
               {batchPendingActions.length > 0 && canSendManual && (
                 <BatchPendingActionCard
                   items={batchPendingActions.map((action) => ({

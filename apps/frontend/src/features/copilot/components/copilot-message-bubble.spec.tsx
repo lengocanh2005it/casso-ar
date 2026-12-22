@@ -33,6 +33,36 @@ describe('CopilotMessageBubble', () => {
     expect(screen.getByText(/đã dừng/i)).toBeInTheDocument();
   });
 
+  it('shows "Chưa hoàn tất" with TriangleAlert for a failed partial message', () => {
+    render(
+      <CopilotMessageBubble
+        message={{
+          role: 'ASSISTANT',
+          content: 'Đang trả',
+          isPartial: true,
+          partialReason: 'failed',
+        }}
+      />,
+    );
+    expect(screen.getByText('Chưa hoàn tất')).toBeInTheDocument();
+    expect(screen.queryByText(/đã dừng/i)).not.toBeInTheDocument();
+  });
+
+  it('shows "Đã dừng" for a stopped partial message', () => {
+    render(
+      <CopilotMessageBubble
+        message={{
+          role: 'ASSISTANT',
+          content: 'Đang trả',
+          isPartial: true,
+          partialReason: 'stopped',
+        }}
+      />,
+    );
+    expect(screen.getByText(/đã dừng/i)).toBeInTheDocument();
+    expect(screen.queryByText('Chưa hoàn tất')).not.toBeInTheDocument();
+  });
+
   it('does not show the marker for a complete assistant message', () => {
     render(
       <CopilotMessageBubble

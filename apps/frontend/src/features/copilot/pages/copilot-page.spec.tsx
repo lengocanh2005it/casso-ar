@@ -2254,10 +2254,62 @@ describe('CopilotPage', () => {
       );
     });
 
+    // The first list after a conversation opens lands instantly, so only a
+    // message added to a loaded history scrolls smoothly.
+    function mockLoadedHistory() {
+      apiRequest.mockImplementation((config) => {
+        if (config.url === '/api/v1/copilot/conversations') {
+          return Promise.resolve({
+            items: [
+              {
+                id: 'c1',
+                title: 'Cuộc trò chuyện cũ',
+                createdAt: '2026-08-09T00:00:00Z',
+                lastMessageAt: '2026-08-09T00:00:00Z',
+              },
+            ],
+            total: 1,
+          });
+        }
+        if (/\/copilot\/conversations\/c1\/messages$/.test(config.url)) {
+          return Promise.resolve({
+            items: [
+              {
+                id: 'h1',
+                role: 'USER',
+                content: 'Câu hỏi cũ',
+                createdAt: '2026-08-09T00:00:00Z',
+              },
+              {
+                id: 'h2',
+                role: 'ASSISTANT',
+                content: 'Câu trả lời cũ',
+                createdAt: '2026-08-09T00:00:01Z',
+              },
+            ],
+          });
+        }
+        return routeApiRequest(config);
+      });
+    }
+
+    async function openLoadedHistory() {
+      fireEvent.click(
+        screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Cuộc trò chuyện cũ' }),
+      );
+      await screen.findByText('Câu trả lời cũ');
+    }
+
     it('re-reads the real distance when the programmatic scroll settles', async () => {
+      mockLoadedHistory();
       const scrollTo = stubScrollGeometry({ distanceFromBottom: 10 });
       renderPage();
       await screen.findByText(/bạn muốn xử lý công nợ nào/i);
+
+      await openLoadedHistory();
 
       let pushEvent: (event: unknown) => void = () => {};
       vi.stubGlobal(
@@ -2286,22 +2338,12 @@ describe('CopilotPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
       await screen.findByRole('button', { name: 'Dừng' });
 
-      // The assistant message arriving on its own animates smoothly.
-      await act(async () => {
-        pushEvent({
-          event: 'done',
-          data: {
-            message: {
-              id: 'm1',
-              role: 'ASSISTANT',
-              content: 'Đây là câu trả lời.',
-              createdAt: '2026-08-09T00:00:00Z',
-            },
-            pendingAction: null,
-          },
-        });
-      });
-      await screen.findByText('Đây là câu trả lời.');
+      // The question bubble animates smoothly now that history is loaded.
+      await waitFor(() =>
+        expect(scrollTo).toHaveBeenCalledWith(
+          expect.objectContaining({ behavior: 'smooth' }),
+        ),
+      );
 
       const region = document.querySelector('[data-testid="copilot-scroll"]');
       if (!(region instanceof HTMLElement)) throw new Error('missing region');
@@ -2325,9 +2367,12 @@ describe('CopilotPage', () => {
     it('stops swallowing scrolls when the browser has no scrollend', async () => {
       // jsdom ships onscrollend; delete it to model an older browser.
       Reflect.deleteProperty(window, 'onscrollend');
+      mockLoadedHistory();
       const scrollTo = stubScrollGeometry({ distanceFromBottom: 10 });
       renderPage();
       await screen.findByText(/bạn muốn xử lý công nợ nào/i);
+
+      await openLoadedHistory();
 
       let pushEvent: (event: unknown) => void = () => {};
       vi.stubGlobal(
@@ -2355,21 +2400,13 @@ describe('CopilotPage', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
       await screen.findByRole('button', { name: 'Dừng' });
-      await act(async () => {
-        pushEvent({
-          event: 'done',
-          data: {
-            message: {
-              id: 'm1',
-              role: 'ASSISTANT',
-              content: 'Đây là câu trả lời.',
-              createdAt: '2026-08-09T00:00:00Z',
-            },
-            pendingAction: null,
-          },
-        });
-      });
-      await screen.findByText('Đây là câu trả lời.');
+
+      // The question bubble animates smoothly now that history is loaded.
+      await waitFor(() =>
+        expect(scrollTo).toHaveBeenCalledWith(
+          expect.objectContaining({ behavior: 'smooth' }),
+        ),
+      );
 
       // The browser drops scrollend (or never moved the list) and the reader
       // ends up far from the bottom without any event telling us.
@@ -2395,9 +2432,12 @@ describe('CopilotPage', () => {
         value: null,
       });
       try {
+        mockLoadedHistory();
         const scrollTo = stubScrollGeometry({ distanceFromBottom: 10 });
         renderPage();
         await screen.findByText(/bạn muốn xử lý công nợ nào/i);
+
+        await openLoadedHistory();
 
         let pushEvent: (event: unknown) => void = () => {};
         vi.stubGlobal(
@@ -2425,21 +2465,13 @@ describe('CopilotPage', () => {
         });
         fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
         await screen.findByRole('button', { name: 'Dừng' });
-        await act(async () => {
-          pushEvent({
-            event: 'done',
-            data: {
-              message: {
-                id: 'm1',
-                role: 'ASSISTANT',
-                content: 'Đây là câu trả lời.',
-                createdAt: '2026-08-09T00:00:00Z',
-              },
-              pendingAction: null,
-            },
-          });
-        });
-        await screen.findByText('Đây là câu trả lời.');
+
+        // The question bubble animates smoothly now that history is loaded.
+        await waitFor(() =>
+          expect(scrollTo).toHaveBeenCalledWith(
+            expect.objectContaining({ behavior: 'smooth' }),
+          ),
+        );
 
         // The animation is still running past any fixed timeout.
         geometry.distanceFromBottom = 300;
@@ -2492,14 +2524,7 @@ describe('CopilotPage', () => {
       renderPage();
       await screen.findByText(/bạn muốn xử lý công nợ nào/i);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: /mở lịch sử trò chuyện/i }),
-      );
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Cuộc trò chuyện cũ' }),
-      );
-
-      await screen.findByText('Câu trả lời cũ');
+      await openLoadedHistory();
       await waitFor(() => expect(scrollTo).toHaveBeenCalled());
       // One row is still a history jump, not a message arriving mid-chat.
       expect(scrollTo).toHaveBeenLastCalledWith(
@@ -2508,15 +2533,19 @@ describe('CopilotPage', () => {
     });
 
     it('ignores the scroll events its own scrollTo fires, then honours a real one', async () => {
+      mockLoadedHistory();
       // Start far from the bottom so the send's smooth scroll has room to run.
       const scrollTo = stubScrollGeometry({ distanceFromBottom: 600 });
       renderPage();
       await screen.findByText(/bạn muốn xử lý công nợ nào/i);
 
+      await openLoadedHistory();
+
       const region = document.querySelector('[data-testid="copilot-scroll"]');
       if (!(region instanceof HTMLElement)) throw new Error('missing region');
-      // The initial render scrolled the list programmatically.
+      // The initial render and history load scrolled the list programmatically.
       await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+      scrollTo.mockClear();
 
       let pushEvent: (event: unknown) => void = () => {};
       vi.stubGlobal(
@@ -2546,25 +2575,13 @@ describe('CopilotPage', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
       await screen.findByRole('button', { name: 'Dừng' });
-      // The answer arriving on its own animates, which opens the window in
-      // which the page's own scroll events must not be read as the reader's.
-      await act(async () => {
-        pushEvent({
-          event: 'done',
-          data: {
-            message: {
-              id: 'm1',
-              role: 'ASSISTANT',
-              content: 'Đây là câu trả lời.',
-              createdAt: '2026-08-09T00:00:00Z',
-            },
-            pendingAction: null,
-          },
-        });
-      });
-      await screen.findByText('Đây là câu trả lời.');
-      expect(scrollTo).toHaveBeenLastCalledWith(
-        expect.objectContaining({ behavior: 'smooth' }),
+      // The question bubble animates smoothly now that history is loaded,
+      // which opens the window in which the page's own scroll events must not
+      // be read as the reader's.
+      await waitFor(() =>
+        expect(scrollTo).toHaveBeenCalledWith(
+          expect.objectContaining({ behavior: 'smooth' }),
+        ),
       );
       scrollTo.mockClear();
 
@@ -2597,9 +2614,12 @@ describe('CopilotPage', () => {
     });
 
     it('stops following when the reader reverses direction inside a smooth scroll', async () => {
+      mockLoadedHistory();
       const scrollTo = stubScrollGeometry({ distanceFromBottom: 600 });
       renderPage();
       await screen.findByText(/bạn muốn xử lý công nợ nào/i);
+
+      await openLoadedHistory();
 
       let pushEvent: (event: unknown) => void = () => {};
       vi.stubGlobal(
@@ -2632,25 +2652,12 @@ data: ${JSON.stringify(typed.data)}\n\n`,
       fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
       await screen.findByRole('button', { name: 'Dừng' });
 
-      // A single appended answer animates smoothly: it starts at scrollTop 0
-      // and travels down to 300.
-      await act(async () => {
-        pushEvent({
-          event: 'done',
-          data: {
-            message: {
-              id: 'm1',
-              role: 'ASSISTANT',
-              content: 'Đây là câu trả lời.',
-              createdAt: '2026-08-09T00:00:00Z',
-            },
-            pendingAction: null,
-          },
-        });
-      });
-      await screen.findByText('Đây là câu trả lời.');
-      expect(scrollTo).toHaveBeenLastCalledWith(
-        expect.objectContaining({ behavior: 'smooth' }),
+      // The question bubble animates smoothly now that history is loaded:
+      // it starts at scrollTop 0 and travels down to 300.
+      await waitFor(() =>
+        expect(scrollTo).toHaveBeenCalledWith(
+          expect.objectContaining({ behavior: 'smooth' }),
+        ),
       );
 
       // The animation reaches scrollTop 300: still downward, still ignored.
@@ -2757,6 +2764,67 @@ data: ${JSON.stringify(typed.data)}\n\n`,
       expect(scrollTo).toHaveBeenCalledWith(
         expect.objectContaining({ behavior: 'auto' }),
       );
+    });
+  });
+
+  describe('turn failure alert line (#554)', () => {
+    it('shows the alert line on failure and disappears on the next send', async () => {
+      renderPage();
+      await screen.findByText(/bạn muốn xử lý công nợ nào/i);
+
+      let pushEvent: (event: unknown) => void = () => {};
+      let closeStream: () => void = () => {};
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                pushEvent = (event) => {
+                  const typed = event as { event: string; data: unknown };
+                  controller.enqueue(
+                    new TextEncoder().encode(
+                      `event: ${typed.event}\ndata: ${JSON.stringify(typed.data)}\n\n`,
+                    ),
+                  );
+                };
+                closeStream = () => controller.close();
+              },
+            }),
+            { status: 200 },
+          ),
+        ),
+      );
+
+      fireEvent.change(screen.getByLabelText(/nhập câu hỏi/i), {
+        target: { value: 'Câu hỏi đầu tiên' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+      await screen.findByRole('button', { name: 'Dừng' });
+
+      // Fire an error event and close the stream
+      await act(async () => {
+        pushEvent({
+          event: 'error',
+          data: { errorCode: 'SOME_ERROR', message: 'Lỗi từ server' },
+        });
+        closeStream();
+      });
+
+      // The alert line should be visible
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent('Lỗi từ server');
+      });
+
+      // Send another question: the alert should disappear
+      fireEvent.change(screen.getByLabelText(/nhập câu hỏi/i), {
+        target: { value: 'Câu hỏi thứ hai' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      });
     });
   });
 });

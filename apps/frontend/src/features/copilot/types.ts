@@ -68,6 +68,8 @@ export interface CopilotMessage {
   content: string;
   createdAt: string;
   isPartial?: boolean;
+  // Frontend-only: why this partial message ended. The server never sends this.
+  partialReason?: 'stopped' | 'failed';
   drafts?: CopilotMessageDraft[];
   insightCards?: CopilotInsightCard[];
   suggestions?: string[];

@@ -2,7 +2,7 @@ import {
   COPILOT_RECEIVABLE_FIELD_ALIASES,
   type CopilotReceivableField,
 } from '@casso-ar/shared-types';
-import { Bot, StopCircle } from 'lucide-react';
+import { Bot, StopCircle, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { CopilotMessage } from '../types';
 import { HIGHLIGHT_CLASS, renderHighlighted } from './copilot-highlight';
@@ -215,7 +215,10 @@ export function CopilotMessageBubble({
   isWaitingForResponse = false,
   hasStructuredOverdueCard = false,
 }: {
-  message: Pick<CopilotMessage, 'role' | 'content' | 'isPartial'>;
+  message: Pick<
+    CopilotMessage,
+    'role' | 'content' | 'isPartial' | 'partialReason'
+  >;
   isStreaming?: boolean;
   isWaitingForResponse?: boolean;
   hasStructuredOverdueCard?: boolean;
@@ -277,8 +280,17 @@ export function CopilotMessageBubble({
         )}
         {message.isPartial && (
           <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-            <StopCircle className="size-3" aria-hidden="true" />
-            Đã dừng
+            {message.partialReason === 'failed' ? (
+              <>
+                <TriangleAlert className="size-3" aria-hidden="true" />
+                Chưa hoàn tất
+              </>
+            ) : (
+              <>
+                <StopCircle className="size-3" aria-hidden="true" />
+                Đã dừng
+              </>
+            )}
           </span>
         )}
       </div>

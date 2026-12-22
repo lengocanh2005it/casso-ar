@@ -32,6 +32,16 @@ const PENDING_ACTION_STALE_MESSAGE =
 export const PENDING_ACTION_EXPIRED_NOTICE =
   'Email chờ đã hết hạn. Hãy yêu cầu Copilot soạn lại.';
 
+export type CopilotTurnFailure = {
+  reason: 'timeout' | 'error' | 'interrupted';
+  message: string;
+};
+
+const TURN_FAILURE_TIMEOUT_MESSAGE =
+  'Copilot phản hồi quá lâu nên câu trả lời chưa hoàn tất. Bạn có thể gửi lại câu hỏi.';
+const TURN_FAILURE_INTERRUPTED_MESSAGE =
+  'Kết nối với Copilot bị gián đoạn. Câu trả lời đầy đủ có thể vẫn xuất hiện khi bạn mở lại cuộc trò chuyện.';
+
 export function useCopilotChat(
   canResolvePendingAction: boolean,
   conversationId: string,
@@ -70,6 +80,9 @@ export function useCopilotChat(
   const [quotaExceededMessage, setQuotaExceededMessage] = useState<
     string | null
   >(null);
+  const [turnFailure, setTurnFailure] = useState<CopilotTurnFailure | null>(
+    null,
+  );
   const abortControllerRef = useRef<AbortController | null>(null);
   // The running turn's identity: { conversationId, turnKey }. Used by stop()
   // to call the stop endpoint with the same key the stream used. Cleared in
@@ -165,6 +178,7 @@ export function useCopilotChat(
     setStreamingContent('');
     setIsLoadingHistory(true);
     setQuotaExceededMessage(null);
+    setTurnFailure(null);
 
     getCopilotConversationMessages(conversationId)
       .then((page) => {
@@ -308,6 +322,7 @@ export function useCopilotChat(
     setIsSending(true);
     setIsWaitingForResponse(true);
     setStreamingContent('');
+    setTurnFailure(null);
     const optimisticMessageId = crypto.randomUUID();
     setMessages((current) => [
       ...current,
@@ -333,6 +348,9 @@ export function useCopilotChat(
     const onAccepted = () => {
       accepted = true;
     };
+    // The FIRST terminal event (done, error, stopped) wins. Anything after it
+    // is ignored: no toast, no state change.
+    let terminalEventSeen = false;
     // A failure before the response headers leaves the outcome unknown: the
     // turn may have been billed even though this client cannot tell.
     let turnMayBeCounted = false;
@@ -346,7 +364,7 @@ export function useCopilotChat(
       );
     };
 
-    const appendPartialAnswer = () => {
+    const appendPartialAnswer = (partialReason: 'stopped' | 'failed') => {
       if (!streamedText || answerCommitted) return;
       answerCommitted = true;
       setMessages((current) => [
@@ -357,6 +375,7 @@ export function useCopilotChat(
           content: streamedText,
           createdAt: new Date().toISOString(),
           isPartial: true,
+          partialReason,
         },
       ]);
       // The message now carries the text; the streaming bubble would render
@@ -446,11 +465,15 @@ export function useCopilotChat(
           // switch belongs to that conversation, not the visible one.
           if (!isCurrentConversation()) return;
 
+          // The FIRST terminal event wins; anything after it is ignored.
+          if (terminalEventSeen) return;
+
           if (event.type === 'delta') {
             setIsWaitingForResponse(false);
             streamedText += event.text;
             setStreamingContent((current) => current + event.text);
           } else if (event.type === 'done') {
+            terminalEventSeen = true;
             setIsWaitingForResponse(false);
             answerCommitted = true;
             setMessages((current) => [...current, event.data.message]);
@@ -463,11 +486,21 @@ export function useCopilotChat(
             // closes (and Playwright's strict locator sees two elements).
             setStreamingContent('');
           } else if (event.type === 'error') {
-            // The turn failed after it started answering: keep what the user
-            // already read instead of dropping it on the floor.
+            terminalEventSeen = true;
             setIsWaitingForResponse(false);
-            appendPartialAnswer();
-            toast.error(event.message);
+            const reason =
+              event.errorCode === 'COPILOT_TIMEOUT' ? 'timeout' : 'error';
+            const message =
+              reason === 'timeout'
+                ? TURN_FAILURE_TIMEOUT_MESSAGE
+                : event.message;
+            appendPartialAnswer('failed');
+            setTurnFailure({ reason, message });
+            toast.error(message);
+          } else if (event.type === 'stopped') {
+            terminalEventSeen = true;
+            setIsWaitingForResponse(false);
+            appendPartialAnswer('stopped');
           }
         },
         controller.signal,
@@ -475,8 +508,16 @@ export function useCopilotChat(
         draftChoice,
         turnKey,
       );
-      // A clean close with no done event still leaves readable text on screen.
-      if (isCurrentConversation()) appendPartialAnswer();
+      // A clean close with no terminal event: the stream ended without done,
+      // error, or stopped. Keep the text as a failed partial and record the
+      // interruption. A clean close shows no toast.
+      if (isCurrentConversation() && !terminalEventSeen) {
+        appendPartialAnswer('failed');
+        setTurnFailure({
+          reason: 'interrupted',
+          message: TURN_FAILURE_INTERRUPTED_MESSAGE,
+        });
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
         if (!isCurrentConversation()) {
@@ -484,8 +525,12 @@ export function useCopilotChat(
           // turn before the first byte: refresh usage without touching B.
           accepted = true;
         } else if (accepted) {
-          // A Stop after the response headers: the turn was counted.
-          appendPartialAnswer();
+          // A Stop after the response headers: the turn was counted. The user
+          // pressed Stop, so this is a deliberate partial, not a failure.
+          if (!terminalEventSeen) {
+            terminalEventSeen = true;
+            appendPartialAnswer('stopped');
+          }
         } else if (abortControllerRef.current === controller) {
           // A Stop can land while the token lookup is still running, before
           // the POST is even dispatched: the write is not proven, so ask the
@@ -498,10 +543,15 @@ export function useCopilotChat(
         }
       } else if (accepted) {
         // The 2xx response arrived, so the server already persisted and counted
-        // the turn: it resolves true and the question stays sent, with whatever
-        // text was streamed kept on screen.
-        if (isCurrentConversation()) {
-          appendPartialAnswer();
+        // the turn: it resolves true and the question stays sent. The
+        // connection dropped mid-stream: record an interrupted failure.
+        if (isCurrentConversation() && !terminalEventSeen) {
+          terminalEventSeen = true;
+          appendPartialAnswer('failed');
+          setTurnFailure({
+            reason: 'interrupted',
+            message: TURN_FAILURE_INTERRUPTED_MESSAGE,
+          });
           toast.error(
             streamedText
               ? 'Kết nối với Copilot bị gián đoạn.'
@@ -757,5 +807,6 @@ export function useCopilotChat(
     blockedByPendingAction,
     isLoadingHistory,
     quotaExceededMessage,
+    turnFailure,
   };
 }
