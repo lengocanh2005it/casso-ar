@@ -382,6 +382,216 @@ describe('CopilotChatUseCase long-term memory', () => {
     });
   });
 
+  describe.each(['execute', 'executeStreaming'] as const)(
+    'a turn that fails after saving a memory, via %s',
+    (path) => {
+      const ERROR_TEXT = 'Copilot gặp lỗi trước khi trả lời xong.';
+      const SEND_CALL = {
+        id: 'call-send',
+        name: 'sendReminderEmail',
+        arguments: { draftId: 'd-1', receivableId: 'r-1' },
+      };
+
+      // Runs one turn against a conversation that really keeps its messages.
+      // An Error in `rounds` is what the model call of that round throws;
+      // 'hang' is a model call that never answers.
+      async function runTurn(
+        rounds: Array<unknown[] | Error | 'hang'>,
+        options: {
+          save?: () => unknown;
+          failStorage?: boolean;
+          overrides?: Record<string, unknown>;
+        } = {},
+      ) {
+        const stored: Array<Record<string, unknown>> = [];
+        const queue = [...rounds];
+        const nextRound = async () => {
+          const round = queue.length > 1 ? queue.shift() : queue[0];
+          if (round instanceof Error) throw round;
+          if (round === 'hang') await new Promise(() => undefined);
+          return reply(null, round as unknown[]);
+        };
+        const { useCase, deps } = buildUseCase({
+          aiProvider: {
+            createChatCompletion: jest.fn(async () => nextRound()),
+            streamChatCompletion: jest.fn(async function* () {
+              yield { toolCalls: (await nextRound()).toolCalls };
+            }),
+          },
+          saveMemory: { execute: jest.fn(options.save ?? (async () => SAVED)) },
+          conversationRepo: {
+            appendMessage: jest.fn(async (message) => {
+              if (message.role === 'ASSISTANT') {
+                if (options.failStorage) throw new Error('storage down');
+                stored.push(message);
+              }
+              return { id: 'm', organizationId: 'org-1', ...message };
+            }),
+            listRecentMessages: jest.fn(async () => [...stored]),
+          },
+          ...options.overrides,
+        });
+        let outcome: unknown;
+        if (path === 'execute') {
+          outcome = await useCase.execute(input).catch((error) => error);
+        } else {
+          for await (const event of useCase.executeStreaming(
+            input,
+            () => false,
+          )) {
+            outcome = event;
+          }
+        }
+        return { stored, outcome, deps };
+      }
+
+      const notice = (content: string) => [
+        expect.objectContaining({
+          role: 'ASSISTANT',
+          content,
+          isPartial: true,
+          toolCalls: [
+            expect.objectContaining({ id: 'call-save', output: SAVED }),
+          ],
+        }),
+      ];
+      const failure = (error: Error, errorCode: ErrorCode) =>
+        path === 'execute'
+          ? error
+          : expect.objectContaining({ type: 'error', errorCode });
+
+      it('keeps the notice after a timeout', async () => {
+        jest.useFakeTimers();
+        try {
+          const turn = runTurn([[SAVE_CALL], 'hang']);
+          await jest.advanceTimersByTimeAsync(10 * 60_000);
+          const { stored, outcome } = await turn;
+          expect(stored).toEqual(notice(ERROR_TEXT));
+          expect(outcome).toMatchObject(
+            path === 'execute'
+              ? { name: 'CopilotModelTimeoutError' }
+              : { type: 'error', errorCode: ErrorCode.COPILOT_TIMEOUT },
+          );
+        } finally {
+          jest.useRealTimers();
+        }
+      });
+
+      it('keeps the notice after a model error', async () => {
+        const error = new Error('provider down');
+        const { stored, outcome } = await runTurn([[SAVE_CALL], error]);
+        expect(stored).toEqual(notice(ERROR_TEXT));
+        expect(outcome).toEqual(
+          failure(error, ErrorCode.INTERNAL_SERVER_ERROR),
+        );
+      });
+
+      it('keeps the notice when a tool of the same round fails the turn', async () => {
+        const { stored, outcome } = await runTurn([[SAVE_CALL, SEND_CALL]], {
+          overrides: {
+            receivableRepo: {
+              findById: jest.fn().mockRejectedValue(new Error('db down')),
+            },
+          },
+        });
+        expect(stored).toEqual(notice(ERROR_TEXT));
+        if (path === 'execute') expect(outcome).toBeInstanceOf(AppError);
+        else expect(outcome).toMatchObject({ type: 'error' });
+      });
+
+      it('keeps the notice when storing a send proposal fails and rolls back', async () => {
+        const { stored } = await runTurn([[SAVE_CALL], [SEND_CALL]], {
+          overrides: {
+            pendingActionRepo: {
+              create: jest.fn().mockRejectedValue(new Error('db down')),
+            },
+          },
+        });
+        expect(stored).toEqual(notice(ERROR_TEXT));
+      });
+
+      it('still reports the original error when the notice cannot be stored', async () => {
+        const error = new AppError(ErrorCode.RATE_LIMIT_EXCEEDED, 'Quá tải.');
+        const { stored, outcome, deps } = await runTurn([[SAVE_CALL], error], {
+          failStorage: true,
+        });
+        expect(deps.conversationRepo.appendMessage).toHaveBeenCalledWith(
+          expect.objectContaining({ content: ERROR_TEXT }),
+        );
+        expect(stored).toEqual([]);
+        expect(outcome).toEqual(failure(error, ErrorCode.RATE_LIMIT_EXCEEDED));
+      });
+
+      it('does not store the save twice when the error follows a stored answer', async () => {
+        const error = new Error('connection lost after commit');
+        const commitThenFail = {
+          transaction: jest.fn(async (run: (m: unknown) => unknown) => {
+            const result = await run({});
+            // Only the transaction that stored the answer loses its reply.
+            if (result) throw error;
+            return result;
+          }),
+        };
+        const { stored, outcome } = await runTurn([[SAVE_CALL], [SEND_CALL]], {
+          overrides: {
+            dataSource: commitThenFail,
+            pendingActionRepo: { create: jest.fn().mockResolvedValue({}) },
+          },
+        });
+        expect(stored).toHaveLength(1);
+        expect(stored[0].isPartial).toBeUndefined();
+        expect(outcome).toEqual(
+          failure(error, ErrorCode.INTERNAL_SERVER_ERROR),
+        );
+      });
+
+      it.each([
+        ['no save', [new Error('provider down')], undefined],
+        [
+          'a failed save',
+          [[SAVE_CALL], new Error('provider down')],
+          async () => {
+            throw new AppError(ErrorCode.VALIDATION_ERROR, 'Không ghi nhớ.');
+          },
+        ],
+      ])('stores nothing on an error after %s', async (_name, rounds, save) => {
+        const { stored } = await runTurn(rounds, { save });
+        expect(stored).toEqual([]);
+      });
+
+      if (path === 'executeStreaming') {
+        it('keeps the notice when an error in the saving round follows Stop', async () => {
+          let stopped = false;
+          const stored: unknown[] = [];
+          const { useCase } = setup([reply(null, [SAVE_CALL, SEND_CALL])], {
+            saveMemory: { execute: jest.fn().mockResolvedValue(SAVED) },
+            receivableRepo: {
+              findById: jest.fn(async () => {
+                stopped = true;
+                throw new Error('db down');
+              }),
+            },
+            conversationRepo: {
+              appendMessage: jest.fn(async (message) => {
+                stored.push(message);
+                return message;
+              }),
+            },
+          });
+          const events: CopilotStreamEvent[] = [];
+          for await (const event of useCase.executeStreaming(
+            input,
+            () => stopped,
+          )) {
+            events.push(event);
+          }
+          expect(stored).toEqual(notice('Đã dừng trước khi trả lời.'));
+          expect(events.at(-1)).toEqual({ type: 'stopped' });
+        });
+      }
+    },
+  );
+
   it('never exceeds the context budget because of memory', async () => {
     const memories = Array.from({ length: 30 }, (_, i) => ({
       ...MEMORY,

@@ -94,7 +94,10 @@ import {
   type ICopilotPendingActionRepository,
   type SendReminderEmailPayload
 } from './pending-action-repository.port';
-import { SaveCopilotMemoryUseCase } from './save-copilot-memory.usecase';
+import {
+  SaveCopilotMemoryUseCase,
+  type SavedCopilotMemory
+} from './save-copilot-memory.usecase';
 import { validateSearchAndLimit } from './tools/copilot-tool-input';
 import {
   type DraftReminderEmailResult,
@@ -131,6 +134,7 @@ const TOOL_RETRY_BACKOFF_MS = 250;
 export const TOOL_ROUNDS_EXHAUSTED_MESSAGE =
   'Copilot đã dùng hết số vòng xử lý cho lượt này mà chưa hoàn tất câu trả lời. Vui lòng thử lại với câu hỏi cụ thể hơn, hoặc chia nhỏ yêu cầu.';
 const STOPPED_BEFORE_ANSWER_MESSAGE = 'Đã dừng trước khi trả lời.';
+const FAILED_BEFORE_ANSWER_MESSAGE = 'Copilot gặp lỗi trước khi trả lời xong.';
 const SUMMARY_TOOL_NAME = 'recordConversationSummary';
 const SUMMARY_TOOL = {
   name: SUMMARY_TOOL_NAME,
@@ -219,6 +223,8 @@ interface CopilotToolRunContext {
   hasMemory: boolean;
   conversationId?: string;
   remainingRounds: number;
+  // Every memory saved this turn, recorded the moment the save succeeds.
+  savedMemoryCalls: ToolCallRecord[];
   isAborted: () => boolean;
 }
 
@@ -336,6 +342,13 @@ function isSavedMemoryCall(call: ToolCallRecord): boolean {
     call.output !== null &&
     'memoryId' in call.output
   );
+}
+
+// Identifies one save. Call ids alone may repeat across turns, and jsonb turns
+// expiresAt into a string.
+function savedMemoryKey(call: ToolCallRecord): string {
+  const { memoryId, expiresAt } = call.output as SavedCopilotMemory;
+  return `${call.id}:${memoryId}:${new Date(expiresAt).getTime()}`;
 }
 
 type ToolCallRecord = NonNullable<CopilotMessageRecord['toolCalls']>[number];
@@ -533,7 +546,15 @@ export class CopilotChatUseCase {
     for (;;) {
       attempts += 1;
       try {
-        return { ok: true, result: await execute() };
+        const result = await execute();
+        const record = {
+          id: call.id,
+          name: call.name,
+          input: call.arguments,
+          output: result
+        };
+        if (isSavedMemoryCall(record)) context.savedMemoryCalls.push(record);
+        return { ok: true, result };
       } catch (error) {
         const kind = classifyToolError(error);
         // One failure shape for both exits (no retry left, or aborted during
@@ -1359,7 +1380,72 @@ export class CopilotChatUseCase {
       : undefined;
   }
 
+  // A saved memory is active whatever happens to the rest of the turn, so its
+  // notice and undo must survive a turn that ends without an answer (#583).
+  // The stored messages decide what is missing: a transaction can roll an
+  // answer back, or commit it and still report an error.
+  private async storeUnansweredMemories(
+    conversationId: string,
+    savedMemoryCalls: ToolCallRecord[],
+    content: string
+  ): Promise<void> {
+    if (savedMemoryCalls.length === 0) return;
+    try {
+      const recent = await this.conversationRepo.listRecentMessages(
+        conversationId,
+        RECENT_TAIL_MAX_MESSAGES
+      );
+      const stored = new Set(
+        recent
+          .flatMap((message) => message.toolCalls ?? [])
+          .filter(isSavedMemoryCall)
+          .map(savedMemoryKey)
+      );
+      const missing = savedMemoryCalls.filter(
+        (call) => !stored.has(savedMemoryKey(call))
+      );
+      if (missing.length === 0) return;
+      await this.conversationRepo.appendMessage({
+        conversationId,
+        role: 'ASSISTANT',
+        content,
+        toolCalls: missing,
+        createdAt: new Date(),
+        isPartial: true
+      });
+      this.triggerConversationSummaryMaintenance(conversationId);
+    } catch (error) {
+      // The caller still has to report why the turn itself failed.
+      const user = this.tenantContext.getCurrentUser();
+      this.logger.error({
+        message: 'Copilot saved-memory notice could not be stored',
+        conversationId,
+        organizationId: user?.organizationId,
+        userId: user?.userId,
+        requestId: user?.requestId,
+        error: error instanceof Error ? error.stack : String(error)
+      });
+    }
+  }
+
   async execute(input: CopilotChatInput): Promise<CopilotChatResult> {
+    const savedMemoryCalls: ToolCallRecord[] = [];
+    try {
+      return await this.runTurn(input, savedMemoryCalls);
+    } catch (error) {
+      await this.storeUnansweredMemories(
+        input.conversationId,
+        savedMemoryCalls,
+        FAILED_BEFORE_ANSWER_MESSAGE
+      );
+      throw error;
+    }
+  }
+
+  private async runTurn(
+    input: CopilotChatInput,
+    savedMemoryCalls: ToolCallRecord[]
+  ): Promise<CopilotChatResult> {
     const user = this.tenantContext.getCurrentUser();
     if (!user) {
       throw new AppError(ErrorCode.UNAUTHORIZED, 'Yêu cầu đăng nhập.');
@@ -1410,6 +1496,7 @@ export class CopilotChatUseCase {
           draftChoice,
           hasMemory: hasCopilotMemoryBlock(messages),
           conversationId: input.conversationId,
+          savedMemoryCalls,
           // execute is not streaming, so nothing can abort mid-turn.
           isAborted: NO_ABORT
         },
@@ -1738,6 +1825,7 @@ export class CopilotChatUseCase {
     isAborted: () => boolean,
     signal?: AbortSignal
   ): AsyncGenerator<CopilotStreamEvent> {
+    const savedMemoryCalls: ToolCallRecord[] = [];
     try {
       const user = this.tenantContext.getCurrentUser();
       if (!user) {
@@ -1797,6 +1885,7 @@ export class CopilotChatUseCase {
             draftChoice,
             hasMemory: hasCopilotMemoryBlock(messages),
             conversationId: input.conversationId,
+            savedMemoryCalls,
             isAborted
           },
           iteration
@@ -1991,6 +2080,13 @@ export class CopilotChatUseCase {
         ...batchPendingView(batchPendingActions)
       };
     } catch (error) {
+      await this.storeUnansweredMemories(
+        input.conversationId,
+        savedMemoryCalls,
+        isAborted()
+          ? STOPPED_BEFORE_ANSWER_MESSAGE
+          : FAILED_BEFORE_ANSWER_MESSAGE
+      );
       // Stop wins over any error: if the turn was aborted, yield `stopped`
       // instead of mapping the error. This ensures a cancelled turn always
       // produces a terminal event, so the idempotency service stores it as
